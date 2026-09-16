@@ -32,7 +32,7 @@ import {
   setLabelTerrainExag,
   updateLabelVisibility,
 } from "./festival-labels.js";
-import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS } from "./search.js";
+import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders } from "./search.js?v=7";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
@@ -1334,6 +1334,7 @@ function setupFestivalFireworks({
     setVisibilityFilter(passesVisibilityFilter);
     updateLabels();
     showTopFestivals();
+    buildPlaceholders(getFestivals());
     setStatus("Ready", "ok");
   })();
 
@@ -1569,6 +1570,20 @@ function setupFestivalFireworks({
       festivalInfoEl.appendChild(listEl);
     }
     listEl.innerHTML = "";
+
+    // "Today" header when slider is on today's date
+    if (active.length > 0) {
+      const _now = new Date();
+      const _jan1 = new Date(_now.getFullYear(), 0, 1);
+      const _todayCal = Math.max(0, Math.min(364, Math.round((_now - _jan1) / 86400000)));
+      if (thermalDay === _todayCal && !rangeActive) {
+        const hdr = document.createElement("div");
+        hdr.className = "fi-search-header";
+        hdr.textContent = `${active.length} result${active.length === 1 ? "" : "s"} today`;
+        listEl.appendChild(hdr);
+      }
+    }
+
     for (const f of list) {
       const loc = [f.city, f.country].filter(Boolean).join(", ");
       const dateStr = formatDateRange(f.start, f.end);
@@ -1978,7 +1993,7 @@ function setupFestivalFireworks({
       cursorEl.style.left = placeholderEl.offsetWidth + "px";
     }
 
-    // ── Cycling placeholder ──
+    // ── Cycling placeholder (pre-shuffled pool from search.js) ──
     let phIndex = 0;
     let phInterval = null;
 

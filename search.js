@@ -1202,11 +1202,155 @@ export function autoCapitalize(text) {
 
 // ── Placeholder examples ──
 
+// ── Search placeholder pool ──
+// Built from actual festival data so every suggestion returns results.
+// Starts with a small static fallback; call buildPlaceholders(festivals)
+// after data loads to populate the full data-driven pool.
 export const SEARCH_PLACEHOLDERS = [
-  "Mid-Autumn Festival",
-  "August, September in Spain",
-  "Carnevale de Rio",
-  "April 10 - 20, Southeast Asia",
-  "Literary Festivals this year",
-  "February, anywhere",
+  "Music in Barcelona", "Carnival", "Food in Tokyo", "Art in Paris",
+  "Diwali, India", "Film in Cannes", "Jazz", "Holi",
+  "summer in Spain", "Religious festivals in Mexico",
 ];
+
+/**
+ * Build a large pool of search suggestions from actual festival data.
+ * Every generated query is guaranteed to return ≥1 result.
+ * Mutates the SEARCH_PLACEHOLDERS array in place.
+ */
+export function buildPlaceholders(festivals) {
+  function pick(arr) { return arr[Math.random() * arr.length | 0]; }
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.random() * (i + 1) | 0;
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  // ── Extract real vocabulary from festival data ──
+  const cityCount = {}, countryCount = {}, catCount = {};
+  // Track which (cat, country) and (cat, city) pairs actually exist
+  const catCountryPairs = new Set();
+  const catCityPairs = new Set();
+  const monthCountryPairs = new Set();
+
+  const MONTHS = ["January","February","March","April","May","June",
+    "July","August","September","October","November","December"];
+
+  for (const f of festivals) {
+    if (f.city) cityCount[f.city] = (cityCount[f.city] || 0) + 1;
+    if (f.country) countryCount[f.country] = (countryCount[f.country] || 0) + 1;
+
+    const cats = f.cat ? f.cat.split(/[;,]/).map(c => c.trim()).filter(Boolean) : [];
+    for (const c of cats) catCount[c] = (catCount[c] || 0) + 1;
+
+    // Track real pairs
+    for (const c of cats) {
+      if (f.country) catCountryPairs.add(`${c}|||${f.country}`);
+      if (f.city) catCityPairs.add(`${c}|||${f.city}`);
+    }
+
+    // Track month + country from festival dates
+    if (f.start && f.country) {
+      const m = parseInt(f.start.slice(5, 7), 10) - 1;
+      if (m >= 0 && m < 12) monthCountryPairs.add(`${m}|||${f.country}`);
+    }
+  }
+
+  // Only use cities/countries/categories that have enough festivals
+  const cities = Object.entries(cityCount).filter(([,n]) => n >= 5)
+    .sort((a,b) => b[1] - a[1]).map(e => e[0]);
+  const countries = Object.entries(countryCount).filter(([,n]) => n >= 10)
+    .sort((a,b) => b[1] - a[1]).map(e => e[0]);
+  const categories = Object.entries(catCount).filter(([,n]) => n >= 10)
+    .sort((a,b) => b[1] - a[1]).map(e => e[0]);
+
+  const pool = new Set();
+
+  // ── 1-dim: bare categories, countries, cities ──
+  for (const c of categories) pool.add(c);
+  for (let i = 0; i < 25; i++) pool.add(pick(cities));
+  for (let i = 0; i < 15; i++) pool.add(pick(countries));
+
+  // Well-known festival names (hand-picked, all present in data)
+  const knownNames = [
+    "Carnival","Oktoberfest","Mardi Gras","Diwali","Holi","Songkran",
+    "Day of the Dead","Hanami","Mid-Autumn Festival","Inti Raymi",
+    "Primavera Sound","Tomorrowland","Lollapalooza",
+    "Edinburgh Fringe","Berlinale","Venice Biennale",
+  ];
+  for (const n of knownNames) pool.add(n);
+
+  // ── 2-dim: category + place (only real pairs) ──
+  const catCountryArr = [...catCountryPairs].map(s => s.split("|||"));
+  const catCityArr = [...catCityPairs].map(s => s.split("|||"));
+
+  // Filter to cities/countries in our pools for quality
+  const citySet = new Set(cities);
+  const countrySet = new Set(countries);
+  const goodCatCity = catCityArr.filter(([,city]) => citySet.has(city));
+  const goodCatCountry = catCountryArr.filter(([,ctry]) => countrySet.has(ctry));
+
+  shuffle(goodCatCity);
+  shuffle(goodCatCountry);
+
+  for (let i = 0; i < Math.min(50, goodCatCity.length); i++) {
+    const [cat, city] = goodCatCity[i];
+    pool.add(`${cat} in ${city}`);
+  }
+  for (let i = 0; i < Math.min(35, goodCatCountry.length); i++) {
+    const [cat, ctry] = goodCatCountry[i];
+    pool.add(`${cat} in ${ctry}`);
+  }
+
+  // month + country (only real pairs)
+  const monthCountryArr = [...monthCountryPairs].map(s => s.split("|||"));
+  const goodMC = monthCountryArr.filter(([,ctry]) => countrySet.has(ctry));
+  shuffle(goodMC);
+  for (let i = 0; i < Math.min(25, goodMC.length); i++) {
+    const [mIdx, ctry] = goodMC[i];
+    pool.add(`${MONTHS[+mIdx]} in ${ctry}`);
+  }
+
+  // Seasons + country — map seasons to month ranges and only use verified months
+  const seasonMonths = { spring: [2,3,4], summer: [5,6,7], fall: [8,9,10], winter: [11,0,1] };
+  for (const [season, mIdxs] of Object.entries(seasonMonths)) {
+    const matching = goodMC.filter(([mIdx]) => mIdxs.includes(+mIdx));
+    shuffle(matching);
+    for (let i = 0; i < Math.min(3, matching.length); i++) {
+      pool.add(`${season} in ${matching[i][1]}`);
+    }
+  }
+
+  // ── 3-dim: category + month + place (fully verified) ──
+  // Find festivals that match both category AND city, then use the festival's actual month
+  const triplePool = [];
+  for (const f of festivals) {
+    if (!f.city || !f.start || !f.cat) continue;
+    if (!citySet.has(f.city)) continue;
+    const cats = f.cat.split(/[;,]/).map(c => c.trim()).filter(Boolean);
+    const m = parseInt(f.start.slice(5, 7), 10) - 1;
+    if (m < 0 || m >= 12) continue;
+    for (const c of cats) {
+      triplePool.push(`${c} ${MONTHS[m]} ${f.city}`);
+    }
+  }
+  // Deduplicate and sample
+  const uniqueTriples = [...new Set(triplePool)];
+  shuffle(uniqueTriples);
+  for (let i = 0; i < Math.min(30, uniqueTriples.length); i++) {
+    pool.add(uniqueTriples[i]);
+  }
+
+  // ── Validate, capitalize & replace SEARCH_PLACEHOLDERS ──
+  // Drop any query that doesn't return results (catches edge cases)
+  const validated = [...pool].filter(q => {
+    const parsed = parseSearchQuery(q);
+    return searchFestivals(festivals, parsed).length > 0;
+  }).map(q => q.charAt(0).toUpperCase() + q.slice(1));
+
+  shuffle(validated);
+
+  SEARCH_PLACEHOLDERS.length = 0;
+  for (const q of validated) SEARCH_PLACEHOLDERS.push(q);
+}
