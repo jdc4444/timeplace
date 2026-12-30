@@ -1568,8 +1568,11 @@ function setupFestivalFireworks({
   };
 
   // Every mode but Events needs the city list, which loads the first time.
+  // A search typed meanwhile is meant for the new mode, so it waits for that.
+  let typedEarly = null;
   async function setMode(next) {
     wanted = next;
+    typedEarly = null;
     pressMode(next);
     leaveSearch();
     if (next !== "events" && !nicetime.isLoaded()) {
@@ -1579,7 +1582,7 @@ function setupFestivalFireworks({
       } catch (error) {
         console.error("Cities unavailable", error);
         setStatus("The city list couldn't be loaded. Check the connection and try again.", "warn");
-        if (wanted === next) pressMode(wanted = mode);
+        if (wanted === next) { pressMode(wanted = mode); typedEarly = null; }
         return;
       }
       setStatus("Ready", "ok");
@@ -1592,6 +1595,7 @@ function setupFestivalFireworks({
     if (mode === next) return;
     drawFor(next);
     START[next]();
+    if (typedEarly) { const run = typedEarly; typedEarly = null; run(); }
   }
 
   function pressMode(name) {
@@ -2544,6 +2548,10 @@ function setupFestivalFireworks({
     };
 
     function executeSearch(query, final = false) {
+      if (wanted !== mode) {
+        typedEarly = () => { const now = input.value.trim(); if (final) input.blur(); if (now) executeSearch(now, final && now === query); };
+        return;
+      }
       if (mode !== "events") { searchPlaces(query, final); return; }
       near = null;
       const festivals = getFestivals();
