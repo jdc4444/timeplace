@@ -1169,7 +1169,7 @@ input {
   right: clamp(20px, 3vw, 40px);
   z-index: 6;
   max-width: 340px;
-  max-height: calc(100vh - 120px - 3rem);
+  max-height: calc(100dvh - 120px - 3rem);
   overflow-y: auto;
   pointer-events: none;
   scrollbar-width: none;
@@ -1342,7 +1342,7 @@ input {
   z-index: 7;
   width: 340px;
   max-width: calc(100vw - 40px);
-  max-height: calc(100vh - 120px - 3rem);
+  max-height: calc(100dvh - 120px - 3rem);
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -1513,14 +1513,14 @@ input {
     left: 16px;
     right: 16px;
     max-width: none;
-    max-height: calc(100vh - clamp(20px, 4vh, 50px) - 8.75rem - 112px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 8.75rem - 112px - env(safe-area-inset-bottom, 0px));
     pointer-events: auto;
     -webkit-overflow-scrolling: touch;
   }
 
   .no-filters .festival-info {
     top: calc(clamp(20px, 4vh, 50px) + 5.2rem);
-    max-height: calc(100vh - clamp(20px, 4vh, 50px) - 5.2rem - 112px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 5.2rem - 112px - env(safe-area-inset-bottom, 0px));
   }
 
   .sources-panel {
@@ -1529,11 +1529,11 @@ input {
     right: 16px;
     width: auto;
     max-width: none;
-    max-height: calc(100vh - clamp(20px, 4vh, 50px) - 5.2rem - 140px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 5.2rem - 140px - env(safe-area-inset-bottom, 0px));
   }
 
   .in-nicetime .festival-info {
-    max-height: calc(100vh - clamp(20px, 4vh, 50px) - 8.75rem - 140px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 8.75rem - 140px - env(safe-area-inset-bottom, 0px));
   }
 
   /* A page starts short, with the globe under it, and opens up as it is read */
@@ -1542,7 +1542,7 @@ input {
   }
 
   .viewport.nt-list-open .festival-info.is-page {
-    max-height: calc(100vh - clamp(20px, 4vh, 50px) - 8.75rem - 140px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 8.75rem - 140px - env(safe-area-inset-bottom, 0px));
   }
 
   .zoom {
