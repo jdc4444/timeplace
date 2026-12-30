@@ -1,0 +1,42 @@
+{
+  "edition": 2027,
+  "generatedAt": "2026-12-30T14:51:43.852Z",
+  "gridPoints": 16471,
+  "days": 365,
+  "firstDay": "2027-01-01",
+  "lastDay": "2027-12-31",
+  "units": "C",
+  "gridVersion": "20270101",
+  "grid": "2° north to south, -180 to 180 inclusive",
+  "daily": "IFS UTC daily mean where available, otherwise UTC midpoint of daily high and low",
+  "forecast": {
+    "file": "forecast.bin",
+    "model": "ECMWF IFS 0.25°",
+    "run": "2026-12-30T06:00:00+00:00",
+    "sampling": "Open-Meteo daily UTC, 4° nearest samples bilinearly interpolated to 2°",
+    "expiresHours": 48
+  },
+  "seasonal": {
+    "model": "ECMWF SEAS5 ensemble mean",
+    "issued": "2026-12-01T00:00:00.000Z",
+    "first": "2027-01-01",
+    "last": "2027-07-03"
+  },
+  "climate": {
+    "model": "ERA5",
+    "baseline": "2006-01-01..2025-12-31",
+    "archiveRun": "2026-12-24T00:00:00.000Z",
+    "firstAfterOutlook": "2027-07-04",
+    "method": "20 annual values per calendar day plus decaying seasonal anomaly"
+  },
+  "blendWindowDays": 14,
+  "decayTauDays": 90,
+  "horizons": {
+    "ifsStart": "2026-12-30",
+    "ifsEnd": "2027-01-13",
+    "normalsRange": "2006-2025",
+    "seas5Start": "2027-01-14",
+    "seas5End": "2027-07-03",
+    "era5End": "2027-12-31"
+  }
+}

@@ -1,0 +1,925 @@
+/* Small World 2027 · Local 3D City Stage, WikiWorld Sheet & Places Drawer Styles (SW-03 / SW-04)
+   Typography: futuro.studio Raleway (400–500; 600 strictly on small-caps; lining-nums tabular-nums; zero text glow/shadow). */
+
+@font-face {
+  font-family: "Book Raleway";
+  src: url("./fonts/book-raleway.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Raleway;
+  src: url("./fonts/raleway-latin-ext.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: Raleway;
+  src: url("./fonts/raleway-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+.sw-city-overlay {
+  --sw-type: var(--type, Raleway, "Book Raleway", "Helvetica Neue", Helvetica, Arial, sans-serif);
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #e9edf3;
+  font: 400 13px/1.4 var(--sw-type);
+  font-variant-numeric: lining-nums tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: #182230;
+  display: flex;
+  flex-direction: column;
+}
+
+.sw-city-overlay *,
+.sw-city-overlay *::before,
+.sw-city-overlay *::after {
+  box-sizing: border-box;
+  text-shadow: none !important;
+}
+
+.sw-city-overlay button,
+.sw-city-overlay input,
+.sw-city-overlay select {
+  font-family: var(--sw-type);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.sw-city-overlay[hidden],
+.sw-city-overlay [hidden] {
+  display: none !important;
+}
+
+.sw-city-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Required Esri + OpenStreetMap attribution: unobtrusive bottom-right porcelain strip */
+.sw-city-overlay .esri-ui-inner-container {
+  inset: 0 0 2px 0 !important;
+}
+
+.sw-city-overlay .esri-attribution {
+  font-family: var(--sw-type) !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  line-height: 1.3 !important;
+  color: rgba(24, 34, 48, 0.62) !important;
+  background: rgba(248, 250, 253, 0.76) !important;
+  padding: 1px 8px !important;
+}
+
+.sw-city-hud-top {
+  position: absolute;
+  top: clamp(12px, 2.2vh, 24px);
+  left: clamp(12px, 2.2vw, 26px);
+  right: clamp(12px, 2.2vw, 26px);
+  z-index: 6;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.sw-city-card {
+  pointer-events: auto;
+  width: min(420px, calc(100vw - 24px));
+  background: rgba(248, 250, 253, 0.93);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(24, 34, 48, 0.12);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 10px 30px rgba(15, 23, 36, 0.09);
+}
+
+.sw-city-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
+/* Small-caps label: weight 600 permitted strictly on small capitals */
+.sw-city-brand {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(24, 34, 48, 0.6);
+}
+
+.sw-city-back {
+  border: 1px solid rgba(24, 34, 48, 0.16);
+  background: rgba(255, 255, 255, 0.9);
+  color: #182230;
+  font: 500 13px/1 var(--sw-type);
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.sw-city-cancel { display: none; }
+
+.sw-city-back:hover {
+  background: #ffffff;
+  border-color: rgba(24, 34, 48, 0.34);
+}
+
+.sw-city-title {
+  margin: 0 0 4px;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.24;
+  color: #121a26;
+}
+
+.sw-city-hierarchy {
+  font-size: 13px;
+  font-weight: 400;
+  color: #2c3c52;
+  line-height: 1.38;
+  margin-bottom: 8px;
+}
+
+.sw-city-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.sw-city-badge {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(24, 34, 48, 0.065);
+  color: rgba(24, 34, 48, 0.84);
+}
+
+.sw-city-badge.is-accent {
+  background: rgba(230, 57, 70, 0.12);
+  color: #b4232f;
+}
+
+.sw-city-weather-line {
+  font-size: 13px;
+  font-weight: 400;
+  color: rgba(24, 34, 48, 0.78);
+  margin-bottom: 9px;
+}
+
+.sw-city-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ── Bottom Control Dock (In-City Search, Landmark Tour, Sun/Atmosphere, Styles, View/Camera) ── */
+.sw-city-env-bar {
+  pointer-events: auto;
+  position: absolute;
+  bottom: calc(clamp(18px, 2.6vh, 26px) + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 11;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(248, 250, 253, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(24, 34, 48, 0.12);
+  border-radius: 16px;
+  padding: 8px 12px;
+  box-shadow: 0 8px 28px rgba(15, 23, 36, 0.1);
+  max-width: min(1080px, calc(100vw - 24px));
+}
+
+.sw-city-search-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(24, 34, 48, 0.16);
+  border-radius: 999px;
+  padding: 3px 4px 3px 11px;
+  min-width: 220px;
+  flex: 1 1 230px;
+  max-width: 310px;
+}
+
+.sw-city-search-form:focus-within {
+  border-color: #182230;
+}
+
+.sw-city-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font: 400 13px/1.2 var(--sw-type);
+  color: #182230;
+}
+
+.sw-city-search-input::placeholder {
+  color: rgba(24, 34, 48, 0.46);
+}
+
+.sw-city-search-go {
+  border: none;
+  background: #182230;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font: 500 12px/1 var(--sw-type);
+  cursor: pointer;
+}
+
+.sw-city-tour-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(24, 34, 48, 0.05);
+  border-radius: 999px;
+  padding: 3px 5px;
+}
+
+.sw-tour-btn {
+  border: 1px solid rgba(24, 34, 48, 0.14);
+  background: rgba(255, 255, 255, 0.9);
+  color: #182230;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  font: 400 14px/1 var(--sw-type);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.sw-tour-btn:hover {
+  background: #ffffff;
+  border-color: rgba(24, 34, 48, 0.34);
+}
+
+.sw-tour-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #243246;
+  padding: 0 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+}
+
+.sw-env-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #243246;
+  white-space: nowrap;
+}
+
+.sw-env-slider {
+  width: 98px;
+  accent-color: #182230;
+}
+
+.sw-env-select {
+  border: 1px solid rgba(24, 34, 48, 0.18);
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font: 500 12px/1.2 var(--sw-type);
+  color: #182230;
+}
+
+.sw-popover-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.sw-dock-btn {
+  border: 1px solid rgba(24, 34, 48, 0.16);
+  background: rgba(255, 255, 255, 0.9);
+  color: #182230;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font: 500 12px/1.1 var(--sw-type);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sw-dock-btn:hover,
+.sw-dock-btn.is-active {
+  background: #182230;
+  color: #ffffff;
+  border-color: #182230;
+}
+
+.sw-popover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  min-width: 232px;
+  background: rgba(248, 250, 253, 0.97);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(24, 34, 48, 0.14);
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 12px 32px rgba(15, 23, 36, 0.14);
+  z-index: 12;
+}
+
+.sw-popover[hidden] {
+  display: none !important;
+}
+
+.sw-popover-heading {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(24, 34, 48, 0.56);
+}
+
+.sw-style-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.sw-style-choice {
+  border: 1px solid rgba(24, 34, 48, 0.15);
+  background: rgba(255, 255, 255, 0.9);
+  color: #182230;
+  border-radius: 8px;
+  padding: 6px 8px;
+  font: 500 12px/1.15 var(--sw-type);
+  cursor: pointer;
+}
+
+.sw-style-choice.is-active {
+  background: #182230;
+  color: #ffffff;
+  border-color: #182230;
+}
+
+.sw-cam-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+
+.sw-cam-field-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(24, 34, 48, 0.75);
+}
+
+.sw-cam-field-val {
+  font-weight: 500;
+  color: #182230;
+}
+
+.sw-cam-range {
+  width: 100%;
+  accent-color: #182230;
+}
+
+.sw-cam-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+
+.sw-cam-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #182230;
+  cursor: pointer;
+}
+
+.sw-cam-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.sw-city-loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  background: rgba(248, 250, 253, 0.95);
+  border: 1px solid rgba(24, 34, 48, 0.12);
+  border-radius: 999px;
+  padding: 9px 17px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(24, 34, 48, 0.8);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sw-city-loading[hidden] {
+  display: none !important;
+}
+
+/* OpenCities' credit runs along the bottom edge: the controls sit above it. */
+.sw-city-overlay.is-detailed .sw-city-env-bar {
+  bottom: calc(var(--credit, 24px) + 10px + env(safe-area-inset-bottom, 0px));
+}
+
+.sw-city-overlay.is-detailed .sw-wiki-sheet {
+  bottom: calc(var(--credit, 24px) + 106px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ── Draggable 3-State Wikipedia Article Sheet (collapsed / tab / peek / full) ── */
+.sw-wiki-sheet {
+  position: absolute;
+  right: clamp(12px, 2.2vw, 26px);
+  bottom: calc(clamp(96px, 11.5vh, 116px) + env(safe-area-inset-bottom, 0px));
+  width: min(448px, calc(100vw - 24px));
+  max-height: calc(100vh - 132px);
+  height: min(68vh, 590px);
+  z-index: 9;
+  background: rgba(250, 251, 253, 0.97);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(24, 34, 48, 0.14);
+  border-radius: 14px;
+  box-shadow: 0 14px 38px rgba(15, 23, 36, 0.15);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), height 0.28s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
+}
+
+.sw-wiki-sheet.is-collapsed {
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(26px);
+}
+
+.sw-wiki-sheet.is-tab {
+  height: 44px;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.sw-wiki-sheet.is-peek {
+  height: min(38vh, 275px);
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.sw-wiki-sheet.is-full {
+  height: min(76vh, 660px);
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.sw-wiki-sheet.is-dragging {
+  transition: none;
+}
+
+.sw-wiki-handle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px 6px;
+  border-bottom: 1px solid rgba(24, 34, 48, 0.07);
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  flex-shrink: 0;
+}
+
+.sw-wiki-handle:active {
+  cursor: grabbing;
+}
+
+.sw-wiki-pill {
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(24, 34, 48, 0.22);
+  margin: 0 auto;
+}
+
+.sw-wiki-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(24, 34, 48, 0.56);
+}
+
+.sw-wiki-head-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sw-wiki-btn {
+  border: 1px solid rgba(24, 34, 48, 0.15);
+  background: rgba(255, 255, 255, 0.9);
+  color: #182230;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font: 500 12px/1.15 var(--sw-type);
+  cursor: pointer;
+}
+
+.sw-wiki-inner {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 16px 18px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sw-wiki-title {
+  margin: 0 0 4px;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.24;
+  color: #121a26;
+}
+
+.sw-wiki-meta {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(24, 34, 48, 0.52);
+  margin-bottom: 11px;
+}
+
+.sw-wiki-thumb {
+  width: 100%;
+  max-height: 185px;
+  object-fit: cover;
+  border-radius: 9px;
+  margin-bottom: 11px;
+  background: #e3e7ee;
+}
+
+.sw-wiki-body {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.56;
+  color: #1d2838;
+}
+
+.sw-wiki-body h3 {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #121a26;
+  margin: 16px 0 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(24, 34, 48, 0.09);
+}
+
+.sw-wiki-body h4 {
+  font-size: 14px;
+  font-weight: 500;
+  color: #182230;
+  margin: 12px 0 4px;
+}
+
+.sw-wiki-body p {
+  margin: 0 0 10px;
+}
+
+.sw-wiki-ext {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: #182230;
+  color: #ffffff;
+  text-decoration: none;
+  font: 500 12px/1.2 var(--sw-type);
+}
+
+/* ── Places Drawer (Anywhere & Nearest) ── */
+.sw-places-host {
+  pointer-events: auto;
+  width: min(352px, calc(100vw - 24px));
+  max-height: calc(100vh - 140px);
+  display: flex;
+  flex-direction: column;
+  background: rgba(248, 250, 253, 0.93);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(24, 34, 48, 0.12);
+  border-radius: 12px;
+  padding: 13px;
+  box-shadow: 0 10px 30px rgba(15, 23, 36, 0.09);
+}
+
+.sw-places-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.sw-places-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sw-places-tab {
+  border: 1px solid rgba(24, 34, 48, 0.14);
+  background: transparent;
+  color: rgba(24, 34, 48, 0.72);
+  font: 500 13px/1 var(--sw-type);
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.sw-places-tab.is-active {
+  background: #182230;
+  color: #ffffff;
+  border-color: #182230;
+}
+
+.sw-places-quota {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #1f6f54;
+  background: rgba(31, 111, 84, 0.1);
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+
+.sw-places-anchor-row,
+.sw-places-stepper,
+.sw-anywhere-form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sw-places-anchor-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #243246;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sw-step-btn {
+  border: 1px solid rgba(24, 34, 48, 0.15);
+  background: rgba(255, 255, 255, 0.88);
+  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  font-size: 15px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.sw-step-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: #182230;
+}
+
+.sw-anywhere-input {
+  flex: 1;
+  border: 1px solid rgba(24, 34, 48, 0.18);
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: 400 13px/1.25 var(--sw-type);
+  color: #182230;
+}
+
+.sw-anywhere-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.sw-chip {
+  border: 1px solid rgba(24, 34, 48, 0.12);
+  background: rgba(255, 255, 255, 0.78);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font: 400 12px/1.2 var(--sw-type);
+  color: #2c3c52;
+  cursor: pointer;
+}
+
+.sw-places-status {
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(24, 34, 48, 0.64);
+}
+
+.sw-places-list {
+  overflow-y: auto;
+  max-height: min(44vh, 370px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 2px;
+}
+
+.sw-place-card {
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(24, 34, 48, 0.08);
+  border-radius: 9px;
+  padding: 9px 11px;
+}
+
+.sw-place-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sw-place-title {
+  border: none;
+  background: none;
+  padding: 0;
+  text-align: left;
+  font: 500 14px/1.3 var(--sw-type);
+  color: #121a26;
+  cursor: pointer;
+}
+
+.sw-place-title:hover {
+  text-decoration: underline;
+}
+
+.sw-place-dist {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(24, 34, 48, 0.62);
+  white-space: nowrap;
+}
+
+.sw-place-meta {
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(24, 34, 48, 0.66);
+  margin: 3px 0 5px;
+}
+
+.sw-place-summary {
+  font-size: 13px;
+  font-weight: 400;
+  color: rgba(24, 34, 48, 0.8);
+  line-height: 1.38;
+  margin-bottom: 7px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.sw-place-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.sw-place-btn {
+  border: 1px solid #182230;
+  background: #182230;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font: 500 12px/1.15 var(--sw-type);
+  cursor: pointer;
+}
+
+.sw-place-btn-ghost {
+  background: rgba(255, 255, 255, 0.9);
+  color: #182230;
+  border-color: rgba(24, 34, 48, 0.2);
+}
+
+/* ── Phone & Narrow Viewport Layout (<= 760px) ── */
+@media (max-width: 760px) {
+  .sw-city-hud-top {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: 10px;
+    right: 10px;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .sw-city-card {
+    width: 100%;
+    padding: 11px 13px;
+  }
+
+  .sw-city-title {
+    font-size: 17px;
+  }
+
+  .sw-city-badges,
+  .sw-city-weather-line {
+    margin-bottom: 6px;
+  }
+
+  .sw-places-host {
+    display: none;
+  }
+
+  .sw-city-env-bar {
+    left: 10px;
+    right: 10px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    transform: none;
+    max-width: none;
+    padding: 8px 10px;
+    gap: 7px;
+    justify-content: space-between;
+  }
+
+  .sw-city-search-form {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .sw-env-slider {
+    width: 78px;
+  }
+
+  .sw-popover {
+    right: 0;
+    left: auto;
+    min-width: 214px;
+  }
+
+  .sw-wiki-sheet {
+    left: 10px;
+    right: 10px;
+    width: auto;
+    bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .sw-wiki-sheet.is-peek {
+    height: min(34vh, 235px);
+  }
+
+  .sw-wiki-sheet.is-full {
+    height: min(68vh, 520px);
+  }
+}
+
+@media (max-width: 720px) {
+  .sw-city-overlay.is-detailed .sw-wiki-sheet {
+    bottom: calc(var(--credit, 24px) + 140px + env(safe-area-inset-bottom, 0px));
+  }
+}

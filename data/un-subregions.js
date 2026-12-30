@@ -203,6 +203,40 @@ const RAW = {
   "Curaçao":["Caribbean","Americas"],
   "US Virgin Islands":["Caribbean","Americas"],
   "Côte d'Ivoire":["Western Africa","Africa"],
+  "Vatican City":["Southern Europe","Europe"],
+  "Monaco":["Western Europe","Europe"],
+  "Liechtenstein":["Western Europe","Europe"],
+  "San Marino":["Southern Europe","Europe"],
+  "Gibraltar":["Southern Europe","Europe"],
+  "Guernsey":["Northern Europe","Europe"],
+  "Jersey":["Northern Europe","Europe"],
+  "Isle of Man":["Northern Europe","Europe"],
+  "Åland Islands":["Northern Europe","Europe"],
+  "Democratic Republic of the Congo":["Middle Africa","Africa"],
+  "Republic of the Congo":["Middle Africa","Africa"],
+  "Réunion":["Eastern Africa","Africa"],
+  "Mayotte":["Eastern Africa","Africa"],
+  "Maldives":["Southern Asia","Asia"],
+  "Guadeloupe":["Caribbean","Americas"],
+  "Aruba":["Caribbean","Americas"],
+  "Grenada":["Caribbean","Americas"],
+  "Saint Vincent and the Grenadines":["Caribbean","Americas"],
+  "Anguilla":["Caribbean","Americas"],
+  "British Virgin Islands":["Caribbean","Americas"],
+  "United States Virgin Islands":["Caribbean","Americas"],
+  "Turks and Caicos Islands":["Caribbean","Americas"],
+  "Montserrat":["Caribbean","Americas"],
+  "Saint Martin":["Caribbean","Americas"],
+  "Saint Barthélemy":["Caribbean","Americas"],
+  "Micronesia":["Micronesia","Oceania"],
+  "Marshall Islands":["Micronesia","Oceania"],
+  "Kiribati":["Micronesia","Oceania"],
+  "Nauru":["Micronesia","Oceania"],
+  "Palau":["Micronesia","Oceania"],
+  "Northern Mariana Islands":["Micronesia","Oceania"],
+  "Tuvalu":["Polynesia","Oceania"],
+  "American Samoa":["Polynesia","Oceania"],
+  "Niue":["Polynesia","Oceania"],
 };
 
 // Build the main lookup Map: countryName → { subregion, region }
@@ -214,84 +248,35 @@ for (const [name, [subregion, region]] of Object.entries(RAW)) {
 // Aliases: festival country names that differ from canonical names above
 const ALIASES = {
   "Czech Republic": "Czechia",
-  "DRC": "Congo",
-  "Democratic Republic of Congo": "Congo",
-  "Republic of Congo": "Congo",
+  "DRC": "Democratic Republic of the Congo",
+  "Democratic Republic of Congo": "Democratic Republic of the Congo",
+  "Republic of Congo": "Republic of the Congo",
   "Ivory Coast": "Côte d'Ivoire",
   "The Gambia": "Gambia",
   "UAE": "United Arab Emirates",
   "UK": "United Kingdom",
   "USA": "United States of America",
+  "United States": "United States of America",
   "St. Lucia": "Saint Lucia",
 };
 
-// Reverse lookup: lowercase country name → canonical name
-const COUNTRY_LOWER = new Map();
-for (const name of COUNTRY_REGIONS.keys()) {
-  COUNTRY_LOWER.set(name.toLowerCase(), name);
-}
-for (const [alias, canonical] of Object.entries(ALIASES)) {
-  COUNTRY_LOWER.set(alias.toLowerCase(), canonical);
-}
+// The same country however it is written: accents, capitals, curly quotes and aliases aside.
+const fold = (name) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘`]/g, "'").toLowerCase().trim();
+const CANONICAL = new Map([...COUNTRY_REGIONS.keys()].map((name) => [fold(name), name]));
+for (const [alias, name] of Object.entries(ALIASES)) CANONICAL.set(fold(alias), name);
+const canonical = (name) => CANONICAL.get(fold(name)) ?? fold(name);
 
-/**
- * Look up region info for a festival country string.
- * Handles compound entries like "Austria / Germany", "China (Xinjiang)",
- * "France (and worldwide)", "Puerto Rico (US)", etc.
- */
-export function lookupRegion(countryStr) {
-  if (!countryStr) return null;
+// The countries an event names: "Austria / Germany", "China (Xinjiang)", "France (and worldwide)".
+const countriesOf = (text) => [text, ...text.split("/")].flatMap((part) => [part, part.replace(/\(.*?\)/g, "")]).map(canonical);
 
-  // Try direct match first
-  const direct = COUNTRY_REGIONS.get(countryStr);
-  if (direct) return direct;
-
-  // Try alias
-  const aliasCanon = ALIASES[countryStr];
-  if (aliasCanon) return COUNTRY_REGIONS.get(aliasCanon);
-
-  // Strip parenthetical qualifiers: "China (Xinjiang)" → "China"
-  const stripped = countryStr.replace(/\s*\(.*?\)\s*/g, "").trim();
-  if (stripped !== countryStr) {
-    const r = COUNTRY_REGIONS.get(stripped) || COUNTRY_REGIONS.get(ALIASES[stripped]);
-    if (r) return r;
-  }
-
-  // Split compound: "Austria / Germany", "Benin/Nigeria"
-  const parts = countryStr.split(/\s*[\/]\s*/);
-  for (const part of parts) {
-    const clean = part.replace(/\s*\(.*?\)\s*/g, "").trim();
-    const r = COUNTRY_REGIONS.get(clean) || COUNTRY_REGIONS.get(ALIASES[clean]);
-    if (r) return r;
-  }
-
-  return null;
+/** The UN region and subregion of an event's country, or null. */
+export function lookupRegion(country) {
+  return (country && countriesOf(country).map((name) => COUNTRY_REGIONS.get(name)).find(Boolean)) || null;
 }
 
-/**
- * Check if a festival country string matches a search country name.
- * Handles substrings, aliases, compound names, qualifiers.
- */
-export function countryMatches(festivalCountry, searchCountry) {
-  if (!festivalCountry || !searchCountry) return false;
-  const fc = festivalCountry.toLowerCase();
-  const sc = searchCountry.toLowerCase();
-
-  // Direct substring
-  if (fc.includes(sc)) return true;
-
-  // Resolve alias and check
-  const canonSearch = COUNTRY_LOWER.get(sc);
-  if (canonSearch && fc.includes(canonSearch.toLowerCase())) return true;
-
-  // Check each part of compound
-  const parts = fc.split(/\s*[\/]\s*/);
-  for (const part of parts) {
-    const clean = part.replace(/\s*\(.*?\)\s*/g, "").trim();
-    if (clean === sc || clean === canonSearch?.toLowerCase()) return true;
-  }
-
-  return false;
+/** Whether an event's country is the one searched for. Whole names only: Oman is not in Romania. */
+export function countryMatches(eventCountry, wanted) {
+  return !!eventCountry && !!wanted && countriesOf(eventCountry).includes(canonical(wanted));
 }
 
 /**
@@ -299,8 +284,7 @@ export function countryMatches(festivalCountry, searchCountry) {
  * Returns canonical name or null.
  */
 export function resolveCountryName(term) {
-  const lower = term.toLowerCase();
-  return COUNTRY_LOWER.get(lower) || null;
+  return CANONICAL.get(fold(term)) || null;
 }
 
 // ── Subregion search aliases ──
@@ -314,16 +298,16 @@ export const SUBREGION_ALIASES = new Map([
   ["south asia", ["Southern Asia"]],
   ["central asia", ["Central Asia"]],
   ["west asia", ["Western Asia"]],
-  ["middle east", ["Western Asia"]],
+  ["middle east", ["Western Asia", "Egypt", "Iran"]],
 
   // Europe
   ["northern europe", ["Northern Europe"]],
   ["western europe", ["Western Europe"]],
   ["eastern europe", ["Eastern Europe"]],
   ["southern europe", ["Southern Europe"]],
-  ["scandinavia", ["Northern Europe"]],
-  ["nordic", ["Northern Europe"]],
-  ["balkans", ["Southern Europe"]],
+  ["scandinavia", ["Denmark", "Norway", "Sweden"]],
+  ["nordic", ["Denmark", "Finland", "Iceland", "Norway", "Sweden", "Faroe Islands", "Greenland"]],
+  ["balkans", ["Albania", "Bosnia and Herzegovina", "Bulgaria", "Croatia", "Greece", "Kosovo", "Montenegro", "North Macedonia", "Romania", "Serbia", "Slovenia"]],
   ["mediterranean", ["Southern Europe", "Northern Africa", "Western Asia"]],
 
   // Africa
@@ -336,15 +320,15 @@ export const SUBREGION_ALIASES = new Map([
   ["sub saharan africa", ["Eastern Africa", "Western Africa", "Middle Africa", "Southern Africa"]],
 
   // Americas
-  ["north america", ["Northern America"]],
+  ["north america", ["Northern America", "Mexico"]],
   ["central america", ["Central America"]],
   ["south america", ["South America"]],
   ["latin america", ["South America", "Central America", "Caribbean"]],
   ["caribbean", ["Caribbean"]],
 
   // Oceania
-  ["oceania", ["Australia and New Zealand", "Melanesia"]],
-  ["pacific islands", ["Melanesia", "Australia and New Zealand"]],
+  ["oceania", ["Australia and New Zealand", "Melanesia", "Micronesia", "Polynesia"]],
+  ["pacific islands", ["Melanesia", "Micronesia", "Polynesia"]],
 
   // Continents (broad)
   ["europe", ["Northern Europe", "Western Europe", "Eastern Europe", "Southern Europe"]],
@@ -354,7 +338,7 @@ export const SUBREGION_ALIASES = new Map([
 ]);
 
 /**
- * Resolve a search term to subregion(s). Returns array of subregion names or null.
+ * Resolve a search term to subregions, or countries that people count in. Returns their names or null.
  */
 export function resolveSubregion(term) {
   return SUBREGION_ALIASES.get(term.toLowerCase()) || null;

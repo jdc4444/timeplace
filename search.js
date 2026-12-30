@@ -1,6 +1,9 @@
 // Search engine for globesparse festival data
 // Parses natural-language queries into structured filters and matches festivals
 
+import { YEAR } from "./calendar.js";
+import { HOLIDAYS } from "./holidays.js";
+import { certaintyRank } from "./events.js";
 import {
   COUNTRY_REGIONS,
   SUBREGION_ALIASES,
@@ -61,7 +64,7 @@ const STOP_WORDS = new Set([
   "in", "the", "of", "and", "or", "for", "a", "an", "this", "that",
   "on", "at", "to", "from", "with", "near", "around", "during",
   "festivals", "festival", "events", "event", "celebrations", "celebration",
-  "year", "2026", "anywhere", "worldwide", "global", "all",
+  "year", String(YEAR), "anywhere", "worldwide", "global", "all",
 ]);
 
 // ── Season parsing ──
@@ -104,10 +107,10 @@ const SOUTHERN_HEMISPHERE_CITIES = new Set([
 const ALL_COUNTRIES_LOWER = new Map();
 for (const name of COUNTRY_REGIONS.keys()) {
   ALL_COUNTRIES_LOWER.set(name.toLowerCase(), name);
+  ALL_COUNTRIES_LOWER.set(name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), name); // typed without accents
 }
 // Also add common short forms and aliases
-// IMPORTANT: values must match the country strings in festivals-2026.json (e.g. "USA", "UK")
-// countryMatches() uses fc.includes(sc), so short values match compound entries like "USA/Canada"
+// countryMatches() knows the aliases, so any name of a country will do here
 ALL_COUNTRIES_LOWER.set("czech republic", "Czechia");
 ALL_COUNTRIES_LOWER.set("drc", "DRC");
 ALL_COUNTRIES_LOWER.set("ivory coast", "Côte d'Ivoire");
@@ -171,44 +174,7 @@ const KNOWN_CITIES = new Map([
   ["sf", "San Francisco"], ["dc", "Washington"], ["nola", "New Orleans"],
 ]);
 
-// ── Well-known holidays with 2026 dates ──
-// Provides date-awareness for holiday searches so the slider moves to the right time
-const HOLIDAYS = [
-  // Fixed-date holidays
-  { patterns: ["new year", "new years", "new year's", "hogmanay"], start: "2026-01-01", end: "2026-01-01" },
-  { patterns: ["epiphany", "three kings", "dia de reyes"], start: "2026-01-06", end: "2026-01-06" },
-  { patterns: ["valentine", "valentines", "valentine's", "valentines day", "valentine's day", "san valentin"], start: "2026-02-14", end: "2026-02-14" },
-  { patterns: ["st patrick", "saint patrick", "st. patrick", "st patricks", "saint patricks"], start: "2026-03-17", end: "2026-03-17" },
-  { patterns: ["may day", "beltane"], start: "2026-05-01", end: "2026-05-01" },
-  { patterns: ["independence day", "4th of july", "fourth of july", "july 4th"], start: "2026-07-04", end: "2026-07-04" },
-  { patterns: ["bastille", "bastille day"], start: "2026-07-14", end: "2026-07-14" },
-  { patterns: ["halloween"], start: "2026-10-31", end: "2026-10-31" },
-  { patterns: ["guy fawkes", "bonfire night"], start: "2026-11-05", end: "2026-11-05" },
-  { patterns: ["day of the dead", "dia de muertos", "dia de los muertos"], start: "2026-11-01", end: "2026-11-02" },
-  { patterns: ["thanksgiving"], start: "2026-11-26", end: "2026-11-26" },
-  { patterns: ["christmas", "xmas", "christmas eve", "noel"], start: "2026-12-24", end: "2026-12-25" },
-  { patterns: ["boxing day"], start: "2026-12-26", end: "2026-12-26" },
-  { patterns: ["new year's eve", "new years eve", "nye", "silvester", "hogmanay"], start: "2026-12-31", end: "2026-12-31" },
-  // Moving holidays (2026 dates)
-  { patterns: ["chinese new year", "lunar new year", "spring festival", "tet"], start: "2026-02-17", end: "2026-02-17" },
-  { patterns: ["mardi gras", "fat tuesday", "shrove tuesday"], start: "2026-02-17", end: "2026-02-17" },
-  { patterns: ["carnival", "carnaval"], start: "2026-02-14", end: "2026-02-17" },
-  { patterns: ["holi"], start: "2026-03-10", end: "2026-03-11" },
-  { patterns: ["easter"], start: "2026-04-05", end: "2026-04-06" },
-  { patterns: ["passover", "pesach"], start: "2026-04-01", end: "2026-04-09" },
-  { patterns: ["ramadan"], start: "2026-02-18", end: "2026-03-19" },
-  { patterns: ["eid al-fitr", "eid al fitr", "eid"], start: "2026-03-20", end: "2026-03-21" },
-  { patterns: ["eid al-adha", "eid al adha"], start: "2026-05-27", end: "2026-05-28" },
-  { patterns: ["vesak", "buddha day"], start: "2026-05-24", end: "2026-05-24" },
-  { patterns: ["songkran"], start: "2026-04-13", end: "2026-04-15" },
-  { patterns: ["diwali", "deepavali"], start: "2026-10-20", end: "2026-10-20" },
-  { patterns: ["hanukkah", "chanukah"], start: "2026-12-05", end: "2026-12-13" },
-  { patterns: ["mid-autumn", "mid autumn", "moon festival", "mooncake"], start: "2026-09-23", end: "2026-09-23" },
-  { patterns: ["oktoberfest"], start: "2026-09-19", end: "2026-10-04" },
-  { patterns: ["mother's day", "mothers day"], start: "2026-05-10", end: "2026-05-10" },
-  { patterns: ["father's day", "fathers day"], start: "2026-06-21", end: "2026-06-21" },
-];
-
+// ── Holidays (dates for the edition live in holidays.js) ──
 // Build a quick-lookup: lowercase pattern → holiday entry
 const HOLIDAY_MAP = new Map();
 for (const h of HOLIDAYS) {
@@ -295,6 +261,30 @@ for (const w of ["festival", "festivals", "music", "art", "culture", "food", "fi
   _addWord(w, w);
 }
 
+// "São Paulo" and "sao paulo" are the same words
+const plain = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[øØ]/g, "o").replace(/ł/g, "l").replace(/Ł/g, "L").replace(/ß/g, "ss").replace(/ı/g, "i").replace(/[’‘]/g, "'");
+const _plain = new Map();
+function fold(s) {
+  let out = _plain.get(s);
+  if (out === undefined) _plain.set(s, out = plain(s).toLowerCase());
+  return out;
+}
+
+// The words and cities of the events themselves: never misspellings, whatever they resemble
+const _EVENT_WORDS = new Set([...ALL_COUNTRIES_LOWER.keys()].flatMap((name) => fold(name).split(/[^\p{L}]+/u)).filter((w) => w.length > 2));
+export function learnEvents(festivals) {
+  const cities = new Map();
+  for (const f of festivals) {
+    for (const text of [f.name, f.city, f.country, f.venue, f.building, ...(f.aliases || [])]) {
+      for (const w of fold(text || "").split(/[^\p{L}\p{N}]+/u)) if (w.length > 2) _EVENT_WORDS.add(w);
+    }
+    if (f.city) cities.set(fold(f.city), [f.city, (cities.get(fold(f.city))?.[1] ?? 0) + 1]);
+  }
+  for (const [key, [name, events]] of cities) {
+    if (events > 1 && key.length > 3 && !KNOWN_CITIES.has(key) && !_SPELL_DICT.has(key) && !STOP_WORDS.has(key)) KNOWN_CITIES.set(key, name);
+  }
+}
+
 /**
  * Correct typos in query text. Only fixes single words that are close to a known term.
  * Returns the corrected string.
@@ -314,7 +304,7 @@ function spellCorrect(text, skipLastWord = false) {
     if (i === lastWordIdx) continue; // skip word being typed
     const lower = w.toLowerCase();
     if (lower.length < 3) continue; // too short to correct
-    if (_SPELL_DICT.has(lower)) continue; // already known
+    if (_SPELL_DICT.has(lower) || _EVENT_WORDS.has(fold(lower))) continue; // already known
     if (STOP_WORDS.has(lower)) continue;
 
     // Find closest match — distance 1 only to avoid false positives
@@ -347,7 +337,7 @@ function spellCorrect(text, skipLastWord = false) {
  * Returns: { name?, cities?, countries?, subregions?, categories?, dateRange?, months?, raw }
  */
 export function parseSearchQuery(query) {
-  const corrected = spellCorrect(query.trim());
+  const corrected = spellCorrect(plain(query.trim()));
   const raw = corrected;
   if (!raw) return { raw };
 
@@ -407,7 +397,7 @@ function extractDates(text, result) {
   const anytimePattern = /\b(anytime|any\s*time|any\s*date|whenever|year[\s-]*round|all\s*year|this\s*year|soon|upcoming|coming\s*up)\b/gi;
   if (anytimePattern.test(remaining)) {
     result.fullYear = true;
-    result.dateRange = { start: "2026-01-01", end: "2026-12-31" };
+    result.dateRange = { start: `${YEAR}-01-01`, end: `${YEAR}-12-31` };
     remaining = remaining.replace(anytimePattern, " ");
     return remaining;
   }
@@ -563,8 +553,8 @@ function extractDates(text, result) {
       else if (modifier === "mid") { startDay = 10; endDay = 20; }
       else { startDay = 20; endDay = lastDay; }
       dateRanges.push({
-        start: `2026-${String(month + 1).padStart(2, "0")}-${String(startDay).padStart(2, "0")}`,
-        end: `2026-${String(month + 1).padStart(2, "0")}-${String(endDay).padStart(2, "0")}`,
+        start: `${YEAR}-${String(month + 1).padStart(2, "0")}-${String(startDay).padStart(2, "0")}`,
+        end: `${YEAR}-${String(month + 1).padStart(2, "0")}-${String(endDay).padStart(2, "0")}`,
         month,
       });
       remaining = remaining.replace(m[0], " ");
@@ -597,8 +587,8 @@ function extractDates(text, result) {
     const d1 = parseInt(sameMonthRange[2]);
     const d2 = parseInt(sameMonthRange[3]);
     result.dateRange = {
-      start: `2026-${String(month + 1).padStart(2, "0")}-${String(d1).padStart(2, "0")}`,
-      end: `2026-${String(month + 1).padStart(2, "0")}-${String(d2).padStart(2, "0")}`,
+      start: `${YEAR}-${String(month + 1).padStart(2, "0")}-${String(d1).padStart(2, "0")}`,
+      end: `${YEAR}-${String(month + 1).padStart(2, "0")}-${String(d2).padStart(2, "0")}`,
     };
     remaining = remaining.replace(sameMonthRange[0], " ");
     return remaining;
@@ -614,8 +604,8 @@ function extractDates(text, result) {
     const m2 = MONTH_NAMES[crossMonthRange[3].toLowerCase()];
     const d2 = parseInt(crossMonthRange[4]);
     result.dateRange = {
-      start: `2026-${String(m1 + 1).padStart(2, "0")}-${String(d1).padStart(2, "0")}`,
-      end: `2026-${String(m2 + 1).padStart(2, "0")}-${String(d2).padStart(2, "0")}`,
+      start: `${YEAR}-${String(m1 + 1).padStart(2, "0")}-${String(d1).padStart(2, "0")}`,
+      end: `${YEAR}-${String(m2 + 1).padStart(2, "0")}-${String(d2).padStart(2, "0")}`,
     };
     remaining = remaining.replace(crossMonthRange[0], " ");
     return remaining;
@@ -631,8 +621,8 @@ function extractDates(text, result) {
     const m2 = parseInt(numericRange[3]) - 1;
     const d2 = parseInt(numericRange[4]);
     if (m1 >= 0 && m1 <= 11 && m2 >= 0 && m2 <= 11 && d1 >= 1 && d1 <= 31 && d2 >= 1 && d2 <= 31) {
-      const startYear = 2026;
-      const endYear = m2 < m1 ? 2027 : 2026; // wrap if end month < start month
+      const startYear = YEAR;
+      const endYear = m2 < m1 ? YEAR + 1 : YEAR; // wrap if end month < start month
       result.dateRange = {
         start: `${startYear}-${String(m1 + 1).padStart(2, "0")}-${String(d1).padStart(2, "0")}`,
         end: `${endYear}-${String(m2 + 1).padStart(2, "0")}-${String(d2).padStart(2, "0")}`,
@@ -649,8 +639,8 @@ function extractDates(text, result) {
     const day = parseInt(numericSingle[2]);
     if (month >= 0 && month <= 11 && day >= 1 && day <= 31) {
       result.dateRange = {
-        start: `2026-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
-        end: `2026-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+        start: `${YEAR}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+        end: `${YEAR}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
       };
       remaining = remaining.replace(numericSingle[0], " ");
       return remaining;
@@ -665,8 +655,8 @@ function extractDates(text, result) {
     const month = MONTH_NAMES[singleDate[1].toLowerCase()];
     const day = parseInt(singleDate[2]);
     result.dateRange = {
-      start: `2026-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
-      end: `2026-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+      start: `${YEAR}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+      end: `${YEAR}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
     };
     remaining = remaining.replace(singleDate[0], " ");
     return remaining;
@@ -702,7 +692,24 @@ function extractLocations(text, result) {
     return remaining;
   }
 
-  // Check for city names FIRST (multi-word, longest first)
+  // A country's whole name comes first, or South Africa turns into southern Africa and Puerto Rico into Rio
+  const countries = [];
+  const countryNames = [...ALL_COUNTRIES_LOWER.entries()]
+    .filter(([, v]) => v !== null)
+    .sort((a, b) => b[0].length - a[0].length);
+  const takeCountry = (names) => {
+    if (countries.length) return;
+    for (const [lowerName, name] of names) {
+      const pattern = new RegExp("(?<![\\p{L}])(?:in\\s+)?" + escapeRegex(lowerName) + "(?![\\p{L}])", "iu");
+      if (!pattern.test(remaining)) continue;
+      countries.push(name);
+      remaining = remaining.replace(pattern, " ");
+      return;
+    }
+  };
+  takeCountry(countryNames.filter(([name]) => /[\s-]/.test(name)));
+
+  // Then city names (multi-word, longest first)
   const cities = [];
   const sortedCities = [...KNOWN_CITIES.keys()].sort((a, b) => b.length - a.length);
   for (const cityKey of sortedCities) {
@@ -727,20 +734,7 @@ function extractLocations(text, result) {
     }
   }
 
-  // Check for country names (multi-word countries first, sorted longest first)
-  const countries = [];
-  const countryNames = [...ALL_COUNTRIES_LOWER.entries()]
-    .filter(([, v]) => v !== null)
-    .sort((a, b) => b[0].length - a[0].length);
-
-  for (const [lowerName, canonical] of countryNames) {
-    const pattern = new RegExp("\\b(?:in\\s+)?" + escapeRegex(lowerName) + "\\b", "i");
-    if (pattern.test(remaining)) {
-      countries.push(canonical);
-      remaining = remaining.replace(pattern, " ");
-      break;
-    }
-  }
+  takeCountry(countryNames);
 
   if (subregions.length > 0) result.subregions = [...new Set(subregions)];
   if (countries.length > 0) result.countries = countries;
@@ -820,10 +814,10 @@ function resolveSeason(result) {
     endMonth = sortedMonths[sortedMonths.length - 1];
   }
 
-  const lastDay = new Date(2026, endMonth + 1, 0).getDate();
+  const lastDay = new Date(YEAR, endMonth + 1, 0).getDate();
   result.dateRange = {
-    start: `2026-${String(startMonth + 1).padStart(2, "0")}-01`,
-    end: `2026-${String(endMonth + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`,
+    start: `${YEAR}-${String(startMonth + 1).padStart(2, "0")}-01`,
+    end: `${YEAR}-${String(endMonth + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`,
   };
   result.months = months;
 }
@@ -846,7 +840,7 @@ export function searchFestivals(festivals, parsed) {
     if (s > 0) scored.push({ festival: f, score: s });
   }
 
-  scored.sort((a, b) => b.score - a.score);
+  scored.sort((a, b) => b.score - a.score || (b.festival.rank ?? 0) - (a.festival.rank ?? 0));
   return scored.map(s => s.festival);
 }
 
@@ -900,8 +894,8 @@ function scoreFestival(festival, parsed) {
 
   if (!hasAnyFilter) return 0;
 
-  // 6. Quality bonus (0–10)
-  score += Math.min(10, (festival.qi || 0) / 10);
+  // 6. Surer dates win ties
+  score += certaintyRank(festival) * 4;
 
   return score;
 }
@@ -910,10 +904,32 @@ function scoreFestival(festival, parsed) {
  * Score a festival name + city against a query name string.
  * Much stricter than before: no accidental substring matches on short words.
  */
+// The same feast under the names it goes by.
+const TRADITIONS = [
+  ["christmas", "xmas", "christkindl", "weihnacht", "navidad", "natale", "noel", "posadas", "simbang gabi", "rabanos"],
+  ["easter", "semana santa", "holy week", "pascua", "pasqua"],
+  ["ramadan", "iftar"],
+  ["eid al-adha", "hajj"],
+  ["new year's eve", "new years eve", "nye", "hogmanay", "silvester"],
+  ["carnival", "carnaval", "carnevale", "karneval", "fasnacht", "mardi gras"],
+];
+function traditionScore(festival, query) {
+  const asked = fold(query), name = fold(festival.name), occasion = fold(festival.occasion || "").split(/[^\p{L}\p{N}]+/u);
+  const feast = TRADITIONS.find((names) => names.includes(asked));
+  const says = (n) => new RegExp(`(?<!\\p{L})${escapeRegex(n)}${n.length < 4 ? "(?!\\p{L})" : ""}`, "u").test(name); // Christkindlesmarkt, but not Nyepi
+  return feast?.some(says) || asked.split(" ").every((w) => occasion.includes(w)) ? 12 : 0; // after what has the very word in its name
+}
+
 function nameAndCityScore(festival, queryName) {
-  // Try the festival name first
-  const nameScore = strictFuzzyScore(festival.name, queryName);
-  if (nameScore > 0) return nameScore;
+  // Try the festival's names first, then where it is held
+  for (const name of [festival.name, ...(festival.aliases || [])]) {
+    const nameScore = strictFuzzyScore(name, queryName);
+    if (nameScore > 0) return nameScore;
+  }
+  for (const place of [festival.venue, festival.building, festival.room]) {
+    const placeScore = place ? strictFuzzyScore(place, queryName) : 0;
+    if (placeScore > 0) return Math.min(placeScore, 25);
+  }
 
   // Also try matching against "name + city" combined and city alone
   if (festival.city) {
@@ -925,15 +941,15 @@ function nameAndCityScore(festival, queryName) {
     if (combinedScore > 0) return combinedScore;
   }
 
-  return 0;
+  return traditionScore(festival, queryName);
 }
 
 /**
  * Strict fuzzy name scoring — avoids false positives from short substring matches.
  */
 function strictFuzzyScore(targetStr, queryStr) {
-  const target = targetStr.toLowerCase();
-  const query = queryStr.toLowerCase();
+  const target = fold(targetStr);
+  const query = fold(queryStr);
 
   // Exact match
   if (target === query) return 40;
@@ -980,13 +996,13 @@ function wordMatchesAny(queryWord, targetWords) {
     // Exact
     if (tw === queryWord) return true;
     // Prefix: one starts with the other
-    if (tw.startsWith(queryWord) || queryWord.startsWith(tw)) {
-      // Only allow prefix match if the shorter word is >= 3 chars
-      if (Math.min(tw.length, queryWord.length) >= 3) return true;
-    }
+    if (tw.startsWith(queryWord) && queryWord.length >= 3) return true;
+    // "marathons" is still a marathon, but "Mara" isn't one
+    const nearly = tw.length >= 3 && tw.length >= queryWord.length * 0.7;
+    if (nearly && queryWord.startsWith(tw)) return true;
     // Substring containment: only if shorter word is >= 4 chars
     if (queryWord.length >= 4 && tw.includes(queryWord)) return true;
-    if (tw.length >= 4 && queryWord.includes(tw)) return true;
+    if (nearly && tw.length >= 4 && queryWord.includes(tw)) return true;
     // Edit distance: for words >= 5 chars, allow up to 30% character difference
     // Handles cross-language spellings: "carnevale" ↔ "carnival", "carnaval" ↔ "carnival"
     if (tw.length >= 5 && queryWord.length >= 5) {
@@ -1018,12 +1034,12 @@ function levenshtein(a, b) {
 
 function cityScore(festival, parsed) {
   if (!parsed.cities?.length || !festival.city) return 0;
-  const fc = festival.city.toLowerCase();
+  const fc = fold(festival.city);
   for (const searchCity of parsed.cities) {
-    const sc = searchCity.toLowerCase();
+    const sc = fold(searchCity);
     if (fc === sc) return 25;
     // Festival city contains search city (e.g. "Rio de Janeiro" contains "Rio")
-    if (fc.includes(sc)) return 22;
+    if (` ${fc} `.includes(` ${sc} `)) return 22; // whole words: "Nice" isn't in Venice
     // Reverse: only if festival city is a substantial word match
     // (prevents "York" matching "New York" while allowing "New York" to match "New York City")
     if (sc.includes(fc) && fc.length >= sc.length * 0.7) return 20;
@@ -1042,7 +1058,7 @@ function locationScore(festival, parsed) {
     const festRegion = lookupRegion(festival.country);
     if (festRegion) {
       for (const sub of parsed.subregions) {
-        if (festRegion.subregion === sub) return 25;
+        if (festRegion.subregion === sub || countryMatches(festival.country, sub)) return 25;
       }
       for (const sub of parsed.subregions) {
         if (festRegion.region === sub) return 20;
@@ -1087,8 +1103,8 @@ function dateScore(festival, parsed) {
   if (parsed.months?.length) {
     // Use full date-range overlap (not just month numbers) to respect the year
     for (const m of parsed.months) {
-      const mStart = new Date(Date.UTC(2026, m, 1));
-      const mEnd = new Date(Date.UTC(2026, m + 1, 0)); // last day of month
+      const mStart = new Date(Date.UTC(YEAR, m, 1));
+      const mEnd = new Date(Date.UTC(YEAR, m + 1, 0)); // last day of month
       if (fStart <= mEnd && fEnd >= mStart) return 20;
     }
     return 0;
@@ -1106,8 +1122,8 @@ function categoryScore(festival, parsed) {
     if (festCats.some(fc => fc.toLowerCase() === searchCat.toLowerCase())) return 15;
     // Supercategory match
     if (festSupers.some(fs => fs.toLowerCase() === searchCat.toLowerCase())) return 12;
-    const searchSuper = SUPER_MAP[searchCat];
-    if (searchSuper && festSupers.includes(searchSuper)) return 12;
+    // Other spellings in the name: "carnaval" and "carnevale" for "carnival"
+    if (searchCat.length > 5 && strictFuzzyScore(festival.name || "", searchCat) > 0) return 13;
     // Text match: category word appears in name or description (e.g. "music" in "folk music festival")
     const text = ((festival.name || "") + " " + (festival.desc || "")).toLowerCase();
     if (text.includes(searchCat.toLowerCase())) return 8;

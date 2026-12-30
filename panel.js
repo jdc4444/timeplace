@@ -1,0 +1,139 @@
+// Event list rows and the single-event view. Everything is set as text, never
+// as HTML, because names and descriptions come from outside sources.
+import { civilDay, dayDate, span } from "./calendar.js";
+import { rarityBadge } from "./event-rank.js";
+import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, timeLine } from "./events.js";
+
+export function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+export function dateLine(e) {
+  const day = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+  const s = day(e.start), t = day(e.end || e.start);
+  const full = { month: "long", day: "numeric", year: "numeric" };
+  if (+s === +t) return s.toLocaleDateString("en-US", full);
+  if (s.getFullYear() !== t.getFullYear()) return `${s.toLocaleDateString("en-US", full)} – ${t.toLocaleDateString("en-US", full)}`;
+  const month = s.toLocaleDateString("en-US", { month: "long" });
+  if (s.getMonth() === t.getMonth()) return `${month} ${s.getDate()}–${t.getDate()}, ${s.getFullYear()}`;
+  return `${month} ${s.getDate()} – ${t.toLocaleDateString("en-US", full)}`;
+}
+
+const whenLine = (e) => [dateLine(e), timeLine(e)].filter(Boolean).join(" · ");
+const cityLine = (e) => [e.city, e.country].filter(Boolean).join(", ");
+
+const certainty = (e) => statusLabel(e, civilDay(new Date()));
+// Who can come, only where the listing itself says so.
+const access = (e) => ACCESS_LABELS[e.access] ?? "";
+const shortDay = (iso, k, all) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", k && all[k - 1].slice(0, 7) === iso.slice(0, 7) ? { day: "numeric" } : { month: "long", day: "numeric" });
+function peakLine(e) {
+  const days = [...(e.peaks ?? [])].sort().map(shortDay);
+  const when = days.length ? `Peak ${days.length > 1 ? "days" : "day"}: ${days.length > 1 ? `${days.slice(0, -1).join(", ")} and ${days.at(-1)}` : days[0]}` : "";
+  return [when, e.peakNote].filter(Boolean).join(" · ");
+}
+
+function tagRow(tags) {
+  const row = el("div", "fi-tags");
+  for (const t of tags) row.append(el("span", "fi-tag", t));
+  return row;
+}
+
+export function openable(node, onOpen) {
+  node.tabIndex = 0;
+  node.setAttribute("role", "button");
+  node.addEventListener("click", onOpen);
+  node.addEventListener("keydown", (k) => {
+    if (k.key !== "Enter" && k.key !== " ") return;
+    k.preventDefault();
+    onOpen();
+  });
+  return node;
+}
+
+export function eventRow(e, { tags, onOpen }) {
+  const row = openable(el("div", "fi-top-entry"), onOpen);
+  row.append(el("div", "fi-name", e.name), el("div", "fi-location", cityLine(e)), el("div", "fi-date", whenLine(e)));
+  const notes = [rarityBadge(e), access(e)].filter(Boolean).join(" · ");
+  if (notes) row.append(el("div", "fi-status", notes));
+  if (e.status !== "confirmed" || e.state) row.append(el("div", "fi-status", certainty(e)));
+  if (tags.length) row.append(tagRow(tags));
+  if (e.desc) row.append(el("p", "fi-desc", e.desc));
+  return row;
+}
+
+// The way into the 3D city, from an event, a city or a place.
+export function streetLink(what, onStreet) {
+  const link = el("button", "fi-link fi-street", `3D ${what}`);
+  link.type = "button";
+  link.addEventListener("click", onStreet);
+  return link;
+}
+
+const STAGES = ["venue_stage", "fan_zone", "public_viewing"];
+
+export function eventView(e, { tags, weather, parent, programme, related = [], onOpen, onClose, onStreet }) {
+  const view = document.createDocumentFragment();
+  const name = openable(el("h2", "fi-name", e.name), onClose);
+  name.setAttribute("aria-label", `${e.name}. Back to the list`);
+  view.append(name);
+  if (parent) view.append(openable(el("div", "fi-link", `Part of ${parent.name}`), () => onOpen(parent)));
+
+  view.append(el("div", "fi-location", cityLine(e)));
+  const place = placeLine(e);
+  if (place) view.append(el("div", "fi-place", place));
+  if (place && e.coordPrecision) view.append(el("div", "fi-status", COORD_PRECISION[e.coordPrecision].label));
+  view.append(el("div", "fi-date", whenLine(e)));
+  for (const line of [peakLine(e), rarityBadge(e), access(e)]) if (line) view.append(el("div", "fi-status", line));
+
+  const status = el("div", "fi-status", certainty(e));
+  const source = sourceOf(e);
+  if (source) {
+    const link = el("a", "fi-link", source.host);
+    link.href = source.href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    status.append(" · ", link);
+  }
+  if (e.checked) status.append(` · checked ${dateLine({ start: e.checked })}`);
+  view.append(status);
+  if (weather) view.append(el("div", "fi-weather", weather));
+  view.append(streetLink(["building", "entrance"].includes(e.coordPrecision) ? "Building" : e.coordPrecision && e.coordPrecision !== "city" ? "Site" : "City", onStreet));
+
+  if (tags.length) view.append(tagRow(tags));
+  if (e.desc) view.append(el("p", "fi-desc", e.desc));
+
+  const group = (title, items) => {
+    if (!items.length) return;
+    view.append(el("div", "fi-search-header fi-programme", title));
+    for (const item of items) {
+      const row = openable(el("div", "fi-item"), () => onOpen(item));
+      row.append(el("div", "fi-item-name", item.name), el("div", "fi-date", [whenLine(item), item.room || item.venue, item.city !== e.city && item.city].filter(Boolean).join(" · ")));
+      view.append(row);
+    }
+  };
+  group("Where it happens", programme.filter((item) => STAGES.includes(item.role)));
+  group("Programme", programme.filter((item) => !STAGES.includes(item.role)));
+  group("Also around it", related);
+  return view;
+}
+
+export const listHeader = (text) => el("div", "fi-search-header", text);
+export const dayName = (day) => dayDate(day).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+export const duration = (e) => { const [a, b] = span(e); return b - a + 1; };
+
+const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2027, m, 1));
+export const monthName = (m) => MONTHS[m].toLocaleDateString("en-US", { month: "long" });
+
+// ── Nearest and Anywhere ──
+
+export function textRow(name, where, onOpen) {
+  const row = openable(el("div", "fi-top-entry nt-row"), onOpen);
+  row.append(el("div", "fi-name", name));
+  if (where) row.append(el("div", "fi-location", where));
+  return row;
+}
+
+export const note = (text) => el("p", "fi-note", text);

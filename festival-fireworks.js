@@ -1,4 +1,6 @@
 import * as THREE from "./vendor/three.module.js";
+import { LAST, civilDay, span, today } from "./calendar.js";
+import { EVENTS_URL, acceptEvents, isOff, isRunning, shouldLaunchFirework } from "./events.js";
 
 // ── Constants ──
 
@@ -8,41 +10,37 @@ const TERRAIN_EXAGGERATION_MIN = 0.4;
 const TERRAIN_EXAGGERATION_MAX = 2.4;
 const BASE_RELIEF_DISPLACEMENT_SCALE = 0.115;
 
-// Confetti-scale: slightly smaller than the original big bursts
-const S = 0.005;
-const GRAVITY = 9.8 * S;
-const PEAK_MIN = 20 * S;          // 0.10
-const PEAK_MAX = 35 * S;          // 0.175
-const EXPLODE_SPEED_MIN = 8 * S;  // 0.04
-const EXPLODE_SPEED_MAX = 20 * S; // 0.10
-const DRAG = 0.96;
-const LATERAL_WOBBLE = 0.3 * S;
+// Paper confetti. A thin gold thread climbs, a flower of small slips opens at its top, hangs, and drifts
+// down turning. All of the motion is worked out on the graphics card from the moment of launch, so a frame
+// costs one number here and only new launches are sent over.
+const TRAIL = 14;          // dots in the thread
+const RISE = 0.62;         // seconds to the top
+const DRAG = 3.6;          // how soon the slips stop flying, per second
+const FALL = 0.021;        // how fast they sink then, globe units per second
+const FLOATS = 16;         // per piece, see VERTEX_SHADER
 
-let MAX_PARTICLES = 24000;
+let capacity = 12000;
 
 /** Allow globe.js to reduce particle budget on mobile devices. */
-export function setMaxParticles(n) { MAX_PARTICLES = Math.max(1000, n); }
+export function setMaxParticles(n) { capacity = Math.max(1000, Math.round(n / 2)); }
 
-// How many days around the current day a festival is eligible to fire
-const DATE_WINDOW = 5;
-
-// Confetti palette: no red, purple, orange — bright festive blues, greens, golds, pinks, cyans
-const PALETTES = [
-  [0.15, 0.55, 0.95],  // sky blue
-  [0.05, 0.75, 0.35],  // emerald
-  [0.92, 0.82, 0.12],  // gold
-  [0.0, 0.78, 0.88],   // cyan
-  [0.95, 0.45, 0.65],  // pink
-  [0.25, 0.35, 0.85],  // royal blue
-  [0.4, 0.85, 0.4],    // lime green
-  [0.15, 0.62, 0.72],  // teal
+// One color family an event, always the same: its deep tone, its light one. No red, purple or orange,
+// which the temperatures use. A little champagne and ivory goes into every flower.
+const FAMILIES = [
+  [0x2f5fa8, 0x8fb3de], // blue
+  [0x2b8a86, 0x9fd3ca], // sea glass
+  [0xd4738f, 0xf3c6d1], // rose
+  [0xbf9233, 0xecd596], // gold
+  [0x55946a, 0xbbd9b6], // sage
+  [0x26396a, 0x8296c4], // ink
 ];
+const CHAMPAGNE = 0xe2c477, IVORY = 0xfdf8ec;
+const rgb = (hex) => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 
 // ── Module state ──
 
 let festivals = null;
 let fireworksPoints = null;
-let particles = [];
 let currentExaggeration = TERRAIN_EXAGGERATION_MIN;
 let _heightSampler = null;
 let _landMaskData = null;
@@ -50,11 +48,12 @@ let _landMaskWidth = 0;
 let _landMaskHeight = 0;
 let currentDayOfYear = 0;
 
-// Per-festival independent re-launch timers (continuous flow)
-let festivalNextLaunch = null; // Float32Array — next launch time per festival
+// When each festival launches next, on a clock that stops while the globe does
+let festivalNextLaunch = null; // Float32Array
+let clock = 0;
 let lastEligible = [];
-const RELAUNCH_MIN = 1.5; // seconds between re-launches per festival
-const RELAUNCH_MAX = 3.5;
+let programmes = null; // Map(parent event → its sessions)
+let parentOf = null;   // Map(session → its parent event)
 
 // Per-festival surface positions (for click detection)
 let festivalPositions = null; // Float32Array(n*3), world-space positions on surface
@@ -70,9 +69,9 @@ let rangeModeActive = false;
 let rangeDayStart = 0;
 let rangeDayEnd = 0;
 
-// Pre-computed per-festival: start/end dayOfYear for eligible window (clamped to 2026)
-let festivalDayStart = null; // Int16Array — start day of year (0-364), -1 if no date
-let festivalDayEnd = null;   // Int16Array — end day of year (0-364), -1 if no date
+// Pre-computed per-festival: start/end dayOfYear for eligible window (clamped to the edition)
+let festivalDayStart = null; // Int16Array — start day of year (0 = Jan 1), -1 if no date
+let festivalDayEnd = null;   // Int16Array — end day of year (0 = Jan 1), -1 if no date
 
 // ── Duplicated helpers (same as globe.js, avoids refactoring exports) ──
 
@@ -142,26 +141,6 @@ function computeShapedReliefDisplacement(reliefValue, exaggeration, contrast) {
 
 function rand(a, b) { return a + Math.random() * (b - a); }
 
-function dateToDayOfYear(dateStr) {
-  if (!dateStr) return -1;
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return -1;
-  const start = new Date(d.getFullYear(), 0, 0);
-  const diff = d - start;
-  return Math.floor(diff / (1000 * 60 * 60 * 24)) - 1; // 0-based
-}
-
-// Convert a date string to a calendar day within the 2026 year (0=Jan 1, 364=Dec 31)
-// Clamps dates outside 2026 to the year boundaries
-function dateTo2026CalDay(dateStr) {
-  if (!dateStr) return -1;
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return -1;
-  const jan1 = new Date(2026, 0, 1);
-  const diff = Math.round((d - jan1) / 86400000);
-  return clamp(diff, 0, 364);
-}
-
 function buildTangentFrame(n) {
   const ref = Math.abs(n.y) < 0.99
     ? new THREE.Vector3(0, 1, 0)
@@ -189,6 +168,19 @@ export function computeSurfacePosition(festival) {
   };
 }
 
+// Everything shown gets its dot and its name. Not all of it gets fireworks: see shouldLaunchFirework.
+// A search shows what it found on any day, so there only cancelled events and doubled sessions stay quiet.
+function launches(f, shown) {
+  if (isOff(f)) return false;
+  const parent = parentOf.get(f), beside = parent && sameCity(parent, f) && shown.has(parent);
+  if (_searchResultSet || rangeModeActive) return !beside;
+  const running = (programmes.get(f) ?? []).filter((s) => !isOff(s) && isRunning(s, currentDayOfYear));
+  return shouldLaunchFirework(f, currentDayOfYear, {
+    sameCityAsParent: beside, todayIdx: civilDay(new Date()),
+    suppressUmbrellaToday: running.length > 0 && !running.some((s) => sameCity(s, f)),
+  });
+}
+
 // ── Eligible festivals for current day ──
 
 function getEligibleFestivals() {
@@ -196,6 +188,9 @@ function getEligibleFestivals() {
   const eligible = [];
   for (let i = 0; i < festivals.length; i++) {
     const f = festivals[i];
+
+    // Cancelled or postponed: shown only when it was searched for or opened, and never with fireworks
+    if (isOff(f) && !_searchResultSet) continue;
 
     // Search results bypass date window — always eligible
     if (_searchResultSet && _searchResultSet.has(f)) {
@@ -207,7 +202,6 @@ function getEligibleFestivals() {
 
     const fStart = festivalDayStart[i];
     const fEnd = festivalDayEnd[i];
-    if (fStart < 0) continue; // no date or outside 2026
 
     let isInWindow;
     if (rangeModeActive) {
@@ -220,13 +214,7 @@ function getEligibleFestivals() {
         isInWindow = fEnd >= rangeDayStart || fStart <= rangeDayEnd;
       }
     } else {
-      // Single-day mode: festival is eligible if currentDayOfYear falls within [fStart, fEnd] ± DATE_WINDOW
-      if (fStart <= fEnd) {
-        isInWindow = currentDayOfYear >= (fStart - DATE_WINDOW) && currentDayOfYear <= (fEnd + DATE_WINDOW);
-      } else {
-        // Year-wrapping festival
-        isInWindow = currentDayOfYear >= (fStart - DATE_WINDOW) || currentDayOfYear <= (fEnd + DATE_WINDOW);
-      }
+      isInWindow = currentDayOfYear >= fStart && currentDayOfYear <= fEnd;
     }
 
     if (!isInWindow) continue;
@@ -236,184 +224,202 @@ function getEligibleFestivals() {
   return eligible;
 }
 
-// ── Shader — confetti style: sharp-edged squares, no glow ──
+const sameCity = (a, b) => a.city === b.city && a.country === b.country;
+
+/** The event a session belongs to, or undefined. */
+export const parentEvent = (f) => parentOf?.get(f);
+export const besideParent = (f) => { const parent = parentOf?.get(f); return !!parent && sameCity(parent, f); };
+
+// What is on the globe now, and which of it launches. Worked out again only when what is shown changes.
+let shownKey = "", launching = [];
+let company = new Map(); // how many others launch close by: they take turns, and keep their flowers smaller
+const near = (i, j) => { const p = festivalPositions; let d = 0; for (let k = 0; k < 3; k++) d += (p[i * 3 + k] - p[j * 3 + k]) ** 2; return d < 0.0144; };
+function settle() {
+  const eligible = getEligibleFestivals(), key = `${currentDayOfYear}|${!!_searchResultSet}|${rangeModeActive}|${eligible.join()}`;
+  lastEligible = eligible;
+  if (key === shownKey || !_heightSampler) return;
+  shownKey = key;
+  for (const i of eligible) computeSurfacePosition(festivals[i]).position.toArray(festivalPositions, i * 3); // so all of it can be clicked
+  const shown = new Set(eligible.map((i) => festivals[i])), before = new Set(launching);
+  launching = eligible.filter((i) => launches(festivals[i], shown));
+  company = new Map(launching.map((i) => [i, launching.reduce((n, j) => n + (j !== i && near(i, j)), 0)]));
+  // The new ones go up one after another; one that was asked for goes up at once
+  for (const i of launching) {
+    if (launching.length < 4) festivalNextLaunch[i] = clock + 0.15;
+    else if (!before.has(i)) festivalNextLaunch[i] = clock + rand(0, 1.6 + company.get(i) / 3);
+  }
+  if (pieces) letGo(new Set(eligible));
+}
+
+// ── Shaders ──
 
 const VERTEX_SHADER = `
-attribute float size;
-attribute float alpha;
-varying vec3 vColor;
-varying float vAlpha;
+attribute vec3 way;     // where to: a slip's first speed, or the height of the thread
+attribute vec4 when;    // launch time, life, size, seed (below zero: part of the thread)
+attribute vec3 up;
+attribute vec3 tone;
+uniform float uTime, uPixels, uDense;
+varying vec3 vTone;
+varying float vAlpha, vSeed, vTurn, vPx, vLean;
 void main() {
-  vColor = color;
-  vAlpha = alpha;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = size * (42.0 / -mv.z);
+  float t = uTime - when.x, k = t / when.y, seed = abs(when.w);
+  vSeed = when.w;
+  vTone = tone;
+  if (k < 0.0 || k >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+  vec3 at = position;
+  float size = when.z;
+  if (when.w < 0.0) {
+    float s = min(t / ${RISE.toFixed(2)}, 1.0);
+    at += way * (1.0 - (1.0 - s) * (1.0 - s));
+    vAlpha = (1.0 - smoothstep(0.75, 1.0, k)) * smoothstep(0.0, 0.08, k);
+    vTurn = 0.0;
+  } else {
+    float gone = 1.0 - exp(-${DRAG.toFixed(1)} * t);
+    vec3 side = normalize(cross(up, way + up * 0.001));
+    at += way * gone / ${DRAG.toFixed(1)} - up * ${FALL.toFixed(3)} * (t - gone / ${DRAG.toFixed(1)});
+    at += side * sin(t * (1.6 + seed) + seed * 40.0) * 0.0045 * gone * t;
+    vAlpha = 1.0 - smoothstep(0.55, 1.0, k);
+    size *= smoothstep(0.0, 0.05, k) * (1.0 - 0.35 * smoothstep(0.6, 1.0, k));
+    float loose = max(0.0, t - 0.2 - 0.6 * fract(seed * 31.7)); // out like petals first, then each turns in its own way
+    vTurn = loose * loose / (loose + 0.4) * (2.2 + 4.6 * fract(seed * 57.3));
+  }
+  vec4 mv = modelViewMatrix * vec4(at, 1.0);
+  vec2 along = (modelViewMatrix * vec4(way, 0.0)).xy;
+  vLean = atan(along.y, along.x + 1e-5) + (fract(when.w * 13.0) - 0.5) * vTurn * 0.7;
   gl_Position = projectionMatrix * mv;
+  vPx = max(size * uPixels / -mv.z, (when.w < 0.0 ? 1.2 : 2.3) * uDense);
+  gl_PointSize = vPx;
 }
 `;
 
 const FRAGMENT_SHADER = `
-varying vec3 vColor;
-varying float vAlpha;
+varying vec3 vTone;
+varying float vAlpha, vSeed, vTurn, vPx, vLean;
 void main() {
-  vec2 p = gl_PointCoord - vec2(0.5);
-  // Rotated square mask for confetti look
-  float angle = vAlpha * 3.14;
-  float ca = cos(angle), sa = sin(angle);
-  vec2 rp = vec2(ca * p.x - sa * p.y, sa * p.x + ca * p.y);
-  float box = max(abs(rp.x), abs(rp.y));
-  if (box > 0.42) discard;
-  float edge = 1.0 - smoothstep(0.32, 0.42, box);
-  vec3 bright = mix(vColor, vec3(1.0), 0.25);
-  gl_FragColor = vec4(bright, vAlpha * edge * 0.92);
+  vec2 p = gl_PointCoord - 0.5;
+  float soft = 0.9 / vPx, shape;
+  vec3 tone = vTone;
+  if (vSeed < 0.0 || fract(vSeed * 7.0) > 0.86) { // the thread, and a few round sequins
+    float r = vSeed < 0.0 ? 0.4 : 0.27;
+    shape = 1.0 - smoothstep(r - soft, r + soft, length(p));
+  } else { // a slip of paper, turning in its plane and over its long side
+    float flip = cos(vTurn);
+    p.y = -p.y;
+    p = mat2(cos(vLean), -sin(vLean), sin(vLean), cos(vLean)) * p;
+    vec2 edge = abs(p) - vec2(0.45, max(0.27 * abs(flip), 0.05));
+    shape = 1.0 - smoothstep(-soft, soft, max(edge.x, edge.y));
+    tone = flip > 0.0 ? tone : mix(tone, vec3(1.0), 0.28);           // its paler back
+    tone = mix(tone, vec3(1.0), 0.75 * smoothstep(0.97, 1.0, cos(vTurn - 0.7))); // the light it catches
+  }
+  if (shape * vAlpha < 0.01) discard;
+  gl_FragColor = vec4(tone, shape * vAlpha);
 }
 `;
 
-// ── Particle buffers ──
+// ── Pieces ──
 
-let pos, col, siz, alp, geo;
+let pieces = null;     // the interleaved buffer, used as a ring
+let owner = null;      // Int32Array: which festival each piece belongs to
+let next = 0;
+let uniforms = null;
+const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)");
 
-// ── Launch & explode ──
-
-function launch(festivalIndex) {
-  const festival = festivals[festivalIndex];
-  const { position, normal } = computeSurfacePosition(festival);
-  const { tangent, bitangent } = buildTangentFrame(normal);
-
-  // Store surface position for click detection
-  if (festivalPositions) {
-    festivalPositions[festivalIndex * 3] = position.x;
-    festivalPositions[festivalIndex * 3 + 1] = position.y;
-    festivalPositions[festivalIndex * 3 + 2] = position.z;
-  }
-
-  const peakH = rand(PEAK_MIN, PEAK_MAX);
-  const vUp = Math.sqrt(2 * GRAVITY * peakH);
-  const color = PALETTES[Math.floor(Math.random() * PALETTES.length)];
-
-  // Rocket velocity: mostly along surface normal with tiny lateral wobble
-  const vx = normal.x * vUp + tangent.x * rand(-LATERAL_WOBBLE, LATERAL_WOBBLE) + bitangent.x * rand(-LATERAL_WOBBLE, LATERAL_WOBBLE);
-  const vy = normal.y * vUp + tangent.y * rand(-LATERAL_WOBBLE, LATERAL_WOBBLE) + bitangent.y * rand(-LATERAL_WOBBLE, LATERAL_WOBBLE);
-  const vz = normal.z * vUp + tangent.z * rand(-LATERAL_WOBBLE, LATERAL_WOBBLE) + bitangent.z * rand(-LATERAL_WOBBLE, LATERAL_WOBBLE);
-
-  particles.push({
-    x: position.x, y: position.y, z: position.z,
-    vx, vy, vz,
-    gx: -normal.x * GRAVITY,
-    gy: -normal.y * GRAVITY,
-    gz: -normal.z * GRAVITY,
-    nx: normal.x, ny: normal.y, nz: normal.z,
-    tx: tangent.x, ty: tangent.y, tz: tangent.z,
-    bx: bitangent.x, by: bitangent.y, bz: bitangent.z,
-    r: 0.7, g: 0.65, b: 0.3,  // gold trail
-    life: vUp / GRAVITY,
-    maxLife: vUp / GRAVITY,
-    size: 2.5,
-    rocket: true,
-    color,
-    festivalIndex,
-  });
+function put(festivalIndex, at, way, start, life, size, seed, up, tone) {
+  const i = next, o = i * FLOATS, a = pieces.array;
+  next = (next + 1) % capacity;
+  owner[i] = festivalIndex;
+  a[o] = at.x; a[o + 1] = at.y; a[o + 2] = at.z;
+  a[o + 3] = way.x; a[o + 4] = way.y; a[o + 5] = way.z;
+  a[o + 6] = start; a[o + 7] = life; a[o + 8] = size; a[o + 9] = seed;
+  a[o + 10] = up.x; a[o + 11] = up.y; a[o + 12] = up.z;
+  a[o + 13] = tone[0]; a[o + 14] = tone[1]; a[o + 15] = tone[2];
 }
 
-function explode(p) {
-  const ox = p.x, oy = p.y, oz = p.z;
-  const [cr, cg, cb] = p.color;
-  // Fewer particles per burst for confetti look
-  const n = 40 + Math.floor(Math.random() * 30);
-  const style = Math.random();
-
-  for (let i = 0; i < n; i++) {
-    let localX, localY, localZ;
-
-    if (style < 0.5) {
-      // Sphere scatter
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      const s = rand(EXPLODE_SPEED_MIN, EXPLODE_SPEED_MAX);
-      localX = Math.sin(phi) * Math.cos(theta) * s;
-      localY = Math.sin(phi) * Math.sin(theta) * s;
-      localZ = Math.cos(phi) * s;
-    } else {
-      // Upward fountain
-      const theta = Math.random() * Math.PI * 2;
-      const s = rand(EXPLODE_SPEED_MIN * 0.6, EXPLODE_SPEED_MAX * 0.5);
-      const upS = rand(EXPLODE_SPEED_MIN, EXPLODE_SPEED_MAX * 0.8);
-      localX = Math.cos(theta) * s;
-      localY = upS; // biased upward along normal
-      localZ = Math.sin(theta) * s;
+// How big an event is, from 0 to 1, by its place in the ranking.
+const weight = (f) => clamp01(((f.rank ?? 46) - 42) / 24); // half of them are at 46, one in thirty above 56
+const slips = (f) => 34 + Math.round(38 * weight(f));
+const familyOf = (f) => { let h = 7; for (const c of String(f.id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return FAMILIES[h % FAMILIES.length].map(rgb); };
+// Sends pieces [from, from + n) over with the next frame; the ring may close in between.
+function send(from, n) {
+  const first = Math.min(n, capacity - from);
+  pieces.addUpdateRange(from * FLOATS, first * FLOATS);
+  if (n > first) pieces.addUpdateRange(0, (n - first) * FLOATS);
+}
+// What is no longer shown fades within a third of a second.
+function letGo(shown) {
+  const a = pieces.array;
+  for (let i = 0; i < capacity; i++) {
+    if (owner[i] < 0 || shown.has(owner[i])) continue;
+    const from = i, who = owner[i];
+    for (; i < capacity && owner[i] === who; i++) {
+      const age = clock - a[i * FLOATS + 6];
+      if (age < a[i * FLOATS + 7] - 0.35) a[i * FLOATS + 7] = Math.max(0, age) + 0.35;
+      owner[i] = -1;
     }
-
-    // Transform local frame to world: tangent=X, normal=Y, bitangent=Z
-    const vx = p.tx * localX + p.nx * localY + p.bx * localZ;
-    const vy = p.ty * localX + p.ny * localY + p.by * localZ;
-    const vz = p.tz * localX + p.nz * localY + p.bz * localZ;
-
-    const life = rand(1.0, 2.2);
-    // Mix individual color variation for confetti
-    const colorChoice = Math.random() < 0.3 ? PALETTES[Math.floor(Math.random() * PALETTES.length)] : p.color;
-    const [cr2, cg2, cb2] = colorChoice;
-
-    particles.push({
-      x: ox, y: oy, z: oz,
-      vx, vy, vz,
-      gx: p.gx, gy: p.gy, gz: p.gz,
-      nx: 0, ny: 0, nz: 0, tx: 0, ty: 0, tz: 0, bx: 0, by: 0, bz: 0,
-      r: Math.min(1, Math.max(0, cr2 + rand(-0.1, 0.1))),
-      g: Math.min(1, Math.max(0, cg2 + rand(-0.1, 0.1))),
-      b: Math.min(1, Math.max(0, cb2 + rand(-0.1, 0.1))),
-      life, maxLife: life,
-      size: rand(1.2, 2.8),
-      rocket: false,
-      color: null,
-      festivalIndex: p.festivalIndex,
-    });
+    send(from, i - from);
+    i--;
   }
+}
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+
+// Slips evenly spread over a sphere, a touch open to the sky, and none of them quite alike.
+function flower(festivalIndex, top, normal, { n, reach, start, tones, size, life, more }) {
+  const { tangent, bitangent } = buildTangentFrame(normal), way = new THREE.Vector3(), turn = Math.random() * Math.PI * 2;
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), a = turn + i * GOLDEN;
+    way.set(0, 0, 0).addScaledVector(tangent, Math.cos(a) * r).addScaledVector(bitangent, Math.sin(a) * r).addScaledVector(normal, y * 0.8 + 0.18).multiplyScalar(reach * DRAG * rand(0.86, 1.04));
+    put(festivalIndex, top, way, start, life + more * Math.random(), size * rand(0.8, 1.2), 0.02 + 0.96 * Math.random(), normal, tones[i % tones.length]);
+  }
+}
+
+function launch(festivalIndex) {
+  const festival = festivals[festivalIndex], big = weight(festival), from = next;
+  const { position, normal } = computeSurfacePosition(festival);
+  const rise = normal.clone().multiplyScalar(rand(0.075, 0.095) + 0.035 * big);
+  const [deep, light] = familyOf(festival), gold = rgb(CHAMPAGNE), ivory = rgb(IVORY);
+
+  for (let i = 0; i < TRAIL; i++) put(festivalIndex, position, rise, clock + i * 0.016, RISE + 0.1, 0.0048 * (1 - i / TRAIL) + 0.0018, -0.5, normal, gold);
+
+  const top = position.clone().add(rise), tones = [deep, light, deep, ivory, deep, light, gold];
+  const reach = (0.04 + 0.034 * big) / (1 + 0.05 * Math.min(12, company.get(festivalIndex) ?? 0));
+  flower(festivalIndex, top, normal, { n: slips(festival), reach, start: clock + RISE, tones, size: 0.0088, life: 2.1 + 0.4 * big, more: 1.2 });
+  if (big > 0.6) flower(festivalIndex, top, normal, { n: 12, reach: reach * 0.42, start: clock + RISE + 0.1, tones: [gold], size: 0.0066, life: 2.1, more: 1.2 }); // the great ones have a gold heart
+  send(from, (next - from + capacity) % capacity);
 }
 
 // ── Public API ──
 
-export async function loadFestivalData() {
-  const resp = await fetch("./data/festivals-2026.json?v=3");
-  if (!resp.ok) throw new Error(`Failed to load festivals: ${resp.status}`);
-  const raw = await resp.json();
-  // Filter out festivals with no dates or year-round/near-year-round spans (300+ days)
-  festivals = raw.filter(f => {
-    if (!f.start) return false;
-    if (!f.end) return true; // single-date event is fine
-    const days = (new Date(f.end) - new Date(f.start)) / 86400000;
-    return days < 300;
+// Asked for as soon as the page opens, so the events arrive while the terrain is still being built
+let arriving = null;
+export function fetchEvents() {
+  arriving ??= fetch(EVENTS_URL, { cache: "no-cache" }).then((resp) => {
+    if (!resp.ok) throw new Error(`Failed to load events: ${resp.status}`);
+    return resp.json();
   });
+  arriving.catch(() => { arriving = null; }); // the next asking tries again
+  return arriving;
+}
 
-  // Pre-compute start/end calendar days for each festival, clamped to 2026
+export async function loadFestivalData() {
+  const { good, bad } = acceptEvents(await fetchEvents().catch(fetchEvents));
+  if (bad.length) console.warn(`${bad.length} event rows not shown`, bad);
+  festivals = good;
+
   festivalDayStart = new Int16Array(festivals.length);
   festivalDayEnd = new Int16Array(festivals.length);
-  for (let i = 0; i < festivals.length; i++) {
-    const f = festivals[i];
-    festivalDayStart[i] = dateTo2026CalDay(f.start);
-    festivalDayEnd[i] = f.end ? dateTo2026CalDay(f.end) : festivalDayStart[i];
-    // If both clamp to 0 (entirely before 2026) or both to 364 (entirely after), mark as -1
-    if (festivalDayStart[i] === festivalDayEnd[i] && f.start && f.end) {
-      const s = new Date(f.start);
-      const e = new Date(f.end);
-      const jan1 = new Date(2026, 0, 1);
-      const dec31 = new Date(2026, 11, 31);
-      if (e < jan1 || s > dec31) {
-        festivalDayStart[i] = -1;
-        festivalDayEnd[i] = -1;
-      }
-    }
-  }
+  festivals.forEach((f, i) => { [festivalDayStart[i], festivalDayEnd[i]] = span(f); });
+
+  const byId = new Map(festivals.map((f) => [f.id, f]));
+  parentOf = new Map(festivals.filter((f) => byId.has(f.parentId)).map((f) => [f, byId.get(f.parentId)]));
+  programmes = new Map();
+  for (const [session, parent] of parentOf) programmes.set(parent, [...(programmes.get(parent) ?? []), session]);
 
   // Allocate surface positions for click detection
   festivalPositions = new Float32Array(festivals.length * 3);
 
-  // Allocate per-festival re-launch timers (all start at 0 = launch immediately)
   festivalNextLaunch = new Float32Array(festivals.length);
 
-  // Default to today's day of year
-  const now = new Date();
-  const jan1 = new Date(2026, 0, 1);
-  currentDayOfYear = Math.max(0, Math.min(364, Math.round((now - jan1) / 86400000)));
+  currentDayOfYear = today();
 
   return festivals;
 }
@@ -432,163 +438,103 @@ export function createFireworks({
   _landMaskHeight = landMaskHeight;
   currentExaggeration = terrainExaggeration;
 
-  pos = new Float32Array(MAX_PARTICLES * 3);
-  col = new Float32Array(MAX_PARTICLES * 3);
-  siz = new Float32Array(MAX_PARTICLES);
-  alp = new Float32Array(MAX_PARTICLES);
+  pieces = new THREE.InterleavedBuffer(new Float32Array(capacity * FLOATS), FLOATS);
+  pieces.setUsage(THREE.DynamicDrawUsage);
+  owner = new Int32Array(capacity).fill(-1);
+  next = 0;
+  const geo = new THREE.BufferGeometry();
+  for (const [name, size, offset] of [["position", 3, 0], ["way", 3, 3], ["when", 4, 6], ["up", 3, 10], ["tone", 3, 13]]) {
+    geo.setAttribute(name, new THREE.InterleavedBufferAttribute(pieces, size, offset));
+  }
 
-  geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  geo.setAttribute("size", new THREE.BufferAttribute(siz, 1));
-  geo.setAttribute("alpha", new THREE.BufferAttribute(alp, 1));
-
-  const material = new THREE.ShaderMaterial({
-    vertexShader: VERTEX_SHADER,
-    fragmentShader: FRAGMENT_SHADER,
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false,
-    depthTest: true,
-  });
+  uniforms = { uTime: { value: 0 }, uPixels: { value: 800 }, uDense: { value: 1 } };
+  const material = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX_SHADER, fragmentShader: FRAGMENT_SHADER, transparent: true, depthWrite: false });
 
   fireworksPoints = new THREE.Points(geo, material);
   fireworksPoints.renderOrder = 3;
-  particles = [];
+  fireworksPoints.frustumCulled = false;
+  const box = new THREE.Vector2();
+  fireworksPoints.onBeforeRender = (renderer, scene, camera) => { // so that a slip has a size on the globe, not on the screen
+    uniforms.uPixels.value = (renderer.getDrawingBufferSize(box).y * camera.projectionMatrix.elements[5]) / 2;
+    uniforms.uDense.value = renderer.getPixelRatio();
+  };
 
-  // Pre-compute surface positions for all eligible festivals (for immediate click detection)
-  if (festivalPositions && _heightSampler) {
-    const eligible = getEligibleFestivals();
-    lastEligible = eligible;
-    for (const idx of eligible) {
-      const { position } = computeSurfacePosition(festivals[idx]);
-      festivalPositions[idx * 3] = position.x;
-      festivalPositions[idx * 3 + 1] = position.y;
-      festivalPositions[idx * 3 + 2] = position.z;
-    }
-  }
+  if (festivals) settle();
 
   return fireworksPoints;
 }
 
-export function updateFireworks(dt) {
+// Dragging the date crosses many days before a launch could reach its top, so a few of each day's
+// events open at once, small and brief, where they can be seen.
+const OPEN = 24;
+let previewDay = null, previewUntil = 0, nextPreview = 0;
+export function previewFireworks(day) {
+  previewDay = day;
+}
+function preview(day, camera, globeGroup) {
+  const eye = camera && globeGroup?.worldToLocal(camera.position.clone()), at = new THREE.Vector3();
+  const seen = launching.filter((i) => {
+    if (day < festivalDayStart[i] || day > festivalDayEnd[i]) return false;
+    if (!eye) return true;
+    at.fromArray(festivalPositions, i * 3);
+    if (at.dot(eye) < at.lengthSq()) return false;
+    at.applyMatrix4(globeGroup.matrixWorld).project(camera);
+    return Math.abs(at.x) <= 1 && Math.abs(at.y) <= 1;
+  });
+  const first = Math.floor(Math.random() * seen.length);
+  for (let j = 0; j < Math.min(5, seen.length); j++) {
+    const i = seen[(first + j) % seen.length], from = next, [deep, light] = familyOf(festivals[i]);
+    const { position, normal } = computeSurfacePosition(festivals[i]);
+    flower(i, position.addScaledVector(normal, 0.045), normal, { n: OPEN, reach: 0.052, start: clock - 0.08, tones: [deep, light, deep, rgb(IVORY), light, rgb(CHAMPAGNE)], size: 0.0082, life: 0.6, more: 0.5 });
+    send(from, (next - from + capacity) % capacity);
+  }
+}
+
+export function updateFireworks(dt, camera, globeGroup) {
   if (!fireworksPoints || !festivals) return;
+  clock += dt;
+  uniforms.uTime.value = clock;
+  settle();
+  if (still?.matches) return;
 
-  // Per-festival continuous launching: each eligible festival has its own timer
-  const now = performance.now() / 1000;
-  const eligible = getEligibleFestivals();
-  lastEligible = eligible;
-  for (const idx of eligible) {
-    if (now >= festivalNextLaunch[idx]) {
-      launch(idx);
-      // Stagger re-launch so confetti flows continuously
-      festivalNextLaunch[idx] = now + rand(RELAUNCH_MIN, RELAUNCH_MAX);
+  if (previewDay !== null) {
+    previewUntil = clock + 0.13;
+    if (clock >= nextPreview) {
+      preview(previewDay, camera, globeGroup);
+      for (const i of launching) festivalNextLaunch[i] = clock + rand(0.2, 1.8 + company.get(i) / 3); // one after another once it's let go
+      previewDay = null;
+      nextPreview = clock + 0.075;
     }
   }
 
-  // Update particles
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    p.life -= dt;
-
-    if (p.life <= 0) {
-      if (p.rocket) explode(p);
-      particles.splice(i, 1);
-      continue;
-    }
-
-    // Gravity (toward globe center, constant direction per-launch)
-    p.vx += p.gx * dt;
-    p.vy += p.gy * dt;
-    p.vz += p.gz * dt;
-
-    // Drag (explosion particles only — heavier for confetti flutter)
-    if (!p.rocket) {
-      const d = Math.pow(DRAG, dt * 60);
-      p.vx *= d; p.vy *= d; p.vz *= d;
-      // Confetti flutter: tiny random lateral perturbation
-      p.vx += rand(-0.001, 0.001);
-      p.vy += rand(-0.001, 0.001);
-      p.vz += rand(-0.001, 0.001);
-    }
-
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.z += p.vz * dt;
-
-    // Rocket trail (small confetti sparks)
-    if (p.rocket && Math.random() < 0.3) {
-      particles.push({
-        x: p.x + rand(-0.001, 0.001), y: p.y + rand(-0.001, 0.001), z: p.z + rand(-0.001, 0.001),
-        vx: rand(-0.001, 0.001), vy: rand(-0.001, 0.001), vz: rand(-0.001, 0.001),
-        gx: p.gx * 0.2, gy: p.gy * 0.2, gz: p.gz * 0.2,
-        nx: 0, ny: 0, nz: 0, tx: 0, ty: 0, tz: 0, bx: 0, by: 0, bz: 0,
-        r: 0.7, g: 0.65, b: 0.3,
-        life: rand(0.1, 0.25), maxLife: 0.2,
-        size: rand(0.4, 0.8),
-        rocket: false,
-        color: null,
-        festivalIndex: -1,
-      });
-    }
+  // Unhurried, and slower still when so much is on that the pieces would run out
+  const few = launching.length < 4, crowd = Math.max(1, (launching.length * 70 * 3.6) / (capacity * 5));
+  for (const idx of launching) {
+    if (clock < previewUntil || clock < festivalNextLaunch[idx]) continue;
+    launch(idx);
+    festivalNextLaunch[idx] = clock + (few ? rand(2.6, 3.8) : rand(4.2, 7.4)) * Math.max(crowd, 1 + (company.get(idx) ?? 0) / 8);
   }
+  if (pieces.updateRanges.length) pieces.needsUpdate = true;
+}
 
-  // Overflow protection
-  while (particles.length > MAX_PARTICLES) particles.shift();
-
-  // Write buffers
-  const n = Math.min(particles.length, MAX_PARTICLES);
-  // Build set of visible festival indices for fast lookup
-  const visibleSet = _visibilityFilter ? new Set(eligible) : null;
-  for (let i = 0; i < MAX_PARTICLES; i++) {
-    if (i < n) {
-      const p = particles[i];
-      // Hide particles from filtered-out festivals
-      if (visibleSet && p.festivalIndex >= 0 && !visibleSet.has(p.festivalIndex)) {
-        alp[i] = 0;
-        siz[i] = 0;
-        continue;
-      }
-      const fade = Math.max(0, p.life / p.maxLife);
-      pos[i * 3] = p.x;
-      pos[i * 3 + 1] = p.y;
-      pos[i * 3 + 2] = p.z;
-      col[i * 3] = p.r;
-      col[i * 3 + 1] = p.g;
-      col[i * 3 + 2] = p.b;
-      siz[i] = p.size * (0.4 + 0.6 * fade);
-      alp[i] = fade * fade;
-    } else {
-      alp[i] = 0;
-      siz[i] = 0;
-    }
+// How many pieces show now, for tests.
+export function livePieces() {
+  let n = 0;
+  for (let o = 0; o < pieces.array.length; o += FLOATS) {
+    const age = uniforms.uTime.value - pieces.array[o + 6];
+    if (pieces.array[o + 7] > 0 && age >= 0 && age < pieces.array[o + 7]) n++;
   }
-
-  geo.attributes.position.needsUpdate = true;
-  geo.attributes.color.needsUpdate = true;
-  geo.attributes.size.needsUpdate = true;
-  geo.attributes.alpha.needsUpdate = true;
+  return n;
 }
 
 export function setTerrainExaggeration(exag) {
   currentExaggeration = exag;
+  shownKey = "";
 }
 
 export function setDayOfYear(day) {
-  currentDayOfYear = clamp(Math.round(day), 0, 364);
-  // Reset all per-festival timers so new eligible festivals launch immediately
-  if (festivalNextLaunch) festivalNextLaunch.fill(0);
-  // Pre-compute surface positions for all eligible festivals (for immediate click detection)
-  if (festivalPositions && _heightSampler) {
-    const eligible = getEligibleFestivals();
-    lastEligible = eligible;
-    for (const idx of eligible) {
-      const { position } = computeSurfacePosition(festivals[idx]);
-      festivalPositions[idx * 3] = position.x;
-      festivalPositions[idx * 3 + 1] = position.y;
-      festivalPositions[idx * 3 + 2] = position.z;
-    }
-  }
+  currentDayOfYear = clamp(Math.round(day), 0, LAST);
+  if (festivals) settle();
 }
 
 export function getFireworksPoints() {
@@ -605,32 +551,17 @@ export function setSearchResults(resultsArray) {
   } else {
     _searchResultSet = new Set(resultsArray); // empty Set = 0 results, still blocks non-search
   }
-  // Reset launch timers so new eligible festivals fire immediately
-  if (festivalNextLaunch) festivalNextLaunch.fill(0);
 }
 
 export function setDayRange(startDay, endDay) {
   rangeModeActive = true;
-  rangeDayStart = clamp(Math.round(startDay), 0, 364);
-  rangeDayEnd = clamp(Math.round(endDay), 0, 364);
-  // Reset all per-festival timers so eligible festivals launch immediately
-  if (festivalNextLaunch) festivalNextLaunch.fill(0);
-  // Pre-compute surface positions for click detection
-  if (festivalPositions && _heightSampler) {
-    const eligible = getEligibleFestivals();
-    lastEligible = eligible;
-    for (const idx of eligible) {
-      const { position } = computeSurfacePosition(festivals[idx]);
-      festivalPositions[idx * 3] = position.x;
-      festivalPositions[idx * 3 + 1] = position.y;
-      festivalPositions[idx * 3 + 2] = position.z;
-    }
-  }
+  rangeDayStart = clamp(Math.round(startDay), 0, LAST);
+  rangeDayEnd = clamp(Math.round(endDay), 0, LAST);
+  if (festivals) settle();
 }
 
 export function clearDayRange() {
   rangeModeActive = false;
-  if (festivalNextLaunch) festivalNextLaunch.fill(0);
 }
 
 // ── Click detection: find nearest festival to a world-space ray intersection ──

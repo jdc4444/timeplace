@@ -1,5 +1,8 @@
+import { isOff } from "./events.js";
+import { drawRoutes } from "./routes.js";
 import * as THREE from "./vendor/three.module.js";
 import {
+  parentEvent,
   getEligibleFestivalIndices,
   getFestivals,
   computeSurfacePosition,
@@ -9,6 +12,7 @@ import {
 
 const DOT_SIZE = 0.012;
 const LABEL_SCALE = 0.022;
+const PLACE_LABEL_DROP = 0.031; // below a big city's dot
 const LABEL_OFFSET = 0.006; // tiny lift above surface
 const OVERLAP_PADDING = 6; // pixels of screen-space padding between labels
 
@@ -25,7 +29,13 @@ let _renderer = null;
 
 // ── Texture rendering ──
 
-const MAX_TEXTURE_CACHE = 120;
+const MAX_TEXTURE_CACHE = 800; // more than the cities named in Nicetime mode
+
+// A canvas doesn't wait for its font, so the labels do: "ğ" is in the second file.
+await Promise.race([
+  Promise.all(["A", "ğ"].map((c) => document.fonts.load("600 28px Raleway", c))).catch(() => {}),
+  new Promise((done) => setTimeout(done, 3000)),
+]);
 
 function createLabelTexture(text) {
   const cached = textureCache.get(text);
@@ -42,7 +52,7 @@ function createLabelTexture(text) {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   const fontSize = 28;
-  const font = `700 ${fontSize}px "Avenir Next", Avenir, "Segoe UI", sans-serif`;
+  const font = `600 ${fontSize}px Raleway, "Book Raleway", "Helvetica Neue", Helvetica, Arial, sans-serif`;
   ctx.font = font;
   const metrics = ctx.measureText(text);
   const padding = 4;
@@ -102,14 +112,24 @@ export function createLabelSystem(globeGroup, heightSampler, landMaskData, landM
   labelGroup.add(dotsMesh);
 }
 
+// Places to name instead of the day's events, most important first. null goes back to events.
+// Cities already have a dot on the globe; other places get one here.
+let places = null;
+let placeDots = false;
+export function setLabelPlaces(list, { dots = false } = {}) {
+  places = list;
+  placeDots = dots;
+  currentEligibleKey = "";
+}
+
 export function updateLabels() {
   if (!labelGroup) return;
 
-  const festivals = getFestivals();
+  const festivals = places || getFestivals();
   if (!festivals) return;
 
-  const eligible = getEligibleFestivalIndices();
-  const key = eligible.join(",");
+  const eligible = places ? places.map((_, i) => i) : getEligibleFestivalIndices();
+  const key = `${places ? "places" : "events"}:${eligible.join(",")}`;
   if (key === currentEligibleKey) return;
   currentEligibleKey = key;
 
@@ -127,9 +147,11 @@ export function updateLabels() {
   }
 
   dotsGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  dotsGeo.setDrawRange(0, eligible.length);
+  dotsGeo.setDrawRange(0, places && !placeDots ? 0 : eligible.length);
   dotsGeo.attributes.position.needsUpdate = true;
   dotsGeo.computeBoundingSphere();
+
+  drawRoutes(labelGroup.parent, places ? [] : surfaceData.flatMap(({ festival }) => [festival, parentEvent(festival)]));
 
   // ── Rebuild labels (ALL festivals with city names) ──
   for (const entry of labelMeshes) {
@@ -139,12 +161,17 @@ export function updateLabels() {
   }
   labelMeshes = [];
 
-  // Sort by interest descending so higher-interest labels win overlap tests
+  // The most remarkable events first, so they win overlap tests
   const labeled = surfaceData
     .filter(d => d.festival.city)
-    .sort((a, b) => b.festival.interest - a.festival.interest);
+    .sort((a, b) => (places ? 0 : isOff(a.festival) - isOff(b.festival) || (b.festival.rank ?? 0) - (a.festival.rank ?? 0)));
+  // One name for a city, however much is on there
+  const named = new Set();
 
   for (const { position, normal, festival } of labeled) {
+    const key = `${festival.city}|${festival.country}|${Math.round(festival.lat * 2)}|${Math.round(festival.lng * 2)}`;
+    if (named.has(key)) continue;
+    named.add(key);
     const { texture, width, height } = createLabelTexture(festival.city);
     const { tangent, bitangent } = buildTangentFrame(normal);
 
@@ -162,9 +189,11 @@ export function updateLabels() {
     });
 
     const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 5; // names stay readable through the confetti
 
     // Position slightly above surface
     mesh.position.copy(position).addScaledVector(normal, LABEL_OFFSET);
+    if (places) mesh.position.addScaledVector(bitangent, -PLACE_LABEL_DROP);
 
     // Orient: plane lies on the surface tangent plane, text reads along tangent direction
     // Build rotation matrix from tangent frame
@@ -192,7 +221,9 @@ export function updateLabels() {
 const _projVec = new THREE.Vector3();
 const _screenBoxes = [];
 
-export function updateLabelVisibility(camera, globeGroup) {
+export function updateLabelVisibility(camera, globeGroup, visible = true) {
+  if (labelGroup) labelGroup.visible = visible;
+  if (!visible) return;
   if (!labelMeshes.length || !camera) return;
 
   const w = _renderer ? _renderer.domElement.clientWidth : window.innerWidth;

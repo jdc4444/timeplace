@@ -78,29 +78,59 @@ function applyLandMaskToAtlasCanvas(ctx, numDays, frameW, frameH, cols) {
 
 // ── Data Loading ──
 
-export async function loadThermalData() {
-  const [binResp, datesResp] = await Promise.all([
-    fetch("./data/globe-grid.bin"),
-    fetch("./data/globe-dates.json"),
-  ]);
+// Bump when globe-grid.bin is re-exported, or overridden dynamically by weather-manifest.json.
+let activeGridVersion = "2027-20261230-01";
+const HEADER_BYTES = 8;
+const gridUrl = () => `./data/globe-grid.bin?v=${encodeURIComponent(activeGridVersion)}`;
 
-  if (!binResp.ok) throw new Error(`Failed to load grid binary: ${binResp.status}`);
-  if (!datesResp.ok) throw new Error(`Failed to load grid dates: ${datesResp.status}`);
+export async function loadWeatherManifest() {
+  try {
+    const resp = await fetch("./data/weather-manifest.json", { cache: "no-cache" });
+    if (!resp.ok) return null;
+    const manifest = await resp.json();
+    if (manifest?.gridVersion || manifest?.generatedAt) {
+      activeGridVersion = `${manifest.gridVersion || "2027"}-${String(manifest.generatedAt || "").slice(0, 19)}`;
+      seasonalTemps.clear();
+    }
+    return manifest;
+  } catch {
+    return null;
+  }
+}
 
-  const [buffer, dateLabels] = await Promise.all([
-    binResp.arrayBuffer(),
-    datesResp.json(),
-  ]);
+export async function loadSeasonalDates() {
+  const resp = await fetch(`./data/globe-dates.json?v=${encodeURIComponent(activeGridVersion)}`);
+  if (!resp.ok) throw new Error(`Failed to load grid dates: ${resp.status}`);
+  return resp.json();
+}
 
-  const header = new DataView(buffer, 0, 8);
-  const numDays = header.getUint16(0, true);
-  const numPoints = header.getUint16(2, true);
+// One day of the seasonal grid (66 KB of the 24 MB file), asked for by byte range.
+const seasonalTemps = new Map();
+export function loadSeasonalTemps(index) {
+  if (!seasonalTemps.has(index)) {
+    seasonalTemps.set(index, fetchSeasonalTemps(index).catch((error) => {
+      seasonalTemps.delete(index);
+      throw error;
+    }));
+  }
+  return seasonalTemps.get(index);
+}
 
-  console.log(`Thermal grid: ${numDays} days x ${numPoints} pts (${(buffer.byteLength / 1024 / 1024).toFixed(1)} MB)`);
+async function fetchSeasonalTemps(index) {
+  const size = NUM_POINTS * 4;
+  const from = HEADER_BYTES + index * size;
+  const resp = await fetch(gridUrl(), { headers: { Range: `bytes=${from}-${from + size - 1}` } });
+  if (!resp.ok) throw new Error(`Failed to load seasonal grid: ${resp.status}`);
+  const buffer = await resp.arrayBuffer();
+  // 200 means the server ignored the range and sent the whole file.
+  return resp.status === 206 ? new Float32Array(buffer) : new Float32Array(buffer, from, NUM_POINTS);
+}
 
-  const allTemps = new Float32Array(buffer, 8);
-
-  return { allTemps, numDays, numPoints, dateLabels };
+// The whole grid, only for browsers that must draw the atlas themselves.
+async function loadSeasonalGrid() {
+  const resp = await fetch(gridUrl());
+  if (!resp.ok) throw new Error(`Failed to load grid binary: ${resp.status}`);
+  return new Float32Array(await resp.arrayBuffer(), HEADER_BYTES);
 }
 
 // ── IndexedDB Cache ──
@@ -124,7 +154,7 @@ function openDB() {
 
 function atlasKey(opts) {
   const stops = opts.customStops ? JSON.stringify(opts.customStops) : opts.colorway;
-  return `atlas-v2-pot-${stops}-${opts.blurRadius}`;
+  return `atlas-v2-pot-${activeGridVersion}-${stops}-${opts.blurRadius}`;
 }
 
 async function loadAtlasCache(key) {
@@ -225,7 +255,7 @@ export function isAtlasReady() {
 
 function staticAtlasUrl(opts) {
   const stops = opts.customStops ? JSON.stringify(opts.customStops) : opts.colorway;
-  return `./data/thermal-atlas-${stops}-${opts.blurRadius}.jpg`;
+  return `./data/thermal-atlas-${stops}-${opts.blurRadius}.jpg?v=${encodeURIComponent(activeGridVersion)}`;
 }
 
 async function loadStaticAtlas(url) {
@@ -238,7 +268,7 @@ async function loadStaticAtlas(url) {
 
 // ── Start Atlas Build ──
 
-export function startAtlasBuild(allTemps, numDays, opts, THREE, onProgress, onReady) {
+export function startAtlasBuild(numDays, opts, THREE, onReady) {
   stopAtlas();
 
   const key = atlasKey(opts);
@@ -253,7 +283,6 @@ export function startAtlasBuild(allTemps, numDays, opts, THREE, onProgress, onRe
       console.log(`Thermal atlas from static file (${(staticBuf.byteLength / 1024 / 1024).toFixed(1)} MB)`);
       atlasTexture = await createAtlasTexture(staticBuf, numDays, THREE, downscale);
       saveAtlasCache(key, staticBuf, numDays); // warm IDB for offline
-      if (onProgress) onProgress(numDays, numDays);
       if (onReady) onReady(atlasTexture);
       return;
     }
@@ -263,20 +292,16 @@ export function startAtlasBuild(allTemps, numDays, opts, THREE, onProgress, onRe
     if (cached) {
       console.log(`Thermal atlas from cache (${(cached.byteLength / 1024 / 1024).toFixed(1)} MB)`);
       atlasTexture = await createAtlasTexture(cached, numDays, THREE, downscale);
-      if (onProgress) onProgress(numDays, numDays);
       if (onReady) onReady(atlasTexture);
       return;
     }
 
     // Tier 3: No cache — render in worker
+    const allTemps = (await loadSeasonalGrid()).slice();
     worker = new Worker("./thermal-worker.js");
 
     worker.onmessage = async (e) => {
       const msg = e.data;
-
-      if (msg.type === "progress") {
-        if (onProgress) onProgress(msg.done, msg.total);
-      }
 
       if (msg.type === "atlas") {
         const buf = msg.buffer;
@@ -317,40 +342,23 @@ export function stopAtlas() {
   atlasRows = 0;
 }
 
-// ── Single-Day Blended Texture (for partial opacity / before atlas ready) ──
+// ── Forecast Day Texture ──
+// Same frame size, colours and ocean mask as one atlas frame, so the globe looks
+// the same on either side of the last forecast day.
 
-export function createSingleDayTexture(allTemps, dayIndex, numDays, opts, opacity, THREE) {
-  const day = Math.max(0, Math.min(dayIndex, numDays - 1));
-  const dayTemps = allTemps.subarray(day * NUM_POINTS, (day + 1) * NUM_POINTS);
-  const w = 1024;
-  const h = 512;
-  const pixels = renderPixelData(dayTemps, opts, w, h);
-
-  // Apply land mask: ocean pixels → white
-  applyLandMaskToPixels(pixels, w, h);
-
-  // Lerp toward white based on opacity (white = multiply identity)
-  if (opacity < 1) {
-    for (let i = 0; i < pixels.length; i += 4) {
-      pixels[i]     = Math.round(255 + (pixels[i]     - 255) * opacity);
-      pixels[i + 1] = Math.round(255 + (pixels[i + 1] - 255) * opacity);
-      pixels[i + 2] = Math.round(255 + (pixels[i + 2] - 255) * opacity);
-    }
-  }
-
+export function createForecastTexture(temps, opts, THREE) {
+  const pixels = renderPixelData(temps, opts, ATLAS_FRAME_W, ATLAS_FRAME_H);
+  applyLandMaskToPixels(pixels, ATLAS_FRAME_W, ATLAS_FRAME_H);
   const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+  canvas.width = ATLAS_FRAME_W;
+  canvas.height = ATLAS_FRAME_H;
+  canvas.getContext("2d").putImageData(new ImageData(pixels, ATLAS_FRAME_W, ATLAS_FRAME_H), 0, 0);
 
   const texture = new THREE.CanvasTexture(canvas);
-  texture.needsUpdate = true;
   texture.minFilter = THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
   texture.wrapS = THREE.ClampToEdgeWrapping;
   texture.wrapT = THREE.ClampToEdgeWrapping;
   texture.generateMipmaps = false;
-
   return texture;
 }
