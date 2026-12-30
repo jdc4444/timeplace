@@ -2473,7 +2473,7 @@ function setupFestivalFireworks({
       }
 
       // Auto-capitalize + spell-correct (debounced, preserves cursor). It only knows event words.
-      if (mode === "events") capitalizeTimer = setTimeout(() => {
+      if (wanted === "events") capitalizeTimer = setTimeout(() => {
         const cursorPos = input.selectionStart;
         const oldLen = input.value.length;
         const capitalized = autoCapitalize(input.value);
@@ -2549,7 +2549,7 @@ function setupFestivalFireworks({
 
     function executeSearch(query, final = false) {
       if (wanted !== mode) {
-        typedEarly = () => { const now = input.value.trim(); if (final) input.blur(); if (now) executeSearch(now, final && now === query); };
+        typedEarly = () => { const now = input.value.trim(); if (final) input.blur(); if (now) executeSearch(now, final && now.toLowerCase() === query.toLowerCase()); };
         return;
       }
       if (mode !== "events") { searchPlaces(query, final); return; }
