@@ -2,9 +2,9 @@
 //   1. forecast: live 16-day ECMWF IFS 0.25° (or NOAA GFS), matched by exact ISO date, auto-expiring at 48h
 //   2. seasonal: ECMWF SEAS5 ~7-month ensemble outlook
 //   3. normals:  20-year ERA5 daily climatology (2006–2026) with tau=90 anomaly decay
-import { isoDay } from "./calendar.js?v=2027.10";
-import { lookups } from "./lookups.js?v=2027.10";
-import { NUM_LNG, NUM_POINTS } from "./thermal-render.js?v=2027.10";
+import { isoDay } from "./calendar.js?v=2027.11";
+import { fetchFromLookups } from "./lookups.js?v=2027.11";
+import { NUM_LNG, NUM_POINTS } from "./thermal-render.js?v=2027.11";
 
 const MAX_AGE = 48 * 3600000;
 const ALLOWED_FORECAST_MODELS = new Set(["ECMWF IFS 0.25°", "ECMWF IFS", "NOAA GFS", "Open-Meteo IFS"]);
@@ -36,18 +36,20 @@ export function decodeForecast(buffer, now = Date.now()) {
   return { ...meta, temps: Float32Array.from(raw, (t) => t / 10) };
 }
 
-async function readForecast(url, wait) {
-  const res = await fetch(url, { cache: "no-cache", signal: AbortSignal.timeout(wait) });
+async function readForecast(url, wait, viaLookups = false) {
+  const res = viaLookups
+    ? await fetchFromLookups(url, { timeoutMs: wait, cache: "no-cache" })
+    : await fetch(url, { cache: "no-cache", signal: AbortSignal.timeout(wait) });
   if (!res.ok) throw new Error(`Forecast unavailable (${res.status})`);
   return decodeForecast(await res.arrayBuffer());
 }
 
-// Our own server makes a fresh one twice a day. The one that came with the page is good for two days.
-// Asked for as soon as the page opens, so that it is there when the globe is.
+// Our own server makes a fresh one twice a day, and a scheduled GitHub Action refreshes ./data/forecast.bin
+// twice a day too so the 16-day thermal globe stays current even when the PC sleeps.
 let coming = null;
 export function loadForecast() {
-  return (coming ??= readForecast(`${lookups}/api/weather/forecast.bin`, 7000)
-    .catch(() => readForecast("./data/forecast.bin", 10000))
+  return (coming ??= readForecast("/api/weather/forecast.bin", 4500, true)
+    .catch(() => readForecast("./data/forecast.bin", 10000, false))
     .catch((error) => { console.warn("Showing seasonal/ERA5 temperatures only:", error.message); return null; }));
 }
 

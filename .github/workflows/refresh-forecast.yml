@@ -1,0 +1,209 @@
+name: Refresh 16-Day ECMWF Forecast Binary
+
+on:
+  schedule:
+    # Twice daily shortly after ECMWF 00Z and 12Z IFS 0.25° open-data runs publish to S3
+    - cron: "50 6,18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-and-forecast
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    outputs:
+      pushed: ${{ steps.commit.outputs.pushed }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Start ephemeral self-hosted Open-Meteo S3 reader
+        run: |
+          docker run -d --rm --name openmeteo \
+            -p 127.0.0.1:8090:8080 \
+            -e REMOTE_DATA_DIRECTORY=https://openmeteo.s3.amazonaws.com/data/ \
+            ghcr.io/open-meteo/open-meteo:latest \
+            ./openmeteo-api serve --hostname 0.0.0.0 --port 8080 || true
+          for i in $(seq 1 20); do
+            if curl -fsS "http://127.0.0.1:8090/v1/forecast?latitude=0&longitude=0&daily=temperature_2m_mean&models=ecmwf_ifs025&forecast_days=3" >/dev/null 2>&1; then
+              echo "Local openmeteo-api S3 reader ready on :8090"
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Rebuild and validate data/forecast.bin
+        run: |
+          node --input-type=module << 'EOF'
+          import assert from "node:assert/strict";
+          import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+
+          const NUM_LAT_4 = 46, NUM_LNG_4 = 90, NUM_LAT_2 = 91, NUM_LNG_2 = 181, NUM_POINTS_2 = 16471;
+          const POINTS_4 = [];
+          for (let y = 90; y >= -90; y -= 4) for (let x = -180; x < 180; x += 4) POINTS_4.push([y, x]);
+
+          async function fetchRunMs() {
+            try {
+              const r = await fetch("https://openmeteo.s3.amazonaws.com/data/ecmwf_ifs025/static/meta.json", { signal: AbortSignal.timeout(8000) });
+              if (r.ok) {
+                const j = await r.json();
+                if (Number.isFinite(j?.last_run_initialisation_time)) return j.last_run_initialisation_time * 1000;
+              }
+            } catch {}
+            const sixHoursAgo = Date.now() - 6 * 3600000;
+            return Math.floor(sixHoursAgo / (12 * 3600000)) * (12 * 3600000);
+          }
+
+          async function chooseEndpoint() {
+            try {
+              const r = await fetch("http://127.0.0.1:8090/v1/forecast?latitude=0&longitude=0&daily=temperature_2m_mean&models=ecmwf_ifs025&forecast_days=3", { signal: AbortSignal.timeout(5000) });
+              if (r.ok) return "http://127.0.0.1:8090";
+            } catch {}
+            console.log("Falling back to public https://api.open-meteo.com");
+            return "https://api.open-meteo.com";
+          }
+
+          const base = await chooseEndpoint();
+          const runMs = await fetchRunMs();
+          const nowUtc = new Date();
+          const baseUtcMs = Date.UTC(nowUtc.getUTCFullYear(), nowUtc.getUTCMonth(), nowUtc.getUTCDate());
+          const dates = Array.from({ length: 16 }, (_, i) => new Date(baseUtcMs + i * 86400000).toISOString().slice(0, 10));
+
+          const batchSize = 230;
+          const batches = [];
+          for (let s = 0; s < POINTS_4.length; s += batchSize) batches.push(POINTS_4.slice(s, s + batchSize));
+
+          const allSeries = [];
+          for (let b = 0; b < batches.length; b += 3) {
+            const slice = batches.slice(b, b + 3);
+            const chunk = await Promise.all(slice.map(async (pts) => {
+              const q = new URLSearchParams({
+                models: "ecmwf_ifs025",
+                start_date: dates[0],
+                end_date: dates[dates.length - 1],
+                daily: "temperature_2m_mean",
+                latitude: pts.map((p) => p[0]).join(","),
+                longitude: pts.map((p) => p[1]).join(","),
+                elevation: pts.map(() => "nan").join(","),
+                cell_selection: "nearest",
+                timezone: "GMT",
+              });
+              const resp = await fetch(`${base}/v1/forecast?${q}`, { signal: AbortSignal.timeout(30000) });
+              if (!resp.ok) throw new Error(`Batch failed: ${resp.status}`);
+              const arr = [].concat(await resp.json());
+              assert.equal(arr.length, pts.length);
+              return arr.map((x) => x?.daily?.temperature_2m_mean || []);
+            }));
+            for (const g of chunk) allSeries.push(...g);
+          }
+
+          let validDays = 0;
+          for (let d = 0; d < dates.length; d++) {
+            if (allSeries.every((s) => Number.isFinite(s[d]))) validDays++;
+            else break;
+          }
+          assert.ok(validDays >= 10, `Expected >= 10 valid forecast days, got ${validDays}`);
+
+          const metaObj = {
+            model: "ECMWF IFS 0.25°",
+            run: new Date(runMs).toISOString(),
+            units: "0.1 C",
+            dates: dates.slice(0, validDays),
+            sampling: "Open-Meteo daily UTC, 4° nearest samples bilinearly interpolated to 2°",
+          };
+          let metaStr = JSON.stringify(metaObj);
+          if (Buffer.byteLength(metaStr, "utf8") % 2 === 1) metaStr += " ";
+          const metaBuf = Buffer.from(metaStr, "utf8");
+
+          const payload = new Int16Array(validDays * NUM_POINTS_2);
+          const evenRow = new Float64Array(NUM_LAT_4 * NUM_LNG_2);
+
+          for (let d = 0; d < validDays; d++) {
+            for (let iy = 0; iy < NUM_LAT_4; iy++) {
+              const r4 = iy * NUM_LNG_4, r2 = iy * NUM_LNG_2;
+              for (let ix = 0; ix < NUM_LNG_4; ix++) {
+                const v0 = allSeries[r4 + ix][d], v1 = allSeries[r4 + ((ix + 1) % NUM_LNG_4)][d];
+                evenRow[r2 + ix * 2] = v0;
+                evenRow[r2 + ix * 2 + 1] = 0.5 * (v0 + v1);
+              }
+              evenRow[r2 + 180] = allSeries[r4][d];
+            }
+            const dayOff = d * NUM_POINTS_2;
+            for (let iy = 0; iy < NUM_LAT_4; iy++) {
+              const srcOff = iy * NUM_LNG_2, dstEven = dayOff + iy * 2 * NUM_LNG_2;
+              for (let ix = 0; ix < NUM_LNG_2; ix++) payload[dstEven + ix] = Math.round(evenRow[srcOff + ix] * 10);
+              if (iy < NUM_LAT_4 - 1) {
+                const nextOff = (iy + 1) * NUM_LNG_2, dstOdd = dayOff + (iy * 2 + 1) * NUM_LNG_2;
+                for (let ix = 0; ix < NUM_LNG_2; ix++) payload[dstOdd + ix] = Math.round(0.5 * (evenRow[srcOff + ix] + evenRow[nextOff + ix]) * 10);
+              }
+            }
+            // Validate physical bounds & longitudinal seam on every day
+            const frame = payload.subarray(dayOff, dayOff + NUM_POINTS_2);
+            assert.ok(frame.every((v) => v >= -1100 && v <= 700), "Temperature out of -110..70 C range");
+            assert.ok(frame.some((v) => v > 100) && frame.some((v) => v < 0), "Missing warm/cold contrast");
+            for (let j = 0; j < NUM_POINTS_2; j += NUM_LNG_2) assert.equal(frame[j], frame[j + NUM_LNG_2 - 1], "Seam mismatch");
+          }
+
+          const ageHours = (Date.now() - runMs) / 3600000;
+          assert.ok(ageHours >= -1 && ageHours <= 36, `Forecast run age out of range: ${ageHours.toFixed(1)}h`);
+
+          const header = Buffer.alloc(4);
+          header.writeUInt32LE(metaBuf.byteLength, 0);
+          const out = Buffer.concat([header, metaBuf, Buffer.from(payload.buffer, payload.byteOffset, payload.byteLength)]);
+
+          if (existsSync("data/forecast.bin")) {
+            const oldBuf = readFileSync("data/forecast.bin");
+            if (oldBuf.equals(out)) {
+              console.log("data/forecast.bin already up to date at run", metaObj.run);
+              process.exit(0);
+            }
+          }
+          writeFileSync("data/forecast.bin.tmp", out);
+          renameSync("data/forecast.bin.tmp", "data/forecast.bin");
+          console.log("Wrote validated data/forecast.bin:", { bytes: out.byteLength, run: metaObj.run, days: validDays, endpoint: base });
+          EOF
+
+      - name: Commit updated forecast.bin
+        id: commit
+        run: |
+          if git diff --quiet -- data/forecast.bin; then
+            echo "No change in data/forecast.bin"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/forecast.bin
+            RUN_TS=$(node -e 'const b=require("fs").readFileSync("data/forecast.bin"); console.log(JSON.parse(b.subarray(4,4+b.readUInt32LE(0)).toString()).run);')
+            git commit -m "Refresh 16-day ECMWF forecast ($RUN_TS)"
+            git pull --rebase origin main
+            git push origin main
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    needs: refresh
+    if: needs.refresh.outputs.pushed == 'true'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+      - id: deployment
+        uses: actions/deploy-pages@v4

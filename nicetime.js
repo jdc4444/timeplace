@@ -2,8 +2,8 @@
 // Every day of twenty years is scored on temperature, rain, sunshine, cloud, humidity and wind,
 // and a month is the average of its days. Preferences move that score; they never replace it.
 import * as THREE from "./vendor/three.module.js";
-import { computeSurfacePosition } from "./festival-fireworks.js?v=2027.10";
-import { lookups } from "./lookups.js?v=2027.10";
+import { computeSurfacePosition } from "./festival-fireworks.js?v=2027.11";
+import { fetchFromLookups, lookups } from "./lookups.js?v=2027.11";
 
 const BIG_CITY = 1e6; // cities this size get their name on the globe
 const RANKED = (country) => (country === "United States" ? 1e5 : 2e5); // people a city needs to be ranked
@@ -348,7 +348,10 @@ export async function loadYear(i) {
 
 // The next fifteen days, asked for only when someone opens the forecast. Same ECMWF model as the
 // globe's own temperatures. Our own Open-Meteo is asked first, the public one if ours is down or empty.
-const FORECASTS = [`${lookups}/api/weather/forecast`, "https://api.open-meteo.com/v1/forecast"];
+const FORECASTS = [
+  { url: "/api/weather/forecast", viaLookups: true, timeoutMs: 4500 },
+  { url: "https://api.open-meteo.com/v1/forecast", viaLookups: false, timeoutMs: 8000 },
+];
 const DAILY = { max: "temperature_2m_max", min: "temperature_2m_min", rain: "precipitation_sum", sun: "sunshine_duration", light: "daylight_duration", cloud: "cloud_cover_mean", humidity: "relative_humidity_2m_mean", wind: "wind_speed_10m_max", code: "weather_code" };
 
 // The model counts too much sun when it is cloudy. This brings its share of the daylight to what weather
@@ -359,9 +362,11 @@ const byCloud = (cloud) => 0.744 * (1 - cloud ** 3.64); // without the single ho
 export async function loadForecastFor({ lat, lng }) {
   const q = new URLSearchParams({ latitude: lat.toFixed(2), longitude: lng.toFixed(2), daily: Object.values(DAILY).join(), hourly: "sunshine_duration", models: "ecmwf_ifs025", timezone: "auto", forecast_days: "15" });
   let daily, hours, days = 0, problem;
-  for (const url of FORECASTS) {
+  for (const { url, viaLookups, timeoutMs } of FORECASTS) {
     try {
-      const resp = await fetch(`${url}?${q}`, { signal: AbortSignal.timeout(8000) });
+      const resp = viaLookups
+        ? await fetchFromLookups(`${url}?${q}`, { timeoutMs })
+        : await fetch(`${url}?${q}`, { signal: AbortSignal.timeout(timeoutMs) });
       if (!resp.ok) throw new Error(`Forecast unavailable (${resp.status})`);
       const answer = await resp.json();
       ({ daily } = answer);

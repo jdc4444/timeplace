@@ -7,17 +7,17 @@
 //   map styles (Light/Dark/Streets/Satellite), Zoom/Tilt/Bearing sliders, 3D Buildings & Pins toggles,
 //   saved per-place cameras, click-any-building OSM/Wikipedia inspector, and nearby event/place skyline pins.
 
-import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.10";
-import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, regionalFraming, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.10";
-import { articleFor, localizedArticle } from "./city-article.js?v=2027.10";
-import { dayIndex } from "./calendar.js?v=2027.10";
-import { dayRankScore } from "./event-rank.js?v=2027.10";
-import { COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js?v=2027.10";
-import { lookups } from "./lookups.js?v=2027.10";
-import { cityBackdrop, detailedAt, openDetailed, prepareDetailed, sunAt } from "./open-cities.js?v=2027.10";
-import { queryNearest, resolvePlace } from "./places-client.js?v=2027.10";
-import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.10";
-import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.10";
+import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.11";
+import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, regionalFraming, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.11";
+import { articleFor, localizedArticle } from "./city-article.js?v=2027.11";
+import { dayIndex } from "./calendar.js?v=2027.11";
+import { dayRankScore } from "./event-rank.js?v=2027.11";
+import { COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js?v=2027.11";
+import { fetchFromLookups, lookups } from "./lookups.js?v=2027.11";
+import { cityBackdrop, detailedAt, openDetailed, prepareDetailed, sunAt } from "./open-cities.js?v=2027.11";
+import { queryNearest, resolvePlace } from "./places-client.js?v=2027.11";
+import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.11";
+import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.11";
 
 const ARCGIS_CSS_URL = "https://js.arcgis.com/4.34/esri/themes/light/main.css";
 const ARCGIS_BASE = "https://js.arcgis.com/4.34/@arcgis/core";
@@ -151,7 +151,7 @@ function ensureStylesheets(withArc = false) {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2027.10";
+    link.href = "./local-city.css?v=2027.11";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }
@@ -587,9 +587,20 @@ async function lookupStaticGridWeather(lat, lng, isoDate) {
   }
 }
 
+function classifyOpenMeteoAtmosphere({ code, snowSum, precipSum, cloudMean }) {
+  if ([71, 73, 75, 77, 85, 86].includes(code) || (Number.isFinite(snowSum) && snowSum >= 0.5)) return "snowy";
+  if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99].includes(code) || (Number.isFinite(precipSum) && precipSum >= 2.0)) {
+    return "rainy";
+  }
+  if ([3, 45, 48].includes(code) || (Number.isFinite(cloudMean) && cloudMean >= 68)) return "cloudy";
+  return "sunny";
+}
+
 async function fetchPointWeatherWithFallback(lat, lng, isoDate) {
   try {
-    const resp = await fetch(`${lookups}/api/weather/point?lat=${lat}&lng=${lng}&date=${encodeURIComponent(isoDate)}`);
+    const resp = await fetchFromLookups(`/api/weather/point?lat=${lat}&lng=${lng}&date=${encodeURIComponent(isoDate)}`, {
+      timeoutMs: 4000,
+    });
     if (resp.ok) {
       const info = await resp.json();
       if (info && Number.isFinite(info.tempMaxC) && info.tier !== "unavailable") {
@@ -597,8 +608,47 @@ async function fetchPointWeatherWithFallback(lat, lng, isoDate) {
       }
     }
   } catch {
-    // Fall back to shipped static 2027 thermal grid
+    // PC offline or asleep — try public Open-Meteo IFS for near-term 15-day dates, else static 2027 grid
   }
+
+  const targetMs = Date.parse(`${isoDate}T12:00:00Z`);
+  const daysAhead = (targetMs - Date.now()) / 86400000;
+  if (Number.isFinite(daysAhead) && daysAhead >= -1 && daysAhead <= 15) {
+    try {
+      const q = new URLSearchParams({
+        latitude: Number(lat).toFixed(3),
+        longitude: Number(lng).toFixed(3),
+        start_date: isoDate,
+        end_date: isoDate,
+        daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,cloud_cover_mean,weather_code",
+        models: "ecmwf_ifs025",
+        timezone: "GMT",
+      });
+      const resp = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`, { signal: AbortSignal.timeout(4500) });
+      if (resp.ok) {
+        const d = (await resp.json())?.daily;
+        const tMax = d?.temperature_2m_max?.[0];
+        const tMin = d?.temperature_2m_min?.[0];
+        if (Number.isFinite(tMax)) {
+          return {
+            tier: "forecast",
+            sourceLabel: "15-day forecast (ECMWF IFS 0.25°)",
+            tempMaxC: Math.round(tMax * 10) / 10,
+            tempMinC: Number.isFinite(tMin) ? Math.round(tMin * 10) / 10 : null,
+            atmosphere: classifyOpenMeteoAtmosphere({
+              code: d?.weather_code?.[0],
+              snowSum: d?.snowfall_sum?.[0],
+              precipSum: d?.precipitation_sum?.[0],
+              cloudMean: d?.cloud_cover_mean?.[0],
+            }),
+          };
+        }
+      }
+    } catch {
+      // Fall through to offline static 2027 thermal grid
+    }
+  }
+
   return lookupStaticGridWeather(lat, lng, isoDate);
 }
 
@@ -2135,7 +2185,7 @@ async function openDetailedCity(place, selection, token) {
   }
   const [candidate, weather] = await Promise.all([
     name
-      ? fetch(`${lookups}/api/building-polygon?q=${encodeURIComponent(name)}&city=${encodeURIComponent(selection.city || "")}&lat=${lat}&lng=${lng}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      ? fetchFromLookups(`/api/building-polygon?q=${encodeURIComponent(name)}&city=${encodeURIComponent(selection.city || "")}&lat=${lat}&lng=${lng}`, { timeoutMs: 4000 }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
       : null,
     fetchPointWeatherWithFallback(lat, lng, currentDateIso),
   ]);
@@ -2256,8 +2306,8 @@ export async function openLocalCity(selection = {}) {
   // 2. Run building polygon + weather + nearby skyline pins in parallel
   const bldgQuery = selection.venue || selection.building || (!["city", "district"].includes(selection.coordPrecision) ? selection.name : "") || "";
   const cityParam = selection.city || "";
-  const bldgUrl = bldgQuery
-    ? `${lookups}/api/building-polygon?q=${encodeURIComponent(bldgQuery)}&city=${encodeURIComponent(cityParam)}&lat=${lat}&lng=${lng}`
+  const bldgPath = bldgQuery
+    ? `/api/building-polygon?q=${encodeURIComponent(bldgQuery)}&city=${encodeURIComponent(cityParam)}&lat=${lat}&lng=${lng}`
     : null;
 
   initialFlight.then(() => {
@@ -2266,7 +2316,7 @@ export async function openLocalCity(selection = {}) {
 
   const [, candidate, weatherInfo] = await Promise.all([
     initialFlight,
-    bldgUrl ? fetch(bldgUrl).then((r) => (r.ok ? r.json() : { found: false })).catch(() => ({ found: false })) : Promise.resolve({ found: false }),
+    bldgPath ? fetchFromLookups(bldgPath, { timeoutMs: 4000 }).then((r) => (r.ok ? r.json() : { found: false })).catch(() => ({ found: false })) : Promise.resolve({ found: false }),
     fetchPointWeatherWithFallback(lat, lng, currentDateIso),
   ]);
 
