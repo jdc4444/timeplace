@@ -188,10 +188,10 @@ export function createNicetimeMode(globe) {
     }
     const d = cache.get(i);
     if (wantAhead) {
-      const scored = d.dates.map((_, k) => nicetime.dayScore({ max: d.max[k], min: d.min[k], rain: d.rain[k], wind: d.wind[k], cloud: d.cloud[k], humidity: d.humidity[k], sun: d.sun[k] }));
-      box.replaceChildren(pick, charts(d, { scored }), note("ECMWF forecast, from Open-Meteo."));
+      const scored = d.dates.map((_, k) => nicetime.dayScore({ max: d.max[k], min: d.min[k], rain: d.rain[k], wind: d.wind[k], cloud: d.cloud[k], humidity: d.humidity[k], sun: d.model[k] }));
+      box.replaceChildren(pick, charts(d, { scored }), note("ECMWF forecast, from Open-Meteo. Hours of sun matched to weather stations."));
     } else {
-      box.replaceChildren(pick, charts(d, { year, today: Math.min(72, Math.floor(globe.day() / 5)) }), note("Average of twenty years, from ERA5."));
+      box.replaceChildren(pick, charts(d, { year, today: Math.min(72, Math.floor(globe.day() / 5)) }), note("Average of twenty years, from ERA5. Hours of sun matched to weather stations."));
     }
   }
 

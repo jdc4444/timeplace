@@ -7,7 +7,7 @@ const LIST = [
     ["Copernicus Climate Change Service", "https://climate.copernicus.eu", ", through "],
     ["Open-Meteo", "https://open-meteo.com", " (CC BY 4.0), averaged and blended here"],
   ]],
-  ["Sun and rain", [["NASA POWER", "https://power.larc.nasa.gov", " and ERA5, 2006–2025"]]],
+  ["Sun and rain", [["NASA POWER", "https://power.larc.nasa.gov", " and ERA5, 2006–2025. Hours of sun matched to station averages from "], ["Deutscher Wetterdienst", "https://opendata.dwd.de/climate_environment/CDC/", " (CC BY 4.0)"]]],
   ["Events", [["", "", "Each event links to the page its dates come from"]]],
   ["Places", [
     ["© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright", ", "],
