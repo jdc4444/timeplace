@@ -1,9 +1,9 @@
 // Search engine for globesparse festival data
 // Parses natural-language queries into structured filters and matches festivals
 
-import { YEAR } from "./calendar.js?v=2027.8";
-import { HOLIDAYS } from "./holidays.js?v=2027.8";
-import { certaintyRank } from "./events.js?v=2027.8";
+import { YEAR } from "./calendar.js?v=2027.9";
+import { HOLIDAYS } from "./holidays.js?v=2027.9";
+import { certaintyRank } from "./events.js?v=2027.9";
 import {
   COUNTRY_REGIONS,
   SUBREGION_ALIASES,
@@ -275,9 +275,13 @@ function fold(s) {
 
 // The words and cities of the events themselves: never misspellings, whatever they resemble
 const _EVENT_WORDS = new Set([...ALL_COUNTRIES_LOWER.keys()].flatMap((name) => fold(name).split(/[^\p{L}]+/u)).filter((w) => w.length > 2));
+const _NAMES = []; // [name as typed words, event, the same with its city]
+const nameKey = (s) => ` ${fold(s).split(/[^\p{L}\p{N}]+/u).filter((w) => w && w !== String(YEAR)).join(" ")} `;
 export function learnEvents(festivals) {
   const cities = new Map();
+  _NAMES.length = 0;
   for (const f of festivals) {
+    for (const name of [f.name, ...(f.aliases || [])]) _NAMES.push([nameKey(name), f, nameKey(`${name} ${f.city || ""}`)]);
     for (const text of [f.name, f.city, f.country, f.venue, f.building, ...(f.aliases || [])]) {
       for (const w of fold(text || "").split(/[^\p{L}\p{N}]+/u)) if (w.length > 2) _EVENT_WORDS.add(w);
     }
@@ -286,6 +290,23 @@ export function learnEvents(festivals) {
   for (const [key, [name, events]] of cities) {
     if (events > 1 && key.length > 3 && !KNOWN_CITIES.has(key) && !_SPELL_DICT.has(key) && !STOP_WORDS.has(key)) KNOWN_CITIES.set(key, name);
   }
+}
+
+// "Viña del Mar" is not a day in March, nor "La Tomatina" in Los Angeles. When the
+// words are an event's name, and reading them as a place or a date would miss that
+// very event, they are the name.
+function readAsName(query, result) {
+  const key = nameKey(query), words = key.trim().split(" ");
+  if (words.length < 2) return result;
+  const exact = _NAMES.filter(([name]) => name === key).map(([, f]) => f);
+  // Part of a name counts only if the other reading left words over: "South Korea" is a country, not a match.
+  const told = words.filter((w) => !STOP_WORDS.has(w));
+  const telling = result.name && told.length > 1 && told.some((w) => w.length > 3);
+  const having = telling || exact.length ? _NAMES.filter(([, , all]) => told.every((w) => all.includes(` ${w} `))).map(([, f]) => f) : [];
+  const named = exact.length ? exact : having;
+  if (named.length && !searchFestivals(named, result).length) result = { raw: result.raw, name: result.raw, named: new Set([...exact, ...having].map((f) => f.id)) };
+  if (exact.length) result.exact = new Set(exact.map((f) => f.id));
+  return result;
 }
 
 /**
@@ -390,7 +411,7 @@ export function parseSearchQuery(query) {
     }
   }
 
-  return result;
+  return readAsName(query, result);
 }
 
 function extractDates(text, result) {
@@ -848,6 +869,7 @@ export function searchFestivals(festivals, parsed) {
 }
 
 function scoreFestival(festival, parsed) {
+  if (parsed.named && !parsed.named.has(festival.id)) return 0; // a name was typed: only what has its words
   let score = 0;
   let hasAnyFilter = false;
 
@@ -899,6 +921,9 @@ function scoreFestival(festival, parsed) {
 
   // 6. Surer dates win ties
   score += certaintyRank(festival) * 4;
+
+  // 7. The event with exactly this name comes first
+  if (parsed.exact?.has(festival.id)) score += 100;
 
   return score;
 }
