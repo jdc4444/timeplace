@@ -1,6 +1,6 @@
 import * as THREE from "./vendor/three.module.js";
-import { LAST, civilDay, span, today } from "./calendar.js";
-import { EVENTS_URL, acceptEvents, isOff, isRunning, shouldLaunchFirework } from "./events.js";
+import { LAST, civilDay, span, today } from "./calendar.js?v=2027.8";
+import { EVENTS_URL, acceptEvents, isOff, isRunning, shouldLaunchFirework } from "./events.js?v=2027.8";
 
 // ── Constants ──
 

@@ -7,15 +7,17 @@
 //   map styles (Light/Dark/Streets/Satellite), Zoom/Tilt/Bearing sliders, 3D Buildings & Pins toggles,
 //   saved per-place cameras, click-any-building OSM/Wikipedia inspector, and nearby event/place skyline pins.
 
-import { detailPose, matchedBuilding, insideFootprint } from "./city-flight.js";
-import { dayIndex } from "./calendar.js";
-import { dayRankScore } from "./event-rank.js";
-import { COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js";
-import { lookups } from "./lookups.js";
-import { detailedAt, openDetailed, sunAt } from "./open-cities.js";
-import { queryNearest, resolvePlace } from "./places-client.js";
-import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js";
-import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js";
+import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.8";
+import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, regionalFraming, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.8";
+import { articleFor, localizedArticle } from "./city-article.js?v=2027.8";
+import { dayIndex } from "./calendar.js?v=2027.8";
+import { dayRankScore } from "./event-rank.js?v=2027.8";
+import { COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js?v=2027.8";
+import { lookups } from "./lookups.js?v=2027.8";
+import { cityBackdrop, detailedAt, openDetailed, prepareDetailed, sunAt } from "./open-cities.js?v=2027.8";
+import { queryNearest, resolvePlace } from "./places-client.js?v=2027.8";
+import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.8";
+import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.8";
 
 const ARCGIS_CSS_URL = "https://js.arcgis.com/4.34/esri/themes/light/main.css";
 const ARCGIS_BASE = "https://js.arcgis.com/4.34/@arcgis/core";
@@ -43,6 +45,7 @@ let activeHighlight = null;
 let overlayEl = null;
 let sceneContainerEl = null;
 let detailSceneEl = null;
+let pendingDetail = null;
 let detailed = null; // OpenCities map while active (see open-cities.js)
 let loadingEl = null;
 let titleEl = null;
@@ -83,6 +86,8 @@ let wikiInnerEl = null;
 let wikiState = "collapsed"; // "collapsed" | "tab" | "peek" | "full"
 let wikiRequestLock = 0;
 let currentWikiTitle = null;
+let wikiLanguageEl, wikiExpandBtn, wikiCloseBtn;
+let wikiSubject = null;
 
 // State
 let currentSelection = null;
@@ -136,8 +141,8 @@ function haversineKm(lat1, lng1, lat2, lng2) {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
-function ensureStylesheets() {
-  if (!document.querySelector(`link[href="${ARCGIS_CSS_URL}"]`)) {
+function ensureStylesheets(withArc = false) {
+  if (withArc && !document.querySelector(`link[href="${ARCGIS_CSS_URL}"]`)) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
     link.href = ARCGIS_CSS_URL;
@@ -146,7 +151,7 @@ function ensureStylesheets() {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2027.3";
+    link.href = "./local-city.css?v=2027.8";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }
@@ -155,7 +160,7 @@ function ensureStylesheets() {
 async function loadArcGisModules() {
   if (arcModules) return arcModules;
   if (!sdkPromise) {
-    ensureStylesheets();
+    ensureStylesheets(true);
     sdkPromise = Promise.all([
       import(`${ARCGIS_BASE}/WebScene.js`),
       import(`${ARCGIS_BASE}/views/SceneView.js`),
@@ -262,104 +267,68 @@ export function computeSolarUtcDate(isoDate, localHour, { zone, lng = 0 } = {}) 
  * 3-tier height-adaptive camera framing ported from WikiWorld / NYC 3D Stack Tester.
  */
 export function computeAdaptiveCamera(lat, lng, buildingHeightMeters, coordPrecision = "building") {
-  const heading = 18;
-  if (coordPrecision === "district") return { target: [lng, lat], zoom: 15.6, heading, tilt: 55 };
-  if (coordPrecision === "city" && !buildingHeightMeters) {
-    return { target: [lng, lat], zoom: 15.2, heading, tilt: 58 };
-  }
-  const h = Math.max(Number(buildingHeightMeters) || 24, 10);
-  let autoTilt, autoZoom, offsetMeters;
-
-  if (h < 30) {
-    autoTilt = 50;
-    autoZoom = coordPrecision === "site" ? 17.6 : 18.8;
-    offsetMeters = 20;
-  } else if (h < 150) {
-    autoTilt = Math.min(68, 55 + h * 0.08);
-    autoZoom = 18.0;
-    offsetMeters = h * 0.6 + 40;
-  } else {
-    autoTilt = Math.min(65, 55 + h * 0.01);
-    autoZoom = Math.max(17.4, 19.4 - h * 0.0025);
-    offsetMeters = h * 0.3 + 30;
-  }
-
-  const headingRad = ((heading + 180) * Math.PI) / 180;
-  const latPerMeter = 1 / 111320;
-  const lngPerMeter = 1 / (111320 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
-  const centerOffset = offsetMeters * 0.15;
-
-  return {
-    target: [
-      lng + Math.sin(headingRad) * centerOffset * lngPerMeter,
-      lat + Math.cos(headingRad) * centerOffset * latPerMeter,
-    ],
-    zoom: autoZoom,
-    heading,
-    tilt: autoTilt,
-  };
+  return regionalFraming(framing({ lat, lng, height: buildingHeightMeters, coordPrecision }));
 }
 
 // ── Saved Per-Place Camera Storage ──
-function placeCameraKey(sel) {
-  const raw = sel?.id || sel?.building || sel?.venue || sel?.name || `${sel?.lat?.toFixed(3)},${sel?.lng?.toFixed(3)}`;
-  return String(raw || "").trim().toLowerCase();
-}
-
-function readSavedCameras() {
+function readSavedCameras(key = CAMERA_STORAGE_KEY) {
   try {
-    return JSON.parse(localStorage.getItem(CAMERA_STORAGE_KEY) || "{}");
+    return JSON.parse(localStorage.getItem(key) || "{}") || {};
   } catch {
     return {};
   }
 }
 
-function loadSavedPlaceCamera(sel) {
-  const k = placeCameraKey(sel);
-  if (!k) return null;
-  return readSavedCameras()[k] || null;
+function savedViews(sel) {
+  const store = readSavedCameras();
+  const title = String(sel.landmark?.name || sel.building || sel.venue || sel.name || "").trim().toLowerCase();
+  const legacyKey = String(sel.id || sel.building || sel.venue || sel.name || "").trim().toLowerCase();
+  const record = store[cameraKey(sel)];
+  const eye = [record, store[legacyKey], store[title], readSavedCameras("wikiworld-cameras")[title],
+    readSavedCameras("localworld-cameras")[title]].map(c => eyeCamera(c, sel)).find(Boolean);
+  return { eye, orbit: record?.orbit };
 }
 
 function saveCurrentPlaceCamera() {
-  if (!view || !currentSelection) return;
-  const k = placeCameraKey(currentSelection);
-  if (!k) return;
-  const cam = view.camera;
+  if (!currentSelection || !(view || detailed)) return;
   const all = readSavedCameras();
-  all[k] = {
+  const key = cameraKey(currentSelection);
+  const cam = detailed ? detailed.getCamera?.() : view.camera;
+  if (!cam) return;
+  const value = detailed ? { orbit: cam } : {
     position: { longitude: cam.position.longitude, latitude: cam.position.latitude, z: cam.position.z },
-    heading: cam.heading,
-    tilt: cam.tilt,
-    savedAt: Date.now(),
+    heading: cam.heading, tilt: cam.tilt, fov: cam.fov,
   };
+  all[key] = { ...all[key], ...value, savedAt: Date.now() };
   try {
     localStorage.setItem(CAMERA_STORAGE_KEY, JSON.stringify(all));
-    if (saveCamBtnEl) {
-      saveCamBtnEl.textContent = "Saved ✓";
-      setTimeout(() => {
-        if (saveCamBtnEl) saveCamBtnEl.textContent = "Save View";
-      }, 1300);
-    }
-  } catch {}
+    saveCamBtnEl.textContent = "Saved ✓";
+  } catch {
+    saveCamBtnEl.textContent = "Save failed";
+  }
+  setTimeout(() => { saveCamBtnEl.textContent = "Save View"; }, 1500);
 }
 
-function clearSavedPlaceCamera() {
+function resetPlaceCamera() {
   if (!currentSelection) return;
-  const k = placeCameraKey(currentSelection);
+  const key = cameraKey(currentSelection);
   const all = readSavedCameras();
-  if (all[k]) {
-    delete all[k];
-    try {
-      localStorage.setItem(CAMERA_STORAGE_KEY, JSON.stringify(all));
-    } catch {}
+  if (all[key]) {
+    if (detailed) delete all[key].orbit;
+    else delete all[key].position;
+    if (!all[key].orbit && !all[key].position) delete all[key];
+    try { localStorage.setItem(CAMERA_STORAGE_KEY, JSON.stringify(all)); } catch {}
   }
+  const pose = framing(currentSelection);
+  if (detailed) detailed.setCamera(pose);
+  else view?.goTo(regionalFraming(pose), { duration: 900 }).catch(() => {});
 }
 
 // ── Landmarks Tour (167 global landmarks) & Events Cache ──
 async function ensureLandmarks() {
   if (landmarksList.length) return landmarksList;
   if (!landmarksPromise) {
-    landmarksPromise = fetch("./data/top-landmarks.json")
+    landmarksPromise = fetch("./data/top-landmarks.json", { signal: AbortSignal.timeout(2500) })
       .then((r) => (r.ok ? r.json() : []))
       .then((arr) => {
         landmarksList = Array.isArray(arr) ? arr : [];
@@ -450,7 +419,15 @@ function stripPronunciation(text = "") {
 
 function setWikiSheetState(nextState) {
   wikiState = nextState;
+  if (nextState === "collapsed") {
+    wikiRequestLock++;
+    wikiSubject = null;
+  }
   if (!wikiSheetEl) return;
+  wikiSheetEl.inert = nextState === "collapsed";
+  wikiExpandBtn.textContent = nextState === "full" ? "Compact" : "Expand";
+  wikiCloseBtn.hidden = nextState === "tab";
+  wikiInnerEl.inert = nextState === "tab";
   wikiSheetEl.classList.remove("is-collapsed", "is-tab", "is-peek", "is-full");
   wikiSheetEl.classList.add(`is-${nextState}`);
   if (wikiInnerEl) {
@@ -458,16 +435,11 @@ function setWikiSheetState(nextState) {
   }
 }
 
-async function openWikipediaArticle(rawTitle, { metaText = "", initialState = "peek", lang = "en" } = {}) {
+async function openWikipediaArticle(rawTitle, { metaText = "", initialState = "peek" } = {}) {
   if (!rawTitle || !wikiSheetEl) return false;
-  let cleanTitle = String(rawTitle).trim();
-  let wikiLang = lang;
-  const langPrefix = /^([a-z]{2,3}):(.+)$/i.exec(cleanTitle);
-  if (langPrefix) {
-    wikiLang = langPrefix[1].toLowerCase();
-    cleanTitle = langPrefix[2].trim();
-  }
-
+  wikiSubject = { rawTitle, metaText };
+  const requested = wikiLanguageEl.value;
+  let cleanTitle = /^[a-z]{2,3}:/i.test(rawTitle) ? "Wikipedia" : rawTitle;
   const myLock = ++wikiRequestLock;
   currentWikiTitle = cleanTitle;
   wikiTitleEl.textContent = cleanTitle;
@@ -478,21 +450,30 @@ async function openWikipediaArticle(rawTitle, { metaText = "", initialState = "p
   if (wikiInnerEl) wikiInnerEl.scrollTop = 0;
 
   try {
-    const apiHost = `https://${/^[a-z]{2,3}$/.test(wikiLang) ? wikiLang : "en"}.wikipedia.org/w/api.php`;
+    const signal = AbortSignal.timeout(8500);
+    const article = await localizedArticle(rawTitle, requested, signal);
+    if (myLock !== wikiRequestLock) return false;
+    if (!article) {
+      wikiBodyEl.replaceChildren(el("p", "", "This article is unavailable in the selected language."));
+      return false;
+    }
+    cleanTitle = article.title;
+    wikiInnerEl.lang = article.language;
+    const apiHost = `https://${article.language}.wikipedia.org/w/api.php`;
     const url = new URL(apiHost);
     url.searchParams.set("action", "query");
     url.searchParams.set("titles", cleanTitle);
     url.searchParams.set("redirects", "1");
     url.searchParams.set("prop", "extracts|pageimages|info");
     url.searchParams.set("explaintext", "1");
-    url.searchParams.set("exsectionformat", "plain");
+    url.searchParams.set("exsectionformat", "wiki");
     url.searchParams.set("inprop", "url");
     url.searchParams.set("piprop", "thumbnail");
     url.searchParams.set("pithumbsize", "640");
     url.searchParams.set("format", "json");
     url.searchParams.set("origin", "*");
 
-    const resp = await fetch(url, { signal: AbortSignal.timeout(6500) });
+    const resp = await fetch(url, { signal });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     if (myLock !== wikiRequestLock) return false;
@@ -527,7 +508,7 @@ async function openWikipediaArticle(rawTitle, { metaText = "", initialState = "p
     }
 
     const extLink = el("a", "sw-wiki-ext", "Read full article on Wikipedia ↗");
-    extLink.href = page.fullurl || `https://en.wikipedia.org/wiki/${encodeURIComponent(currentWikiTitle)}`;
+    extLink.href = page.fullurl || `https://${article.language}.wikipedia.org/wiki/${encodeURIComponent(currentWikiTitle)}`;
     extLink.target = "_blank";
     extLink.rel = "noopener noreferrer";
     frag.append(extLink);
@@ -833,11 +814,20 @@ function buildDom(hostContainer = document.body) {
   const card = el("div", "sw-city-card");
 
   const headerRow = el("div", "sw-city-header-row");
-  const brand = el("span", "sw-city-brand", "SMALL WORLD · 3D CITY");
+  const detailsBtn = el("button", "sw-city-back", "Details");
+  detailsBtn.type = "button";
+  const details = el("div", "sw-city-details");
+  details.hidden = true;
+  detailsBtn.setAttribute("aria-expanded", "false");
+  detailsBtn.addEventListener("click", () => {
+    details.hidden = !details.hidden;
+    detailsBtn.textContent = details.hidden ? "Details" : "Less";
+    detailsBtn.setAttribute("aria-expanded", String(!details.hidden));
+  });
   const backBtn = el("button", "sw-city-back", "← Globe");
   backBtn.type = "button";
   backBtn.addEventListener("click", () => closeLocalCity());
-  headerRow.append(brand, backBtn);
+  headerRow.append(backBtn, detailsBtn);
 
   titleEl = el("h2", "sw-city-title", "");
   hierarchyEl = el("div", "sw-city-hierarchy", "");
@@ -845,7 +835,8 @@ function buildDom(hostContainer = document.body) {
   weatherLineEl = el("div", "sw-city-weather-line", "");
   actionsEl = el("div", "sw-city-actions");
 
-  card.append(headerRow, titleEl, hierarchyEl, badgesEl, weatherLineEl, actionsEl);
+  details.append(hierarchyEl, badgesEl, weatherLineEl, actionsEl);
+  card.append(headerRow, titleEl, details);
   sideSlotEl = el("div", "sw-city-side-slot");
   hudTop.append(card, sideSlotEl);
 
@@ -855,79 +846,52 @@ function buildDom(hostContainer = document.body) {
   const wikiKicker = el("span", "sw-wiki-kicker", "WIKIPEDIA");
   const wikiPill = el("div", "sw-wiki-pill");
   const wikiControls = el("div", "sw-wiki-head-controls");
-  const wikiExpandBtn = el("button", "sw-wiki-btn", "Expand");
+  wikiLanguageEl = el("select", "sw-wiki-btn");
+  wikiLanguageEl.setAttribute("aria-label", "Wikipedia language");
+  wikiLanguageEl.append(new Option("English", "en"), new Option("ไทย", "th"));
+  try { if (localStorage.getItem("sw-wiki-language") === "th") wikiLanguageEl.value = "th"; } catch {}
+  wikiLanguageEl.addEventListener("change", () => {
+    try { localStorage.setItem("sw-wiki-language", wikiLanguageEl.value); } catch {}
+    if (wikiSubject) openWikipediaArticle(wikiSubject.rawTitle, {
+      metaText: wikiSubject.metaText, initialState: wikiState === "full" ? "full" : "peek",
+    });
+  });
+  wikiExpandBtn = el("button", "sw-wiki-btn", "Expand");
   wikiExpandBtn.type = "button";
-  wikiExpandBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const next = wikiState === "full" ? "peek" : "full";
-    wikiExpandBtn.textContent = next === "full" ? "Compact" : "Expand";
-    setWikiSheetState(next);
-  });
-  const wikiCloseBtn = el("button", "sw-wiki-btn", "Hide");
+  wikiExpandBtn.onclick = () => setWikiSheetState(wikiState === "full" ? "peek" : "full");
+  wikiCloseBtn = el("button", "sw-wiki-btn", "Hide");
   wikiCloseBtn.type = "button";
-  wikiCloseBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    setWikiSheetState("tab");
-  });
-  wikiControls.append(wikiExpandBtn, wikiCloseBtn);
+  wikiCloseBtn.onclick = () => setWikiSheetState("tab");
+  wikiControls.append(wikiLanguageEl, wikiExpandBtn, wikiCloseBtn);
   wikiHandle.append(wikiKicker, wikiPill, wikiControls);
 
-  wikiHandle.addEventListener("click", () => {
-    if (wikiState === "tab") setWikiSheetState("peek");
-    else if (wikiState === "peek") {
-      wikiExpandBtn.textContent = "Compact";
-      setWikiSheetState("full");
-    } else if (wikiState === "full") {
-      wikiExpandBtn.textContent = "Expand";
-      setWikiSheetState("peek");
-    }
-  });
-
-  // Touch / Mouse vertical drag on Wikipedia sheet handle
-  let dragStartY = 0;
-  let dragStartH = 0;
-  let draggingWiki = false;
-  const startWikiDrag = (clientY) => {
-    if (wikiState === "collapsed") return;
-    draggingWiki = true;
-    dragStartY = clientY;
-    dragStartH = wikiSheetEl.getBoundingClientRect().height;
+  // Capture only the handle. A drag must never turn into a second click.
+  let drag = null;
+  wikiHandle.addEventListener("pointerdown", e => {
+    if (e.target.closest(".sw-wiki-head-controls") || e.button !== 0) return;
+    wikiHandle.setPointerCapture(e.pointerId);
+    drag = { y: e.clientY, height: wikiSheetEl.offsetHeight };
     wikiSheetEl.classList.add("is-dragging");
-  };
-  const moveWikiDrag = (clientY) => {
-    if (!draggingWiki) return;
-    const nextH = Math.max(44, Math.min(window.innerHeight * 0.78, dragStartH + (dragStartY - clientY)));
-    wikiSheetEl.style.height = `${Math.round(nextH)}px`;
-  };
-  const endWikiDrag = () => {
-    if (!draggingWiki) return;
-    draggingWiki = false;
-    const finalH = wikiSheetEl.getBoundingClientRect().height;
+  });
+  wikiHandle.addEventListener("pointermove", e => {
+    if (!drag || !wikiHandle.hasPointerCapture(e.pointerId)) return;
+    wikiSheetEl.style.height = Math.max(38, drag.height + drag.y - e.clientY) + "px";
+  });
+  wikiHandle.addEventListener("pointercancel", () => {
+    drag = null;
     wikiSheetEl.classList.remove("is-dragging");
     wikiSheetEl.style.height = "";
-    if (finalH < 110) setWikiSheetState("tab");
-    else if (finalH > 380) {
-      wikiExpandBtn.textContent = "Compact";
-      setWikiSheetState("full");
-    } else {
-      wikiExpandBtn.textContent = "Expand";
-      setWikiSheetState("peek");
-    }
-  };
-  wikiHandle.addEventListener("mousedown", (e) => {
-    if (e.target.closest("button")) return;
-    startWikiDrag(e.clientY);
   });
-  wikiHandle.addEventListener("touchstart", (e) => {
-    if (e.target.closest("button")) return;
-    if (e.touches[0]) startWikiDrag(e.touches[0].clientY);
-  }, { passive: true });
-  window.addEventListener("mousemove", (e) => moveWikiDrag(e.clientY));
-  window.addEventListener("touchmove", (e) => {
-    if (draggingWiki && e.touches[0]) moveWikiDrag(e.touches[0].clientY);
-  }, { passive: true });
-  window.addEventListener("mouseup", endWikiDrag);
-  window.addEventListener("touchend", endWikiDrag);
+  wikiHandle.addEventListener("pointerup", e => {
+    if (!drag || !wikiHandle.hasPointerCapture(e.pointerId)) return;
+    const delta = drag.y - e.clientY;
+    drag = null;
+    wikiSheetEl.classList.remove("is-dragging");
+    wikiSheetEl.style.height = "";
+    const states = ["tab", "peek", "full"];
+    const direction = Math.abs(delta) < 5 ? (wikiState === "full" ? -1 : 1) : Math.sign(delta);
+    setWikiSheetState(states[Math.max(0, Math.min(2, states.indexOf(wikiState) + direction))]);
+  });
 
   wikiInnerEl = el("div", "sw-wiki-inner");
   wikiTitleEl = el("h3", "sw-wiki-title", "");
@@ -1128,30 +1092,55 @@ function buildDom(hostContainer = document.body) {
 
   togglesBox.append(bldgToggle, shadowToggle, pinsToggle);
 
+  const angles = el("div", "sw-cam-actions sw-cam-angles");
+  const reverse = el("button", "sw-place-btn sw-place-btn-ghost", "Reverse angle");
+  const skyline = el("button", "sw-place-btn sw-place-btn-ghost", "Skyline");
+  reverse.type = skyline.type = "button";
+  reverse.onclick = () => {
+    if (detailed) detailed.setCamera(reverseOrbit(detailed.getCamera()));
+    else if (view) view.goTo({ heading: (view.camera.heading + 180) % 360 }, { duration: 700 }).catch(() => {});
+  };
+  skyline.onclick = () => {
+    if (!detailed || !currentSelection) return;
+    const pose = framing(currentSelection);
+    const facing = currentSelection.skyline;
+    if (facing != null) detailed.setCamera({ ...pose, facing, rise: Math.min(.19, pose.rise) });
+  };
+  angles.append(reverse, skyline);
   const camActions = el("div", "sw-cam-actions");
   saveCamBtnEl = el("button", "sw-place-btn", "Save View");
   saveCamBtnEl.type = "button";
-  saveCamBtnEl.addEventListener("click", () => saveCurrentPlaceCamera());
+  saveCamBtnEl.addEventListener("click", () => {
+    saveCurrentPlaceCamera();
+    updateRecall();
+  });
 
   const resetCamBtn = el("button", "sw-place-btn sw-place-btn-ghost", "Reset");
   resetCamBtn.type = "button";
-  resetCamBtn.addEventListener("click", () => {
-    clearSavedPlaceCamera();
-    if (currentSelection && view) {
-      const cam = computeAdaptiveCamera(
-        currentSelection.lat,
-        currentSelection.lng,
-        currentSelection.height || null,
-        currentSelection.coordPrecision || "building"
-      );
-      view.goTo(cam, { duration: 900 }).catch(() => {});
-    }
-  });
+  resetCamBtn.addEventListener("click", () => { resetPlaceCamera(); updateRecall(); });
   camActions.append(saveCamBtnEl, resetCamBtn);
 
-  viewPopoverEl.append(zCtrl.wrap, tCtrl.wrap, bCtrl.wrap, togglesBox, camActions);
+  const returnBtn = el("button", "sw-place-btn sw-place-btn-ghost", "Recall");
+  returnBtn.type = "button";
+  returnBtn.onclick = () => {
+    if (!currentSelection) return;
+    const { orbit, eye } = savedViews(currentSelection);
+    if (detailed) detailed.setCamera(orbit || (eye ? detailFromEye(eye, currentSelection) : framing(currentSelection)));
+    else view?.goTo(eye || regionalFraming(orbit || framing(currentSelection))).catch(() => {});
+  };
+  function updateRecall() {
+    const saved = savedViews(currentSelection);
+    const hasSave = !!(saved.eye || saved.orbit);
+    returnBtn.disabled = !hasSave;
+    returnBtn.title = hasSave ? "Return to your saved camera" : "No saved camera for this place";
+  }
+  camActions.insertBefore(returnBtn, resetCamBtn);
+  viewPopoverEl.append(zCtrl.wrap, tCtrl.wrap, bCtrl.wrap, togglesBox, angles, camActions);
   viewBtnEl.addEventListener("click", (e) => {
     e.stopPropagation();
+    updateRecall();
+    skyline.hidden = !detailed || currentSelection.skyline == null;
+    viewPopoverEl.querySelector("h4").textContent = detailed ? "CAMERA" : "CAMERA & LAYERS";
     const open = viewPopoverEl.hidden;
     closePopovers();
     viewPopoverEl.hidden = !open;
@@ -1164,7 +1153,9 @@ function buildDom(hostContainer = document.body) {
   const cancel = el("button", "sw-city-back sw-city-cancel", "← Globe");
   cancel.type = "button";
   cancel.addEventListener("click", () => closeLocalCity());
-  overlayEl.append(sceneContainerEl, detailSceneEl, hudTop, wikiSheetEl, envBar, loadingEl, cancel);
+  const dock = el("div", "sw-city-dock");
+  dock.append(wikiSheetEl, envBar);
+  overlayEl.append(sceneContainerEl, detailSceneEl, hudTop, dock, loadingEl, cancel);
   hostContainer.append(overlayEl);
 
   document.addEventListener("click", () => closePopovers());
@@ -1197,7 +1188,7 @@ function buildDom(hostContainer = document.body) {
     }
 
     if (overlayEl.classList.contains("is-arriving")) return;
-    if (!isTypingInTextField(document.activeElement) && document.activeElement?.type !== "range") {
+    if (!isTypingInTextField(document.activeElement) && !document.activeElement?.matches("select, input[type=range]")) {
       if (e.key === "ArrowLeft") {
         e.preventDefault();
         stepLandmarkTour(-1);
@@ -1213,9 +1204,10 @@ function buildDom(hostContainer = document.body) {
 }
 
 // ── SceneView Initialization (Open 3D Buildings + 0-Paris-flash initial camera) ──
-export function prepareCity() {
-  detailedAt({ lat: 0, lng: 0 }).catch(() => {});
-  return loadArcGisModules();
+export async function prepareCity(at) {
+  ensureStylesheets();
+  if (currentMapStyle === "detailed" && await prepareDetailed(at)) return;
+  if (!at.hint && !isLocalCityOpen()) await loadArcGisModules();
 }
 
 function overhead(lat, lng, z) {
@@ -1308,9 +1300,16 @@ async function createScene(initialLat, initialLng, flight) {
       visible: currentBuildingsOn,
     });
     scene.add(open3d);
-    await open3d.when();
-    buildingsLayer = open3d;
-    if (legacyOsmBuildings) legacyOsmBuildings.visible = false;
+    // The regional view can already fly while the upgraded building layer loads.
+    buildingsLayer = legacyOsmBuildings;
+    open3d.when().then(() => {
+      open3d.visible = buildingsLayer?.visible ?? currentBuildingsOn;
+      buildingsLayer = open3d;
+      if (legacyOsmBuildings) legacyOsmBuildings.visible = false;
+    }).catch(() => {
+      scene.remove(open3d);
+      if (legacyOsmBuildings) legacyOsmBuildings.popupEnabled = false;
+    });
   } catch {
     buildingsLayer = legacyOsmBuildings;
     if (buildingsLayer) {
@@ -1523,6 +1522,7 @@ async function inspectClickedBuilding(bldgHit) {
   const inspectedSel = {
     ...currentSelection,
     name: resolvedName,
+    landmark: null,
     address: streetLine,
     venue: "",
     building: "",
@@ -1901,7 +1901,7 @@ function updateCard(sel, bldgInfo, weatherInfo, { keepWeatherLine = false } = {}
   }
 
   actionsEl.replaceChildren();
-  const wikiCandidate = sel.wikiTitle || bldgInfo?.wikipedia || sel.building || sel.venue || sel.name || sel.city;
+  const wikiCandidate = articleFor(sel, bldgInfo);
   if (wikiCandidate) {
     const wikiBtn = el("button", "sw-place-btn", "Wikipedia");
     wikiBtn.type = "button";
@@ -1986,6 +1986,8 @@ function reopenHere() {
 }
 
 function dropDetailed() {
+  pendingDetail?.abort();
+  pendingDetail = null;
   detailed?.close();
   detailed = null;
   if (!detailSceneEl) return;
@@ -1997,12 +1999,12 @@ function dropDetailed() {
 
 function finishArrival() {
   overlayEl.classList.remove("is-arriving");
-  sceneContainerEl.style.removeProperty("opacity");
-  detailSceneEl.style.removeProperty("opacity");
+  sceneContainerEl.style.removeProperty("visibility");
+  detailSceneEl.style.removeProperty("visibility");
   applyEnvironment();
 }
 
-async function arrive(camera, { lat, lng, flight }, token, toDetail = false) {
+async function arrive(camera, { lat, lng, flight }, token) {
   const current = () => token === requestToken && isLocalCityOpen();
   if (flight && !flight.reduced) {
     view.camera = overhead(lat, lng, flight.altitude);
@@ -2020,9 +2022,9 @@ async function arrive(camera, { lat, lng, flight }, token, toDetail = false) {
     }
     if (!current()) return;
     loadingEl.hidden = true;
-    const arrived = await flight.join(view.camera.fov, ({ altitude, blend }) => {
+    const arrived = await flight.join(view.camera.fov, ({ altitude }) => {
       view.camera = overhead(lat, lng, altitude);
-      sceneContainerEl.style.opacity = String(blend);
+      sceneContainerEl.style.visibility = "visible";
     });
     if (!arrived || !current()) return;
   }
@@ -2035,63 +2037,42 @@ async function arrive(camera, { lat, lng, flight }, token, toDetail = false) {
   if (flight.reduced) await flight.join(view.camera.fov, () => {}, true);
   if (!current()) return;
   loadingEl.hidden = true;
-  if (!toDetail) finishArrival();
-}
-
-async function blendDetailed(lat, lng, distance, token, regional) {
-  const camera = regional && view.camera;
-  const match = camera && detailed.setCamera && camera.tilt > 5 && camera.tilt < 85;
-  const lens = match && {
-    lat, lng, distance, width: view.width, height: view.height,
-    heading: camera.heading, tilt: camera.tilt, fov: camera.fov,
-    horizontal: 1000 * haversineKm(lat, lng, camera.position.latitude, camera.position.longitude),
-  };
-  const start = performance.now();
-  while (token === requestToken) {
-    const ms = performance.now() - start;
-    const t = Math.min(1, ms / (match ? 840 : 420));
-    if (match) detailed.setCamera(detailPose(lens, t));
-    const opacity = Math.min(1, ms / 360);
-    detailSceneEl.style.opacity = String(opacity * opacity * (3 - 2 * opacity));
-    if (t === 1) break;
-    await new Promise(requestAnimationFrame);
-  }
+  finishArrival();
 }
 
 // Opens the spot in OpenCities. False when that didn't work, and the ArcGIS scene takes over.
 async function openDetailedCity(place, selection, token) {
   const { lat, lng } = currentSelection;
   const exact = selection.coordPrecision ? !["city", "district"].includes(selection.coordPrecision) : Boolean(selection.building || selection.venue);
-  const distance = exact ? 480 : 1500;
+  const { eye, orbit } = savedViews(currentSelection);
+  const pose = orbit || (eye ? detailFromEye(eye, currentSelection) : framing(currentSelection));
+  // Respect the renderer's radius limit to avoid a snap on the first drag.
+  pose.distance = Math.min(pose.distance, place.reach * 1.9);
+  const { distance } = pose;
   const { flight } = selection;
-  // OpenCities ends at the city boundary. When the ArcGIS regional scene is already warm in memory,
-  // fly over it while the neighbourhood loads; on a cold cache (!view), load OpenCities directly at full
-  // bandwidth instead of waiting 15-20s to download ArcGIS 4.34 first.
-  const regional = flight && !flight.reduced && Boolean(view) && ensureSceneView(lat, lng, flight)
-    .then(async () => {
-      if (token !== requestToken) return false;
-      // A second set of buildings would pop in tile by tile underneath the mesh.
-      if (buildingsLayer) buildingsLayer.visible = false;
-      if (view.map.basemap?.id !== "topo-vector") view.map.basemap = "topo-vector";
-      applyEnvironment();
-      await arrive({ target: [lng, lat], zoom: exact ? 17.2 : 15.6, tilt: 56, heading: 20 }, selection, token, true);
-      return true;
-    })
-    .catch(err => { console.warn("Regional map unavailable", err); return false; });
+  // Resolve the bearing in parallel with geometry. Once the camera is
+  // visible a late result can offer Skyline, but must never swivel the shot.
+  let canReframe = !eye && !orbit && !currentSelection.landmark && exact;
+  cityBackdrop(place.id).then(scene => {
+    if (token !== requestToken) return;
+    const bearing = skylineBearing([lat, lng], scene);
+    currentSelection.skyline = bearing;
+    if (canReframe && bearing != null) pose.facing = bearing;
+  });
+  // Use the same physical descent on warm and cold starts. Starting a
+  // second regional orbit here used to give the camera two landing points.
   if (detailed?.id === place.id) {
-    if (flight && !flight.reduced) detailSceneEl.style.opacity = "0";
-    detailed.goTo({ lat, lng }, distance);
+    if (!flight) canReframe = false;
+    detailed.setCamera(pose);
   } else {
     dropDetailed();
-    if (flight && !flight.reduced) {
-      sceneContainerEl.hidden = Boolean(!regional);
-      detailSceneEl.style.opacity = "0";
-    }
+    sceneContainerEl.hidden = true;
     detailSceneEl.hidden = false;
+    const controller = pendingDetail = new AbortController();
     try {
       const opened = await openDetailed(detailSceneEl, place, {
-        at: { lat, lng },
-        distance,
+        signal: controller.signal,
+        camera: pose,
         label: `${place.name} in 3D`,
         onCredit: (height) => overlayEl.style.setProperty("--credit", `${height}px`),
         onPick: (picked) => {
@@ -2104,54 +2085,54 @@ async function openDetailedCity(place, selection, token) {
         opened.close();
         return true;
       }
+      pendingDetail = null;
       detailed = opened;
     } catch (error) {
+      if (token !== requestToken) return true;
+      loadingEl.textContent = "Switching to the regional map…";
       console.warn("OpenCities:", error.message);
-      const arrived = await regional;
-      if (token === requestToken) {
-        dropDetailed();
-        if (arrived) finishArrival();
-      }
+      if (token === requestToken) dropDetailed();
       return false;
     }
   }
+  if (!flight || flight.reduced) {
+    if (canReframe && currentSelection.skyline != null) detailed.setCamera(pose);
+    canReframe = false;
+  }
   if (flight) {
-    const arrived = await regional;
-    if (token !== requestToken) return true;
     applyEnvironment();
-    if (!arrived) {
-      if (flight.reduced) {
-        await flight.join(55, () => {}, true);
-      } else {
-        loadingEl.hidden = true;
-        const startDist = distance * 3.8;
-        const joined = await flight.join(55, ({ blend }) => {
-          detailSceneEl.style.opacity = String(blend);
-          if (detailed?.setCamera) {
-            const rem = 1 - blend;
-            detailed.setCamera({
-              at: [lat, lng],
-              facing: 20 * blend,
-              rise: 0.5 + 0.72 * rem,
-              distance: distance * (startDist / distance) ** rem,
-            });
-          }
-        });
-        if (!joined || token !== requestToken) return true;
-      }
-    } else if (!flight.reduced) {
-      await blendDetailed(lat, lng, distance, token, arrived);
+    loadingEl.hidden = true;
+    if (flight.reduced) {
+      await flight.join(55, () => {}, true);
+    } else {
+      const joined = await flight.toCity(distance, place.reach, ({ inCity, turn, range, lens, done }) => {
+        if (!inCity || token !== requestToken) return;
+        canReframe = false;
+        const overheadPose = {
+          at: [lat - .2 * lens * range / 111320, lng],
+          facing: 0, rise: 1.45, distance: range,
+        };
+        detailed.setCamera(done ? pose : { ...interpolateOrbit(overheadPose, pose, turn), distance: range });
+        detailSceneEl.style.visibility = "visible";
+      });
+      if (!joined || token !== requestToken) return true;
     }
     if (token !== requestToken) return true;
     finishArrival();
   }
   sceneContainerEl.hidden = true;
   overlayEl.classList.add("is-detailed");
-  viewBtnEl.parentElement.hidden = true;
+  viewBtnEl.parentElement.hidden = !detailed.getCamera || !detailed.setCamera;
   loadingEl.hidden = true;
   applyEnvironment();
 
   const name = selection.venue || selection.building || (exact ? selection.name : "") || "";
+  if (selection.autoPeekWiki && !wikiSubject && currentSelection.landmark) {
+    openWikipediaArticle(currentSelection.landmark.name, {
+      metaText: [selection.city, selection.country].filter(Boolean).join(" · "),
+      initialState: window.innerWidth <= 760 || window.innerHeight < 1450 ? "tab" : "peek",
+    });
+  }
   const [candidate, weather] = await Promise.all([
     name
       ? fetch(`${lookups}/api/building-polygon?q=${encodeURIComponent(name)}&city=${encodeURIComponent(selection.city || "")}&lat=${lat}&lng=${lng}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
@@ -2163,14 +2144,10 @@ async function openDetailedCity(place, selection, token) {
   const building = matchedBuilding(selection, candidate);
   updateCard(currentSelection, building, weather);
   applyEnvironment();
-  if (building) {
-    if (exact) detailed.mark(name, building, Math.max(320, (building.height || 40) * 3.2));
-    else detailed.goTo(building, 480);
-  } else if (exact) {
-    detailed.mark(name, { lat, lng }, 380);
-  }
-  if (selection.autoPeekWiki) {
-    const title = selection.wikiTitle || building?.wikipedia || name || selection.name;
+  if (exact) detailed.mark(name, building || { lat, lng });
+  else if (building && !eye && !orbit && !currentSelection.landmark) detailed.goTo(building, 480);
+  if (selection.autoPeekWiki && !wikiSubject) {
+    const title = articleFor(currentSelection, building);
     if (title) openWikipediaArticle(title, { metaText: [selection.city, selection.country].filter(Boolean).join(" · "), initialState: "peek" });
   }
   return true;
@@ -2185,7 +2162,7 @@ export async function openLocalCity(selection = {}) {
 
   const token = ++requestToken;
   const { flight, ...details } = selection;
-  currentSelection = { ...details, lat, lng };
+  currentSelection = { ...details, lat, lng, skyline: null };
   onBackCallback = typeof selection.onBack === "function" ? selection.onBack : null;
   onOpenNearestCallback = typeof selection.onOpenNearest === "function" ? selection.onOpenNearest : onOpenNearestCallback;
 
@@ -2209,19 +2186,20 @@ export async function openLocalCity(selection = {}) {
   if (weatherSelectEl) weatherSelectEl.value = "auto";
   if (citySearchInputEl) citySearchInputEl.value = "";
   closePopovers();
-  if (!selection.autoPeekWiki) setWikiSheetState("collapsed");
+  setWikiSheetState("collapsed");
 
   overlayEl.classList.toggle("is-arriving", !!flight);
-  sceneContainerEl.style.removeProperty("opacity");
-  detailSceneEl.style.removeProperty("opacity");
+  sceneContainerEl.style.removeProperty("visibility");
+  detailSceneEl.style.removeProperty("visibility");
   overlayEl.hidden = false;
   loadingEl.textContent = flight ? "Flying to " + (selection.city || selection.name || "the city") + "…" : "Loading 3D buildings & solar shadows…";
   loadingEl.hidden = false;
   updateCard(currentSelection, null, null);
-  ensureLandmarks().then(() => syncLandmarkIndexForSelection(currentSelection));
-
-  const place = await detailedAt({ lat, lng });
+  const [place, landmarks] = await Promise.all([detailedAt({ lat, lng }), ensureLandmarks()]);
   if (token !== requestToken) return;
+  currentSelection.landmark = landmarkFor(currentSelection, landmarks);
+  if (currentSelection.landmark) currentSelection.height ??= currentSelection.landmark.height;
+  syncLandmarkIndexForSelection(currentSelection);
   const detChoice = stylePopoverEl?.querySelector('[data-style="detailed"]');
   if (detChoice) detChoice.hidden = !place;
   if (place && currentMapStyle === "detailed") {
@@ -2231,7 +2209,15 @@ export async function openLocalCity(selection = {}) {
   dropDetailed();
 
   try {
-    await ensureSceneView(lat, lng, flight);
+    let timeout;
+    try {
+      await Promise.race([
+        ensureSceneView(lat, lng, flight),
+        new Promise((_, reject) => {
+          timeout = setTimeout(() => reject(new Error("Regional scene took too long")), 15000);
+        }),
+      ]);
+    } finally { clearTimeout(timeout); }
   } catch (err) {
     if (token === requestToken && loadingEl) {
       loadingEl.replaceChildren(
@@ -2259,11 +2245,10 @@ export async function openLocalCity(selection = {}) {
   }
 
   applyEnvironment();
-  const savedCam = loadSavedPlaceCamera(currentSelection);
+  const { eye, orbit } = savedViews(currentSelection);
+  const savedCam = eye || (orbit && regionalFraming(orbit));
   const initialPrecision = selection.coordPrecision || (selection.building || selection.venue ? "building" : "city");
-  const immediateCam = savedCam
-    ? { position: savedCam.position, heading: savedCam.heading, tilt: savedCam.tilt }
-    : computeAdaptiveCamera(lat, lng, selection.height || null, initialPrecision);
+  const immediateCam = savedCam || regionalFraming(framing({ ...currentSelection, coordPrecision: initialPrecision }));
 
   const pending = overlayEl.classList.contains("is-arriving") ? flight : null;
   const initialFlight = arrive(immediateCam, { lat, lng, flight: pending }, token);
@@ -2302,8 +2287,8 @@ export async function openLocalCity(selection = {}) {
   renderMultiPolygonFootprint(bldgInfo?.rings || [], selection.path || null);
 
   // 3. Refine camera subtly only when unsaved and building lookup improved coords or height
-  if (!savedCam && bldgInfo?.found && bldgInfo?.nameMatched) {
-    const refinedCam = computeAdaptiveCamera(targetLat, targetLng, bldgInfo.height || selection.height || null, "building");
+  if (!savedCam && !currentSelection.landmark && bldgInfo?.found && bldgInfo?.nameMatched) {
+    const refinedCam = regionalFraming(framing({ ...currentSelection, lat: targetLat, lng: targetLng, coordPrecision: "building" }));
     const movedMeters = haversineKm(lat, lng, targetLat, targetLng) * 1000;
     if (movedMeters > 12 || (bldgInfo.height && !selection.height)) {
       await view.goTo(refinedCam, flight?.reduced ? { animate: false } : { duration: 750 }).catch(() => {});
@@ -2313,8 +2298,8 @@ export async function openLocalCity(selection = {}) {
   if (token !== requestToken || !isLocalCityOpen()) return;
   loadingEl.hidden = true;
 
-  if (selection.autoPeekWiki) {
-    const wikiName = selection.wikiTitle || bldgInfo?.wikipedia || selection.building || selection.venue || selection.name;
+  if (selection.autoPeekWiki && !wikiSubject) {
+    const wikiName = articleFor(currentSelection, bldgInfo);
     if (wikiName) {
       const h = bldgInfo?.height || selection.height;
       const metaBits = [h ? `${Math.round(h)} m` : null, selection.city || null, selection.country || null].filter(Boolean);
@@ -2336,7 +2321,7 @@ export async function openLocalCity(selection = {}) {
     ) {
       autoTerrainSatelliteActive = true;
       view.map.basemap = "satellite";
-      if (!savedCam) {
+      if (!savedCam && !currentSelection.landmark) {
         view.goTo({ target: [targetLng, targetLat], zoom: 15.6, heading: 18, tilt: 62 }, flight?.reduced ? { animate: false } : { duration: 900 }).catch(() => {});
       }
     }

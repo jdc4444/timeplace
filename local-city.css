@@ -190,27 +190,47 @@
 }
 
 /* ── Bottom Control Dock (In-City Search, Landmark Tour, Sun/Atmosphere, Styles, View/Camera) ── */
-.sw-city-env-bar {
+.sw-city-dock {
   pointer-events: auto;
   position: absolute;
   bottom: calc(clamp(18px, 2.6vh, 26px) + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 11;
+  width: min(940px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--credit, 24px) - 28px);
+  border-radius: 16px;
+  background: rgba(248, 250, 253, 0.96);
+  box-shadow: 0 8px 28px rgba(15, 23, 36, 0.13);
+}
+
+.sw-city-env-bar {
+  position: relative;
+  flex: none;
+  z-index: 11;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  background: rgba(248, 250, 253, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(24, 34, 48, 0.12);
-  border-radius: 16px;
   padding: 8px 12px;
-  box-shadow: 0 8px 28px rgba(15, 23, 36, 0.1);
-  max-width: min(1080px, calc(100vw - 24px));
+  border-radius: inherit;
 }
+
+.sw-city-dock:has(.sw-wiki-sheet:not(.is-collapsed)) .sw-city-env-bar {
+  border-top: 1px solid rgba(24, 34, 48, .12);
+  border-radius: 0 0 16px 16px;
+}
+
+.is-detailed :is(.sw-cam-field, .sw-cam-toggles) { display: none; }
+.sw-city-details[hidden], .sw-wiki-btn[hidden] { display: none; }
+.sw-city-details { padding-top: 5px; }
+.sw-city-card { width: fit-content; max-width: min(390px, calc(100vw - 24px)); }
+.sw-city-card:has(.sw-city-details[hidden]) { padding: 10px 12px; min-width: 196px; }
+.sw-city-card:has(.sw-city-details[hidden]) .sw-city-title { font-size: 15px; margin: 0; }
+.sw-city-card:has(.sw-city-details[hidden]) .sw-city-header-row { margin-bottom: 6px; }
 
 .sw-city-search-form {
   display: flex;
@@ -432,6 +452,11 @@
   cursor: pointer;
 }
 
+.sw-cam-angles { margin-bottom: 8px; }
+.sw-cam-angles [hidden] { display: none; }
+.sw-cam-actions button { white-space: nowrap; }
+.sw-cam-actions button:disabled { opacity: .5; cursor: default; }
+
 .sw-cam-actions {
   display: flex;
   gap: 6px;
@@ -460,29 +485,13 @@
 }
 
 /* OpenCities' credit runs along the bottom edge: the controls sit above it. */
-.sw-city-overlay.is-detailed .sw-city-env-bar {
+.sw-city-overlay.is-detailed .sw-city-dock {
   bottom: calc(var(--credit, 24px) + 10px + env(safe-area-inset-bottom, 0px));
 }
 
-.sw-city-overlay.is-detailed .sw-wiki-sheet {
-  bottom: calc(var(--credit, 24px) + 106px + env(safe-area-inset-bottom, 0px));
-}
-
-/* ── Draggable 3-State Wikipedia Article Sheet (collapsed / tab / peek / full) ── */
 .sw-wiki-sheet {
-  position: absolute;
-  right: clamp(12px, 2.2vw, 26px);
-  bottom: calc(clamp(96px, 11.5vh, 116px) + env(safe-area-inset-bottom, 0px));
-  width: min(448px, calc(100vw - 24px));
-  max-height: calc(100vh - 132px);
-  height: min(68vh, 590px);
-  z-index: 9;
-  background: rgba(250, 251, 253, 0.97);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(24, 34, 48, 0.14);
-  border-radius: 14px;
-  box-shadow: 0 14px 38px rgba(15, 23, 36, 0.15);
+  min-height: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -490,13 +499,17 @@
 }
 
 .sw-wiki-sheet.is-collapsed {
+  height: 0;
+  visibility: hidden;
   pointer-events: none;
   opacity: 0;
   transform: translateY(26px);
 }
 
+.sw-wiki-sheet.is-tab .sw-wiki-inner { visibility: hidden; }
+
 .sw-wiki-sheet.is-tab {
-  height: 44px;
+  height: 40px;
   opacity: 1;
   transform: translateY(0);
 }
@@ -518,6 +531,7 @@
 }
 
 .sw-wiki-handle {
+  touch-action: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -592,7 +606,9 @@
 }
 
 .sw-wiki-thumb {
-  width: 100%;
+  float: right;
+  margin-left: 18px;
+  width: min(34%, 270px);
   max-height: 185px;
   object-fit: cover;
   border-radius: 9px;
@@ -859,6 +875,7 @@
   }
 
   .sw-city-card {
+    max-width: 100%;
     width: 100%;
     padding: 11px 13px;
   }
@@ -876,15 +893,19 @@
     display: none;
   }
 
-  .sw-city-env-bar {
+  .sw-city-dock {
+    width: auto;
     left: 10px;
     right: 10px;
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     transform: none;
     max-width: none;
+  }
+
+  .sw-city-env-bar {
     padding: 8px 10px;
     gap: 7px;
-    justify-content: space-between;
+    justify-content: center;
   }
 
   .sw-city-search-form {
@@ -896,18 +917,22 @@
     width: 78px;
   }
 
+  /* Either group can wrap onto a new row. Anchor to the whole bar. */
+  .sw-popover-wrap { position: static; }
   .sw-popover {
     right: 0;
+    max-width: 100%;
+    max-height: 55dvh;
+    overflow-y: auto;
     left: auto;
     min-width: 214px;
   }
 
-  .sw-wiki-sheet {
-    left: 10px;
-    right: 10px;
-    width: auto;
-    bottom: calc(108px + env(safe-area-inset-bottom, 0px));
-  }
+  .sw-wiki-handle { padding-inline: 10px; gap: 4px; }
+  .sw-wiki-btn { padding-inline: 6px; }
+  .sw-wiki-kicker { font-size: 10px; letter-spacing: .08em; }
+  .sw-wiki-pill { flex-shrink: 1; }
+  .sw-wiki-thumb { width: 38%; margin-left: 10px; }
 
   .sw-wiki-sheet.is-peek {
     height: min(34vh, 235px);
@@ -918,8 +943,6 @@
   }
 }
 
-@media (max-width: 720px) {
-  .sw-city-overlay.is-detailed .sw-wiki-sheet {
-    bottom: calc(var(--credit, 24px) + 140px + env(safe-area-inset-bottom, 0px));
-  }
+@media (max-height: 570px) {
+  .sw-wiki-sheet.is-peek { height: min(36dvh, 160px); }
 }

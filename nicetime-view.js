@@ -1,5 +1,5 @@
 // What Nicetime shows beside the globe. Everything is set as text, never as HTML.
-import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js";
+import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2027.8";
 
 // ── Figures ──
 

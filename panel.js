@@ -1,8 +1,8 @@
 // Event list rows and the single-event view. Everything is set as text, never
 // as HTML, because names and descriptions come from outside sources.
-import { civilDay, dayDate, span } from "./calendar.js";
-import { rarityBadge } from "./event-rank.js";
-import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, timeLine } from "./events.js";
+import { civilDay, dayDate, span } from "./calendar.js?v=2027.8";
+import { rarityBadge } from "./event-rank.js?v=2027.8";
+import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, timeLine } from "./events.js?v=2027.8";
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -104,6 +104,7 @@ export function eventView(e, { tags, weather, parent, programme, related = [], o
 
   if (tags.length) view.append(tagRow(tags));
   if (e.desc) view.append(el("p", "fi-desc", e.desc));
+  if (e.details) view.append(el("p", "fi-details", e.details));
 
   const group = (title, items) => {
     if (!items.length) return;

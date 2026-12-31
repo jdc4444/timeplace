@@ -1,9 +1,9 @@
 // Search engine for globesparse festival data
 // Parses natural-language queries into structured filters and matches festivals
 
-import { YEAR } from "./calendar.js";
-import { HOLIDAYS } from "./holidays.js";
-import { certaintyRank } from "./events.js";
+import { YEAR } from "./calendar.js?v=2027.8";
+import { HOLIDAYS } from "./holidays.js?v=2027.8";
+import { certaintyRank } from "./events.js?v=2027.8";
 import {
   COUNTRY_REGIONS,
   SUBREGION_ALIASES,
@@ -34,16 +34,19 @@ const CATEGORY_NAMES = new Set([
   "Dance", "Theater", "Fashion", "Culture", "Religious", "Historical",
   "Folk", "Carnival", "Heritage", "National", "Holiday", "Education",
   "Sports", "Adventure", "Science", "Technology", "Food", "Nature", "Wellness",
-  // Sub-labels (matched via name/desc text search)
+  // Sub-labels (matched via name/desc/details text search)
   "Jazz", "Blues", "Rock", "Electronic", "Techno", "EDM", "Reggae", "Samba",
-  "Tango", "Opera", "Classical", "Indie", "Punk", "Metal", "Soul", "Funk",
+  "Tango", "Opera", "Classical", "Orchestra", "Symphonic", "Chamber", "Choral",
+  "Indie", "Punk", "Metal", "Soul", "Funk",
   "Gospel", "Flamenco", "Fado", "Hip-Hop",
   "Wine", "Beer", "Coffee", "Chocolate", "Cheese", "Seafood", "Gastronomy",
   "Whisky", "Sake", "Truffle", "BBQ", "Oyster",
-  "Sculpture", "Photography", "Graffiti", "Ceramics", "Puppet", "Circus",
+  "Biennale", "Biennial", "Triennial", "Sculpture", "Photography", "Graffiti",
+  "Ceramics", "Documentary", "Animation", "Ballet", "Puppet", "Circus",
   "Comedy", "Poetry", "Cabaret",
-  "Lantern", "Fireworks", "Snow", "Kite", "Flower", "Garden", "Tulip",
-  "Illumination", "Parade", "Procession", "Marathon", "Surf",
+  "Eclipse", "Solstice", "Pilgrimage", "Lantern", "Fireworks", "Snow", "Kite",
+  "Flower", "Garden", "Tulip",
+  "Illumination", "Parade", "Procession", "Marathon", "Cycling", "Surf", "Sailing",
   "Indigenous", "Pride", "UNESCO",
 ]);
 
@@ -941,7 +944,19 @@ function nameAndCityScore(festival, queryName) {
     if (combinedScore > 0) return combinedScore;
   }
 
-  return traditionScore(festival, queryName);
+  const tScore = traditionScore(festival, queryName);
+  if (tScore > 0) return tScore;
+
+  // Match distinctive 4+ char terms inside verified editorial prose (desc + details), capped below title/venue hits
+  const qFold = fold(queryName).trim();
+  if (qFold.length >= 4) {
+    const prose = fold(`${festival.desc || ""} ${festival.details || ""}`);
+    if (prose && ` ${prose} `.includes(` ${qFold} `)) return 18;
+    const qWords = qFold.split(/\s+/).filter((w) => w.length >= 4 && !STOP_WORDS.has(w));
+    if (qWords.length >= 2 && qWords.every((w) => prose.includes(w))) return 15;
+  }
+
+  return 0;
 }
 
 /**
@@ -1124,8 +1139,8 @@ function categoryScore(festival, parsed) {
     if (festSupers.some(fs => fs.toLowerCase() === searchCat.toLowerCase())) return 12;
     // Other spellings in the name: "carnaval" and "carnevale" for "carnival"
     if (searchCat.length > 5 && strictFuzzyScore(festival.name || "", searchCat) > 0) return 13;
-    // Text match: category word appears in name or description (e.g. "music" in "folk music festival")
-    const text = ((festival.name || "") + " " + (festival.desc || "")).toLowerCase();
+    // Text match: category word appears in name, description, or details (e.g. "orchestra" or "chamber")
+    const text = ((festival.name || "") + " " + (festival.desc || "") + " " + (festival.details || "")).toLowerCase();
     if (text.includes(searchCat.toLowerCase())) return 8;
   }
 

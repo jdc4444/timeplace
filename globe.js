@@ -1,6 +1,7 @@
-import { approach, descent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js";
+import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.8";
+import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.8";
 import * as THREE from "./vendor/three.module.js";
-import { YEAR, LAST, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js";
+import { YEAR, LAST, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.8";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import {
   createForecastTexture,
@@ -12,17 +13,17 @@ import {
   setAtlasDay,
   setLandMask,
   startAtlasBuild,
-} from "./thermal-layer.js";
-import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js";
-import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js";
-import { dayRankScore, rankEvent } from "./event-rank.js";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js";
-import { setupSources } from "./sources.js";
-import { createCountries, paintBorders } from "./countries.js";
-import * as nicetime from "./nicetime.js";
-import { createNicetimeMode } from "./nicetime-mode.js";
-import { degrees as niceDegrees } from "./nicetime-view.js";
-import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.7";
+} from "./thermal-layer.js?v=2027.8";
+import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.8";
+import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.8";
+import { dayRankScore, rankEvent } from "./event-rank.js?v=2027.8";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.8";
+import { setupSources } from "./sources.js?v=2027.8";
+import { createCountries, paintBorders } from "./countries.js?v=2027.8";
+import * as nicetime from "./nicetime.js?v=2027.8";
+import { createNicetimeMode } from "./nicetime-mode.js?v=2027.8";
+import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.8";
+import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.8";
 import {
   besideParent,
   parentEvent,
@@ -41,15 +42,15 @@ import {
   setVisibilityFilter,
   setSearchResults as setFireworksSearchResults,
   setMaxParticles,
-} from "./festival-fireworks.js";
+} from "./festival-fireworks.js?v=2027.8";
 import {
   createLabelSystem,
   updateLabels,
   setLabelPlaces,
   setLabelTerrainExag,
   updateLabelVisibility,
-} from "./festival-labels.js";
-import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=8";
+} from "./festival-labels.js?v=2027.8";
+import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.8";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
@@ -685,6 +686,12 @@ if (!stage || !statusEl) {
   throw new Error("Missing required DOM nodes.");
 }
 
+const preloader = cityPreloader(async at => {
+  if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
+  const city = await import("./local-city.js?v=2027.8");
+  if (!landing) await city.prepareCity(at);
+});
+
 boot().catch((error) => {
   console.error(error);
   const message = error && error.message ? error.message : "Unknown initialization error";
@@ -692,6 +699,13 @@ boot().catch((error) => {
 });
 
 async function boot() {
+  // Resolve a city while the globe boots. Don't request a new permission on page load.
+  if (canPreload(navigator) && !document.hidden) {
+    preloader.start(() => startupHint(navigator, () => {
+      try { return JSON.parse(localStorage.getItem("small-world.nicetime"))?.home; }
+      catch { return null; }
+    }, Intl.DateTimeFormat().resolvedOptions().timeZone)).catch(() => {});
+  }
   setStatus("Loading high-resolution elevation and map data...", "loading");
   fetchEvents().catch(() => {});
   loadForecast();
@@ -1127,6 +1141,7 @@ async function boot() {
     contextLost = false;
     previous = performance.now();
     renderFrameId = requestAnimationFrame(render);
+    if (statusEl.textContent === "WebGL context lost. Reload to recover.") setStatus("Ready", "ok");
     console.log("WebGL context restored — resuming render loop");
   });
 }
@@ -1519,7 +1534,7 @@ function setupFestivalFireworks({
   const forNicetime = {
     month: thisMonth, day: () => thermalDay, goToMonth, onPhone, leaveSearch,
     place: () => place,
-    setPlace(p) { place = p; nicetime.mark(p); },
+    setPlace(p) { place = p; nicetime.mark(p); preloader.select(p); },
     pressLevel: (level) => levels.querySelectorAll(".cat-toggle").forEach((b) => b.classList.toggle("is-on", b.dataset.level === level)),
     showRows, showPage,
     clear() { hideDetail(); hideList(); listOverGlobe(false); },
@@ -1650,7 +1665,7 @@ function setupFestivalFireworks({
   // Everything Nearest and Anywhere may ask of the globe and the panel.
   const forSpots = {
     place: () => place,
-    setPlace(p) { place = p; nicetime.mark(p); },
+    setPlace(p) { place = p; nicetime.mark(p); preloader.select(p); },
     showRows, showPage, leaveSearch,
     scroll: forNicetime.scroll,
     zoomTo: zoomToFestival, zoomOut: zoomOutFromDetail, flyTo: forNicetime.flyTo,
@@ -1671,7 +1686,7 @@ function setupFestivalFireworks({
 
   // Warm the mapping SDK on intent while leaving the globe usable.
   function warmCity(e) {
-    if (e.target.closest?.(".fi-street")) import("./local-city.js").then(m => m.prepareCity()).catch(() => {});
+    if (e.target.closest?.(".fi-street")) preloader.select(place, true);
   }
   document.addEventListener("pointerover", warmCity);
   document.addEventListener("focusin", warmCity);
@@ -1683,6 +1698,8 @@ function setupFestivalFireworks({
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let cancelled = false;
     function landed() {
+      camera.zoom = 1;
+      camera.updateProjectionMatrix();
       landing = false;
       page.classList.remove("is-landing");
       page.inert = false;
@@ -1699,11 +1716,12 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js");
+      streets ??= await import("./local-city.js?v=2027.8");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,
         name: sel.name || sel.city,
+        autoPeekWiki: sel.autoPeekWiki ?? Boolean(sel.venue || sel.building),
         flight,
         onBack: back,
         onOpenNearest: ({ lat, lng, name }) => {
@@ -1782,13 +1800,15 @@ function setupFestivalFireworks({
     return passesCategoryFilter(f);
   }
 
-  // Extract descriptive keyword tags from festival name + description
+  // Extract descriptive keyword tags from festival name + description + details
   const _TAG_KEYWORDS = [
-    // Music genres
+    // Music genres & ensembles
     ["jazz", "Jazz"], ["blues", "Blues"], ["rock", "Rock"], ["electronic", "Electronic"],
     ["techno", "Techno"], ["house music", "House"], ["edm", "EDM"], ["hip hop", "Hip-Hop"],
     ["hip-hop", "Hip-Hop"], ["reggae", "Reggae"], ["samba", "Samba"], ["tango", "Tango"],
-    ["opera", "Opera"], ["classical", "Classical"], ["choral", "Choral"], ["indie", "Indie"],
+    ["opera", "Opera"], ["classical", "Classical"], ["orchestra", "Orchestra"],
+    ["symphon", "Symphonic"], ["chamber music", "Chamber"], ["chamber ensemble", "Chamber"],
+    ["choral", "Choral"], ["folk music", "Folk Music"], ["indie", "Indie"],
     ["punk", "Punk"], ["metal", "Metal"], ["soul", "Soul"], ["funk", "Funk"],
     ["gospel", "Gospel"], ["flamenco", "Flamenco"], ["fado", "Fado"],
     // Food & drink
@@ -1798,18 +1818,23 @@ function setupFestivalFireworks({
     ["seafood", "Seafood"], ["street food", "Street Food"], ["barbecue", "BBQ"],
     ["gastronom", "Gastronomy"], ["oyster", "Oyster"], ["olive", "Olive"],
     // Visual / performing arts
-    ["sculpture", "Sculpture"], ["photograph", "Photography"], ["graffiti", "Graffiti"],
-    ["mural", "Mural"], ["ceramics", "Ceramics"], ["textile", "Textile"],
-    ["puppet", "Puppet"], ["circus", "Circus"], ["comedy", "Comedy"],
-    ["spoken word", "Spoken Word"], ["poetry", "Poetry"], ["cabaret", "Cabaret"],
-    // Nature / activity
-    ["cherry blossom", "Cherry Blossom"], ["sakura", "Cherry Blossom"],
+    ["biennale", "Biennale"], ["biennial", "Biennial"], ["triennial", "Triennial"],
+    ["contemporary art", "Contemporary Art"], ["sculpture", "Sculpture"],
+    ["photograph", "Photography"], ["architecture", "Architecture"],
+    ["graffiti", "Graffiti"], ["mural", "Mural"], ["ceramics", "Ceramics"],
+    ["textile", "Textile"], ["documentary", "Documentary"], ["animation", "Animation"],
+    ["ballet", "Ballet"], ["puppet", "Puppet"], ["circus", "Circus"],
+    ["comedy", "Comedy"], ["spoken word", "Spoken Word"], ["poetry", "Poetry"],
+    ["cabaret", "Cabaret"],
+    // Nature / ritual / activity
+    ["solar eclipse", "Eclipse"], ["totality", "Eclipse"], ["solstice", "Solstice"],
+    ["pilgrimage", "Pilgrimage"], ["cherry blossom", "Cherry Blossom"], ["sakura", "Cherry Blossom"],
     ["lantern", "Lantern"], ["firework", "Fireworks"], ["ice sculpt", "Ice Sculpture"],
     ["snow", "Snow"], ["kite", "Kite"], ["dragon boat", "Dragon Boat"],
     ["flower", "Flower"], ["garden", "Garden"], ["tulip", "Tulip"],
     ["light art", "Light Art"], ["light install", "Light Art"],
     ["illuminat", "Illumination"], ["parade", "Parade"], ["procession", "Procession"],
-    ["marathon", "Marathon"], ["surf", "Surf"], ["sailing", "Sailing"],
+    ["marathon", "Marathon"], ["cycling", "Cycling"], ["surf", "Surf"], ["sailing", "Sailing"],
     // Themes
     ["indigenous", "Indigenous"], ["lgbtq", "LGBTQ+"], ["pride", "Pride"],
     ["silk road", "Silk Road"], ["unesco", "UNESCO"],
@@ -1844,15 +1869,21 @@ function setupFestivalFireworks({
   }
 
   function extractTags(festival) {
-    const text = ((festival.name || "") + " " + (festival.desc || "")).toLowerCase();
+    const primary = ((festival.name || "") + " " + (festival.desc || "")).toLowerCase();
+    const extended = festival.details ? `${primary} ${festival.details.toLowerCase()}` : primary;
+    const catSet = new Set((festival.cat || "").split(/[,;]/).map((c) => c.trim().toLowerCase()).filter(Boolean));
     const tags = [];
     const seen = new Set();
-    for (const [keyword, label] of _TAG_KEYWORDS) {
-      if (text.includes(keyword) && !seen.has(label)) {
-        seen.add(label);
-        tags.push(label);
-        if (tags.length >= 3) break; // cap at 3 extra tags
+    for (const sourceText of [primary, extended]) {
+      for (const [keyword, label] of _TAG_KEYWORDS) {
+        if (catSet.has(label.toLowerCase())) continue;
+        if (sourceText.includes(keyword) && !seen.has(label)) {
+          seen.add(label);
+          tags.push(label);
+          if (tags.length >= 3) return tags; // cap at 3 extra sub-genre tags
+        }
       }
+      if (sourceText === extended) break;
     }
     return tags;
   }
@@ -2112,7 +2143,7 @@ function setupFestivalFireworks({
     const done = new Promise((resolve, reject) => { finish = resolve; fail = reject; });
     function step(now) {
       if (id !== zoomAnimId || !landing) { finish(false); return; }
-      elapsed += Math.max(0, Math.min(65, now - last));
+      elapsed += Math.max(0, Math.min(150, now - last));
       last = now;
       if (!entry && !reduced) {
         const pose = approach(startHeight, elapsed);
@@ -2123,8 +2154,17 @@ function setupFestivalFireworks({
         if (handoff && elapsed >= 1050) { entry = pose; elapsed = 0; }
       }
       if (handoff && (entry || reduced)) {
-        const frame = handoff.skip ? { done: true, blend: 1 } : descent(entry, elapsed, scale(handoff.fov));
-        if (frame.blend < 1) camera.position.setLength(RADIUS * (1 + frame.height));
+        const frame = handoff.skip ? { done: true }
+          : handoff.detail ? cityDescent(entry, elapsed, handoff.detail)
+          : descent(entry, elapsed, scale(handoff.fov));
+        if (!handoff.skip && !frame.inCity) {
+          // Continue through regional scale without clipping the relief shell.
+          // Below the safe radius, let the lens carry the same metres per pixel.
+          const physical = Math.max(.24, frame.height);
+          camera.position.setLength(RADIUS * (1 + physical));
+          camera.zoom = physical / frame.height;
+          camera.updateProjectionMatrix();
+        }
         try { handoff.draw(frame); }
         catch (error) { fail(error); return; }
         if (frame.done) {
@@ -2141,6 +2181,11 @@ function setupFestivalFireworks({
     return {
       reduced, altitude: scale() * ENTRY_HEIGHT,
       join(fov, draw, skip = reduced) { handoff = { fov, draw, skip }; return done; },
+      toCity(distance, reach, draw) {
+        handoff = { draw, detail: { width: stage.clientWidth, height: stage.clientHeight,
+          distance, reach, globeFov: camera.fov } };
+        return done;
+      },
     };
   }
 
@@ -2220,6 +2265,8 @@ function setupFestivalFireworks({
     hideTopList();
     const venue = festival.coordPrecision !== "city" && (festival.building || festival.venue);
     place = { city: festival.city, country: festival.country, lat: festival.lat, lng: festival.lng, ...(venue && { name: venue }) };
+
+    preloader.select(place);
 
     // Show only this festival's firework on the globe
     setFireworksSearchResults([festival]);

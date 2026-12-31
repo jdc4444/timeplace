@@ -1,0 +1,27 @@
+// A local OSM tag can name an administrative area containing the venue.
+// Resolve the selected landmark first and translate that *same* article.
+export function articleFor(sel, hit) {
+  const english = s => /^en:/i.test(s || "") ? s.slice(3) : null;
+  const explicit = sel.wikiTitle;
+  return english(explicit) || (explicit && !/^[a-z]{2,3}:/i.test(explicit) && explicit)
+    || sel.landmark?.name || english(hit?.wikipedia) || sel.building || sel.venue
+    || sel.name || sel.city || explicit || hit?.wikipedia;
+}
+
+export async function localizedArticle(rawTitle, language, signal) {
+  const prefix = /^([a-z]{2,3}):(.+)$/i.exec(rawTitle);
+  const source = prefix?.[1].toLowerCase() || "en";
+  const target = language === "th" ? "th" : "en";
+  let title = (prefix?.[2] || rawTitle).trim();
+  if (source !== target) {
+    const url = new URL(`https://${source}.wikipedia.org/w/api.php`);
+    url.search = new URLSearchParams({ action: "query", titles: title, redirects: "1",
+      prop: "langlinks", lllang: target, format: "json", origin: "*" });
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error("Wikipedia language lookup failed");
+    const data = await response.json();
+    title = Object.values(data.query?.pages || {})[0]?.langlinks?.find(l => l.lang === target)?.["*"];
+    if (!title) return null;
+  }
+  return { title, language: target };
+}

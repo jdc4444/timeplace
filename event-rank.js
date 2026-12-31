@@ -7,8 +7,8 @@
 //   3. Interestingness & Sense of Place (0–28): vernacular/ritual/elemental/architectural
 //      distinctiveness + sub-city building/monument specificity minus B2B/generic-format penalties
 //   4. Certainty & Schedule Polish (0–12): primary-sourced 2027 confirmation + exact time/programme depth
-import { YEAR, dayIndex, span } from "./calendar.js";
-import { inferAccess, shouldLaunchFirework, unclampedDurationDays } from "./events.js";
+import { YEAR, dayIndex, span } from "./calendar.js?v=2027.8";
+import { inferAccess, shouldLaunchFirework, unclampedDurationDays } from "./events.js?v=2027.8";
 
 export { shouldLaunchFirework };
 
@@ -16,7 +16,7 @@ export { shouldLaunchFirework };
 // documenta 16 or Skulptur Projekte Münster as neighbours does not inherit their 5/10-year cycle.
 function stripComparisonClauses(desc = "") {
   return String(desc).replace(
-    /\b(?:alongside|coincid(?:es|ing)[^.;]*with|together\s+with|paired\s+with|followed\s+by|preceded\s+by|organi[sz]ed\s+by\s+[^.;]*)\b[^.;]*/gi,
+    /\b(?:alongside|coincid(?:es|ing)[^.;]*with|together\s+with|paired\s+with|followed\s+by|preceded\s+by|organi[sz]ed\s+by\s+[^.;]*|inspired\s+by|modeled\s+on|modelled\s+on|reminiscent\s+of|akin\s+to|qualifier\s+for|qualifying\s+for|road\s+to)\b[^.;]*/gi,
     ""
   );
 }
@@ -30,10 +30,10 @@ const TITLE_ONCE_MILESTONE_RE =
   /\b(?:centenary|centennial|100th\s+(?:edition|anniversary)|bicentenary|bicentennial|500th\s+anniversary|quincentenary|final\s+edition|farewell\s+edition|green\s*[×x]\s*expo|expo\s+2027\s+(?:belgrade|yokohama|serbia)|speciali[sz]ed\s+expo(?:\s+2027)?|world\s+expo(?:\s+2027)?|capital\s+of\s+culture\s+2027)\b/i;
 
 const TITLE_DECENNIAL_RE = /\b(?:skulptur\s+projekte|decennial|oberammergau)\b/i;
-const DESC_DECENNIAL_RE = /\b(?:decennial|once[- ]a[- ]decade|every\s+10\s+years|every\s+ten\s+years|10[- ]year\s+cycle)\b/i;
+const DESC_DECENNIAL_RE = /\b(?:once[- ]a[- ]decade|every\s+(?:10|ten)\s+years|10[- ]year\s+cycle)\b/i;
 
 const TITLE_QUINQUENNIAL_RE = /\b(?:documenta\s+16|^documenta\b|sail\s+amsterdam|sail\s+bremerhaven)\b/i;
-const DESC_QUINQUENNIAL_RE = /\b(?:quinquennial|every\s+5\s+years|every\s+five\s+years|5[- ]year\s+cycle)\b/i;
+const DESC_QUINQUENNIAL_RE = /\b(?:held\s+every\s+(?:5|five)\s+years|every\s+(?:5|five)\s+years|5[- ]year\s+cycle|quinquennial\s+(?:exhibition|edition|cycle|festival|gathering))\b/i;
 
 const QUADRENNIAL_RE =
   /\b(?:fifa\s+women['’ʼ]?s\s+world\s+cup|rugby\s+world\s+cup|cricket\s+world\s+cup|fiba\s+basketball\s+world\s+cup|pan\s+american\s+games|asian\s+games|afc\s+asian\s+cup|african\s+games|pacific\s+games|world\s+masters\s+games|prague\s+quadrennial|rubaiya\s+qatar\s+quadrennial|quadrennial|every\s+4\s+years|every\s+four\s+years|america['’ʼ]?s\s+cup|world\s+scout\s+jamboree)\b/i;
@@ -44,13 +44,15 @@ const TRIENNIAL_RE =
 const BIENNIAL_RE =
   /\b(?:biennale|biennial|bienal|fespaco|world\s+athletics\s+championships|world\s+aquatics\s+championships|ryder\s+cup|solheim\s+cup|laver\s+cup|sharjah\s+biennial|berlin\s+biennale|istanbul\s+biennial|lyon\s+biennale|s[aã]o\s+paulo\s+art\s+biennial|lahore\s+biennale|havana\s+biennial|site\s+santa\s+fe|design\s+doha|performa\s+biennial|fotofest)\b/i;
 
-const ROTATING_HOST_OR_RELOCATED_RE =
-  /\b(?:grand\s+d[eé]part|grande\s+partenza|relocated\s+to|new\s+home\s+in\s+boulder|first\s+edition\s+in\s+boulder|sundance\s+film\s+festival|worldcon|eurovision|womex|unesco\s+intergovernmental\s+committee|22\.com)\b/i;
+const TITLE_ROTATING_HOST_RE =
+  /\b(?:sundance\s+film\s+festival|worldcon|eurovision\s+song\s+contest|^eurovision\b|womex|unesco\s+intergovernmental\s+committee)\b/i;
+const DESC_RELOCATED_HOST_RE =
+  /\b(?:grand\s+d[eé]part|grande\s+partenza|relocated\s+to|new\s+home\s+in\s+boulder|first\s+edition\s+in\s+boulder)\b/i;
 
 // ── 2. World-Stage & UNESCO Gravitas Anchors ──
 
 const TIER_S_ANCHOR_RE =
-  /\b(?:unesco\s+intangible|unesco[- ]recognized|unesco[- ]inscribed|unesco\s+masterpiece|la\s+biennale\s+di\s+venezia|venice\s+architecture\s+biennale|venice\s+international\s+film\s+festival|documenta\s+16|skulptur\s+projekte|cannes\s+film\s+festival|festival\s+de\s+cannes|berlinale|sundance\s+film\s+festival|toronto\s+international\s+film\s+festival|fespaco|edinburgh\s+festival\s+fringe|edinburgh\s+international\s+festival|salzburg\s+festival|salzburger\s+festspiele|bayreuth\s+festival|bayreuther\s+festspiele|glyndebourne|bbc\s+proms|arena\s+di\s+verona|festival\s+d['’ʼ]?avignon|glastonbury\s+festival|worthy\s+farm|burning\s+man|coachella|primavera\s+sound|fuji\s+rock|roskilde\s+festival|tomorrowland|sxsw|south\s+by\s+southwest|art\s+basel|frieze\s+london|tefaf\s+maastricht|salone\s+del\s+mobile|rio\s+carnaval|carnaval\s+do\s+rio|carnaval\s+de\s+oruro|carnaval\s+de\s+barranquilla|carnaval\s+de\s+negros\s+y\s+blancos|carnevale\s+di\s+venezia|carnival\s+of\s+binche|carnaval\s+de\s+binche|mardi\s+gras\s+in\s+new\s+orleans|new\s+orleans\s+mardi\s+gras|trinidad\s+and\s+tobago\s+carnival|notting\s+hill\s+carnival|inti\s+raymi|gion\s+matsuri|awa\s+odori|aomori\s+nebuta|nebuta\s+matsuri|sapporo\s+snow\s+festival|songkran|yi\s+peng|loy\s+krathong|kumbh\s+mela|magh\s+mela|pushkar\s+camel\s+fair|hornbill\s+festival|hemis\s+festival|paro\s+tshechu|naadam|golden\s+eagle\s+festival|timkat|meskel|gerewol|f[eê]te\s+du\s+vodun|osogbo|oshogbo|d[ií]a\s+de\s+(?:los\s+)?muertos|las\s+fallas|san\s+ferm[ií]n|la\s+tomatina|patum\s+de\s+berga|palio\s+di\s+siena|palio\s+dell['’ʼ]?assunta|munich\s+oktoberfest|theresienwiese|up\s+helly\s+aa|beltane\s+fire|hajj\b|fifa\s+women['’ʼ]?s\s+world\s+cup|rugby\s+world\s+cup|icc\s+men['’ʼ]?s\s+cricket\s+world\s+cup|tour\s+de\s+france|giro\s+d['’ʼ]?italia|24\s+hours\s+of\s+le\s+mans|24\s+heures\s+du\s+mans|wimbledon|monaco\s+grand\s+prix|indianapolis\s+500|1000\s+miglia|mille\s+miglia|dakar\s+rally|vienna\s+philharmonic\s+new\s+year['’ʼ]?s\s+concert)\b/i;
+  /\b(?:unesco\s+intangible|unesco[- ]recognized|unesco[- ]inscribed|unesco\s+masterpiece|la\s+biennale\s+di\s+venezia|venice\s+architecture\s+biennale|venice\s+international\s+film\s+festival|documenta\s+16|skulptur\s+projekte|cannes\s+film\s+festival|festival\s+de\s+cannes|berlinale|sundance\s+film\s+festival|toronto\s+international\s+film\s+festival|fespaco|edinburgh\s+festival\s+fringe|edinburgh\s+international\s+festival|salzburg\s+festival|salzburger\s+festspiele|bayreuth\s+festival|bayreuther\s+festspiele|glyndebourne|bbc\s+proms|arena\s+di\s+verona|festival\s+d['’ʼ]?avignon|glastonbury\s+festival|worthy\s+farm|burning\s+man|coachella|primavera\s+sound|fuji\s+rock|roskilde\s+festival|tomorrowland|sxsw|south\s+by\s+southwest|art\s+basel|frieze\s+london|tefaf\s+maastricht|salone\s+del\s+mobile|rio\s+carnaval|carnaval\s+do\s+rio|carnaval\s+de\s+oruro|carnaval\s+de\s+barranquilla|carnaval\s+de\s+negros\s+y\s+blancos|carnevale\s+di\s+venezia|carnival\s+of\s+binche|carnaval\s+de\s+binche|mardi\s+gras\s+in\s+new\s+orleans|new\s+orleans\s+mardi\s+gras|trinidad\s+and\s+tobago\s+carnival|notting\s+hill\s+carnival|inti\s+raymi|gion\s+matsuri|awa\s+odori|aomori\s+nebuta|nebuta\s+matsuri|sapporo\s+snow\s+festival|songkran|yi\s+peng|loy\s+krathong|kumbh\s+mela|magh\s+mela|pushkar\s+camel\s+fair|hornbill\s+festival|hemis\s+festival|paro\s+tshechu|naadam|golden\s+eagle\s+festival|timkat|meskel(?!\s+square)|gerewol|f[eê]te\s+du\s+vodun|osogbo|oshogbo|d[ií]a\s+de\s+(?:los\s+)?muertos|las\s+fallas|san\s+ferm[ií]n|la\s+tomatina|patum\s+de\s+berga|palio\s+di\s+siena|palio\s+dell['’ʼ]?assunta|munich\s+oktoberfest|theresienwiese|up\s+helly\s+aa|beltane\s+fire|hajj(?!\s+terminal)\b|fifa\s+women['’ʼ]?s\s+world\s+cup|rugby\s+world\s+cup|icc\s+men['’ʼ]?s\s+cricket\s+world\s+cup|tour\s+de\s+france|giro\s+d['’ʼ]?italia|24\s+hours\s+of\s+le\s+mans|24\s+heures\s+du\s+mans|wimbledon|monaco\s+grand\s+prix|indianapolis\s+500|1000\s+miglia|mille\s+miglia|dakar\s+rally|vienna\s+philharmonic\s+new\s+year['’ʼ]?s\s+concert)\b/i;
 
 const MAJOR_INSTITUTION_RE =
   /\b(?:metropolitan\s+museum|the\s+met\b|moma\b|museum\s+of\s+modern\s+art|guggenheim|whitney\s+museum|lacma\b|getty\s+center|sfmoma|art\s+institute\s+of\s+chicago|tate\s+modern|tate\s+britain|british\s+museum|victoria\s+and\s+albert|v&a\b|national\s+gallery|royal\s+academy|louvre\b|mus[eé]e\s+d['’ʼ]?orsay|centre\s+pompidou|palais\s+de\s+tokyo|rijksmuseum|van\s+gogh\s+museum|stedelijk|kunstmuseum\s+basel|fondation\s+beyeler|kunsthaus\s+z[uü]rich|prado\b|reina\s+sof[ií]a|uffizi|teatro\s+alla\s+scala|la\s+fenice|palais\s+garnier|wiener\s+staatsoper|musikverein|royal\s+opera\s+house|metropolitan\s+opera|carnegie\s+hall|elbphilharmonie|sydney\s+opera\s+house|national\s+gallery\s+singapore|m\+\s+museum|mori\s+art\s+museum|grand\s+egyptian\s+museum|zeitz\s+mocaa)\b/i;
@@ -61,7 +63,7 @@ const LARGE_CROWD_RE = /\b(?:hundreds\s+of\s+thousands|[2-9]00,000\+?|\b1,\d{3},
 // ── 3. Interestingness & Vernacular / Elemental Wonder Buckets ──
 
 const BUCKET_SACRED_ANCESTRAL_RE =
-  /\b(?:hajj\b|kumbh\s+mela|magh\s+mela|pilgrimage|indigenous|ancestral|ancient\s+ritual|sacred|intangible\s+cultural\s+heritage|solstice|equinox|tshechu|cham\s+dance|masked\s+dance|matsuri|shinto|sufi|whirling|vodun|shaman|nomadic|eagle\s+hunt|polyphonic|liturgical\s+procession|unesco|inti\s+raymi|d[ií]a\s+de\s+(?:los\s+)?muertos|timkat|meskel|naadam|hornbill\s+festival|songkran|loy\s+krathong|yi\s+peng|osogbo|oshogbo|semana\s+santa|carnaval|carnival|mardi\s+gras)\b/i;
+  /\b(?:hajj(?!\s+terminal)\b|kumbh\s+mela|magh\s+mela|pilgrimage|indigenous|ancestral|ancient\s+ritual|sacred|intangible\s+cultural\s+heritage|solstice|equinox|tshechu|cham\s+dance|masked\s+dance|matsuri|shinto|sufi|whirling|vodun|shaman|nomadic|eagle\s+hunt|polyphonic|liturgical\s+procession|unesco|inti\s+raymi|d[ií]a\s+de\s+(?:los\s+)?muertos|timkat|meskel(?!\s+square)|naadam|hornbill\s+festival|songkran|loy\s+krathong|yi\s+peng|osogbo|oshogbo|semana\s+santa|carnaval|carnival|mardi\s+gras)\b/i;
 
 const BUCKET_ELEMENTAL_SPECTACLE_RE =
   /\b(?:las\s+fallas|falles|up\s+helly\s+aa|beltane|burning\s+man|sapporo\s+snow|harbin\s+international\s+ice|nebuta|san\s+ferm[ií]n|la\s+tomatina|palio\s+di\s+siena|palio\s+dell['’ʼ]?assunta|tour\s+de\s+france|giro\s+d['’ʼ]?italia|dakar\s+rally|1000\s+miglia|mille\s+miglia|24\s+hours\s+of\s+le\s+mans|24\s+heures\s+du\s+mans|polar\s+bear\s+(?:swim|plunge)|vivid\s+sydney|fire\s+festival|torchlight|bonfire|effig(?:y|ies)|crem[aà]|sky\s+lantern|floating\s+lantern|ice\s+sculpt|snow\s+sculpt|totality|solar\s+eclipse|aurora|midnight\s+sun|polar\s+night|desert\s+bivouac|black\s+rock\s+desert|salt\s+flat|aral\s+sea|ship\s+graveyard|snake\s+boat|vallam\s+kali|dragon\s+boat|vogalonga|water[- ]splashing|battle\s+of\s+the\s+oranges|flour\s+war|hot[- ]air\s+balloon|mass\s+ascension|transhumance|almabtrieb|cattle\s+descent|camel\s+fair|horse\s+games)\b/i;
@@ -152,7 +154,7 @@ export function classifyCadenceRarity(e) {
     }
   }
 
-  if (ROTATING_HOST_OR_RELOCATED_RE.test(`${titleText} ${cleanDesc}`)) {
+  if (TITLE_ROTATING_HOST_RE.test(titleText) || DESC_RELOCATED_HOST_RE.test(`${titleText} ${cleanDesc}`)) {
     return { points: 6.5, tier: "rotating", badge: "2027 host edition" };
   }
   return { points: 3, tier: "annual", badge: null };

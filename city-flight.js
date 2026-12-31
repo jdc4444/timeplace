@@ -80,3 +80,26 @@ export function insideFootprint(point, rings) {
     return inside;
   });
 }
+
+// One log-distance path from the globe to the actual OpenCities orbit.
+// The globe uses vertical FOV 31°. OpenCities measures vertical FOV too,
+// but shifts its principal point down by 10% of the viewport height.
+export function cityDescent(entry, elapsed, { width, height, distance, globeFov, reach }) {
+  const lens = Math.tan((width < 640 && width / height < .8 ? 54 : 38) * Math.PI / 360);
+  const scale = 6378137 * Math.tan(globeFov * Math.PI / 360) / lens;
+  const first = entry.height * scale;
+  const cut = Math.max(distance * 1.25, Math.min(7200, reach * 1.5));
+  const travel = Math.log(first / distance);
+  const speed = .0046;
+  const ramp = 360, brake = Math.min(720, Math.log(cut / distance) * 2 / speed);
+  const duration = (travel - entry.speed * ramp / 2) / speed + (ramp + brake) / 2;
+  const t = Math.min(duration, elapsed);
+  const accelerating = Math.min(1, t / ramp);
+  const remaining = Math.max(0, duration - t);
+  const covered = speed * t - (speed - entry.speed) * ramp * accelerating * (1 - accelerating / 2);
+  const range = remaining <= brake
+    ? distance * Math.exp(speed * remaining * remaining / (2 * brake))
+    : first * Math.exp(-covered);
+  const turn = smooth(Math.max(0, Math.min(1, Math.log(cut / range) / Math.log(cut / distance))));
+  return { height: range / scale, range, turn, lens, inCity: range <= cut, done: remaining === 0 };
+}

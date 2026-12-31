@@ -2,7 +2,7 @@
 // Supports per-edition certainty (expected -> tentative -> confirmed) + contingent basis (lunar/bloom/ice/swell),
 // spatial topologies (umbrella + cross-city venue_stage / fan_zone / associated relatedId + hairline path + district),
 // climax peaks inside multi-week runs, 4-state public access disclosure, and 7-day imminent-unconfirmed guardrails.
-import { YEAR, dayIndex, isoDay, span } from "./calendar.js";
+import { YEAR, dayIndex, isoDay, span } from "./calendar.js?v=2027.8";
 
 export const EVENTS_URL = `./data/events-${YEAR}.json`;
 
@@ -156,9 +156,12 @@ export function statusLabel(e, todayIdx = null) {
 
 export function inferAccess(e) {
   if (e?.access && e.access in ACCESS_LABELS) return e.access;
-  const text = `${e?.name || ""} ${e?.venue || ""} ${e?.desc || ""}`;
-  if (ACCREDITATION_ONLY_RE.test(text)) return "accreditation";
-  if (LOTTERY_OR_EARLY_SELLOUT_RE.test(text)) return "lottery";
+  const titleText = `${e?.name || ""} ${Array.isArray(e?.aliases) ? e.aliases.join(" ") : ""}`;
+  const text = `${titleText} ${e?.venue || ""} ${e?.desc || ""}`;
+  if (ACCREDITATION_ONLY_RE.test(titleText) || /\b(?:invite[- ]only|trade[- ]only\s+visitors|industry[- ]accredited\s+only)\b/i.test(e?.desc || "")) {
+    return "accreditation";
+  }
+  if (LOTTERY_OR_EARLY_SELLOUT_RE.test(titleText)) return "lottery";
   if (e?.role === "fan_zone" || e?.role === "public_viewing" || OPEN_PUBLIC_RE.test(text)) return "public";
   if (["Carnival", "Holiday", "National", "Folk", "Nature"].includes(e?.cat) && !e?.room) return "public";
   return "ticketed";
