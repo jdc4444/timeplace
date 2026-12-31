@@ -26,11 +26,10 @@ jobs:
 
       - name: Start ephemeral self-hosted Open-Meteo S3 reader
         run: |
-          docker run -d --rm --name openmeteo \
+          docker run -d --name openmeteo \
             -p 127.0.0.1:8090:8080 \
             -e REMOTE_DATA_DIRECTORY=https://openmeteo.s3.amazonaws.com/data/ \
-            ghcr.io/open-meteo/open-meteo:latest \
-            ./openmeteo-api serve --hostname 0.0.0.0 --port 8080 || true
+            ghcr.io/open-meteo/open-meteo:latest
           for i in $(seq 1 20); do
             if curl -fsS "http://127.0.0.1:8090/v1/forecast?latitude=0&longitude=0&daily=temperature_2m_mean&models=ecmwf_ifs025&forecast_days=3" >/dev/null 2>&1; then
               echo "Local openmeteo-api S3 reader ready on :8090"
