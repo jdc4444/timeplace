@@ -22,7 +22,7 @@ import { createCountries, paintBorders } from "./countries.js";
 import * as nicetime from "./nicetime.js";
 import { createNicetimeMode } from "./nicetime-mode.js";
 import { degrees as niceDegrees } from "./nicetime-view.js";
-import { asksForPlaces, createPlacesMode, examples } from "./places-mode.js";
+import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.7";
 import {
   besideParent,
   parentEvent,
@@ -804,6 +804,7 @@ async function boot() {
     const w = stage.clientWidth, h = stage.clientHeight, shown = festivalInfoEl?.getBoundingClientRect();
     asideTo = 0;
     if (landing) { dropTo = 0; return; }
+    if (w > 640 && viewportEl.classList.contains("in-places")) { dropTo = 0; asideTo = w > 900 ? -w * 0.21 : 0; return; } // the words are on the left
     if (shown?.height && w > 640) {
       const r = (h / 2) * Math.tan(Math.asin(RADIUS / 6)) / Math.tan(camera.fov * Math.PI / 360); // seen from its usual distance
       asideTo = Math.max(0, Math.min(w / 2 + r + 20 - (shown.right - 340), w / 2 - r - 20));
@@ -819,7 +820,7 @@ async function boot() {
     }
   }
   function moveGlobe(dt) {
-    if (drop === dropTo && aside === asideTo && (camera.view?.enabled ?? false) === (drop > 0 || aside > 0)) return;
+    if (drop === dropTo && aside === asideTo && (camera.view?.enabled ?? false) === (drop !== 0 || aside !== 0)) return;
     const nearer = (now, to) => (Math.abs(to - now) < 0.5 ? to : now + (to - now) * Math.min(1, dt * 7));
     drop = nearer(drop, dropTo);
     aside = nearer(aside, asideTo);
@@ -1398,6 +1399,7 @@ function setupFestivalFireworks({
     learnEvents(getFestivals());
     buildPlaceholders(getFestivals());
     setStatus("Ready", "ok");
+    openAddressed();
   })();
 
   // Build 4 supercategory toggle buttons (pinned, independent of list)
@@ -1463,6 +1465,7 @@ function setupFestivalFireworks({
   let _leaveSearch = null;                                 // set by setupSearch
   let _findPlaces = null;                                  // set by setupSearch
   let _searchFor = null;                                   // set by setupSearch
+  let _writeSearch = null;                                 // set by setupSearch
   let _freshIdeas = null;                                  // set by setupSearch
   const levels = document.createElement("div");
   const monthsEl = document.getElementById("months");
@@ -1553,6 +1556,14 @@ function setupFestivalFireworks({
     spots.start(which);
   }
 
+  // An address that names a city, a search or a place opens there, and Back goes through them.
+  const openAddressed = () => { const next = addressed(); if (next && next === mode) spots.start(next); else if (next) setMode(next); };
+  window.addEventListener("popstate", () => {
+    if (streets?.isLocalCityOpen() || landing) return;
+    if (addressed()) openAddressed();
+    else if (mode === "nearest" || mode === "anywhere") setMode("events");
+  });
+
   const START = {
     events() {
       setFireworksDayOfYear(thermalDay);
@@ -1610,6 +1621,7 @@ function setupFestivalFireworks({
     fireworksEnabled = events;
     thermalEnabled = mode !== "nicetime";
     getFireworksPoints().visible = events;
+    if (location.hash && (events || mode === "nicetime")) history.pushState(null, "", location.pathname + location.search);
     nicetime.showCities(mode === "nicetime" || mode === "nearest", { plain: mode === "nearest" });
     nicetime.mark(null);
     document.getElementById("event-filters").hidden = !events;
@@ -1617,6 +1629,7 @@ function setupFestivalFireworks({
     hideHint();
     document.querySelector(".viewport").classList.toggle("no-filters", !events && mode !== "nicetime");
     document.querySelector(".viewport").classList.toggle("in-events", events);
+    for (const [name, on] of [["in-places", !events && mode !== "nicetime"], ["in-nearest", mode === "nearest"], ["in-anywhere", mode === "anywhere"]]) document.querySelector(".viewport").classList.toggle(name, on);
     document.querySelector(".viewport").classList.toggle("in-nicetime", mode === "nicetime");
     topListActive = false;
     setLabelPlaces(events ? null : mode === "anywhere" ? [] : nicetime.bigCities());
@@ -1643,6 +1656,7 @@ function setupFestivalFireworks({
     zoomTo: zoomToFestival, zoomOut: zoomOutFromDetail, flyTo: forNicetime.flyTo,
     turnTo: (p) => rotateToResults([p]),
     searchFor: (query) => _searchFor(query),
+    write: (text) => _writeSearch(text),
     openAnywhere: askAnywhere,
     openStreets: (sel) => openStreets(sel),
     // Their names on the globe, when they are far enough apart to have any.
@@ -2043,7 +2057,7 @@ function setupFestivalFireworks({
 
     const mobile = window.matchMedia("(max-width: 640px)").matches;
     const targetDist = (dist ?? 3.8) + (mobile ? 0.4 : 0);
-    const lngOffset = mobile ? 6 : 10;
+    const lngOffset = document.querySelector(".viewport").classList.contains("in-places") ? 0 : mobile ? 6 : 10;
 
     // Deterministic target: same festival always produces same final state
     const { targetRotY, targetRotX, targetCamPos } =
@@ -2529,6 +2543,15 @@ function setupFestivalFireworks({
       input.value = query;
       input.dispatchEvent(new Event("input"));
       executeSearch(query, true);
+    };
+
+    // The box says what is on the page, without looking for it again.
+    _writeSearch = (text) => {
+      clearTimeout(debounceTimer);
+      input.value = text;
+      clearBtn.style.display = text ? "" : "none";
+      input.dispatchEvent(new Event(text ? "focus" : "blur"));
+      searchActive = Boolean(text);
     };
 
     // Used when the mode changes: drop the search but keep the day and place.

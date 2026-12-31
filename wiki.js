@@ -7,6 +7,10 @@ const NOT_FREE = /\b(nc|nd|noncommercial|noderiv|fair use|non-free)\b/i;
 // Files that show something about a place, but not the place.
 const NO_PHOTO = /\b(maps?|mappa|karte|plans?|floor ?plan|logo|icon|diagram|coat of arms|stemma|wappen|flag|seal|signature|stamp|poster|ticket|menu|brochure|document|letter|book|newspaper|scan|chart|graph|schema|locator|portrait|selfie|drawing|engraving|etching|lithograph|painting|sketch|model)\b/i;
 
+// A place's own first picture may be a painting or a book cover, but not its sign.
+const NO_LEAD = /\b(maps?|plans?|floor ?plan|logo|logotype|icon|diagram|coat of arms|wappen|flag|seal|signature|locator|wordmark)\b/i;
+const said = (file) => file.replace(/^File:/, "").replace(/[_.-]+/g, " ");
+
 const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const words = (html) => new DOMParser().parseFromString(html || "", "text/html").body.textContent.replace(/\s+/g, " ").trim();
 const clean = (href) => String(href || "").replace(/[?#].*$/, "");
@@ -44,7 +48,7 @@ export function shorten(text) {
   return end > 120 ? whole.slice(0, end + 1) : `${whole.slice(0, 600).replace(/\s+\S*$/, "")}…`;
 }
 
-const INFO = { prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: "1024", iiextmetadatafilter: "Artist|LicenseShortName|Attribution" };
+const INFO = { prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: "1280", iiextmetadatafilter: "Artist|LicenseShortName|Attribution" };
 // A file as a photo with its credit, or null when it isn't a photo, isn't free, or nobody knows who made it.
 function photo(file) {
   const i = file.imageinfo?.[0];
@@ -54,7 +58,7 @@ function photo(file) {
   if (!FREE.test(licence) || NOT_FREE.test(licence) || !author || /^(unknown( author)?|anonymous|n\/a|see below|\W*)$/i.test(author)) return null;
   const src = clean(i.thumburl || i.url), page = clean(i.descriptionurl);
   if (!/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(src) || !page.startsWith("https://commons.wikimedia.org/")) return null;
-  return { file: file.title, wide: i.width > i.height, src, width: i.thumbwidth || i.width, height: i.thumbheight || i.height, author, licence, page };
+  return { file: file.title, wide: i.width > i.height, src, small: src.replace(/\/\d+px-(?=[^/]+$)/, "/330px-"), width: i.thumbwidth || i.width, height: i.thumbheight || i.height, author, licence, page };
 }
 
 /** { summary, wikipedia, photos } for a place { name, local, lat, lng, wikipedia, wikidata }; empty when nothing is surely about it. */
@@ -72,6 +76,41 @@ export async function wikiFor(p) {
   const names = [p.name, p.local, a?.title].map(fold).filter((n) => n.length > 2), named = (f) => names.some((n) => fold(f.file).includes(n));
   const more = rest.map(photo).filter((f) => f && !NO_PHOTO.test(f.file.replace(/_/g, " "))).sort((x, y) => named(y) - named(x) || y.wide - x.wide);
   const order = (f) => lead.indexOf(f.title);
-  const photos = [...new Map([...first.sort((x, y) => order(x) - order(y)).map(photo).filter(Boolean), ...more].map((f) => [f.file, f])).values()].slice(0, 12);
+  const photos = [...new Map([...first.sort((x, y) => order(x) - order(y)).map(photo).filter((f) => f && !NO_LEAD.test(said(f.file))), ...more].map((f) => [f.file, f])).values()].slice(0, 12);
   return { summary: a?.text || null, wikipedia: a ? `https://${a.host}.wikipedia.org/wiki/${encodeURIComponent(a.title.replace(/ /g, "_"))}` : null, photos };
+}
+
+// One picture each for a whole list, in a request for fifty names and one for their credits. Only an article
+// that has the place's own name and stands where the place does counts. Each name is asked for once.
+const lead = new Map();
+const keyOf = (p) => `${p.name}@${Number(p.lat).toFixed(3)},${Number(p.lng).toFixed(3)}`;
+const fileOf = (name) => `File:${name.replace(/_/g, " ")}`;
+export const leadOf = (p) => lead.get(keyOf(p)) ?? null;
+
+export async function findLeads(places, show, still = () => true) {
+  const ask = [...new Map(places.filter((p) => !lead.has(keyOf(p)) && p.name.length > 3 && p.name.length < 120 && !/[|#<>[\]{}]/.test(p.name)).map((p) => [keyOf(p), p])).values()];
+  for (let i = 0; i < ask.length && still(); i += 50) {
+    const part = ask.slice(i, i + 50), names = [...new Set(part.map((p) => p.name))];
+    try {
+      const { query = {} } = await api("en.wikipedia.org", { titles: names.join("|"), redirects: "1", prop: "pageimages|coordinates|pageprops", ppprop: "wikibase_item", piprop: "name", pilicense: "free", pilimit: "50", colimit: "50" });
+      const to = new Map([...(query.normalized ?? []), ...(query.redirects ?? [])].map((x) => [x.from, x.to])), pages = new Map((query.pages ?? []).map((x) => [x.title, x]));
+      const found = part.map((p) => {
+        let title = p.name;
+        for (let k = 0; k < 3 && to.has(title); k++) title = to.get(title);
+        const page = pages.get(title), at = page?.coordinates?.[0];
+        if (!at || kmBetween(p, { lat: at.lat, lng: at.lon }) > 2) return { p };
+        return page.pageimage && !NO_LEAD.test(said(page.pageimage)) ? { p, file: fileOf(page.pageimage) } : { p, q: page.pageprops?.wikibase_item };
+      });
+      // An article that opens with a sign or nothing: the picture its Wikidata entry has.
+      const items = [...new Set(found.map((f) => f.q).filter(Boolean))];
+      if (items.length) {
+        const { entities = {} } = await api("www.wikidata.org", { action: "wbgetentities", ids: items.join("|"), props: "claims" });
+        for (const f of found) { const name = f.q && entities[f.q]?.claims?.P18?.[0]?.mainsnak?.datavalue?.value; if (name && !NO_LEAD.test(said(name))) f.file = fileOf(name); }
+      }
+      const files = [...new Set(found.map((f) => f.file).filter(Boolean))];
+      const shots = files.length ? new Map(((await api("commons.wikimedia.org", { titles: files.join("|"), ...INFO })).query?.pages ?? []).map((f) => [f.title, photo(f)])) : new Map();
+      for (const { p, file } of found) lead.set(keyOf(p), (file && shots.get(file)) || null);
+    } catch (error) { console.warn("Pictures:", error.message); return; }
+    if (still()) show();
+  }
 }
