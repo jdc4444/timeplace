@@ -4799,7 +4799,63 @@
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://musicacademymadras.in/100th-annual-concerts-2026/",
+      "shows": [
+        {
+          "label": "Conference, Kasturi Srinivasan Hall",
+          "at": "2026-12-31T08:00",
+          "until": "2026-12-31T10:00"
+        },
+        {
+          "label": "D.B. Ashvin",
+          "at": "2026-12-31T09:00",
+          "until": "2026-12-31T11:30"
+        },
+        {
+          "label": "Sidharth Prakash",
+          "at": "2026-12-31T11:45",
+          "until": "2026-12-31T13:15"
+        },
+        {
+          "label": "Anirudh Venkatesh",
+          "at": "2026-12-31T13:30",
+          "until": "2026-12-31T15:30"
+        },
+        {
+          "label": "Akkarai Sisters",
+          "at": "2026-12-31T16:00",
+          "until": "2026-12-31T18:30"
+        },
+        {
+          "label": "Kalyanapuram S. Aravind",
+          "at": "2026-12-31T18:45",
+          "until": "2026-12-31T21:15"
+        },
+        {
+          "label": "Conference, Kasturi Srinivasan Hall",
+          "at": "2027-01-01T08:00",
+          "until": "2027-01-01T10:00"
+        },
+        {
+          "label": "Mysore Nagaraj and Mysore Manjunath",
+          "at": "2027-01-01T09:15",
+          "until": "2027-01-01T11:45"
+        },
+        {
+          "label": "Thiruvaimur T.R.B. Arulmozhi Karthikeyan",
+          "at": "2027-01-01T15:45",
+          "until": "2027-01-01T16:45"
+        },
+        {
+          "label": "Sadas",
+          "at": "2027-01-01T17:00",
+          "main": true
+        }
+      ]
     }
   },
   {
@@ -9470,7 +9526,24 @@
     "desc": "Offshore sailing teams and spectators gather at Alicante’s waterfront Ocean Live Park for ten days of maritime festivities culminating in The Ocean Race departure.",
     "details": "Set along Muelle de Levante in the Port of Alicante beside the race’s permanent museum and headquarters, the start village hosts crew presentations, boat-building exhibits, and ocean-conservation forums. The programme builds toward the dramatic afternoon send-off as the ocean-going fleet sets sail across Alicante Bay.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://alicanteturismo.com/events/oceanliveparkprograma2027/?occurrence=2026-12-20",
+      "shows": [
+        {
+          "label": "Ocean Live Park open",
+          "at": "2027-01-17T10:00",
+          "until": "2027-01-17T18:00"
+        },
+        {
+          "label": "Boats leave the pontoon at Muelle 12",
+          "at": "2027-01-17T12:00",
+          "until": "2027-01-17T12:15",
+          "main": true
+        }
+      ]
     }
   },
   {
@@ -10670,7 +10743,30 @@
       "dates": "2026-12-30",
       "venue": "2026-12-30",
       "point": "2026-12-30",
-      "interior": "2026-12-30"
+      "interior": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://www.city.koto.lg.jp/105020/kodomo/seshonen/seijinshiki.html",
+      "shows": [
+        {
+          "label": "Kameido and Ojima session",
+          "at": "2027-01-11T10:00",
+          "main": true
+        },
+        {
+          "label": "Sunamachi session",
+          "at": "2027-01-11T11:30"
+        },
+        {
+          "label": "Fukagawa session",
+          "at": "2027-01-11T13:30"
+        },
+        {
+          "label": "Waterfront session",
+          "at": "2027-01-11T15:00"
+        }
+      ]
     }
   },
   {
