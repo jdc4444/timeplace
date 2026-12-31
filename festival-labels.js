@@ -1,12 +1,14 @@
-import { isOff } from "./events.js?v=2027.12";
-import { drawRoutes } from "./routes.js?v=2027.12";
+import { dayRankScore } from "./event-rank.js?v=2027.13";
+import { isOff } from "./events.js?v=2027.13";
+import { drawRoutes } from "./routes.js?v=2027.13";
 import * as THREE from "./vendor/three.module.js";
 import {
+  labelDay,
   parentEvent,
   getEligibleFestivalIndices,
   getFestivals,
   computeSurfacePosition,
-} from "./festival-fireworks.js?v=2027.12";
+} from "./festival-fireworks.js?v=2027.13";
 
 // ── Config ──
 
@@ -129,7 +131,8 @@ export function updateLabels() {
   if (!festivals) return;
 
   const eligible = places ? places.map((_, i) => i) : getEligibleFestivalIndices();
-  const key = `${places ? "places" : "events"}:${eligible.join(",")}`;
+  const day = places ? null : labelDay();
+  const key = String(day) + ":" + `${places ? "places" : "events"}:${eligible.join(",")}`;
   if (key === currentEligibleKey) return;
   currentEligibleKey = key;
 
@@ -143,7 +146,7 @@ export function updateLabels() {
     positions[i * 3] = position.x;
     positions[i * 3 + 1] = position.y;
     positions[i * 3 + 2] = position.z;
-    surfaceData.push({ position, normal, festival: f, idx: eligible[i] });
+    surfaceData.push({ position, normal, festival: f, idx: eligible[i], score: places ? 0 : dayRankScore(f, day) });
   }
 
   dotsGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
@@ -164,7 +167,7 @@ export function updateLabels() {
   // The most remarkable events first, so they win overlap tests
   const labeled = surfaceData
     .filter(d => d.festival.city)
-    .sort((a, b) => (places ? 0 : isOff(a.festival) - isOff(b.festival) || (b.festival.rank ?? 0) - (a.festival.rank ?? 0)));
+    .sort((a, b) => (places ? 0 : isOff(a.festival) - isOff(b.festival) || b.score - a.score));
   // One name for a city, however much is on there
   const named = new Set();
 

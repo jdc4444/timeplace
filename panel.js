@@ -1,8 +1,8 @@
 // Event list rows and the single-event view. Everything is set as text, never
 // as HTML, because names and descriptions come from outside sources.
-import { civilDay, dayDate, span } from "./calendar.js?v=2027.12";
-import { rarityBadge } from "./event-rank.js?v=2027.12";
-import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, timeLine } from "./events.js?v=2027.12";
+import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.13";
+import { rarityBadge } from "./event-rank.js?v=2027.13";
+import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, showLine, timeLine } from "./events.js?v=2027.13";
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -95,6 +95,28 @@ export function eventView(e, { tags, weather, parent, programme, related = [], o
   }
   if (place && e.coordPrecision) view.append(el("div", "fi-status", COORD_PRECISION[e.coordPrecision].label));
   view.append(el("div", "fi-date", whenLine(e)));
+  if (e.highlights && !e.state) {
+    const shows = e.highlights.shows;
+    const schedule = el("div", "fi-showtimes");
+    if (shows.length > 1) schedule.append(el("div", "fi-search-header", e.city + " · local time"));
+    const other = shows.filter(s => !s.main);
+    const main = shows.find(m => m.main);
+    const evening = main.at.endsWith("T00:00") ? isoDay(dayIndex(main.at) - 1) : main.at.slice(0,10);
+    const past = el("details", "fi-status");
+    past.append(el("summary", "Earlier shows"));
+    for (const show of other) {
+      const section = show.at.slice(0,10) < evening ? past : schedule;
+      section.append(el("div", "fi-date", showLine(show)));
+    }
+    if (past.childElementCount > 1) schedule.append(past);
+    if (e.time && e.endTime) schedule.append(el("div", "fi-date", "Event hours · " + timeLine({...e, highlights:null})));
+    const source = el("a", "fi-link", "Showtimes ↗");
+    source.href = e.highlights.source;
+    source.target = "_blank";
+    source.rel = "noopener noreferrer";
+    schedule.append(source);
+    view.append(schedule);
+  }
   for (const line of [peakLine(e), rarityBadge(e), access(e)]) if (line) view.append(el("div", "fi-status", line));
 
   const status = el("div", "fi-status", certainty(e));

@@ -2,7 +2,7 @@
 // Supports per-edition certainty (expected -> tentative -> confirmed) + contingent basis (lunar/bloom/ice/swell),
 // spatial topologies (umbrella + cross-city venue_stage / fan_zone / associated relatedId + hairline path + district),
 // climax peaks inside multi-week runs, 4-state public access disclosure, and 7-day imminent-unconfirmed guardrails.
-import { YEAR, dayIndex, isoDay, span } from "./calendar.js?v=2027.12";
+import { YEAR, dayIndex, isoDay, span } from "./calendar.js?v=2027.13";
 
 export const EVENTS_URL = `./data/events-${YEAR}.json`;
 
@@ -239,14 +239,22 @@ export function placeLine(e) {
   return parts.filter((p, i) => parts.indexOf(p) === i).join(" · ");
 }
 
+const clockText = (hhmm) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+};
+export function showLine(show) {
+  const day = at => new Date(at.slice(0,10) + "T12:00:00").toLocaleDateString("en-US", {month:"short", day:"numeric"});
+  const time = at => at.endsWith("T00:00") ? "midnight" : clockText(at.slice(11));
+  const end = show.until ? " – " + (day(show.until) !== day(show.at) ? day(show.until) + ", " : "") + time(show.until) : "";
+  return show.label + " · " + day(show.at) + ", " + time(show.at) + end;
+}
 export function timeLine(e) {
+  const main = e?.highlights?.shows.find(s => s.main);
+  if (main) return showLine(main) + " local time";
   if (!e?.time) return "";
-  const fmt = (hhmm) => {
-    const [h, m] = hhmm.split(":").map(Number);
-    return new Date(2000, 0, 1, h, m).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-  };
-  const range = e.endTime ? `${fmt(e.time)} – ${fmt(e.endTime)}` : fmt(e.time);
-  return `${range} local time`;
+  const range = e.endTime ? clockText(e.time) + " – " + clockText(e.endTime) : clockText(e.time);
+  return range + " local time";
 }
 
 export function sourceOf(e) {

@@ -1,9 +1,9 @@
 // Search engine for globesparse festival data
 // Parses natural-language queries into structured filters and matches festivals
 
-import { YEAR } from "./calendar.js?v=2027.12";
-import { HOLIDAYS } from "./holidays.js?v=2027.12";
-import { certaintyRank } from "./events.js?v=2027.12";
+import { YEAR } from "./calendar.js?v=2027.13";
+import { HOLIDAYS } from "./holidays.js?v=2027.13";
+import { certaintyRank } from "./events.js?v=2027.13";
 import {
   COUNTRY_REGIONS,
   SUBREGION_ALIASES,
@@ -975,7 +975,7 @@ function nameAndCityScore(festival, queryName) {
   // Match distinctive 4+ char terms inside verified editorial prose (desc + details), capped below title/venue hits
   const qFold = fold(queryName).trim();
   if (qFold.length >= 4) {
-    const prose = fold(`${festival.desc || ""} ${festival.details || ""}`);
+    const prose = fold(`${festival.desc || ""} ${festival.details || ""} ${festival.highlights?.shows.map(s => s.label).join(" ") || ""}`);
     if (prose && ` ${prose} `.includes(` ${qFold} `)) return 18;
     const qWords = qFold.split(/\s+/).filter((w) => w.length >= 4 && !STOP_WORDS.has(w));
     if (qWords.length >= 2 && qWords.every((w) => prose.includes(w))) return 15;
@@ -1164,6 +1164,7 @@ function categoryScore(festival, parsed) {
     if (festSupers.some(fs => fs.toLowerCase() === searchCat.toLowerCase())) return 12;
     // Other spellings in the name: "carnaval" and "carnevale" for "carnival"
     if (searchCat.length > 5 && strictFuzzyScore(festival.name || "", searchCat) > 0) return 13;
+    if (festival.highlights?.shows.some(s => s.label.toLowerCase().includes(searchCat.toLowerCase()))) return 12;
     // Text match: category word appears in name, description, or details (e.g. "orchestra" or "chamber")
     const text = ((festival.name || "") + " " + (festival.desc || "") + " " + (festival.details || "")).toLowerCase();
     if (text.includes(searchCat.toLowerCase())) return 8;

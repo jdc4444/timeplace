@@ -2139,7 +2139,39 @@
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://www.wam.ae/en/article/c3zv1ik-sheikh-zayed-festival-unveils-extraordinary-new",
+      "shows": [
+        {
+          "label": "Fireworks",
+          "at": "2026-12-31T19:00"
+        },
+        {
+          "label": "Fireworks",
+          "at": "2026-12-31T20:00"
+        },
+        {
+          "label": "Fireworks",
+          "at": "2026-12-31T21:00"
+        },
+        {
+          "label": "Fireworks",
+          "at": "2026-12-31T22:00"
+        },
+        {
+          "label": "Fireworks",
+          "at": "2026-12-31T23:00"
+        },
+        {
+          "label": "Main fireworks",
+          "at": "2027-01-01T00:00",
+          "until": "2027-01-01T01:10",
+          "main": true
+        }
+      ]
     }
   },
   {
@@ -4569,7 +4601,18 @@
     "desc": "Fort Kochi’s annual year-end carnival blends Portuguese, Dutch, and Malabar coastal traditions, culminating in the grand New Year’s Day street parade.",
     "details": "Weeks of folk arts, coastal competitions, and music unfold beneath the heritage streets and shoreline of Fort Kochi. At midnight on New Year’s Eve, crowds gather to burn the towering Pappanji effigy before decorated floats, traditional ensembles, and costumed performers march across the parade ground on January 1.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://cochincarnival.org/programs?event=pappanji",
+      "shows": [
+        {
+          "label": "Burning of Pappanji, Parade Ground",
+          "at": "2027-01-01T00:00",
+          "main": true
+        }
+      ]
     }
   },
   {
@@ -5366,7 +5409,22 @@
     "desc": "Scotland’s flagship four-day Hogmanay celebration fills Edinburgh’s Old Town and Princes Street with torchlight processions, concerts, and midnight castle fireworks.",
     "details": "Thousands of blazing torches wind through medieval closes in the opening procession before Night Afore concerts resonate inside McEwan Hall and beneath Edinburgh Castle. On Hogmanay night, revelers pack the Princes Street Party for live bands and pyrotechnics above the skyline, followed by New Year’s Day First Footin’ gigs including events at the National Museum of Scotland.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://edwinterfest.com/whats-on/street-party",
+      "shows": [
+        {
+          "label": "Street Party",
+          "at": "2026-12-31T20:00"
+        },
+        {
+          "label": "Edinburgh Castle fireworks",
+          "at": "2027-01-01T00:00",
+          "main": true
+        }
+      ]
     }
   },
   {
@@ -5394,7 +5452,46 @@
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://www.tatnews.org/2026/12/tat-announces-twin-flagship-new-year-countdowns-at-bangkoks-wat-arun-and-ayutthaya-historical-park/",
+      "shows": [
+        {
+          "label": "Temple projections",
+          "at": "2026-12-29T19:00",
+          "until": "2026-12-29T22:00"
+        },
+        {
+          "label": "1,000 drones",
+          "at": "2026-12-29T21:00"
+        },
+        {
+          "label": "Temple projections",
+          "at": "2026-12-30T19:00",
+          "until": "2026-12-30T22:00"
+        },
+        {
+          "label": "1,000 drones",
+          "at": "2026-12-30T21:00"
+        },
+        {
+          "label": "Temple projections",
+          "at": "2026-12-31T19:00",
+          "until": "2026-12-31T23:45"
+        },
+        {
+          "label": "1,000 drones",
+          "at": "2026-12-31T23:30"
+        },
+        {
+          "label": "Fireworks",
+          "at": "2027-01-01T00:00",
+          "until": "2027-01-01T00:07",
+          "main": true
+        }
+      ]
     }
   },
   {
@@ -5441,7 +5538,18 @@
     "desc": "Da Nang celebrates 30 years as a centrally governed city (1997–2027) with a five-day Han River New Year festival of flower-boat parades, concerts, and fireworks.",
     "details": "Anchored along Bạch Đằng pedestrian street and the riverbanks flanking the illuminated Dragon Bridge, the citywide program unfolds under the theme Da Nang Welcomes the New Year with the World. Culinary stalls, cultural zones, a nocturnal run, and linked festivities extending to Hội An culminate in midnight pyrotechnics above the Han River.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://danang.gov.vn/web/dng/chi-dao-cua-thanh-uy/-/to-chuc-2-diem-ban-phao-hoa-ky-niem-30-nam-ngay-thanh-pho-da-nang-truc-thuoc-trung-uong",
+      "shows": [
+        {
+          "label": "Fireworks at Nguyễn Văn Trỗi Bridge and Hội An",
+          "at": "2027-01-01T00:00",
+          "main": true
+        }
+      ]
     }
   },
   {
@@ -5494,7 +5602,23 @@
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://www.tourism.gov.my/media/view/merdeka-square-set-to-come-alive-with-spectacular-2027-new-year-festival",
+      "shows": [
+        {
+          "label": "Festival hours",
+          "at": "2026-12-31T10:00",
+          "until": "2027-01-01T01:00"
+        },
+        {
+          "label": "Fireworks",
+          "at": "2027-01-01T00:00",
+          "main": true
+        }
+      ]
     }
   },
   {
@@ -5612,7 +5736,18 @@
     "details": "Beginning at 10:30 p.m. and building toward midnight above the downtown skyline, choreographed pyrotechnic chapters burst across multiple points of the bay. Along the Marina Bay Waterfront Promenade, visitors take in Brightening Lives light projections on The Fullerton Hotel alongside outdoor live music at Bayfront Event Space.",
     "verified": {
       "dates": "2026-12-30",
-      "clock": "2026-12-30"
+      "clock": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://www.marinabaycountdown.gov.sg/about/marina-bay-singapore-countdown-2027/",
+      "shows": [
+        {
+          "label": "First fireworks display",
+          "at": "2026-12-31T22:30",
+          "main": true
+        }
+      ]
     }
   },
   {
@@ -5659,7 +5794,19 @@
     "details": "Centered at the Jais Festival Ground along Marjan Beach from late afternoon into the early hours, the emirate’s New Year gathering blends live entertainment and family attractions with an earlier Corniche display. At 23:50, hundreds of choreographed drones and sweeping coastal fireworks ignite the Gulf horizon to usher in 2027.",
     "verified": {
       "dates": "2026-12-30",
-      "clock": "2026-12-30"
+      "clock": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://visitrasalkhaimah.com/blog/raknye-2027-festival-guide/",
+      "shows": [
+        {
+          "label": "Fireworks and drone show",
+          "at": "2026-12-31T23:50",
+          "until": "2027-01-01T00:05",
+          "main": true
+        }
+      ]
     }
   },
   {
@@ -5684,7 +5831,19 @@
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://www.riotur.rio/noticias/rio-reveillon-2027",
+      "shows": [
+        {
+          "label": "Copacabana fireworks",
+          "at": "2027-01-01T00:00",
+          "until": "2027-01-01T00:12",
+          "main": true
+        }
+      ]
     }
   },
   {
@@ -5709,7 +5868,19 @@
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://news.nextapple.com/life/20261231/AA9E5DC6ECF704CF34ADF13440348510",
+      "shows": [
+        {
+          "label": "Taipei 101 fireworks",
+          "at": "2027-01-01T00:00",
+          "until": "2027-01-01T00:06",
+          "main": true
+        }
+      ]
     }
   },
   {
@@ -5782,7 +5953,34 @@
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://m.yeosu.go.kr/tour/culture_festa/hyangilam/information",
+      "shows": [
+        {
+          "label": "Countdown on the main stage",
+          "at": "2026-12-31T23:40",
+          "until": "2027-01-01T00:00"
+        },
+        {
+          "label": "Bell ringing at Hyangiram",
+          "at": "2026-12-31T23:50",
+          "until": "2027-01-01T00:10",
+          "main": true
+        },
+        {
+          "label": "Fireworks at Impo Breakwater",
+          "at": "2027-01-01T00:10",
+          "until": "2027-01-01T00:15"
+        },
+        {
+          "label": "Sunrise viewing",
+          "at": "2027-01-01T07:30",
+          "until": "2027-01-01T07:50"
+        }
+      ]
     }
   },
   {
@@ -6064,7 +6262,18 @@
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
+    },
+    "highlights": {
+      "source": "https://admin.hue.gov.vn/Du-khach/Thong-tin-du-khach/Su-kien/Chi-tiet-su-kien/mlid/5a627182-3604-f211-9a84-1866dae8d0c9",
+      "shows": [
+        {
+          "label": "Ban Sóc ceremony at Ngọ Môn",
+          "at": "2027-01-01T08:00",
+          "main": true
+        }
+      ]
     }
   },
   {

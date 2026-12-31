@@ -7,8 +7,8 @@
 //   3. Interestingness & Sense of Place (0–28): vernacular/ritual/elemental/architectural
 //      distinctiveness + sub-city building/monument specificity minus B2B/generic-format penalties
 //   4. Certainty & Schedule Polish (0–12): primary-sourced 2027 confirmation + exact time/programme depth
-import { YEAR, dayIndex, span } from "./calendar.js?v=2027.12";
-import { inferAccess, shouldLaunchFirework, unclampedDurationDays } from "./events.js?v=2027.12";
+import { dayIndex, civilDay } from "./calendar.js?v=2027.13";
+import { isOff, inferAccess, shouldLaunchFirework, unclampedDurationDays } from "./events.js?v=2027.13";
 
 export { shouldLaunchFirework };
 
@@ -292,18 +292,20 @@ export function dayRankScore(e, chosenDayIndex = null) {
 
   let momentSurge = 0;
   if (Number.isInteger(chosenDayIndex)) {
-    const peakDays = Array.isArray(e?.peaks)
-      ? e.peaks.filter((iso) => String(iso).startsWith(`${YEAR}-`)).map((iso) => dayIndex(iso))
-      : [];
-    const trueStart = String(e?.start || "").startsWith(`${YEAR}-`) ? dayIndex(e.start) : -999;
-    const trueEnd = String(e?.end || e?.start || "").startsWith(`${YEAR}-`) ? dayIndex(e.end || e.start) : 9999;
-
+    const peakDays = (e.peaks || []).map(dayIndex);
+    const trueStart = dayIndex(e.start);
+    const trueEnd = dayIndex(e.end || e.start);
+    // A midnight performance belongs to both the evening people plan for
+    // and its actual civil date. Do not move its timestamp to the previous day.
+    if (isShowDay(e, chosenDayIndex)) return base + scaledTimeliness + 32;
+    // Ordinary opening hours are weaker evidence of a one-off moment.
+    if (e.time && dur === 1 && e.status === "confirmed" && chosenDayIndex === trueStart) momentSurge = 8;
     if (peakDays.includes(chosenDayIndex)) {
       momentSurge = 14;
     } else if (peakDays.some((pd) => Math.abs(chosenDayIndex - pd) === 1)) {
       momentSurge = 7;
     } else if (peakDays.length === 0) {
-      if (chosenDayIndex === trueStart) momentSurge = dur > 14 ? 13 : 4;
+      if (chosenDayIndex === trueStart) momentSurge = Math.max(momentSurge, dur > 14 ? 13 : 4);
       else if (chosenDayIndex === trueStart + 1 && dur > 14) momentSurge = 7;
       else if (chosenDayIndex === trueEnd && dur > 7) momentSurge = 5;
     }
@@ -318,4 +320,36 @@ export function dayRankScore(e, chosenDayIndex = null) {
 export function rarityBadge(e) {
   if (e?.parentId) return null;
   return e?.rarityBadge !== undefined ? e.rarityBadge : classifyCadenceRarity(e).badge;
+}
+
+export function isShowDay(e, day) {
+  if (e.status !== "confirmed" || isOff(e)) return false;
+  const main = e.highlights?.shows.find(s => s.main);
+  if (!main && e.time !== "00:00") return false;
+  const at = main?.at || (e.start + "T" + e.time);
+  const start = dayIndex(at);
+  return day === start || (at.endsWith("T00:00") && day === start - 1)
+    || (!!main?.until && day === dayIndex(main.until));
+}
+
+// Unlike the weather slider, the requested local date may fall just outside
+// the edition. Keep it unclamped when deciding which events are happening.
+const localClocks = new Map();
+export function localDay(zone, now = new Date()) {
+  if (!zone) return civilDay(now);
+  if (!localClocks.has(zone)) localClocks.set(zone,
+    new Intl.DateTimeFormat("sv-SE", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }));
+  return dayIndex(localClocks.get(zone).format(now));
+}
+
+export function eventsOnDay(events, day) {
+  const scores = new Map();
+  for (const e of events) {
+    if ((dayIndex(e.start) <= day && day <= dayIndex(e.end || e.start))
+        || (e.status === "confirmed" && e.time === "00:00" && dayIndex(e.start) === day + 1)) {
+      scores.set(e, dayRankScore(e, day));
+    }
+  }
+  return [...scores.keys()].sort((a,b) => isOff(a) - isOff(b) || scores.get(b) - scores.get(a)
+    || a.name.localeCompare(b.name));
 }

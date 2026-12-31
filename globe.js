@@ -1,7 +1,7 @@
-import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.12";
-import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.12";
+import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.13";
+import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.13";
 import * as THREE from "./vendor/three.module.js";
-import { YEAR, LAST, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.12";
+import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.13";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import {
   createForecastTexture,
@@ -13,17 +13,17 @@ import {
   setAtlasDay,
   setLandMask,
   startAtlasBuild,
-} from "./thermal-layer.js?v=2027.12";
-import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.12";
-import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.12";
-import { dayRankScore, rankEvent } from "./event-rank.js?v=2027.12";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.12";
-import { setupSources } from "./sources.js?v=2027.12";
-import { createCountries, paintBorders } from "./countries.js?v=2027.12";
-import * as nicetime from "./nicetime.js?v=2027.12";
-import { createNicetimeMode } from "./nicetime-mode.js?v=2027.12";
-import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.12";
-import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.12";
+} from "./thermal-layer.js?v=2027.13";
+import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.13";
+import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.13";
+import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.13";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.13";
+import { setupSources } from "./sources.js?v=2027.13";
+import { createCountries, paintBorders } from "./countries.js?v=2027.13";
+import * as nicetime from "./nicetime.js?v=2027.13";
+import { createNicetimeMode } from "./nicetime-mode.js?v=2027.13";
+import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.13";
+import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.13";
 import {
   besideParent,
   parentEvent,
@@ -42,15 +42,15 @@ import {
   setVisibilityFilter,
   setSearchResults as setFireworksSearchResults,
   setMaxParticles,
-} from "./festival-fireworks.js?v=2027.12";
+} from "./festival-fireworks.js?v=2027.13";
 import {
   createLabelSystem,
   updateLabels,
   setLabelPlaces,
   setLabelTerrainExag,
   updateLabelVisibility,
-} from "./festival-labels.js?v=2027.12";
-import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.12";
+} from "./festival-labels.js?v=2027.13";
+import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.13";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
@@ -688,7 +688,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async at => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.12");
+  const city = await import("./local-city.js?v=2027.13");
   if (!landing) await city.prepareCity(at);
 });
 
@@ -1290,7 +1290,10 @@ function setupThermalLayer(globeMaterial, landMaskData, landMaskWidth, landMaskH
     positionThumbs();
     updateDayLabel(thermalDay);
     if (thermalEnabled && _applyThermalDay) _applyThermalDay(thermalDay);
-    if (searchActive && _showSearchResults) _showSearchResults();
+    if (searchActive && _showSearchResults) {
+      if (currentSearchQuery?._day != null) currentSearchQuery._day = rangeActive ? null : thermalDay;
+      _showSearchResults();
+    }
     else if (topListActive && _refreshTopList) _refreshTopList();
     if (fireworksEnabled) {
       updateLabels();
@@ -1736,7 +1739,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.12");
+      streets ??= await import("./local-city.js?v=2027.13");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,
@@ -1937,7 +1940,15 @@ function setupFestivalFireworks({
     const running = matching.filter(onChosenDates), listed = new Set(running);
     // A session in its own event's city is listed on that event's page
     const on = byRank(running.filter((e) => !(besideParent(e) && listed.has(parentEvent(e)))), rangeActive ? null : thermalDay);
-    if (near) on.sort((a, b) => nicetime.kmBetween(near, a) - nicetime.kmBetween(near, b));
+    if (near) on.sort((a, b) => {
+      // A city centroid is not a person's location. Keep the day's ranking
+      // within a selected city, then order the surrounding towns by distance.
+      if (!near.name && near.city) {
+        const local = e => e.city === near.city && (!near.country || e.country === near.country);
+        if (local(a) || local(b)) return Number(local(b)) - Number(local(a));
+      }
+      return nicetime.kmBetween(near, a) - nicetime.kmBetween(near, b);
+    });
     if (on.length > 0 && near) {
       showList(`Nearest to ${near.city}`, on);
       return;
@@ -2702,53 +2713,34 @@ function setupFestivalFireworks({
         && !parsed.name && !hasExplicitDates;
 
       // Slider + date behavior depends on query type:
-      const hasTimeKeyword = !!(parsed.snapToToday || parsed.snapToDay || parsed.fullYear);
-      if (isLocationQuery && results.length > 0) {
-        // City/country search (incl. "anytime"/"soon"/"today"/"tomorrow")
-        // Filter past events, sort by soonest only with time keywords
+      const singleDate = !parsed.fullYear && parsed.dateRange?.start && parsed.dateRange.start === parsed.dateRange.end;
+      if ((isLocationQuery && !parsed.fullYear) || parsed.snapToToday || parsed.snapToDay || (singleDate && hasPlace)) {
         deactivateRange();
-        const future = filterPastEvents(results);
-        if (future.length > 0) {
-          parsed._locationQuery = true; // flag: don't re-filter by slider on click-back
-          // Determine reference day: "tomorrow" → tomorrow, "today" → today, else → today
-          let refDate;
-          if (parsed.snapToDay) {
-            const [y, m, d] = parsed.snapToDay.split("-").map(Number);
-            refDate = new Date(y, m - 1, d);
-          } else {
-            refDate = new Date();
-          }
-          const refCal = dateToCalDay(refDate);
-          if (hasTimeKeyword) {
-            // Time keyword ("soon", "whenever", "this year", etc.) → show all, soonest first
-            results = sortBySoonest(future);
+        const zones = new Set(results.map(e => e.zone).filter(Boolean));
+        const zone = zones.size === 1 ? results.find(e => e.zone)?.zone : null;
+        const day = singleDate ? dayIndex(parsed.dateRange.start) : localDay(zone) + (parsed.snapToDay ? 1 : 0);
+        const active = eventsOnDay(results, day);
+        const exact = singleDate || parsed.snapToToday || parsed.snapToDay;
+        if (active.length || exact) {
+          parsed._day = day;
+          results = active;
+          animateSliderTo(inYear(day));
+        } else {
+          const upcoming = results.filter(e => dayIndex(e.start) > day);
+          parsed._locationQuery = true;
+          if (upcoming.length) {
+            results = sortBySoonest(upcoming);
             parsed._soonest = true;
             moveSliderToResults(results);
-          } else {
-            // Plain location — filter to events active on reference day
-            const activeOnRef = future.filter(f => {
-              if (!f.start) return false;
-              const fS = parseLocalDate(f.start);
-              const fE = f.end ? parseLocalDate(f.end) : fS;
-              const fSCal = dateToCalDay(fS);
-              const fECal = dateToCalDay(fE);
-              return fSCal <= refCal && fECal >= refCal;
-            });
-            if (activeOnRef.length > 0) {
-              // Events active on ref day — show those, snap slider there
-              results = activeOnRef;
-              animateSliderTo(refCal);
-            } else {
-              // No event on ref day — sort by soonest, move slider to nearest
-              results = sortBySoonest(future);
-              parsed._soonest = true;
-              moveSliderToResults(results);
-            }
+          } else if (results.length) {
+            results._allPast = true;
           }
-        } else {
-          results._allPast = true;
-          parsed._locationQuery = true;
         }
+      } else if (isLocationQuery && parsed.fullYear) {
+        deactivateRange();
+        parsed._locationQuery = parsed._soonest = true;
+        results = sortBySoonest(parsed._ahead);
+        if (results.length) moveSliderToResults(results);
       } else if (hasExplicitDates) {
         // Explicit dates ("summer", "march", "june") → position slider based on query
         const future = filterPastEvents(results);
@@ -2786,20 +2778,7 @@ function setupFestivalFireworks({
         }
       } else {
         deactivateRange();
-        // Snap slider for "today"/"tomorrow" without a place
-        if (parsed.snapToToday || parsed.snapToDay) {
-          let targetDate;
-          if (parsed.snapToDay) {
-            const [y, m, d] = parsed.snapToDay.split("-").map(Number);
-            targetDate = new Date(y, m - 1, d);
-          } else {
-            targetDate = new Date();
-          }
-          const cal = dateToCalDay(targetDate);
-          thermalDay = cal; // set immediately so filterBySliderDate uses it
-          animateSliderTo(cal);
-          results = filterBySliderDate(results);
-        } else if (parsed.categories?.length && !parsed.name && results.length > 0) {
+        if (parsed.categories?.length && !parsed.name && results.length > 0) {
           // Category-only (e.g. "chocolate", "jazz") → show soonest
           const future = filterPastEvents(results);
           if (future.length > 0) {
@@ -2821,7 +2800,7 @@ function setupFestivalFireworks({
       }
 
       // Fallback: place + date with no results → re-search place-only, sort soonest
-      if (results.length === 0 && hasPlace && hasExplicitDates) {
+      if (results.length === 0 && hasPlace && hasExplicitDates && !singleDate) {
         // Re-search without date constraint
         const fallbackParsed = { ...parsed, dateRange: null, months: [] };
         let fallback = searchFestivals(festivals, fallbackParsed);
@@ -2863,7 +2842,8 @@ function setupFestivalFireworks({
 
       const n = results.length;
       showList(
-        results._allPast ? "Past"
+        parsed?._day != null ? (n ? "" : "No events · ") + dayName(parsed._day) + ", " + isoDay(parsed._day).slice(0,4)
+          : results._allPast ? "Past"
           : n && parsed?._soonest ? "Soonest"
           : n ? `${n} result${n === 1 ? "" : "s"}`
           : "No events found",
@@ -2871,10 +2851,11 @@ function setupFestivalFireworks({
       );
       // The list follows the day, so say how much more the year holds.
       const ahead = (parsed?._ahead ?? []).filter((e) => !enabledCategories.size || passesCategoryFilter(e));
-      if (n && !results._allPast && ahead.length > n) {
+      if ((n || parsed?._day != null) && !results._allPast && ahead.length > n) {
         festivalListEl.append(textRow(`All ${ahead.length} this year`, "", () => {
           searchResults = sortBySoonest(ahead);
           parsed._locationQuery = parsed._soonest = true; // they stay when the day changes
+          parsed._day = null;
           parsed._ahead = null;
           setFireworksSearchResults(searchResults);
           if (fireworksEnabled) updateLabels();
@@ -2939,7 +2920,9 @@ function setupFestivalFireworks({
       // Re-run search (categories may have changed)
       let results = searchFestivals(festivals, parsed);
       // For location queries, filter out past events but show ALL future results
-      if (parsed._locationQuery) {
+      if (parsed._day != null) {
+        results = eventsOnDay(results, parsed._day);
+      } else if (parsed._locationQuery) {
         const future = filterPastEvents(results);
         if (future.length > 0) {
           results = sortBySoonest(future);

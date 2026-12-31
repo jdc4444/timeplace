@@ -1,6 +1,6 @@
 // The summary and photos of one place. The visitor's own browser asks Wikipedia, Wikidata and Wikimedia
 // Commons for them, a few requests a place, without cookies. Nothing here goes through our lookups.
-import { kmBetween } from "./nicetime.js?v=2027.12";
+import { kmBetween } from "./nicetime.js?v=2027.13";
 
 const FREE = /^(cc0|cc[ -]by(-sa)?\b|public domain|pd\b|pdm|no restrictions|gfdl|fal\b|free art|copyrighted free use|attribution$|ogl|godl|kogl type 1|mit$|open government)/i;
 const NOT_FREE = /\b(nc|nd|noncommercial|noderiv|fair use|non-free)\b/i;

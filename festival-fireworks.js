@@ -1,6 +1,6 @@
 import * as THREE from "./vendor/three.module.js";
-import { LAST, civilDay, span, today } from "./calendar.js?v=2027.12";
-import { EVENTS_URL, acceptEvents, isOff, isRunning, shouldLaunchFirework } from "./events.js?v=2027.12";
+import { LAST, civilDay, span, today } from "./calendar.js?v=2027.13";
+import { EVENTS_URL, acceptEvents, isOff, isRunning, shouldLaunchFirework } from "./events.js?v=2027.13";
 
 // ── Constants ──
 
@@ -610,6 +610,8 @@ export function hitTestFestival(raycaster, globeGroup) {
 export function getFestivals() {
   return festivals;
 }
+
+export const labelDay = () => rangeModeActive ? null : currentDayOfYear;
 
 export function getEligibleFestivalIndices() {
   return getEligibleFestivals();
