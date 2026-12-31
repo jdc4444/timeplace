@@ -1,8 +1,8 @@
 // Event list rows and the single-event view. Everything is set as text, never
 // as HTML, because names and descriptions come from outside sources.
-import { civilDay, dayDate, span } from "./calendar.js?v=2027.11";
-import { rarityBadge } from "./event-rank.js?v=2027.11";
-import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, timeLine } from "./events.js?v=2027.11";
+import { civilDay, dayDate, span } from "./calendar.js?v=2027.12";
+import { rarityBadge } from "./event-rank.js?v=2027.12";
+import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, timeLine } from "./events.js?v=2027.12";
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -74,7 +74,7 @@ export function streetLink(what, onStreet) {
 
 const STAGES = ["venue_stage", "fan_zone", "public_viewing"];
 
-export function eventView(e, { tags, weather, parent, programme, related = [], onOpen, onClose, onStreet }) {
+export function eventView(e, { tags, weather, parent, programme, related = [], onOpen, onClose, onStreet, onVenue }) {
   const view = document.createDocumentFragment();
   const name = openable(el("h2", "fi-name", e.name), onClose);
   name.setAttribute("aria-label", `${e.name}. Back to the list`);
@@ -83,7 +83,16 @@ export function eventView(e, { tags, weather, parent, programme, related = [], o
 
   view.append(el("div", "fi-location", cityLine(e)));
   const place = placeLine(e);
-  if (place) view.append(el("div", "fi-place", place));
+  if (place) {
+    const label = el("div", "fi-place", place);
+    if (onVenue) {
+      const venue = el("button", "fi-link fi-venue", "Place page");
+      venue.type = "button";
+      venue.addEventListener("click", onVenue);
+      label.append(" · ", venue);
+    }
+    view.append(label);
+  }
   if (place && e.coordPrecision) view.append(el("div", "fi-status", COORD_PRECISION[e.coordPrecision].label));
   view.append(el("div", "fi-date", whenLine(e)));
   for (const line of [peakLine(e), rarityBadge(e), access(e)]) if (line) view.append(el("div", "fi-status", line));

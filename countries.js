@@ -1,6 +1,6 @@
 // Country shapes: which country a point is in, and their borders and land in the colours a mode gives them.
 import * as THREE from "./vendor/three.module.js";
-import { fadeFar } from "./nicetime.js?v=2027.11";
+import { fadeFar } from "./nicetime.js?v=2027.12";
 
 // Natural Earth draws these inside the country they belong to; the city list has them on their own.
 const APART = { GF: [-55, 2, -51, 6], GP: [-62, 15.7, -60.9, 16.6], MQ: [-61.3, 14.3, -60.7, 15], RE: [55, -21.6, 56, -20.7], YT: [44.9, -13.1, 45.4, -12.5], BQ: [-68.5, 12, -68.1, 12.4] };

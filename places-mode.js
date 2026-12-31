@@ -1,19 +1,19 @@
 // The Nearest and Anywhere modes: what is open, and what each press leads to.
-// Both ask for open data only: Google's terms (3.2.3 e) don't allow its places on a map that
-// isn't Google's, and neither the globe nor the 3D city is one.
-import { CHOSEN } from "./chosen.js?v=2027.11";
-import { KINDS } from "./kinds.js?v=2027.11";
-import { lookups } from "./lookups.js?v=2027.11";
-import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.11";
-import { findLeads, leadOf, shorten, wikiFor } from "./wiki.js?v=2027.11";
-import * as nicetime from "./nicetime.js?v=2027.11";
-import { choices } from "./nicetime-view.js?v=2027.11";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.11";
-import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.11";
+// All map results come from open data. Places UI Kit runs separately, on demand.
+import { eventsAt } from "./place-events.js?v=2027.12";
+import { CHOSEN } from "./chosen.js?v=2027.12";
+import { KINDS } from "./kinds.js?v=2027.12";
+import { lookups } from "./lookups.js?v=2027.12";
+import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.12";
+import { findLeads, leadOf, shorten, wikiFor } from "./wiki.js?v=2027.12";
+import * as nicetime from "./nicetime.js?v=2027.12";
+import { choices } from "./nicetime-view.js?v=2027.12";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.12";
+import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.12";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.11", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.12", import.meta.url).href;
 document.head.append(looks);
 
 // Travellers first; the catalog itself starts with car dealers.
@@ -38,7 +38,7 @@ export const addressed = () => ({ nearest: "nearest", place: "nearest", anywhere
 
 // ── Words to kinds ──
 
-const ALSO = { coffee: "coffee shop", opera: "opera house", cinema: "movie theater", theatre: "performing arts theater", theater: "performing arts theater", metro: "subway station", subway: "subway station", train: "train station", bookshop: "book store", bookstore: "book store", chemist: "pharmacy", petrol: "gas station", temple: "buddhist temple", bath: "public bath", onsen: "public bath", food: "restaurant", drink: "bar", pool: "swimming pool", gallery: "art gallery" };
+const ALSO = { rollercoaster: "roller coaster", coffee: "coffee shop", opera: "opera house", cinema: "movie theater", theatre: "performing arts theater", theater: "performing arts theater", metro: "subway station", subway: "subway station", train: "train station", bookshop: "book store", bookstore: "book store", chemist: "pharmacy", petrol: "gas station", temple: "buddhist temple", bath: "public bath", onsen: "public bath", food: "restaurant", drink: "bar", pool: "swimming pool", gallery: "art gallery" };
 const simple = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 const single = (s) => s.replace(/ies$/, "y").replace(/(ch|sh|s|x|z)es$/, "$1").replace(/([^s])s$/, "$1");
 const NAMED = TYPES.map((t) => ({ ...t, name: simple(t.kind) }));
@@ -53,7 +53,8 @@ export function matchKinds(text) {
 
 // "museums in Rome" → what and where.
 function split(text) {
-  const m = /^(.*\S)\s+(?:in|near|around)\s+(\S.*)$/i.exec(text.trim());
+  const m = /^(.*\S)\s+(?:in|near|around)\s+(\S.*)$/i.exec(text.trim())
+    ?? /^((?:the\s+)?nearest\s+.*\S)\s+to\s+(\S.*)$/i.exec(text.trim());
   return m ? { what: m[1].replace(/^(?:the\s+)?(?:best|nearest|nicest)\s+/i, ""), where: m[2] } : { what: text.trim(), where: "" };
 }
 
@@ -375,11 +376,16 @@ export function createPlacesMode(globe) {
       const more = details.get(keyOf(p)), first = leadOf(p);
       return first ? { ...more, photos: [first, ...(more?.photos ?? []).filter((s) => s.file !== first.file)] } : more;
     };
+    const schedule = globe.schedule();
     const draw = (loading = false) => {
       if (mine !== asked) return;
       const scroll = globe.scroll();
+      const more = known();
+      const venue = { ...p, local: more?.local ?? p.local, names: more?.names ?? p.names };
       globe.showPage(placePage(p, {
-        up: { name: list.title, go: backToList }, today, from: list.from && (list.from.name === "you" ? "you" : list.from.name ?? `the middle of ${list.from.city}`), more: known(), loading, weather,
+        mode, events: eventsAt(venue, schedule.events, schedule.day), onEvent: globe.openEvent,
+        onNear: () => globe.nearPlace({ ...globe.place(), name: p.name }),
+        up: { name: list.title, go: backToList }, today, from: list.from && (list.from.name ?? `the middle of ${list.from.city}`), more, loading, weather,
         at: k, of: list.places.length, onStep: step, onClose: backToList, saved: isSaved(p), onSave: () => toggle(p),
         onStreet: () => globe.openStreets({ ...globe.place(), venue: p.name, coordPrecision: "building", source: p.credit?.href, nearby: pins(list.places, p) }),
       }), same);

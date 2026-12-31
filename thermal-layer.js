@@ -7,7 +7,7 @@ import {
   NUM_POINTS,
   renderPixelData,
   tempToRGB,
-} from "./thermal-render.js?v=2027.11";
+} from "./thermal-render.js?v=2027.12";
 
 export { COLORWAY_MAP, tempToRGB };
 
@@ -298,7 +298,7 @@ export function startAtlasBuild(numDays, opts, THREE, onReady) {
 
     // Tier 3: No cache — render in worker
     const allTemps = (await loadSeasonalGrid()).slice();
-    worker = new Worker("./thermal-worker.js?v=2027.11");
+    worker = new Worker("./thermal-worker.js?v=2027.12");
 
     worker.onmessage = async (e) => {
       const msg = e.data;

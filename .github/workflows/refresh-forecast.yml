@@ -201,6 +201,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v4
+      - name: Add restricted Places UI Kit browser configuration
+        env:
+          PLACES_BROWSER_KEY: ${{ secrets.SMALL_WORLD_PLACES_BROWSER_KEY }}
+        run: |
+          node -e 'const key = process.env.PLACES_BROWSER_KEY; if (!/^AIza[\w-]{35}$/.test(key)) throw Error("Missing browser key"); require("fs").writeFileSync("places-browser.json", JSON.stringify({browserKey: key}))'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: "."

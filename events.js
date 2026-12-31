@@ -2,7 +2,7 @@
 // Supports per-edition certainty (expected -> tentative -> confirmed) + contingent basis (lunar/bloom/ice/swell),
 // spatial topologies (umbrella + cross-city venue_stage / fan_zone / associated relatedId + hairline path + district),
 // climax peaks inside multi-week runs, 4-state public access disclosure, and 7-day imminent-unconfirmed guardrails.
-import { YEAR, dayIndex, isoDay, span } from "./calendar.js?v=2027.11";
+import { YEAR, dayIndex, isoDay, span } from "./calendar.js?v=2027.12";
 
 export const EVENTS_URL = `./data/events-${YEAR}.json`;
 

@@ -1,6 +1,8 @@
 // What Nearest and Anywhere show beside the globe. Everything is set as text, never as HTML.
-import { el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.11";
-import { distance, heart } from "./nicetime-view.js?v=2027.11";
+import { showGoogle } from "./places-kit.js?v=2027.12";
+import { statusLabel, timeLine } from "./events.js?v=2027.12";
+import { dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.12";
+import { distance, heart } from "./nicetime-view.js?v=2027.12";
 
 const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);
@@ -146,7 +148,25 @@ function photos(shots, name) {
   const turns = el("span", "pl-steps");
   turns.append(button("pl-step", "◀", () => turn(-1), "Previous photo"), count, button("pl-step", "▶", () => turn(1), "Next photo"));
   credit.append(who, turns);
-  box.append(img, credit);
+  box.tabIndex = 0;
+  box.setAttribute("aria-label", name + " photos");
+  box.addEventListener("keydown", event => {
+    if (!["ArrowLeft", "ArrowRight"].includes(event.key) || shots.length < 2) return;
+    event.stopPropagation();
+    event.preventDefault();
+    turn(event.key === "ArrowRight" ? 1 : -1);
+  });
+  let touch;
+  box.addEventListener("touchstart", e => { touch = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
+  box.addEventListener("touchend", e => {
+    if (!touch || shots.length < 2 || e.touches.length) return;
+    const dx = e.changedTouches[0].clientX - touch.clientX, dy = e.changedTouches[0].clientY - touch.clientY;
+    if (Math.abs(dx) > Math.max(42, Math.abs(dy) * 1.5)) turn(dx < 0 ? 1 : -1);
+    touch = null;
+  }, { passive: true });
+  const prev = button("pl-photo-nav pl-prev", "‹", () => turn(-1), "Previous image");
+  const next = button("pl-photo-nav pl-next", "›", () => turn(1), "Next image");
+  box.append(img, prev, next, credit);
   show();
   framed = { key, box };
   return box;
@@ -187,7 +207,7 @@ const CREDITS = { Overture: ["Overture Maps", "https://overturemaps.org"], OpenS
 const OUTDOORS = /beach|park|garden|peak|mountain|volcano|lake|river|waterfall|spring|cave|forest|island|natur|view|trail|square|plaza|camp|reserve|landscape|pier|bridge/;
 
 // `more` is what a lookup adds a moment later: photos, hours, summary. Null while it is on its way.
-export function placePage(p, { up, from, how, more, loading, at, of, onStep, onClose, onStreet, saved, onSave, weather, today }) {
+export function placePage(p, { up, from, mode, events = [], onEvent, onNear, more, loading, at, of, onStep, onClose, onStreet, saved, onSave, weather, today }) {
   const view = el("article", "pl-page pl-tall");
   const full = { ...p, ...Object.fromEntries(Object.entries(more ?? {}).filter(([, v]) => v != null && v !== "")) };
   const bar = el("div", "pl-bar");
@@ -198,12 +218,16 @@ export function placePage(p, { up, from, how, more, loading, at, of, onStep, onC
     bar.append(steps);
   }
   view.append(bar);
-  if (full.photos?.length) view.append(photos([...full.photos], p.name));
+  const kind = full.kind && full.kind !== "-" ? full.kind : "Place";
+  const heading = mode === "anywhere" ? "Anywhere" : "Nearest";
+  view.append(el("h1", "pl-mast", heading + (kind === "Place" ? "" : ": " + kind)));
+  const copy = el("section", "pl-copy");
+  view.append(copy);
 
   const name = openable(el("h2", "pl-name", p.name), onClose);
   name.setAttribute("aria-label", `${p.name}. Back to the list`);
-  view.append(name);
-  if (full.local && full.local !== p.name) view.append(el("div", "pl-local", full.local));
+  copy.append(name);
+  if (full.local && full.local !== p.name) copy.append(el("div", "pl-local", full.local));
 
   // One line for each fact, hairlines between.
   const facts = el("div", "pl-facts");
@@ -219,22 +243,35 @@ export function placePage(p, { up, from, how, more, loading, at, of, onStep, onC
   else if (full.hours) fact(now, String(full.hours).replace(/\s*[;\n]\s*/g, " · "));
   if (full.wheelchair) fact(`Wheelchair: ${{ yes: "yes", limited: "partly", no: "no" }[full.wheelchair] ?? full.wheelchair}`);
   if (weather) fact(weather);
-  view.append(facts);
+  copy.append(facts);
 
-  if (full.summary) view.append(el("p", "pl-summary", full.summary));
   const ways = el("div", "pl-ways"), spot = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
   ways.append(streetLink(p.type && !OUTDOORS.test(p.type) ? "Building" : "View", onStreet), link("Directions", `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`),
-    link("Google Maps", `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.name, full.address || p.city || spot].join(", "))}`));
+    button("fi-link", "Google photos & reviews", () => showGoogle({ ...p, address: full.address })));
+  if (onNear) ways.append(button("fi-link", "Nearby", onNear));
   if (onSave) ways.append(heart(p.name, saved, onSave));
-  view.append(ways);
-  if (loading) view.append(note(more ? "Looking for photos…" : "Looking for photos and opening hours…"));
+  copy.append(ways);
+  if (full.photos?.length) copy.append(photos([...full.photos], p.name));
+  if (events.length) {
+    const programme = el("section", "pl-events");
+    programme.append(el("h3", "", "At this place"));
+    for (const e of events) {
+      const row = button("pl-event", "", () => onEvent(e));
+      row.append(el("strong", "", e.name), el("span", "", [dateLine(e), timeLine(e), e.room,
+        (e.status !== "confirmed" || e.state) && statusLabel(e)].filter(Boolean).join(" · ")));
+      programme.append(row);
+    }
+    copy.append(programme);
+  }
+  if (full.summary) copy.append(el("p", "pl-summary", full.summary));
+  if (loading) copy.append(note(more ? "Looking for photos…" : "Looking for photos and opening hours…"));
 
   const credits = el("div", "pl-credits");
   const wiki = web(full.wikipedia);
   const seen = [[p.source, null], [full.osm && "OpenStreetMap", full.osm], [wiki && "Wikipedia", wiki?.href]].filter(([k]) => CREDITS[k]);
   [...new Map(seen).entries()].forEach(([k, href], i) => { if (i) credits.append(" · "); credits.append(link(CREDITS[k][0], web(href)?.href ?? CREDITS[k][1] ?? "https://en.wikipedia.org")); });
   if (p.credit) credits.append(p.credit.href ? link(p.credit.label, p.credit.href) : p.credit.label);
-  view.append(credits);
+  copy.append(credits);
   return view;
 }
 

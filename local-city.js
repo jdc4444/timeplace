@@ -7,17 +7,17 @@
 //   map styles (Light/Dark/Streets/Satellite), Zoom/Tilt/Bearing sliders, 3D Buildings & Pins toggles,
 //   saved per-place cameras, click-any-building OSM/Wikipedia inspector, and nearby event/place skyline pins.
 
-import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.11";
-import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, regionalFraming, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.11";
-import { articleFor, localizedArticle } from "./city-article.js?v=2027.11";
-import { dayIndex } from "./calendar.js?v=2027.11";
-import { dayRankScore } from "./event-rank.js?v=2027.11";
-import { COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js?v=2027.11";
-import { fetchFromLookups, lookups } from "./lookups.js?v=2027.11";
-import { cityBackdrop, detailedAt, openDetailed, prepareDetailed, sunAt } from "./open-cities.js?v=2027.11";
-import { queryNearest, resolvePlace } from "./places-client.js?v=2027.11";
-import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.11";
-import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.11";
+import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.12";
+import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, regionalFraming, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.12";
+import { articleFor, localizedArticle } from "./city-article.js?v=2027.12";
+import { dayIndex } from "./calendar.js?v=2027.12";
+import { dayRankScore } from "./event-rank.js?v=2027.12";
+import { COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js?v=2027.12";
+import { fetchFromLookups, lookups } from "./lookups.js?v=2027.12";
+import { cityBackdrop, detailedAt, openDetailed, prepareDetailed, sunAt } from "./open-cities.js?v=2027.12";
+import { queryNearest, resolvePlace } from "./places-client.js?v=2027.12";
+import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.12";
+import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.12";
 
 const ARCGIS_CSS_URL = "https://js.arcgis.com/4.34/esri/themes/light/main.css";
 const ARCGIS_BASE = "https://js.arcgis.com/4.34/@arcgis/core";
@@ -103,6 +103,7 @@ let currentAutoAtmosphere = "sunny";
 let currentWeatherOverride = "auto";
 let onBackCallback = null;
 let onOpenNearestCallback = null;
+let onOpenPlaceCallback = null;
 let requestToken = 0;
 
 // Cached datasets
@@ -151,7 +152,7 @@ function ensureStylesheets(withArc = false) {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2027.11";
+    link.href = "./local-city.css?v=2027.12";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }
@@ -1966,6 +1967,13 @@ function updateCard(sel, bldgInfo, weatherInfo, { keepWeatherLine = false } = {}
     actionsEl.append(wikiBtn);
   }
 
+  const subject = sel.building || sel.venue || sel.landmark?.name;
+  if (onOpenPlaceCallback && subject && !isCityCentroidOnly) {
+    const page = el("button", "sw-place-btn sw-place-btn-ghost", "Place page");
+    page.type = "button";
+    page.addEventListener("click", () => onOpenPlaceCallback({ name: subject, lat: sel.lat, lng: sel.lng }));
+    actionsEl.append(page);
+  }
   if (onOpenNearestCallback) {
     const nearBtn = el("button", "sw-place-btn sw-place-btn-ghost", "Nearest Around Here");
     nearBtn.type = "button";
@@ -2214,6 +2222,7 @@ export async function openLocalCity(selection = {}) {
   const { flight, ...details } = selection;
   currentSelection = { ...details, lat, lng, skyline: null };
   onBackCallback = typeof selection.onBack === "function" ? selection.onBack : null;
+  onOpenPlaceCallback = selection.onOpenPlace ?? onOpenPlaceCallback;
   onOpenNearestCallback = typeof selection.onOpenNearest === "function" ? selection.onOpenNearest : onOpenNearestCallback;
 
   if (selection.date && /^\d{4}-\d{2}-\d{2}$/.test(selection.date)) {
@@ -2383,6 +2392,7 @@ export async function openLocalCity(selection = {}) {
 
 export function closeLocalCity() {
   requestToken++;
+  onOpenPlaceCallback = null;
   closePopovers();
   setWikiSheetState("collapsed");
   dropDetailed();
