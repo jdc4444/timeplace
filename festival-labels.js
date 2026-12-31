@@ -1,12 +1,12 @@
-import { isOff } from "./events.js?v=2027.9";
-import { drawRoutes } from "./routes.js?v=2027.9";
+import { isOff } from "./events.js?v=2027.10";
+import { drawRoutes } from "./routes.js?v=2027.10";
 import * as THREE from "./vendor/three.module.js";
 import {
   parentEvent,
   getEligibleFestivalIndices,
   getFestivals,
   computeSurfacePosition,
-} from "./festival-fireworks.js?v=2027.9";
+} from "./festival-fireworks.js?v=2027.10";
 
 // ── Config ──
 

@@ -1,4 +1,6 @@
-// Where Nearest, Anywhere and the building outlines are answered. A working copy has its
-// own server; the public site is only files, so there the lookups go to the owner's PC.
-export const lookups = globalThis.smallWorldLookups
-  ?? (globalThis.location?.hostname.endsWith(".github.io") ? "https://jdc.tail052128.ts.net" : "");
+// Where Nearest, Anywhere, weather forecasts and building outlines are answered. A working copy
+// has its own server; the public static site sends lookups to the owner's PC.
+const host = globalThis.location?.hostname || "";
+const isPublicStaticSite =
+  host === "futuro.studio" || host.endsWith(".futuro.studio") || host.endsWith(".github.io");
+export const lookups = globalThis.smallWorldLookups ?? (isPublicStaticSite ? "https://jdc.tail052128.ts.net" : "");

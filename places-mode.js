@@ -1,19 +1,19 @@
 // The Nearest and Anywhere modes: what is open, and what each press leads to.
 // Both ask for open data only: Google's terms (3.2.3 e) don't allow its places on a map that
 // isn't Google's, and neither the globe nor the 3D city is one.
-import { CHOSEN } from "./chosen.js?v=2027.9";
-import { KINDS } from "./kinds.js?v=2027.9";
-import { lookups } from "./lookups.js?v=2027.9";
-import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.9";
-import { findLeads, leadOf, shorten, wikiFor } from "./wiki.js?v=2027.9";
-import * as nicetime from "./nicetime.js?v=2027.9";
-import { choices } from "./nicetime-view.js?v=2027.9";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.9";
-import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.9";
+import { CHOSEN } from "./chosen.js?v=2027.10";
+import { KINDS } from "./kinds.js?v=2027.10";
+import { lookups } from "./lookups.js?v=2027.10";
+import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.10";
+import { findLeads, leadOf, shorten, wikiFor } from "./wiki.js?v=2027.10";
+import * as nicetime from "./nicetime.js?v=2027.10";
+import { choices } from "./nicetime-view.js?v=2027.10";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.10";
+import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.10";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.9", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.10", import.meta.url).href;
 document.head.append(looks);
 
 // Travellers first; the catalog itself starts with car dealers.

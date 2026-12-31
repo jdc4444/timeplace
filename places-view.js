@@ -1,6 +1,6 @@
 // What Nearest and Anywhere show beside the globe. Everything is set as text, never as HTML.
-import { el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.9";
-import { distance, heart } from "./nicetime-view.js?v=2027.9";
+import { el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.10";
+import { distance, heart } from "./nicetime-view.js?v=2027.10";
 
 const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);
