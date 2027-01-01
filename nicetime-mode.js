@@ -3,7 +3,7 @@ import { cityField, NOT_PLACED, whichCity } from "./city-field.js?v=2028.04";
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { areaRow, charts, choices, niceRow, pageHead, prefsView, yearBars, yearTable } from "./nicetime-view.js?v=2028.26";
+import { areaRow, charts, choices, niceRow, pageHead, prefsView, withHeart, yearBars, yearTable } from "./nicetime-view.js?v=2028.30";
 import { anticipateMap, listHeader, monthName, note, openable, textRow } from "./panel.js?v=2028.26";
 import { units } from "./units.js?v=2027.84";
 
@@ -345,7 +345,7 @@ export function createNicetimeMode(globe) {
     const area = (s) => { const w = whereOf(s), g = nicetime.area(w); return g && areaRowOf({ ...g, name: s.name }, w); };
     const cities = state.saved.filter((s) => s.kind === "city").map((s) => nicetime.cityFor({ ...s, city: s.name }));
     globe.showPage(textRow("Saved", state.saved.length ? "Kept in this browser" : "", () => showList(list?.level ? list : { level: "regions" })),
-      ...(state.saved.length ? [] : [note("Press ♡ beside a region, country or city to keep it here.")]),
+      ...(state.saved.length ? [] : [withHeart(note("Press ♡ beside a region, country or city to keep it here."))]),
       ...group("Regions", ["region"], area), ...group("Countries", ["country", "state"], area),
       ...(cities.length ? [listHeader("Cities"), ...cities.map((i) => cityRow({ i }))] : []));
     paint(cities);

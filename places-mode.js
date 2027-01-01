@@ -14,17 +14,17 @@ import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
 import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2028.28";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { choices } from "./nicetime-view.js?v=2028.26";
+import { choices } from "./nicetime-view.js?v=2028.30";
 import { distance, height, units } from "./units.js?v=2027.84";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.26";
-import * as venuePage from "./place-draft.js?v=2028.28";
-import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.28";
+import * as venuePage from "./place-draft.js?v=2028.30";
+import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.30";
 
 let redraw = () => {};
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2028.28", import.meta.url).href;
+looks.href = new URL("./places.css?v=2028.30", import.meta.url).href;
 document.head.append(looks);
 venuePage.dress();
 // The page before stays one press away for the owner, where the address says ?draft=place.

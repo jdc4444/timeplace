@@ -6,7 +6,7 @@ import { articleSections } from "./wiki.js?v=2028.28";
 import { statusLabel, timeLine } from "./events.js?v=2027.84";
 import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2028.26";
 import { distance } from "./units.js?v=2027.84";
-import { heart } from "./nicetime-view.js?v=2028.26";
+import { heart } from "./nicetime-view.js?v=2028.30";
 
 export const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);
@@ -436,8 +436,8 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   ways.append(link(tr("Directions"), `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`),
     link("Google Maps", `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: [p.name, full.address || p.city || spot].filter(Boolean).join(", ") })}`));
   if (onNear) ways.append(button("fi-link", tr("Nearby"), onNear));
-  if (onSave) ways.append(heart(p.name, saved, onSave));
   if (full.instagram) ways.append(instagramLink(full.instagram, p.name));
+  if (onSave) ways.append(heart(p.name, saved, onSave));
   copy.append(ways, streetLink(p.type && !OUTDOORS.test(p.type) ? "Building" : "View", onStreet, p));
   if (full.photos?.length) copy.append(photos([...full.photos], p.name));
   if (events.length) {
