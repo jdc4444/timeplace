@@ -292,6 +292,22 @@ export function learnEvents(festivals) {
   }
 }
 
+// Called only on an empty search. One unambiguous city typo is a choice,
+// never a rewrite of an event name, a date, or the text being typed.
+export function suggestCity(query) {
+  const match = /^(.*?\bin\s+)?([\p{L}]{5,32})$/iu.exec(query.trim());
+  if (!match) return null;
+  const word = fold(match[2]);
+  if (_EVENT_WORDS.has(word) || _SPELL_DICT.has(word) || KNOWN_CITIES.has(word)) return null;
+  let city;
+  for (const [key, name] of KNOWN_CITIES) {
+    if (Math.abs(key.length - word.length) > 1 || key.includes(" ") || dlDist(word, key) !== 1) continue;
+    if (city && city !== name) return null;
+    city = name;
+  }
+  return city ? (match[1] || "") + city : null;
+}
+
 // "Viña del Mar" is not a day in March, nor "La Tomatina" in Los Angeles. When the
 // words are an event's name, and reading them as a place or a date would miss that
 // very event, they are the name.

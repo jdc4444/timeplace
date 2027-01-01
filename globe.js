@@ -26,9 +26,9 @@ import { dayName, duration, el, eventRow, eventView, listHeader, monthName, text
 import { setupSources } from "./sources.js?v=2027.25";
 import { createCountries, paintBorders } from "./countries.js?v=2027.25";
 import * as nicetime from "./nicetime.js?v=2027.25";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.33";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.37";
 import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.25";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.33";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.37";
 import {
   besideParent,
   parentEvent,
@@ -54,7 +54,7 @@ import {
   setLabelTerrainExag,
   updateLabelVisibility,
 } from "./festival-labels.js?v=2027.25";
-import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.25";
+import { suggestCity, parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.37";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
@@ -2877,19 +2877,11 @@ function setupFestivalFireworks({
         results = results.filter(passesCategoryFilter);
       }
 
-      // Fallback: place + date with no results → re-search place-only, sort soonest
-      if (results.length === 0 && hasPlace && hasExplicitDates && !singleDate) {
-        // Re-search without date constraint
-        const fallbackParsed = { ...parsed, dateRange: null, months: [] };
-        let fallback = searchFestivals(festivals, fallbackParsed);
-        const future = filterPastEvents(fallback);
-        if (future.length > 0) {
-          results = sortBySoonest(future);
-          parsed._locationQuery = true;
-          parsed._soonest = true;
-          deactivateRange();
-          moveSliderToResults(results);
-        }
+      // A specific time window is a constraint. Offer the wider search separately.
+      if (!results.length && hasExplicitDates && !singleDate && parsed.cities?.length === 1 && !parsed.name && !parsed.categories?.length && !parsed.countries?.length && !parsed.subregions?.length) {
+        const wider = { ...parsed, dateRange: null, months: [] };
+        const others = filterPastEvents(searchFestivals(festivals, wider));
+        if (others.length) parsed._outside = others;
       }
 
       searchResults = results;
@@ -2923,7 +2915,7 @@ function setupFestivalFireworks({
         parsed?._day != null ? (["tonight","now"].includes(parsed._context?.period)
           ? (n ? "" : "No verified times · ") + (parsed.period === "tonight" ? "Tonight" : "Now") + " · "
           : n ? "" : "No events · ") + dayName(parsed._day) + ", " + isoDay(parsed._day).slice(0,4)
-          : results._allPast ? "Past"
+          : n && results._allPast ? "Past"
           : n && parsed?._soonest ? "Soonest"
           : n ? `${n} result${n === 1 ? "" : "s"}`
           : "No events found",
@@ -2946,6 +2938,18 @@ function setupFestivalFireworks({
       }
       // "opera house in Paris" is a question for Anywhere.
       const query = input.value.trim();
+      if (!n && !enabledCategories.size) {
+        const suggestion = suggestCity(query);
+        if (suggestion) {
+          festivalListEl.append(textRow(`Did you mean “${suggestion}”?`, "", () => _searchFor(suggestion)));
+        }
+        const outside = parsed._outside;
+        if (outside?.length) {
+          festivalListEl.append(textRow(`Show ${outside.length} outside these dates`, "", () => {
+            _searchFor(parsed.cities[0] + " this year");
+          }));
+        }
+      }
       if (!n && asksForPlaces(query)) festivalListEl.append(textRow(`Search Places for “${query}”`, "", () => askAnywhere(query)));
     }
 
@@ -3241,7 +3245,7 @@ function setupFestivalFireworks({
       const startTime = performance.now();
 
       function step(now) {
-        const t = Math.min(1, (now - startTime) / duration);
+        const t = document.querySelector(".viewport").classList.contains("is-loading") ? 1 : Math.min(1, (now - startTime) / duration);
         const eased = t * (2 - t); // ease-out quad
         const current = Math.round(startCalDay + (targetCalDay - startCalDay) * eased);
 

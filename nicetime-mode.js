@@ -1,3 +1,4 @@
+import { cityField } from "./city-field.js?v=2027.37";
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
 import * as nicetime from "./nicetime.js?v=2027.25";
@@ -208,9 +209,12 @@ export function createNicetimeMode(globe) {
     const home = state.home;
     choosing = !home;
     if (!home) {
-      globe.showPage(listHeader("Near where?"), note("Pick a city on the globe, search for one, or use"), textRow("Where I am", "", () => locate(showAround, () => {
-        globe.showPage(listHeader("Your location isn't available"), note("Pick a city on the globe, or search for one."));
-      })));
+      const message = note("");
+      message.setAttribute("role", "status");
+      globe.showPage(listHeader("Near where?"), cityField(showCity, () => {
+        message.textContent = "Finding your location…";
+        locate(showAround, () => { message.textContent = "Location unavailable. Try a city instead."; });
+      }), message);
       paint(nicetime.nicest());
       return;
     }

@@ -1803,3 +1803,36 @@ input {
   pointer-events: none;
 }
 .pl-front .sw-preview, .pl-list .sw-preview { max-width: min(100%, 420px); }
+
+.city-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 0 6px;
+  margin: .5rem 0 1rem;
+  color: #192a3d;
+  text-align: left;
+}
+.city-field input {
+  width: 100%;
+  height: 44px;
+  border: 0;
+  border-bottom: 1px solid #23354d70;
+  color: inherit;
+  background: transparent;
+  border-radius: 0;
+  font: 500 17px var(--type);
+}
+.city-locate, .city-options button {
+  color: inherit;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  min-height: 44px;
+  font: 500 16px var(--type);
+}
+.city-locate { display: grid; place-items: center; width: 44px; border-radius: 50%; }
+.city-options { grid-column: 1 / -1; font-size: 15px; }
+.city-options button { display: block; width: 100%; text-align: left; padding: .4rem 0; }
+.city-locate:hover, .city-options button:hover { background: #fff6; }
+.city-field :focus-visible, .city-locate:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }

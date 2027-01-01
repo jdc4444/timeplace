@@ -1,3 +1,4 @@
+import { cityField, locationButton } from "./city-field.js?v=2027.37";
 // The Nearest and Anywhere modes: what is open, and what each press leads to.
 // All map results come from open data. Places UI Kit runs separately, on demand.
 import { eventsAt } from "./place-events.js?v=2027.25";
@@ -214,14 +215,14 @@ export function createPlacesMode(globe) {
     globe.leaveSearch();
     const rows = kept.recent.map((r) => textRow(nameOf(r), whereLine(r), () => showNear(r, { zoom: true })));
     globe.showPage(...(here ? upTo({ name: `Nearest: ${nameOf(here)}`, go: () => showNear(here, { quiet: true }) }) : []), bigTitle("Nearest to where?"),
-      note("Pick a city on the globe, search for one, or use"), textRow("Where I am", "", nearMe),
+      cityField(pickCity, nearMe),
       ...(rows.length ? [listHeader("Lately"), ...rows] : []), ...savedRows());
     globe.spots([]);
   }
 
   function nearMe() {
     const mine = ++asked;
-    const no = () => { if (mine === asked) globe.showPage(bigTitle("Your location isn't available"), note("Pick a city on the globe, or search for one.")); };
+    const no = () => { if (mine === asked) globe.showPage(bigTitle("Your location isn't available"), cityField(pickCity, nearMe)); };
     if (!navigator.geolocation) { no(); return; }
     globe.showPage(bigTitle("Finding where you are…"));
     navigator.geolocation.getCurrentPosition(({ coords }) => {
@@ -285,7 +286,7 @@ export function createPlacesMode(globe) {
       return box;
     });
     const wait = note(""), all = FRONT.reduce((n, g) => n + g.types.length, 0), page = el("article", "pl-front pl-tall"), bar = el("div", "pl-bar"), street = el("div", "pl-city-slot");
-    const me = openable(el("div", "pl-act", "Where I am"), nearMe);
+    const me = locationButton(nearMe);
     bar.append(howFar(() => now.fill()), me);
     page.append(bigTitle("Nearest", nameOf(here), askWhere), bar, street, wait, ...groups, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
       const p = now.found.find((x) => x.type === t.type);
