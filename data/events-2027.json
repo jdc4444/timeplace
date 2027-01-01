@@ -23964,6 +23964,28 @@
     }
   },
   {
+    "id": "goa-carnival-2027-r0007",
+    "rank": 34,
+    "name": "Goa Carnival",
+    "city": "Panaji",
+    "country": "India",
+    "cat": "Carnival",
+    "lat": 15.4989946,
+    "lng": 73.8282141,
+    "start": "2027-02-05",
+    "end": "2027-02-09",
+    "status": "expected",
+    "source": "https://goatourism.gov.in/wp-content/uploads/2018/12/State-Festival-2026-2027.pdf",
+    "checked": "2027-01-01",
+    "zone": "Asia/Kolkata",
+    "coordPrecision": "city",
+    "desc": "Goa’s state carnival sends parades of decorated floats and costumed dancers through Panaji and five other towns in the days before Lent.",
+    "details": "The state plans it for February in Porvorim, Panaji, Margao, Vasco, Mapusa and Morjim. The floats move from town to town, a day or so in each, and the carnival closes on the Tuesday before Ash Wednesday. The exact parade days are still to be announced.",
+    "verified": {
+      "dates": "2027-01-01"
+    }
+  },
+  {
     "id": "guinness-men-s-six-nations-championship-2027-m0283",
     "rank": 38,
     "name": "Guinness Men's Six Nations Championship",

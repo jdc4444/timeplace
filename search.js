@@ -966,6 +966,12 @@ function traditionScore(festival, query) {
   return feast?.some(says) || asked.split(" ").every((w) => occasion.includes(w)) ? 12 : 0; // after what has the very word in its name
 }
 
+let _whole = ["", null];
+function wholeWords(text) {
+  if (_whole[0] !== text) _whole = [text, new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(text)}(?![\\p{L}\\p{N}])`, "u")];
+  return _whole[1];
+}
+
 function nameAndCityScore(festival, queryName) {
   // Try the festival's names first, then where it is held
   for (const name of [festival.name, ...(festival.aliases || [])]) {
@@ -992,9 +998,10 @@ function nameAndCityScore(festival, queryName) {
 
   // Match distinctive 4+ char terms inside verified editorial prose (desc + details), capped below title/venue hits
   const qFold = fold(queryName).trim();
-  if (qFold.length >= 4) {
+  if (qFold.length >= 3) {
     const prose = fold(`${festival.desc || ""} ${festival.details || ""} ${festival.highlights?.shows.map(s => s.label).join(" ") || ""}`);
-    if (prose && ` ${prose} `.includes(` ${qFold} `)) return 18;
+    // Also "Kerala’s" and "Kerala,". Three letters only as a name: Goa, but not any sea or sun.
+    if (qFold.length > 3 ? wholeWords(qFold).test(prose) : wholeWords(qFold[0].toUpperCase() + qFold.slice(1)).test(plain(`${festival.desc || ""} ${festival.details || ""}`))) return 18;
     const qWords = qFold.split(/\s+/).filter((w) => w.length >= 4 && !STOP_WORDS.has(w));
     if (qWords.length >= 2 && qWords.every((w) => prose.includes(w))) return 15;
   }
@@ -1012,8 +1019,8 @@ function strictFuzzyScore(targetStr, queryStr) {
   // Exact match
   if (target === query) return 40;
 
-  // Full query is a substring of target
-  if (target.includes(query)) return 35;
+  // Full query is a substring of target; a short one only from the start of a word ("Goa" is not in "Ingoa")
+  if (query.length > 3 || /[^a-z0-9]/.test(query) ? target.includes(query) : new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(query)}`, "u").test(target)) return 35;
 
   // Word overlap with strict rules
   const queryWords = query.split(/\s+/).filter(w => w.length > 1);
@@ -1417,11 +1424,13 @@ export function* buildPlaceholders(festivals) {
     pool.add(uniqueTriples[i]);
   }
 
-  // About one person in three lives in India or China, so every ten suggestions have one of each.
-  const theirs = ["India", "China"].map((country) => shuffle([
-    ...catCountryArr.filter(([, c]) => c === country).map(([cat]) => `${cat} in ${country}`),
-    ...monthCountryArr.filter(([, c]) => c === country).map(([m]) => `${MONTHS[+m]} in ${country}`),
-  ]));
+  // About one person in three lives in India or China, so every ten suggestions name a city of each.
+  const theirs = [
+    ["Carnival in Goa", "Marathon in Mumbai", "Art in Kochi", "Music in Chennai", "Design in New Delhi", "Kites in Jaipur",
+      "Holi in Mathura", "Yoga in Rishikesh", "Durga Puja in Kolkata", "Music in Pune", "Craft in New Delhi"],
+    ["Art in Shanghai", "Ice in Harbin", "Books in Beijing", "Marathon in Xiamen", "Folk in Dali", "Design in Shanghai",
+      "Tennis in Wuhan", "Art in Beijing", "Animation in Chongqing", "Music in Shanghai", "Art in Suzhou"],
+  ].map(shuffle);
   for (const q of theirs.flat()) pool.delete(q);
   const rest = shuffle([...pool]), validated = [];
   const places = [];
