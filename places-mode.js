@@ -810,9 +810,15 @@ export function createPlacesMode(globe) {
       if (where && kinds[0]?.exact && nicetime.findCities(where)[0]?.exact) pause(700).then(() => { if (mine === asked) run(text); });
     }
     if (!kinds.length && !cities.length && !areas.length) rows.push(note("Press Enter to look for it by name."));
-    if (areas.length) rows[kinds.length ? "push" : "unshift"](listHeader(areas.length > 1 ? "Countries and regions" : "Country or region"), ...areas.map((a) => textRow(a.name, a.country && a.country !== a.name ? a.country : "", () => pickArea(a))));
+    // A province named after its city (Bangkok, Shanghai) comes after the city; a country, and any other region, before.
+    const isCountry = (a) => !a.country || a.country === a.name, named = new Set(cities.map(({ i }) => { const c = cityOf(i); return `${simple(c.city)}|${c.country}`; }));
+    const ofCity = (a) => !isCountry(a) && named.has(`${simple(a.name)}|${a.country}`);
+    const group = (one, many, some) => (some.length ? [listHeader(some.length > 1 ? many : one), ...some.map((a) => textRow(a.name, isCountry(a) ? "" : a.country, () => pickArea(a)))] : []);
+    const before = areas.filter((a) => !ofCity(a)), after = el("div");
+    rows[kinds.length ? "push" : "unshift"](...group("Country", "Countries", before.filter(isCountry)), ...group("Region", "Regions", before.filter((a) => !isCountry(a))));
+    after.append(...group("Region", "Regions", areas.filter(ofCity)));
     const title = cities.length ? `${cities.length.toLocaleString("en-US")} ${cities.length === 1 ? "city" : "cities"}` : rows.length ? "" : "No city or kind of place by that name";
-    globe.showRows(title, cities, ({ i }) => { const c = cityOf(i); return textRow(c.city, whereLine(c), () => pickCity(i)); }, rows);
+    globe.showRows(title, cities, ({ i }) => { const c = cityOf(i); return textRow(c.city, whereLine(c), () => pickCity(i)); }, rows, after);
   }
 
   // Countries, and once their list is here also their parts, by the first letters.
