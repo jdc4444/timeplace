@@ -8,7 +8,18 @@
 .preference-sources .fi-date {font-size:14px;line-height:1.45}
 .day-step {display:none}
 @media(min-width:641px){
-  .viewport .modes,.viewport .super-filters {padding-right:38px;box-sizing:border-box;grid-template-columns:repeat(4,1fr)}
+  .viewport {--nav-width:368px}
+  html[lang=fr] .viewport {--nav-width:408px}
+  .viewport .modes,.viewport .super-filters {
+    inset-inline:0;
+    width:var(--nav-width);
+    margin-inline:auto;
+  }
+  /* A long search must leave the first tab clickable. */
+  .viewport .search-container {
+    overflow:clip;
+    max-width:min(600px, calc((100% - var(--nav-width)) / 2 - clamp(20px,3vw,40px) - 12px));
+  }
 }
 @media(max-width:640px){
   .viewport {--edge:16px; --start:max(8px,env(safe-area-inset-top));--foot:calc(88px + max(6px,env(safe-area-inset-bottom)));--content:calc(var(--start) + 134px);--space:clamp(165px,40dvh,calc(100vw - 20px))}
@@ -18,7 +29,7 @@
   .viewport #search-input {font-size:19px;height:44px;box-sizing:border-box}
   main.viewport .search-container {inset:var(--start) 60px auto var(--edge);width:auto;margin:0;border:0}
   main.viewport .search-container :is(.search-placeholder,.search-cursor) {font-size:19px;top:50%;bottom:auto;transform:translateY(-50%)}
-  .viewport .modes,.viewport .super-filters {inset:calc(var(--start) + 44px) var(--edge) auto;width:auto;grid-template-columns:repeat(4,1fr);align-items:center}
+  .viewport .modes,.viewport .super-filters {inset:calc(var(--start) + 44px) var(--edge) auto;width:auto;align-items:center}
   .viewport .super-filters {top:calc(var(--start) + 88px)}
   .viewport .mode,.viewport .super-filters button {margin:0;min-height:44px;padding:0;letter-spacing:0}
   .viewport .mode {font-size:clamp(15px,4vw,17px)}
