@@ -69,7 +69,17 @@ export function eventRow(e, { context, tags, onOpen }) {
 
 // The way into the 3D city, from an event, a city or a place.
 export function streetLink(what, onStreet, place) {
+  // The place page redraws when weather, hours and photos resolve. Carry
+  // its existing viewer through that synchronous DOM replacement.
+  const key = JSON.stringify([what, place.lat, place.lng, place.name, place.id]);
+  const previous = document.querySelector?.("sw-city-browser");
+  if (what !== "City" && previous?.previewKey === key) {
+    previous.openStreet = onStreet;
+    return previous;
+  }
   const host = el("sw-city-browser", "sw-preview");
+  host.previewKey = key;
+  host.openStreet = onStreet;
   const image = el("img", "sw-preview-map");
   image.alt = "";
   const credit = el("div", "sw-preview-credit");
@@ -87,9 +97,9 @@ export function streetLink(what, onStreet, place) {
   play.hidden = true;
   host.append(image, credit, el("span", "sw-preview-kind", "3D"), play, button);
   if (globalThis.customElements) {
-    button.onclick = () => onStreet();
+    button.onclick = () => host.openStreet();
     import("./city-browser.js?v=2027.23").then(({ connectBrowser }) => {
-      if (host.isConnected) connectBrowser(host, { ...place, ...(what === "City" ? {coordPrecision:"city"} : {}) }, onStreet);
+      if (host.isConnected) connectBrowser(host, { ...place, ...(what === "City" ? {coordPrecision:"city"} : {}) }, (...args) => host.openStreet(...args));
     }).catch(() => { button.textContent = "↗"; });
   }
   return host;
