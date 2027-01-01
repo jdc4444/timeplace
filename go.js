@@ -7,7 +7,7 @@ import { inferAccess, isOff, VALID_CATEGORIES } from "./events.js?v=2027.84";
 import { parseSearchQuery, searchFestivals } from "./search.js?v=2027.93";
 import { lookupRegion, countryMatches } from "./data/un-subregions.js";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { around, kindOf, kindsFor, takeKinds } from "./place-kinds.js?v=2027.93";
+import { around, kindOf, kindsFor, takeKinds } from "./place-kinds.js?v=2028.27";
 import { bestVisaFor, isNoAdvanceVisa } from "./visas.js?v=2027.55";
 
 const clamp = (low, high, v) => Math.max(low, Math.min(high, v));
@@ -153,9 +153,14 @@ export function readQuestion(text, { now = new Date(), home = null, here = home,
   const words = rest.replace(FILL, " ").replace(new RegExp(WEATHER, "g"), " ").replace(/\s+/g, " ").trim();
   const carnival = /\bcarnivals?\b/.test(rest);
   const p = parseSearchQuery([words, carnival && "carnival"].filter(Boolean).join(" "));
-  if (!near && p.cities?.length) {
-    if (!state) return null; // "best places in Paris" is for Places, and "festivals in Paris" an ordinary search
-  }
+  // A food plan for a named city stays in that city and its immediate area.
+  const food = kinds.includes("food"), foodEvents = p.categories?.includes("Food");
+  // "City" is normally a filler word, but belongs to names such as Mexico City.
+  const namedCity = (food || foodEvents) && /\bcity\b/.test(rest) ? parseSearchQuery(rest).cities?.[0] : null;
+  const name = namedCity ?? p.cities?.[0] ?? p.name;
+  const cityHit = !near && !state && (food || foodEvents) && name && nicetime.isLoaded() && nicetime.findCities(name)[0];
+  const city = cityHit?.exact ? nicetime.city(cityHit.i) : null;
+  if (!near && p.cities?.length && !state && !city) return null;
 
   if (!days && p.dateRange && !(carnival && p.holidayDate)) {
     days = { from: dayIndex(p.dateRange.start), to: dayIndex(p.dateRange.end) };
@@ -168,9 +173,10 @@ export function readQuestion(text, { now = new Date(), home = null, here = home,
   const from = clamp(0, LAST, over ? days.from : Math.max(days.from, today)), to = clamp(from, LAST, days.to);
 
   const categories = (p.categories ?? []).filter((c) => !(tone.run && /marathon|sport/i.test(c)));
-  const unread = (p.name ?? "").split(" ").filter((w) => w.length > 2 && !new RegExp(`^(?:${THINGS}|new|next|week)$`).test(w) && !RUN.test(w));
+  if (food && /\bfood\b(?!\s+places?\b)/.test(all) && !categories.includes("Food")) categories.push("Food");
+  const unread = (city ? "" : p.name ?? "").split(" ").filter((w) => w.length > 2 && !new RegExp(`^(?:${THINGS}|new|next|week)$`).test(w) && !RUN.test(w));
   if (loose && unread.length) return null;
-  const region = state ? { state, name: state } : p.countries?.length ? { countries: p.countries, name: p.countries.join(" and ") }
+  const region = city ? { city, name: city.city } : state ? { state, name: state } : p.countries?.length ? { countries: p.countries, name: p.countries.join(" and ") }
     : p.subregions?.length ? { subregions: p.subregions, name: title(all, p.subregions) } : null;
   const anywhere = /\b(?:anywhere|worldwide|in\s+the\s+world)\b/.test(all);
   const fromHome = !near && !region && !anywhere && home && !missing;
@@ -258,6 +264,7 @@ const matches = remember((c) => remember((x) => countryMatches(x, c)));
 const regionOf = remember((name) => lookupRegion(name)?.subregion);
 function inRegion(where, region) {
   if (!region) return true;
+  if (region.city) return matches(region.city.country)(country(where.country)) && km(where, region.city) <= 30;
   if (region.state) return where.state === region.state;
   if (region.countries) return region.countries.some((c) => matches(c)(country(where.country)));
   const its = regionOf(country(where.country));
@@ -412,7 +419,13 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
       // "Golf near Lisbon" is a drive away, not a flight.
       if (q.near && !q.fromHome) c.score /= 1 + c.where.km / 400;
     }
-  } else for (const [at, list] of cities) {
+  }
+  // Food plans can also show a relevant event in a city with no ranked food listings.
+  const foodAndEvents = q.kinds.includes("food") && q.categories.includes("Food");
+  const foodCities = foodAndEvents ? spread() : null;
+  if (foodCities) for (const c of found) foodCities.add(c.where);
+  if (!q.kinds.length || foodAndEvents) for (const [at, list] of cities) {
+    if (foodCities?.near(at, 30).length) continue;
     const where = from(at), { i } = where, visa = visaOf(where);
     if (!allowed(where, visa)) continue;
     const forecast = forecastFor(i), sight = sights && around(sights, where);

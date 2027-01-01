@@ -33,7 +33,7 @@ import { setupSheet, setupSources } from "./sources.js?v=2028.26";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2028.03";
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2028.04";
-import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.93";
+import { asksWhere, readQuestion, readWish } from "./go.js?v=2028.27";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2027.93";
 import * as nicetime from "./nicetime.js?v=2027.93";
 import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.26";
@@ -1595,8 +1595,11 @@ function setupFestivalFireworks({
       const run = typedEarly;
       typedEarly = null;
       run();
-    } else if (askedAddress()) _searchFor(askedAddress());
-    else if (location.hash) await openAddressed();
+    } else if (askedAddress()) {
+      const question = askedAddress();
+      await setMode("plan");
+      if (mode === "plan") _searchFor(question);
+    } else if (location.hash) await openAddressed();
   })();
 
   // Opened without an address: the day's fireworks, with the globe turned to one's own city.

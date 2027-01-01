@@ -37,6 +37,7 @@ export const KINDS = [
   K("aquarium", "Aquariums", "aquarium", "aquariums?", { inside: true }),
   K("themepark", "Theme parks", "theme park", "(?:theme|amusement)\\s+parks?|roller\\s?coasters?", { search: "amusement park" }),
   K("winery", "Wineries", "winery", "winer(?:y|ies)|vineyards?|wine\\s+(?:tasting|regions?|country)", { many: "wineries" }),
+  K("food", "Food places", "food place", "food(?:\\s+and\\s+drink)?(?!\\s+(?:festivals?|events?|expos?|shows?|fairs?))|restaurants?|dining|places\\s+to\\s+eat", { search: "restaurant" }),
   K("market", "Markets", "market", "(?<!\\b(?:christmas|xmas|holiday|advent)\\s)markets?", { count: true }),
   K("mall", "Shopping", "shopping mall", "shopping(?:\\s+malls?)?|malls?", { inside: true, count: true }),
   K("nightclub", "Nightlife", "nightclub", "night\\s?(?:life|clubs?)|clubbing", { inside: true, count: true, search: "night club" }),
@@ -60,7 +61,7 @@ export function takeKinds(text, isCity = () => false) {
 const IN = /(?:^|\s)(?:in|at|to)$/;
 
 // What someone answered in Me, as kinds of place. The first answer counts most, and so does the first of its own page.
-const LIKES = { beach: ["beach"], history: ["ruins", "castle"], shopping: ["market", "mall"], architecture: ["palace", "tower"], spiritual: ["sacred"], party: ["nightclub"], music: ["concert"], theater: ["theater"], art: ["artmuseum"] };
+const LIKES = { food: ["food"], beach: ["beach"], history: ["ruins", "castle"], shopping: ["market", "mall"], architecture: ["palace", "tower"], spiritual: ["sacred"], party: ["nightclub"], music: ["concert"], theater: ["theater"], art: ["artmuseum"] };
 const UNDER = { sport: { surf: "surf", ski: "ski", skate: "skate", golf: "golf" }, nature: { mountain: "mountain", forest: "forest", desert: "desert", glacier: "glacier", lake: "lake" } };
 const turn = (k) => 0.72 ** k;
 export function kindsFor(me) {
@@ -78,7 +79,7 @@ export function kindsFor(me) {
 
 const files = new Map(); // kind → its cities, best first: { i, score, count, names, lat, lng }
 export const loadKind = (id) => {
-  if (!files.has(id)) files.set(id, fetch(`./data/place-kinds/${id}.json?v=2027.96`).then((r) => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }).then(decodeKind)
+  if (!files.has(id)) files.set(id, fetch(`./data/place-kinds/${id}.json?v=${id === "food" ? "2028.27" : "2027.96"}`).then((r) => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }).then(decodeKind)
     .catch((error) => { files.delete(id); console.warn("Places for Plan:", error.message); return null; }));
   return files.get(id);
 };

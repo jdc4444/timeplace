@@ -1,8 +1,8 @@
 import { t as tr } from "./app-language.js?v=2028.25";
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
 import { breaths } from "./clouds.js?v=2028.08";
-import { daysInWords, kindsNeeded, learnPlaces, shareOf, suggest, ADVICE } from "./go.js?v=2027.93";
-import { kindOf, KINDS as PLACES, loadKinds, sayPlaces } from "./place-kinds.js?v=2027.93";
+import { daysInWords, kindsNeeded, learnPlaces, shareOf, suggest, ADVICE } from "./go.js?v=2028.27";
+import { kindOf, KINDS as PLACES, loadKinds, sayPlaces } from "./place-kinds.js?v=2028.27";
 import { cityField } from "./city-field.js?v=2028.04";
 import { choices, scoreBar } from "./nicetime-view.js?v=2028.26";
 import { degrees, distance, within } from "./units.js?v=2027.84";
@@ -21,13 +21,17 @@ const KINDS = ["Music", "Art", "Food", "Film", "Carnival", "Folk", "Religious", 
 const REGIONS = ["Europe", "Asia", "East Asia", "Southeast Asia", "South Asia", "Central Asia", "Middle East", "Africa", "North America", "South America", "Caribbean", "Oceania"];
 const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2027, m, 1).toLocaleDateString("en-US", { month: "long" }));
 
+const foodAndEvents = q => q.kinds.includes("food") && q.categories.includes("Food");
+const topics = q => [...q.kinds.map((id) => kindOf(id).name), ...q.categories];
+
 // The question in the words the search bar takes, with one part changed.
 export function inWords(q, { when, where, kind } = {}) {
   const start = q.warm ? "where is it warm" : q.weather ? "where is the nicest weather" : "where should I go";
   const a = daysInWords(q.from, q.from), b = daysInWords(q.to, q.to);
   const days = when ?? (q.open ? "" : a === b ? `on ${a}` : MONTHS.includes(daysInWords(q.from, q.to)) ? `in ${daysInWords(q.from, q.to)}` : `${a} to ${a.split(" ")[0] === b.split(" ")[0] ? b.split(" ")[1] : b}`);
   const place = where ?? (q.near && !q.fromHome ? (q.within ? `within ${within(q.within)} of ${q.near.name}` : `near ${q.near.name}`) : q.region ? `in ${q.region.name}` : q.fromHome || q.missing ? "" : "anywhere");
-  const what = kind ?? (q.run ? "a marathon or race" : [...q.kinds.map((id) => kindOf(id).name), ...q.categories].map((c) => c.toLowerCase()).join(" or "));
+  const subjects = foodAndEvents(q) ? ["food", ...topics(q).filter(c => c !== "Food" && c !== "Food places")] : topics(q);
+  const what = kind ?? (q.run ? "a marathon or race" : subjects.map((c) => c.toLowerCase()).join(" or "));
   return [start, q.visaFree && "visa-free", what && `for ${what}`, days, place].filter(Boolean).join(" ");
 }
 
@@ -136,7 +140,7 @@ export async function createGo(globe) {
     part(q.near ? `${q.within ? `Within ${distance(q.within)} of` : "Near"} ${q.near.name}` : q.region?.name ?? tr("Anywhere"), () => [
       cityField((i) => ask({ where: `near ${placeName(i)}` }), () => globe.locate((i) => ask({ where: `near ${placeName(i)}` }))),
       choices("Where", [["anywhere", "Anywhere"], ...REGIONS.map((r) => [`in ${r}`, r])], (w) => (q.region ? w === `in ${q.region.name}` : !q.near && w === "anywhere"), (where) => ask({ where }))]);
-    part(q.run ? "Races" : [...q.kinds.map((id) => kindOf(id).name), ...q.categories].join(", ") || tr("Anything"), () => [
+    part(q.run ? "Races" : (foodAndEvents(q) ? "Food places and events" : topics(q).join(", ")) || tr("Anything"), () => [
       choices("What", [["", "Anything"], ...KINDS.map((k) => [k.toLowerCase(), k])], (k) => (k ? q.categories.some((c) => c.toLowerCase() === k) : !q.categories.length && !q.run && !q.kinds.length), (kind) => ask({ kind })),
       choices("Places", PLACES.map((k) => [k.name.toLowerCase(), k.name, k.id]), (k) => q.kinds.some((id) => kindOf(id).name.toLowerCase() === k), (kind) => ask({ kind }))]);
     return [line, edit];
@@ -169,7 +173,7 @@ export async function createGo(globe) {
   }
 
   function slider() {
-    const box = el("div", "go-balance"), input = Object.assign(el("input"), { type: "range", min: 10, max: 90, step: 5, value: Math.round(share * 100) }), ends = el("div", "nt-ends"), other = q.kinds.length ? (q.kinds.length === 1 ? kindOf(q.kinds[0]).name : "Places") : kinds.size > 1 && globe.me()?.interests?.length && !q.categories.length && !q.run ? "Events and places" : "Events";
+    const box = el("div", "go-balance"), input = Object.assign(el("input"), { type: "range", min: 10, max: 90, step: 5, value: Math.round(share * 100) }), ends = el("div", "nt-ends"), other = foodAndEvents(q) ? "Food places and events" : q.kinds.length ? (q.kinds.length === 1 ? kindOf(q.kinds[0]).name : "Places") : kinds.size > 1 && globe.me()?.interests?.length && !q.categories.length && !q.run ? "Events and places" : "Events";
     const say = () => input.setAttribute("aria-valuetext", `Weather ${100 - Number(input.value)}, ${other.toLowerCase()} ${input.value}`);
     input.setAttribute("aria-label", `What counts more, weather or ${other.toLowerCase()}`);
     let queued = 0;
