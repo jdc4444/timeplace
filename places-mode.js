@@ -496,7 +496,7 @@ export function createPlacesMode(globe) {
     const h = here;
     globe.write(`${t.kind} in ${nameOf(h)}`);
     address("anywhere", `${t.kind} in ${nameOf(h)}`);
-    showKind(t.type, h, { back: { name: `Anywhere in ${nameOf(h)}`, go: () => { globe.leaveSearch(); here = h; globe.setPlace(h); showKinds(); } } });
+    showKind(t.type, h, { back: { name: `Places in ${nameOf(h)}`, go: () => { globe.leaveSearch(); here = h; globe.setPlace(h); showKinds(); } } });
   }
 
   // Where the words after "in" are: a city, a country or a part of one, or any other spot on the map.
@@ -533,7 +533,7 @@ export function createPlacesMode(globe) {
     address("anywhere", text);
     kept.asked = [text, ...kept.asked.filter((q) => simple(q) !== simple(text))].slice(0, 6);
     keep();
-    const back = { name: "Anywhere", go: () => { globe.leaveSearch(); showKinds(); } };
+    const back = { name: "Places", go: () => { globe.leaveSearch(); showKinds(); } };
     globe.showPage(...upTo(back), bigTitle("Looking…"));
     try {
       const spot = where ? await findWhere(where) : null;
@@ -560,7 +560,7 @@ export function createPlacesMode(globe) {
       here = null;
       const the = kind ? null : await called(what);
       if (mine !== asked) return;
-      if (the) { list = { title: "Anywhere", places: [the], from: null, again: back.go }; open(0); return; }
+      if (the) { list = { title: "Places", places: [the], from: null, again: back.go }; open(0); return; }
       const places = await acrossTheWorld(what);
       if (mine !== asked) return;
       if (places.length) { globe.zoomOut(); globe.turnTo(places[0]); }
@@ -646,7 +646,7 @@ export function createPlacesMode(globe) {
     globe.spots([]);
     const cities = largest(area), nearest = mode === "nearest";
     globe.flyTo(nicetime.around(area.cities ?? cities));
-    globe.showPage(...upTo({ name: nearest ? "Somewhere else" : "Anywhere", go: nearest ? askWhere : showKinds }), bigTitle(nearest ? `Nearest to where in ${area.name}?` : `Anywhere in ${area.name}`),
+    globe.showPage(...upTo({ name: nearest ? "Somewhere else" : "Places", go: nearest ? askWhere : showKinds }), bigTitle(nearest ? `Nearest to where in ${area.name}?` : `Places in ${area.name}`),
       ...cities.map((c) => textRow(c.city, whereLine(c), () => (nearest ? showNear(c, { zoom: true }) : (globe.setPlace(c), globe.zoomTo(c), showKinds())))),
       ...(nearest ? [] : [kindColumns(FRONT, (t) => globe.searchFor(`${t.kind} in ${area.name}`))]));
   }

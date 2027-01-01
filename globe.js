@@ -2849,7 +2849,7 @@ function setupFestivalFireworks({
       }
       // "opera house in Paris" is a question for Anywhere.
       const query = input.value.trim();
-      if (!n && asksForPlaces(query)) festivalListEl.append(textRow(`Search places Anywhere for “${query}”`, "", () => askAnywhere(query)));
+      if (!n && asksForPlaces(query)) festivalListEl.append(textRow(`Search Places for “${query}”`, "", () => askAnywhere(query)));
     }
 
     // Filter out festivals that have already ended

@@ -279,7 +279,7 @@ export function placePage(p, { up, from, mode, eventDay, eventNow, events = [], 
   }
   view.append(bar);
   const kind = full.kind && full.kind !== "-" ? full.kind : "Place";
-  const heading = mode === "anywhere" ? "Anywhere" : "Nearest";
+  const heading = mode === "anywhere" ? "Places" : "Nearest";
   view.append(fitted(el("h1", "pl-mast", heading + (kind === "Place" ? "" : ": " + kind))));
   const copy = el("section", "pl-copy");
   view.append(copy);

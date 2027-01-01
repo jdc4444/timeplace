@@ -113,7 +113,7 @@ export function mountPlacesDrawer(container, {
   const root = el("section", "sw-places-drawer");
   const tabs = el("div", "sw-places-tabs");
   const tabNearest = el("button", "sw-places-tab is-active", "Nearest");
-  const tabAnywhere = el("button", "sw-places-tab", "Anywhere");
+  const tabAnywhere = el("button", "sw-places-tab", "Places");
   const quotaBadge = el("span", "sw-places-quota", "Open · $0.00");
   tabs.append(tabNearest, tabAnywhere, quotaBadge);
 
