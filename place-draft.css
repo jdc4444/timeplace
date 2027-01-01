@@ -59,26 +59,8 @@
 .pd-more[hidden] { display: none; }
 .pd-tabs { display: flex; gap: 1rem; margin-left: auto; }
 
-/* The map's two buttons in words: what they do, not a sign for it */
-.in-places .pl-page.is-new .sw-preview:not(.as-preview) { height: auto; min-width: 0; margin: 0 0 0.2rem; }
-.in-places .is-new .sw-preview:not(.as-preview) > :is(.fi-street, .sw-preview-play) {
-  width: auto;
-  height: auto;
-  margin: 0 1rem 0 0 !important;
-  padding: 0.25rem 0;
-  border: 0;
-  font: 400 13px/1.3 var(--type);
-  color: var(--pl-ink);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-.is-new .sw-preview > :is(.fi-street, .sw-preview-play)::before { content: none; }
-.is-new .sw-preview > .fi-street::after { content: "Map in full screen"; }
-.is-new .sw-preview > .sw-preview-play::after { content: "Show the 3D map"; }
-.is-new .sw-preview > .sw-preview-play.is-retry::after { content: "Try the 3D map again"; }
-.is-new .sw-preview > .sw-preview-play:disabled::after { content: "Loading the 3D map…"; }
-.in-places .is-new .sw-preview:not(.ready) > .fi-street { display: none; }
+/* The button over it goes back to the photos; the globe would be a third thing to choose */
+.is-new.has-photos .sw-map-toggle { display: none; }
 
 /* ── The picture: one frame, always in the same place ── */
 

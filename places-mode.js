@@ -15,11 +15,11 @@ import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "
 
 // The owner's draft of a new place page, beside this one: only where the address says ?draft=place.
 let trial = null, redraw = () => {};
-if (new URLSearchParams(location.search).get("draft") === "place") import("./place-draft.js?v=2027.74").then((m) => { trial = m; m.addSwitch(() => redraw()); }).catch((error) => console.warn("Draft:", error));
+if (new URLSearchParams(location.search).get("draft") === "place") import("./place-draft.js?v=2027.75").then((m) => { trial = m; m.addSwitch(() => redraw()); }).catch((error) => console.warn("Draft:", error));
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.74", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.75", import.meta.url).href;
 document.head.append(looks);
 
 // Travellers first; the catalog itself starts with car dealers.
@@ -355,7 +355,7 @@ export function createPlacesMode(globe) {
     const me = locationButton(nearMe);
     bar.append(howFar(() => now.fill()), me);
     const exactly = here.name === "you" && here.within ? note(`${here.city}. Your position is known to within ${closely(here.within)}.`) : here.why ? note(here.why) : "";
-    page.append(bigTitle("Places near", nameOf(here), askWhere), exactly, bar, street, brief, wait, ...groups, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
+    page.append(...upTo(here.back), bigTitle("Places near", nameOf(here), askWhere), exactly, bar, street, brief, wait, ...groups, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
       const p = now.found.find((x) => x.type === t.type);
       if (p) open(list.places.indexOf(p)); else showKind(t.type, here, { back: toFront() });
     }, { tiny: true }), shot);
@@ -466,6 +466,12 @@ export function createPlacesMode(globe) {
       const more = details.get(keyOf(p)), first = leadOf(p);
       return first ? { ...more, photos: [first, ...(more?.photos ?? []).filter((s) => s.file !== first.file)] } : more;
     };
+    // From what is near it, back to the place itself, in the list it was opened from.
+    const was = { list, here, ahead }, backHere = () => {
+      ({ list, here, ahead } = was);
+      globe.write(here && here.name !== "you" ? nameOf(here) : nicetime.city(nicetime.cityFor(p)).city);
+      showPlace(k);
+    };
     const schedule = globe.schedule(), eventNow = new Date();
     const draw = (loading = false) => {
       if (mine !== asked) return;
@@ -475,7 +481,7 @@ export function createPlacesMode(globe) {
       globe.showPage((trial?.isOn() ? trial.placePage : placePage)(initial, {
         again: redraw, looking,
         eventDay: schedule.day, eventNow, events: eventsAt(venue, schedule.events, schedule.day, eventNow), onEvent: globe.openEvent,
-        onNear: () => globe.nearPlace({ ...globe.place(), name: p.name }),
+        onNear: () => globe.nearPlace({ ...globe.place(), name: p.name, back: { name: `Back to ${p.name}`, go: backHere } }),
         up: { name: list.title, go: backToList }, today, from: list.from && (list.from.name ?? `the middle of ${list.from.city}`), more, loading, weather,
         at: k - span(k)[0], of: span(k)[1] - span(k)[0], onStep: step, onBack: ahead > 0, onClose: backToList, saved: isSaved(p), onSave: () => toggle(p),
         onStreet: (host, full) => globe.openStreets({ ...globe.place(), venue: p.name, coordPrecision: "building", source: p.credit?.href, nearby: pins(list.places, p) }, host, full),

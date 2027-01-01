@@ -12,7 +12,7 @@ import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./place-draft.css?v=2027.74", import.meta.url).href;
+looks.href = new URL("./place-draft.css?v=2027.75", import.meta.url).href;
 document.head.append(looks);
 
 // ── The switch ──
@@ -148,6 +148,7 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
 
   // The picture, or the map in its place. The 3D map starts only when it is asked for, or where there is no photo.
   const pictured = full.photos?.length > 0, map = pictured ? mine.map : !looking;
+  view.classList.toggle("has-photos", pictured);
   if (pictured && !mine.map) view.append(sharp(photos([...full.photos], p.name)));
 
   // The facts: what and how far, where, how to reach it, when.

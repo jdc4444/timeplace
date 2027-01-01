@@ -982,8 +982,7 @@ function placeViewer(full) {
       host.append(toggle);
     }
     toggle.hidden = !entry.ready;
-    toggle.title = entry.inline ? "Local map" : "Globe";
-    toggle.setAttribute("aria-label", toggle.title);
+    toggle.textContent = entry.inline ? "Show the large 3D map" : "Show the globe";
     toggle.onclick = () => {
       if (browserView !== entry) return;
       entry.inline = !entry.inline;
