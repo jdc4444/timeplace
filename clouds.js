@@ -16,10 +16,21 @@ async function picture(day, wide) {
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
+/** A breath between slices of work, so that the page keeps moving */
+export function breaths(ms = 5) {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < ms) return;
+    await new Promise((go) => setTimeout(go));
+    since = performance.now();
+  };
+}
+
 // Cold ground is as pale as a low cloud. What counts is how much colder a point is than the ground around it.
-function onlyClouds({ data, width, height }) {
+async function onlyClouds({ data, width, height }) {
   const [nx, ny] = CELLS, w = width / nx, h = height / ny, warm = new Float32Array(nx * ny), out = new Uint8Array(width * height);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+  const breathe = breaths();
+  for (let j = 0; j < ny; j++) { await breathe(); for (let i = 0; i < nx; i++) {
     const count = new Uint32Array(256);
     let all = 0;
     for (let y = Math.floor((j - 1) * h); y < (j + 2) * h; y += 3) for (let x = Math.floor((i - 1) * w); x < (i + 2) * w; x += 3) {
@@ -30,11 +41,12 @@ function onlyClouds({ data, width, height }) {
     let v = 0;
     for (let n = 0; v < 255 && n < all * .2; v++) n += count[v];
     warm[j * nx + i] = all ? v : 255;
-  }
+  } }
   const at = (i, j) => warm[Math.max(0, Math.min(ny - 1, j)) * nx + (i + nx) % nx], ease = (t) => (t = Math.max(0, Math.min(1, t)), t * t * (3 - 2 * t));
   for (let y = 0; y < height; y++) {
     const edge = ease((66 - Math.abs(90 - 180 * (y + .5) / height)) / 12), v = y / h - .5, j = Math.floor(v), b = v - j; // the satellites see the far north and south too slantwise
     if (!edge) continue;
+    if (!(y % 16)) await breathe();
     for (let x = 0; x < width; x++) {
       const k = y * width + x, seen = data[4 * k];
       if (seen < 9) continue;
@@ -55,13 +67,13 @@ void main() {
   gl_FragColor = vec4(mix(vec3(1.), vec3(.52, .57, .65), shade * (1. - c * .5)), a);
 }`;
 
-export const createClouds = (THREE, parent, radius, today) => createLayer(THREE, parent, radius, today, {
-  name: "Clouds", fragment: FRAGMENT, channels: 1, minutes: 60, order: 2,
-  read: async (day, wide) => { const map = await picture(day, wide); return { data: onlyClouds(map), width: map.width, height: map.height }; },
+export const createClouds = (THREE, parent, radius, today, prepare) => createLayer(THREE, parent, radius, today, {
+  name: "Clouds", prepare, fragment: FRAGMENT, channels: 1, minutes: 60, order: 2,
+  read: async (day, wide) => { const map = await picture(day, wide); return { data: await onlyClouds(map), width: map.width, height: map.height }; },
 });
 
 /** One see-through shell over the globe with what was seen from above. `read` gives its picture for a day, or the newest. */
-export function createLayer(THREE, parent, radius, today, { name, fragment, channels, minutes, order, read }) {
+export function createLayer(THREE, parent, radius, today, { name, prepare, fragment, channels, minutes, order, read }) {
   const isNow = (key) => key?.startsWith("now ");
   let mesh = null, asked = "", shown = false, wanted = null, moving = 0;
   const wide = matchMedia("(pointer: coarse)").matches ? 1024 : 2048;
@@ -93,10 +105,12 @@ export function createLayer(THREE, parent, radius, today, { name, fragment, chan
       }));
       mesh.renderOrder = order; // over the land, under every city and name
       parent.add(mesh);
+      mesh.visible = false;
     }
     mesh.material.uniforms.seen.value?.dispose();
     mesh.material.uniforms.seen.value = texture;
     asked = key;
+    prepare?.(mesh, texture); // on the graphics card before it is looked at
     fade();
   }
   let waiting, turn = 0, loading = null;

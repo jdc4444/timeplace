@@ -4,10 +4,10 @@
 import { dayIndex, isoDay, LAST, civilDay } from "./calendar.js?v=2027.25";
 import { dayRankScore, eventDurationDays } from "./event-rank.js?v=2027.25";
 import { inferAccess, isOff, VALID_CATEGORIES } from "./events.js?v=2027.84";
-import { parseSearchQuery, searchFestivals } from "./search.js?v=2027.84";
+import { parseSearchQuery, searchFestivals } from "./search.js?v=2027.92";
 import { lookupRegion, countryMatches } from "./data/un-subregions.js";
-import * as nicetime from "./nicetime.js?v=2027.84";
-import { around, kindOf, kindsFor, takeKinds } from "./place-kinds.js?v=2027.70";
+import * as nicetime from "./nicetime.js?v=2027.92";
+import { around, kindOf, kindsFor, takeKinds } from "./place-kinds.js?v=2027.92";
 import { bestVisaFor, isNoAdvanceVisa } from "./visas.js?v=2027.55";
 
 const clamp = (low, high, v) => Math.max(low, Math.min(high, v));
@@ -247,6 +247,10 @@ function placeOf(e) {
     places.set(key, { ...c, pop: km(c, e) > 40 ? 0 : c.pop, city: e.city, country: e.country, lat: e.lat, lng: e.lng, i, code: nicetime.codeOf(i) });
   }
   return places.get(key);
+}
+// Looks the cities up a few at a time, so that the page goes on moving; `suggest` then finds them all known.
+export async function learnPlaces(q, events, breathe) {
+  for (const e of candidates(events, q)) { placeOf(e); await breathe(); }
 }
 const CODES = { "Türkiye": "Turkey", "Congo - Kinshasa": "Democratic Republic of the Congo", "Congo - Brazzaville": "Republic of the Congo", "Bosnia & Herzegovina": "Bosnia and Herzegovina", Macao: "Macau", "Palestinian Territories": "Palestine", "Trinidad & Tobago": "Trinidad and Tobago", "São Tomé & Príncipe": "São Tomé and Príncipe", "Antigua & Barbuda": "Antigua and Barbuda", "U.S. Virgin Islands": "United States Virgin Islands", "St. Vincent & Grenadines": "Saint Vincent and the Grenadines", "St. Kitts & Nevis": "Saint Kitts and Nevis", "Myanmar (Burma)": "Myanmar" };
 const country = (name) => CODES[name] ?? name;

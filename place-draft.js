@@ -6,18 +6,18 @@ import { sourceNote } from "./source-note.js?v=2027.84";
 // text set large that ends on a whole line and opens where it stands. Short of room, the facts fold before the text.
 import { venueContext } from "./place-events.js?v=2027.84";
 import { statusLabel, timeLine } from "./events.js?v=2027.84";
-import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2027.91";
+import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2027.92";
 import { distance } from "./units.js?v=2027.84";
-import { heart } from "./nicetime-view.js?v=2027.91";
-import { allWays, button, creditsOf, fitted, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2027.91";
+import { heart } from "./nicetime-view.js?v=2027.92";
+import { allWays, button, creditsOf, fitted, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2027.92";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
-import { reviewed, reviewsOf, without } from "./reviews.js?v=2027.91";
+import { reviewed, reviewsOf, without } from "./reviews.js?v=2027.92";
 
 // Called once places.css is in, because this one comes after it.
 export function dress() {
   const looks = document.createElement("link");
   looks.rel = "stylesheet";
-  looks.href = new URL("./place-draft.css?v=2027.92", import.meta.url).href;
+  looks.href = new URL("./place-draft.css?v=2027.87", import.meta.url).href;
   document.head.append(looks);
 }
 

@@ -246,10 +246,34 @@ self.onmessage = async (e) => {
   if (msg.type === "start") {
     cancelled = false;
     await renderAtlas(msg.temps, msg.numDays, msg.opts);
+  } else if (msg.type === "mask") {
+    await maskAtlas(msg);
   } else if (msg.type === "cancel") {
     cancelled = true;
   }
 };
+
+// The finished atlas with its seas white, a row of days at a time, so that the page never waits for it
+async function maskAtlas({ buffer, numDays, downscale, sea }) {
+  const img = await createImageBitmap(new Blob([buffer], { type: "image/jpeg" })), by = downscale ? 2 : 1;
+  const w = FRAME_W / by, h = FRAME_H / by, canvas = new OffscreenCanvas(ATLAS_COLS * w, h), rows = Math.ceil(numDays / ATLAS_COLS);
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  for (let row = 0; row < rows; row++) {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, h);
+    ctx.drawImage(img, 0, row * FRAME_H, img.width, FRAME_H, 0, 0, canvas.width, h);
+    if (sea) {
+      const strip = ctx.getImageData(0, 0, canvas.width, h), px = new Uint32Array(strip.data.buffer);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (sea[y * w + x]) for (let c = 0; c < ATLAS_COLS; c++) px[y * canvas.width + c * w + x] |= 0x00ffffff;
+      }
+      ctx.putImageData(strip, 0, 0);
+    }
+    const bitmap = await createImageBitmap(canvas, { imageOrientation: "flipY", premultiplyAlpha: "none" });
+    self.postMessage({ type: "row", row, rows, bitmap }, [bitmap]);
+  }
+  img.close();
+}
 
 async function renderAtlas(allTemps, numDays, opts) {
   const atlasRows = Math.ceil(numDays / ATLAS_COLS);

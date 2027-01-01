@@ -2,7 +2,7 @@ import { sourceNote } from "./source-note.js?v=2027.84";
 // Good to know about a city: languages, getting around, paying, meals. Made from Wikivoyage, GeoNames and the IEC's list of plugs.
 // Each city's facts are fetched when it is opened. What is true of the whole country is shown as the country's.
 import { height, units } from "./units.js?v=2027.84";
-import { el } from "./panel.js?v=2027.91";
+import { el } from "./panel.js?v=2027.92";
 import { answer as meAnswer } from "./about-you.js?v=2027.41";
 import { ICONS } from "./city-icons.js?v=2027.85";
 import { glance } from "./city-glance.js?v=2027.85";

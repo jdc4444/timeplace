@@ -4,7 +4,7 @@ import { coversLand } from "./terrain-pack.js?v=2027.25";
 import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.25";
 import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.92";
 import { eventSlot } from "./event-time.js?v=2027.25";
-import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2027.77";
+import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2027.92";
 import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.25";
 import * as THREE from "./vendor/three.module.js";
 import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.25";
@@ -18,24 +18,27 @@ import {
   loadSeasonalTemps,
   setAtlasDay,
   setLandMask,
+  setAtlasRenderer,
+  restoreAtlas,
   startAtlasBuild,
-} from "./thermal-layer.js?v=2027.25";
+} from "./thermal-layer.js?v=2027.92";
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay, eventScene } from "./events.js?v=2027.84";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.25";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2027.91";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2027.92";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.84";
-import { createClouds } from "./clouds.js?v=2027.83";
-import { createRain } from "./rain.js?v=2027.83";
-import { setupSheet, setupSources } from "./sources.js?v=2027.91";
+import { tileRelief } from "./relief-tiles.js?v=2027.92";
+import { breaths, createClouds } from "./clouds.js?v=2027.92";
+import { createRain } from "./rain.js?v=2027.92";
+import { setupSheet, setupSources } from "./sources.js?v=2027.92";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
 import * as trips from "./trips.js?v=2027.84";
-import { NOT_PLACED } from "./city-field.js?v=2027.70";
-import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.70";
-import { createCountries, paintBorders } from "./countries.js?v=2027.70";
-import * as nicetime from "./nicetime.js?v=2027.84";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.91";
-import { heart } from "./nicetime-view.js?v=2027.91";
+import { NOT_PLACED } from "./city-field.js?v=2027.92";
+import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.92";
+import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2027.92";
+import * as nicetime from "./nicetime.js?v=2027.92";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.92";
+import { heart } from "./nicetime-view.js?v=2027.92";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
 import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.92";
 import {
@@ -62,8 +65,9 @@ import {
   setLabelPlaces,
   setLabelTerrainExag,
   updateLabelVisibility,
-} from "./festival-labels.js?v=2027.25";
-import { suggestCity, parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.84";
+  prepareNames,
+} from "./festival-labels.js?v=2027.92";
+import { suggestCity, parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.92";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
@@ -586,6 +590,7 @@ let manifest = null;    // where the temperatures come from, or null when it can
 let forecast = null;    // 15-day forecast, or null when missing or out of date
 let wireframe = () => {}; // takes the land and sea away, once the globe is built
 let clouds = null, rain = null, solid = true; // the clouds and rain of the day, over Weather's solid globe
+let readyModes = null; // the cities of Weather, Places and Plan, made ready while nothing is pressed
 const rainFrom = { now: null };
 let skyEarly = false; // once the page is up, they are fetched ahead of Weather
 const showClouds = () => {
@@ -779,6 +784,7 @@ async function boot() {
     // The environment is a GPU render target. Recreate its contents too.
     scene.environment?.dispose();
     scene.environment = createStudioEnvironmentSafe(renderer);
+    restoreAtlas();
     setStatus("Loading globe…", "loading");
     if (render) {
       previous = performance.now();
@@ -788,6 +794,7 @@ async function boot() {
   });
   // The lighting probe renders into the globe context even without a
   // visible frame. Let a direct place use the GPU until Globe is chosen.
+  setAtlasRenderer(renderer);
   let needsEnvironment = Boolean(destination);
   if (!needsEnvironment) scene.environment = createStudioEnvironmentSafe(renderer);
 
@@ -827,6 +834,7 @@ async function boot() {
 
   const lightingRig = createLightingRig(scene, camera, controls);
   let globeMaterialRef = null;
+  let nearSide = null;
   let shellMaterialRef = null;
   const materialSettings = {
     terrainExaggeration: clamp(
@@ -1012,6 +1020,7 @@ async function boot() {
     });
     projected = null;
     const globe = reliefMesh.mesh;
+    nearSide = tileRelief(globe, segments.width, segments.height);
     const globeMaterial = reliefMesh.material;
     globeGroup.add(globe);
     if (borderOverlay.group) {
@@ -1043,13 +1052,16 @@ async function boot() {
       tinted.renderOrder = -1;
       tinted.visible = true;
     };
-    clouds = createClouds(THREE, globeGroup, RADIUS * 1.012, () => isoDay(today()));
-    rain = createRain(THREE, globeGroup, RADIUS * 1.0135, () => isoDay(today()), (from) => { rainFrom.now = from; showClouds(); });
+    const prepareSky = (mesh, texture) => { renderer.initTexture(texture); renderer.compileAsync(mesh, camera, scene); };
+    clouds = createClouds(THREE, globeGroup, RADIUS * 1.012, () => isoDay(today()), prepareSky);
+    rain = createRain(THREE, globeGroup, RADIUS * 1.0135, () => isoDay(today()), (from) => { rainFrom.now = from; showClouds(); }, prepareSky);
     setInterval(showClouds, 600000);
     const ahead = () => {
       if (document.hidden || document.querySelector(".viewport").classList.contains("is-loading")) return setTimeout(ahead, 400);
       skyEarly = canPreload(navigator);
+      if (!skyEarly) return;
       showClouds();
+      readyModes?.().then(() => renderer.compileAsync(scene, camera)).catch((error) => console.warn("Weather waits for its press:", error.message));
     };
     setTimeout(ahead, 400);
     globeMaterialRef = globeMaterial;
@@ -1057,6 +1069,7 @@ async function boot() {
 
     const applyTerrain = (factor, normalStrength = materialSettings.normalStrength) => {
       reliefMesh.updateTerrain(factor, normalStrength);
+      nearSide.measure();
       if (borderOverlay.updateTerrain) {
         borderOverlay.updateTerrain(factor, normalStrength);
       }
@@ -1179,7 +1192,7 @@ async function boot() {
     motion.step = null;
     advance?.(now);
     const waitingForPlace = destination && !drewGlobe && (!openingReady ||
-      (!announceFirstFrame && viewportEl.querySelector(".pl-page .sw-preview")));
+      (!announceFirstFrame && viewportEl.querySelector(".pl-page .sw-preview:not(.as-preview)")));
     // nobody sees the globe under a picture that covers it
     const covered = openingReady && viewportEl.querySelector(".pl-page.is-new") && viewportEl.querySelector(".pd-stand .pl-shot.is-on");
     if (!landing && (waitingForPlace || covered || streets?.isFullCityOpen() ||
@@ -1222,6 +1235,7 @@ async function boot() {
       scene.environment ??= createStudioEnvironmentSafe(renderer);
     }
     lightingRig.update();
+    nearSide?.look(camera, stage.clientHeight);
     renderer.render(scene, camera);
     if (openingReady) drewGlobe = true;
     if (announceFirstFrame && openingReady) {
@@ -1565,7 +1579,7 @@ function setupFestivalFireworks({
       const warmTabs = () => {
         if (document.hidden || mode !== "events") return;
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
-          import("./plan-mode.js?v=2027.91"), import("./trip-line.js?v=2027.48")]);
+          import("./plan-mode.js?v=2027.92"), import("./trip-line.js?v=2027.48")]);
       };
       if (window.requestIdleCallback) window.requestIdleCallback(warmTabs, { timeout: 1500 });
       else setTimeout(warmTabs, 600);
@@ -1750,7 +1764,7 @@ function setupFestivalFireworks({
     if (!plan) {
       showRows("", [], () => null, [note("Loading…")]);
       try {
-        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.91"), import("./trip-line.js?v=2027.48")]);
+        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.92"), import("./trip-line.js?v=2027.48")]);
         tripLine ??= createTripLine(globeGroup);
         plan ??= await createPlanMode(forPlan);
       } catch (error) {
@@ -1878,7 +1892,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.91"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.92"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -1953,6 +1967,27 @@ function setupFestivalFireworks({
   // A search typed meanwhile is meant for the new mode, so it waits for that.
   let typedEarly = null;
   const asksForTrip = (query) => Boolean(query) && nicetime.isLoaded() && !nicetime.findCities(query)[0]?.exact && Boolean(readWish(query));
+  const idle = () => new Promise((go) => (window.requestIdleCallback ?? setTimeout)(go, { timeout: 400 }));
+  function makeCities() {
+    nicetime.createCities(globeGroup);
+    nice ??= createNicetimeMode(forNicetime); // its settings choose which cities every mode shows
+  }
+  readyModes = async () => {
+    await Promise.all([nicetime.loadNicetime(), heightSampler.completeDetail?.()]);
+    await idle();
+    if (!nice) {
+      makeCities();
+      if (mode === "events") nicetime.showCities(false);
+    }
+    await idle();
+    const layer = borderOverlay.countryLayer;
+    if (layer && mode !== "nicetime") {
+      prepareBorders(layer);
+      for (const material of [layer.painted, layer.plain]) { layer.line.material = material; renderer.compile(layer.line, camera, globeGroup.parent); }
+    }
+    await idle();
+    await prepareNames(nicetime.bigCities(), camera, globeGroup.parent, breaths(4));
+  };
   let modeRequest = 0;
   async function setMode(next, { keepSearch = false } = {}) {
     const request = ++modeRequest;
@@ -1979,8 +2014,7 @@ function setupFestivalFireworks({
       setStatus("Ready", "ok");
     }
     if (next !== "events") {
-      nicetime.createCities(globeGroup);
-      nice ??= createNicetimeMode(forNicetime); // its settings choose which cities every mode shows
+      makeCities();
     }
     if (mode === next) return;
     const query = searchBox.value.trim();

@@ -80,13 +80,18 @@ function takeHold(gl) {
     if (!one) return n === 1 ? real[1].call(gl, spot, a) : n === 3 ? real[3].call(gl, spot, a, b, c) : real[4].call(gl, spot, a, b, c, d);
     put(spot, one, one.raw = [a, b, c, d].slice(0, n));
   };
+  // Asking the card whether a program is still there would wait for everything it is building, so it is noted here
+  const drop = gl.deleteProgram;
+  gl.deleteProgram = function (program) {
+    for (const [spot, one] of at) if (one.program === program) at.delete(spot);
+    return drop.call(gl, program);
+  };
   // The renderer only sends what changed on its side, so a change on this side is sent again here
   function again() {
     if (gl.isContextLost()) return;
     const before = gl.getParameter(gl.CURRENT_PROGRAM);
     let now = before;
     for (const [spot, one] of at) {
-      if (!gl.isProgram(one.program)) { at.delete(spot); continue; }
       if (!one.raw) continue;
       if (now !== one.program) gl.useProgram(now = one.program);
       put(spot, one, one.raw);

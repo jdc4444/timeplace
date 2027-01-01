@@ -1,5 +1,5 @@
 import { unpackTerrain } from "./terrain-pack.js?v=2027.25";
-import { canPreload, linkedPlace } from "./city-preload.js?v=2027.77";
+import { canPreload, linkedPlace } from "./city-preload.js?v=2027.92";
 import { fetchEvents } from "./events.js?v=2027.84";
 import { unpackOutlines } from "./outline-format.js?v=2027.25";
 

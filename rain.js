@@ -1,7 +1,7 @@
 // The rain and snow falling now, over the Weather globe. Where radars stand, as they measured it about ten minutes ago
 // (RainViewer). Everywhere else, as NASA's satellites last saw it (IMERG), a few hours ago. Both come as colored pictures;
 // their own color keys turn them back into millimeters an hour, so that one look does for both.
-import { createLayer } from "./clouds.js?v=2027.83";
+import { breaths, createLayer } from "./clouds.js?v=2027.92";
 
 const NASA = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=IMERG_Precipitation_Rate_30min&SRS=EPSG:4326&BBOX=-180,-90,180,90&FORMAT=image/png&TRANSPARENT=true";
 const RADAR = "https://api.rainviewer.com/public/weather-maps.json";
@@ -71,16 +71,17 @@ async function picture(day, wide, credit, put) {
   const sky = safe(satellites(day, wide)), ground = day ? null : safe(radars(wide));
   if (ground) {
     const first = await Promise.race([sky.then(() => null), ground]);
-    if (first) put(joined(null, first, wide, credit));
+    if (first) put(await joined(null, first, wide, credit));
   }
   const [nasa, radar] = await Promise.all([sky, ground]);
   if (!nasa && !radar) throw new Error("No rain picture");
   return joined(nasa, radar, wide, credit);
 }
 
-function joined(nasa, radar, wide, credit) {
-  const width = wide, height = wide / 2, data = new Uint8Array(width * height * 2);
+async function joined(nasa, radar, wide, credit) {
+  const width = wide, height = wide / 2, data = new Uint8Array(width * height * 2), breathe = breaths();
   for (let y = 0; y < height; y++) {
+    if (!(y % 16)) await breathe();
     const lat = Math.PI * (.5 - (y + .5) / height), m = radar && Math.floor(radar.size * (.5 - Math.asinh(Math.tan(lat)) / (2 * Math.PI)));
     for (let x = 0; x < width; x++) {
       const k = y * width + x;
@@ -111,6 +112,6 @@ void main() {
   gl_FragColor = vec4(mix(rain, snow, smoothstep(.1, .5, v.g)), a);
 }`;
 
-export const createRain = (THREE, parent, radius, today, credit) => createLayer(THREE, parent, radius, today, {
-  name: "Rain", fragment: FRAGMENT, channels: 2, minutes: 10, order: 2.2, read: (day, wide, put) => picture(day, wide, credit, put),
+export const createRain = (THREE, parent, radius, today, credit, prepare) => createLayer(THREE, parent, radius, today, {
+  name: "Rain", prepare, fragment: FRAGMENT, channels: 2, minutes: 10, order: 2.2, read: (day, wide, put) => picture(day, wide, credit, put),
 });

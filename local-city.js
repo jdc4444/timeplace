@@ -9,11 +9,11 @@
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
 import { skylineBearing, courtyardView, landmarkFor, framing, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2027.47";
 import { isoDay, today } from "./calendar.js?v=2027.25";
-import { dayAir, readAir, stain, thickness } from "./air.js?v=2027.71";
+import { dayAir, readAir, stain, thickness } from "./air.js?v=2027.92";
 import { fetchFromLookups } from "./lookups.js?v=2027.70";
 import { dress } from "./city-look.js?v=2027.65";
-import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.77";
-import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.25";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.92";
+import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.92";
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 
 const ARCGIS_CSS_URL = "https://js.arcgis.com/4.34/esri/themes/light/main.css";
@@ -37,7 +37,7 @@ let detailSceneEl = null;
 let pendingDetail = null;
 let detailed = null; // OpenCities map while active (see open-cities.js)
 let loadingEl = null;
-let exitEl = null, largerEl = null;
+let exitEl = null;
 // State
 let currentSelection = null;
 let currentDateIso = "2027-01-01";
@@ -91,7 +91,7 @@ function ensureStylesheets(withArc = false) {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2027.92";
+    link.href = "./local-city.css?v=2027.77";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }
@@ -444,13 +444,7 @@ function buildDom() {
   exitEl.title = "Leave full screen";
   exitEl.setAttribute("aria-label", "Leave full screen");
   exitEl.addEventListener("click", returnFromCity);
-  // In Places the map isn't inside the page's article, so its full-screen icon is on the map itself.
-  largerEl = el("button", "sw-city-larger");
-  largerEl.type = "button";
-  largerEl.title = "Full screen";
-  largerEl.setAttribute("aria-label", largerEl.title);
-  largerEl.addEventListener("click", () => browserView?.host.querySelector(".fi-street")?.click());
-  overlayEl.append(sceneContainerEl, detailSceneEl, loadingEl, exitEl, largerEl);
+  overlayEl.append(sceneContainerEl, detailSceneEl, loadingEl, exitEl);
   for (const [type, here] of [["pointerenter", true], ["pointerdown", true], ["focusin", true], ["pointerleave", false], ["focusout", false]]) {
     overlayEl.addEventListener(type, () => { visited = here; stir(); }, { passive: true });
   }
@@ -862,10 +856,26 @@ function placeViewer(full) {
   const { host } = entry;
   const viewport = document.querySelector(".viewport");
   const places = host.closest(".pl-front, .pl-list, .pl-page")?.closest(".viewport.in-places");
-  const mapped = places && !full;
+  const mapped = places && !entry.inline && !full;
   const target = full || mapped ? viewport : host;
   overlayEl.classList.toggle("is-result-map", Boolean(mapped));
   overlayEl.classList.toggle("map-ready", entry.ready);
+  host.classList.toggle("as-preview", Boolean(entry.inline));
+  if (places) {
+    let toggle = host.querySelector(".sw-map-toggle");
+    if (!toggle) {
+      toggle = el("button", "sw-map-toggle");
+      toggle.type = "button";
+      host.append(toggle);
+    }
+    toggle.hidden = !entry.ready;
+    toggle.textContent = entry.inline ? "Show the large 3D map" : "Show the globe";
+    toggle.onclick = () => {
+      if (browserView !== entry) return;
+      entry.inline = !entry.inline;
+      placeViewer(false);
+    };
+  }
   overlayEl.classList.toggle("is-embedded", !full);
   overlayEl.classList.toggle("is-expanded", full);
   viewport.classList.toggle("map-full", full);
@@ -894,6 +904,8 @@ function browserReady(token) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (entry !== browserView || token !== requestToken) return;
     entry.ready = true;
+    const toggle = entry.host.querySelector(".sw-map-toggle");
+    if (toggle) toggle.hidden = false;
     overlayEl.classList.add("map-ready");
     presentCredit();
     entry.host.classList.add("ready");
@@ -905,7 +917,7 @@ function returnFromCity() {
   const host = browserView?.host;
   if (!host?.isConnected) return closeLocalCity();
   placeViewer(false);
-  (overlayEl.classList.contains("is-result-map") ? largerEl : host.querySelector(".fi-street"))?.focus({ preventScroll: true });
+  host.querySelector(".fi-street")?.focus({ preventScroll: true });
 }
 
 // A page that is left for another one takes the full-screen map along. Only when no new map
@@ -1455,6 +1467,7 @@ export async function openLocalCity(selection = {}) {
 export function closeLocalCity() {
   requestToken++;
   if (browserView) {
+    browserView.host.querySelector(".sw-map-toggle")?.remove();
     browserView = null;
     overlayEl.hidden = true;
     overlayEl.classList.remove("is-embedded", "is-expanded", "is-result-map", "map-ready");

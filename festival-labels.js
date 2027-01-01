@@ -24,6 +24,8 @@ let labelGroup = null;
 let dotsMesh = null;
 let dotsGeo = null;
 let labelMeshes = []; // { mesh, worldPos, screenBox, festival }
+const spare = [];     // names taken off the globe, ready for the next ones: making one anew is what took the time
+const sheet = new THREE.PlaneGeometry(1, 1);
 let currentEligibleKey = "";
 let textureCache = new Map();
 let _camera = null;
@@ -74,6 +76,33 @@ function createLabelTexture(text) {
   const result = { texture, width: canvas.width, height: canvas.height };
   textureCache.set(text, result);
   return result;
+}
+
+function nameFor(texture) {
+  return new THREE.Mesh(sheet, new THREE.MeshBasicMaterial({
+    map: texture,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    forceSinglePass: true, // flat, so once is enough. Twice would also set every name up again in every frame.
+  }));
+}
+
+/** The names another tab will want, drawn and sent to the graphics card a few at a time while nothing else happens */
+export async function prepareNames(list, camera, scene, breathe) {
+  const group = new THREE.Group();
+  for (const { city } of list) {
+    if (!city) continue;
+    const { texture } = createLabelTexture(city), mesh = nameFor(texture);
+    group.clear();
+    group.add(mesh);
+    _renderer.initTexture(texture);
+    _renderer.compile(group, camera, scene);
+    spare.push(mesh);
+    await breathe();
+  }
+  group.clear();
 }
 
 // ── Build tangent frame for surface-mapped orientation ──
@@ -159,8 +188,7 @@ export function updateLabels() {
   // ── Rebuild labels (ALL festivals with city names) ──
   for (const entry of labelMeshes) {
     labelGroup.remove(entry.mesh);
-    entry.mesh.material.dispose();
-    entry.mesh.geometry.dispose();
+    spare.push(entry.mesh);
   }
   labelMeshes = [];
 
@@ -182,16 +210,9 @@ export function updateLabels() {
     const planeW = LABEL_SCALE * aspect;
     const planeH = LABEL_SCALE;
 
-    const geo = new THREE.PlaneGeometry(planeW, planeH);
-    const mat = new THREE.MeshBasicMaterial({
-      map: texture,
-      transparent: true,
-      depthTest: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-
-    const mesh = new THREE.Mesh(geo, mat);
+    const mesh = spare.pop() ?? nameFor(texture);
+    mesh.material.map = texture;
+    mesh.scale.set(planeW, planeH, 1);
     mesh.renderOrder = 5; // names stay readable through the confetti
 
     // Position slightly above surface
@@ -295,8 +316,7 @@ export function destroyLabels() {
 
   for (const entry of labelMeshes) {
     labelGroup.remove(entry.mesh);
-    entry.mesh.material.dispose();
-    entry.mesh.geometry.dispose();
+    entry.mesh.material.dispose(); // the sheet it stands on is every name's
   }
   labelMeshes = [];
 

@@ -182,7 +182,66 @@ async function saveAtlasCache(key, buffer, numDays) {
 
 // ── Atlas Texture Creation ──
 
+// Where the sea is, at the size of one day
+function seaAt(w, h) {
+  if (!_landMask) return null;
+  const sea = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const row = Math.min(_landMaskH - 1, Math.round(y / h * _landMaskH)) * _landMaskW;
+    for (let x = 0; x < w; x++) sea[y * w + x] = _landMask[row + Math.min(_landMaskW - 1, Math.round(x / w * _landMaskW))] < 128 ? 1 : 0;
+  }
+  return sea;
+}
+
+let renderer = null;
+/** Who draws, so that the atlas can go to the graphics card before anyone looks */
+export function setAtlasRenderer(r) { renderer = r; }
+
+// Decoded and masked off the page, and sent to the graphics card one row of days per frame.
+// A browser whose workers can't draw does it all here, as before.
+function atlasByRows(buffer, numDays, THREE, downscale) {
+  if (!renderer || typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const by = downscale ? 2 : 1, w = ATLAS_COLS * ATLAS_FRAME_W / by, h = ATLAS_FRAME_H / by, came = [], at = new THREE.Vector2();
+    const helper = new Worker("./thermal-worker.js?v=2027.92");
+    let texture = null, done = 0, total = Infinity;
+    const end = (result) => {
+      clearTimeout(late);
+      helper.terminate();
+      if (!result) texture?.dispose();
+      resolve(result);
+    };
+    const late = setTimeout(end, 25000, null);
+    const place = () => {
+      const { row, bitmap } = came.shift();
+      renderer.copyTextureToTexture(at.set(0, (total - 1 - row) * h), new THREE.Texture(bitmap), texture);
+      bitmap.close();
+      if (++done === total) end(texture);
+      else if (came.length) requestAnimationFrame(place);
+    };
+    helper.onmessage = ({ data }) => {
+      if (data.type !== "row") return;
+      if (!texture) {
+        total = data.rows;
+        // All its settings come first: changing one later would give it new, empty memory
+        texture = atlasFrom(new THREE.FramebufferTexture(w, total * h), THREE, total * h, downscale);
+        texture.flipY = false; // a row is turned over as it is made
+      }
+      came.push(data);
+      if (came.length === 1) requestAnimationFrame(place);
+    };
+    helper.onerror = helper.onmessageerror = () => end(null);
+    helper.postMessage({ type: "mask", buffer, numDays, downscale, sea: seaAt(ATLAS_FRAME_W / by, h) });
+  });
+}
+
+/** After the graphics card lost everything, its rows are sent again */
+let redraw = null;
+export const restoreAtlas = () => redraw?.();
+
 export async function createAtlasTexture(buffer, numDays, THREE, downscale = false) {
+  const ready = await atlasByRows(buffer, numDays, THREE, downscale);
+  if (ready) return ready;
   const blob = new Blob([buffer], { type: "image/jpeg" });
   const url = URL.createObjectURL(blob);
   const img = new Image();
@@ -214,7 +273,10 @@ export async function createAtlasTexture(buffer, numDays, THREE, downscale = fal
     applyLandMaskToAtlasCanvas(ctx, numDays, fw, fh, ATLAS_COLS);
   }
 
-  const texture = new THREE.CanvasTexture(canvas);
+  return atlasFrom(new THREE.CanvasTexture(canvas), THREE, canvas.height, downscale);
+}
+
+function atlasFrom(texture, THREE, height, downscale) {
   texture.needsUpdate = true;
   texture.minFilter = THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
@@ -224,7 +286,7 @@ export async function createAtlasTexture(buffer, numDays, THREE, downscale = fal
 
   // UV math uses ratios — works regardless of canvas resolution
   const frameH = downscale ? Math.floor(ATLAS_FRAME_H / 2) : ATLAS_FRAME_H;
-  const imgRows = canvas.height / frameH;
+  const imgRows = height / frameH;
   texture.repeat.set(1 / ATLAS_COLS, 1 / imgRows);
   texture.offset.set(0, 1 - 1 / imgRows);
 
@@ -270,6 +332,7 @@ async function loadStaticAtlas(url) {
 
 export function startAtlasBuild(numDays, opts, THREE, onReady) {
   stopAtlas();
+  redraw = () => startAtlasBuild(numDays, opts, THREE, onReady);
 
   const key = atlasKey(opts);
   const downscale = !!opts.downscale;
@@ -298,7 +361,7 @@ export function startAtlasBuild(numDays, opts, THREE, onReady) {
 
     // Tier 3: No cache — render in worker
     const allTemps = (await loadSeasonalGrid()).slice();
-    worker = new Worker("./thermal-worker.js?v=2027.13");
+    worker = new Worker("./thermal-worker.js?v=2027.92");
 
     worker.onmessage = async (e) => {
       const msg = e.data;

@@ -664,7 +664,7 @@ export function createCities(globeGroup) {
 
   marker = new THREE.Mesh(
     new THREE.RingGeometry(0.0168, 0.0186, 64),
-    new THREE.MeshBasicMaterial({ color: 0x18243a, side: THREE.DoubleSide, depthTest: false, transparent: true })
+    new THREE.MeshBasicMaterial({ color: 0x18243a, side: THREE.DoubleSide, forceSinglePass: true, depthTest: false, transparent: true })
   );
   marker.renderOrder = 5;
   marker.visible = false;
@@ -672,7 +672,7 @@ export function createCities(globeGroup) {
 
   // Rings that open slowly around the nicest cities.
   rings = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-    vertexShader: RING_VERTEX, fragmentShader: RING_FRAGMENT, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, uniforms: { time: { value: 0 }, far },
+    vertexShader: RING_VERTEX, fragmentShader: RING_FRAGMENT, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true, uniforms: { time: { value: 0 }, far },
   }), 90);
   rings.count = 0;
   rings.frustumCulled = false;

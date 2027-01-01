@@ -745,7 +745,9 @@ function extractLocations(text, result) {
     .sort((a, b) => b[0].length - a[0].length);
   const takeCountry = (names) => {
     if (countries.length) return;
+    const low = remaining.toLowerCase();
     for (const [lowerName, name] of names) {
+      if (!low.includes(lowerName)) continue; // a pattern for every name in the world took longer than all the rest
       const pattern = new RegExp("(?<![\\p{L}])(?:in\\s+)?" + escapeRegex(lowerName) + "(?![\\p{L}])", "iu");
       if (!pattern.test(remaining)) continue;
       countries.push(name);
@@ -758,7 +760,9 @@ function extractLocations(text, result) {
   // Then city names (multi-word, longest first)
   const cities = [];
   const sortedCities = [...KNOWN_CITIES.keys()].sort((a, b) => b.length - a.length);
+  const lowText = remaining.toLowerCase();
   for (const cityKey of sortedCities) {
+    if (!lowText.includes(cityKey.toLowerCase())) continue;
     const pattern = new RegExp("\\b(?:in\\s+)?" + escapeRegex(cityKey) + "\\b", "i");
     if (pattern.test(remaining)) {
       cities.push(KNOWN_CITIES.get(cityKey));

@@ -1,6 +1,6 @@
 // Country shapes: which country a point is in, and their borders and land in the colours a mode gives them.
 import * as THREE from "./vendor/three.module.js";
-import { fadeFar } from "./nicetime.js?v=2027.84";
+import { fadeFar } from "./nicetime.js?v=2027.92";
 
 // Natural Earth draws these inside the country they belong to; the city list has them on their own.
 const APART = { GF: [-55, 2, -51, 6], GP: [-62, 15.7, -60.9, 16.6], MQ: [-61.3, 14.3, -60.7, 15], RE: [55, -21.6, 56, -20.7], YT: [44.9, -13.1, 45.4, -12.5], BQ: [-68.5, 12, -68.1, 12.4] };
@@ -84,18 +84,24 @@ export function createCountries(geojson) {
   };
 }
 
+// Plain and painted borders are two materials: changing one from the one to the other builds its program anew each time.
+export function prepareBorders(layer) {
+  if (layer.painted) return;
+  const { line, geometry, vertexCount } = layer;
+  layer.plain = line.material;
+  layer.painted = line.material.clone();
+  layer.painted.setValues({ vertexColors: true, color: 0xffffff, opacity: 0.95 });
+  for (const material of [layer.plain, layer.painted]) { fadeFar(material); material.needsUpdate = true; }
+  geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(vertexCount * 4), 4));
+}
+
 // Paints the border layer by country, or puts it back as it was with no colours.
 // A country without a colour is left out.
 export function paintBorders(layer, colors) {
-  const { line, geometry, runs, vertexCount } = layer;
-  const material = line.material;
-  if (!layer.plain) { fadeFar(material); material.needsUpdate = true; }
-  layer.plain ??= { color: material.color.clone(), opacity: material.opacity };
-  if (material.vertexColors !== Boolean(colors)) { material.vertexColors = Boolean(colors); material.needsUpdate = true; }
-  material.color.set(colors ? 0xffffff : layer.plain.color);
-  material.opacity = colors ? 0.95 : layer.plain.opacity;
+  const { line, geometry, runs } = layer;
+  prepareBorders(layer);
+  line.material = colors ? layer.painted : layer.plain;
   if (!colors) return;
-  if (!geometry.attributes.color) geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(vertexCount * 4), 4));
   const { array } = geometry.attributes.color, linear = new THREE.Color();
   for (const { key, start, end } of runs) {
     const c = colors.get(key);
