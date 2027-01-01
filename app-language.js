@@ -22,6 +22,9 @@ export function setLanguage(value) {
 }
 const copy = {
   "Directions": ["Cómo llegar","Itinéraire","路线"],
+  "3D map": ["Mapa 3D","Carte 3D","3D 地图"],
+  "Photos and reviews": ["Fotos y opiniones","Photos et avis","照片和评价"],
+  "Reviews": ["Opiniones","Avis","评价"],
   "Nearby": ["Cerca","À proximité","附近"],
   "Near where?": ["¿Cerca de dónde?","Près de quel lieu ?","想查找哪里附近的地点？"],
   "Places near": ["Lugares cerca de","Lieux près de","附近地点"],

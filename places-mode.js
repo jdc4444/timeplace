@@ -1,4 +1,4 @@
-import { t as tr } from "./app-language.js?v=2027.84";
+import { t as tr } from "./app-language.js?v=2027.91";
 import { cityField, locationButton, whereIAm } from "./city-field.js?v=2027.70";
 // Places: what is open, and what each press leads to.
 // Everything here comes from open data.
@@ -9,19 +9,21 @@ import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
 import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.84";
 import * as nicetime from "./nicetime.js?v=2027.84";
-import { choices } from "./nicetime-view.js?v=2027.84";
+import { choices } from "./nicetime-view.js?v=2027.91";
 import { distance, height, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.84";
-import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.85";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.91";
+import * as venuePage from "./place-draft.js?v=2027.91";
+import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.91";
 
-// The owner's draft of a new place page, beside this one: only where the address says ?draft=place.
-let trial = null, redraw = () => {};
-if (new URLSearchParams(location.search).get("draft") === "place") import("./place-draft.js?v=2027.88").then((m) => { trial = m; m.addSwitch(() => redraw()); }).catch((error) => console.warn("Draft:", error));
+let redraw = () => {};
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
 looks.href = new URL("./places.css?v=2027.84", import.meta.url).href;
 document.head.append(looks);
+venuePage.dress();
+// The page before stays one press away for the owner, where the address says ?draft=place.
+if (new URLSearchParams(location.search).get("draft") === "place") venuePage.addSwitch(() => redraw());
 
 // Travellers first; the catalog itself starts with car dealers.
 const FIRST = ["Culture", "Food and Drink", "Entertainment and Recreation", "Natural Features", "Places of Worship", "Lodging", "Shopping", "Health and Wellness", "Transportation"];
@@ -545,7 +547,7 @@ export function createPlacesMode(globe) {
       const scroll = globe.scroll();
       const more = known();
       const venue = { ...p, local: more?.local ?? p.local, names: more?.names ?? p.names };
-      globe.showPage((trial?.isOn() ? trial.placePage : placePage)(initial, {
+      globe.showPage((venuePage.isOn() ? venuePage.placePage : placePage)(initial, {
         again: redraw, looking, refreshHours,
         eventDay: schedule.day, eventNow, events: inspectOnly ? [] : eventsAt(venue, schedule.events, schedule.day, eventNow), onEvent: globe.openEvent,
         onNear: () => globe.nearPlace({ ...globe.place(), name: p.name, back: { name: `Back to ${p.name}`, go: backHere } }),
@@ -592,7 +594,7 @@ export function createPlacesMode(globe) {
         const rows = others.map((x, n) => placeRow(x, () => { list = { title: `${p.kind} near ${nameOf(from)}`, places: others, alternatives:places, from, again: every }; open(n); }, { kind: false, how: how() }));
         const all = openable(el("div", "pl-act", `See the list near ${nameOf(from)}`), every);
         same.replaceChildren(...(rows.length ? [el("h3", "pl-group", "Another choice"), ...rows] : []),all);
-        trial?.resettle();
+        venuePage.resettle();
         rows.forEach((row, n) => row.setShot(leadOf(others[n])));
         pictures(others, rows, mine);
       }).catch(() => {});
@@ -663,7 +665,7 @@ export function createPlacesMode(globe) {
     const slot = el("div");
     slot.hidden = true;
     if (city) slot.addEventListener("click", (e) => { if (e.target.closest(".cb-title")) folded = slot.querySelector("details").open; });
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.85").then((m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.91").then((m) => {
       const i = nicetime.cityFor(at);
       return m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent, { open: city && !folded });
     }).catch((error) => console.warn("No facts about this city", error));

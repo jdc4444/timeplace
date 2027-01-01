@@ -1,12 +1,12 @@
 import { sourceNote } from "./source-note.js?v=2027.84";
-import { t as tr } from "./app-language.js?v=2027.84";
+import { t as tr } from "./app-language.js?v=2027.91";
 import { venueContext } from "./place-events.js?v=2027.84";
 import { articleSections } from "./wiki.js?v=2027.84";
 // What Places shows beside the globe. Everything is set as text, never as HTML.
 import { statusLabel, timeLine } from "./events.js?v=2027.84";
-import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.84";
+import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.91";
 import { distance } from "./units.js?v=2027.84";
-import { heart } from "./nicetime-view.js?v=2027.84";
+import { heart } from "./nicetime-view.js?v=2027.91";
 
 export const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);
@@ -338,7 +338,7 @@ globalThis.document?.fonts?.ready.then(() => document.querySelectorAll(TITLES).f
 // ── One place ──
 
 const CREDITS = { Overture: ["Overture Maps", "https://overturemaps.org"], OpenStreetMap: ["© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], Wikipedia: ["Wikipedia", null], Wikimedia: ["Wikimedia Commons", null] };
-const OUTDOORS = /beach|park|garden|peak|mountain|volcano|lake|river|waterfall|spring|cave|forest|island|natur|view|trail|square|plaza|camp|reserve|landscape|pier|bridge/;
+export const OUTDOORS = /beach|park|garden|peak|mountain|volcano|lake|river|waterfall|spring|cave|forest|island|natur|view|trail|square|plaza|camp|reserve|landscape|pier|bridge/;
 
 // `more` is what a lookup adds a moment later: photos, hours, summary. Null while it is on its way.
 export function placePage(p, { up, from, eventDay, eventNow, events = [], onEvent, onNear, more, loading, at, of, onStep, onBack = true, onClose, onStreet, saved, onSave, weather, today, refreshHours }) {

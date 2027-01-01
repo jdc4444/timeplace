@@ -1,30 +1,34 @@
+import { t as tr } from "./app-language.js?v=2027.91";
 import { sourceNote } from "./source-note.js?v=2027.84";
-// The owner's draft of a new place page, beside the one visitors see. It is loaded only where the address says
-// ?draft=place, and a switch there turns between the two on the same place.
+// The page of one place. It was the owner's draft until 2027-01-02 and is everyone's since. Where the address says
+// ?draft=place a switch turns between it and the page before (placePage in places-view.js) on the same place.
 // From the old Nearest page: one large picture that keeps its frame, the facts always in the same order, and a
 // text set large that ends on a whole line and opens where it stands. Short of room, the facts fold before the text.
 import { venueContext } from "./place-events.js?v=2027.84";
 import { statusLabel, timeLine } from "./events.js?v=2027.84";
-import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2027.84";
+import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2027.91";
 import { distance } from "./units.js?v=2027.84";
-import { heart } from "./nicetime-view.js?v=2027.84";
-import { allWays, button, creditsOf, fitted, link, photos, web, week } from "./places-view.js?v=2027.85";
+import { heart } from "./nicetime-view.js?v=2027.91";
+import { allWays, button, creditsOf, fitted, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2027.91";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
-import { reviewed, reviewsOf, without } from "./reviews.js?v=2027.87";
+import { reviewed, reviewsOf, without } from "./reviews.js?v=2027.91";
 
-const looks = document.createElement("link");
-looks.rel = "stylesheet";
-looks.href = new URL("./place-draft.css?v=2027.87", import.meta.url).href;
-document.head.append(looks);
+// Called once places.css is in, because this one comes after it.
+export function dress() {
+  const looks = document.createElement("link");
+  looks.rel = "stylesheet";
+  looks.href = new URL("./place-draft.css?v=2027.87", import.meta.url).href;
+  document.head.append(looks);
+}
 
 // ── The switch ──
 
 const KEEP = "small-world.draft-place";
-let on = true;
-try { on = localStorage.getItem(KEEP) !== "current"; } catch { /* the new one */ }
+let on = true; // the page before shows only where the switch is
 export const isOn = () => on;
 
 export function addSwitch(again) {
+  try { on = localStorage.getItem(KEEP) !== "current"; } catch { /* the new one */ }
   const box = el("div", "pl-trial");
   box.setAttribute("role", "group");
   box.setAttribute("aria-label", "Place page");
@@ -34,7 +38,7 @@ export function addSwitch(again) {
     [...box.children].forEach((b, k) => b.setAttribute("aria-pressed", String(Boolean(k) === on)));
     again();
   };
-  box.append(button("", "Current", () => turn(false)), button("", "New", () => turn(true)));
+  box.append(button("", "Before", () => turn(false)), button("", "New", () => turn(true)));
   document.querySelector(".viewport").append(box);
   turn(on);
   addEventListener("keydown", (e) => {
@@ -196,11 +200,12 @@ function voice(view, { name, text, href }, mine) {
 
 // ── The page ──
 
-export function placePage(p, { up, from, eventDay, eventNow, events = [], onEvent, onNear, more, loading, at, of, onStep, onBack = true, onClose, onStreet, saved, onSave, weather, today, again, looking = loading }) {
+export function placePage(p, { up, from, eventDay, eventNow, events = [], onEvent, onNear, more, loading, at, of, onStep, onBack = true, onClose, onStreet, saved, onSave, weather, today, refreshHours, again, looking = loading }) {
   const view = el("article", "pl-page pl-tall is-new"), mine = choice(p);
   view.place = p;
   const full = { ...p, ...Object.fromEntries(Object.entries(more ?? {}).filter(([, v]) => v != null && v !== "")) };
   if (p.kind && p.kind !== "-") full.kind = p.kind;
+  const nameless = p.feature?.unnamed || (p.type === "building" && p.name === "Building"); // a house pressed on the 3D map: nobody wrote about it
 
   const bar = el("div", "pl-bar");
   bar.append(up ? openable(el("div", "pl-up", up.name), up.go) : el("span"));
@@ -234,27 +239,35 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   };
   fact("is-lead", full.kind && el("strong", "", full.kind), p.km != null && from && `${distance(p.km)} from ${from}`, p.city && !from && p.city);
   if (p.km != null && from) fact("is-extra", ...allWays(p.km).split(" · "));
-  fact("", full.address);
+  fact("", p.feature?.address || full.address);
+  if (p.feature) {
+    const { height, levels, provider } = p.feature;
+    if (height || levels) fact("", height && `${+height.toFixed(1)} m`, levels && `${levels} ${levels === 1 ? "floor" : "floors"}`, provider);
+    if (p.feature.unnamed && !p.feature.address) fact("", `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`);
+  }
   const site = web(full.website), phone = full.phone && link(full.phone, `tel:${full.phone.replace(/[^+\d]/g, "")}`);
   if (phone) phone.removeAttribute("target");
   fact("", site && link(site.hostname.replace(/^www\./, ""), site.href), phone);
-  const days = week(full.hours), now = full.openNow != null && el("strong", full.openNow ? "pl-open" : "", full.openNow ? "Open now" : "Closed now");
+  const days = week(full.hours);
+  let checking = null; // the two lines that say so ask together
+  const recheck = refreshHours && (() => (checking ??= refreshHours().finally(() => { checking = null; })));
+  const open = () => { if (!full.hours || full.openNow == null) return null; const said = el("strong"); watchOpening(said, full, recheck); return said; };
   if (days?.length > 6) {
-    fact("pd-week", now, ...days.map(([d, h], k) => { const s = el(k === today ? "strong" : "span", "pl-day"); s.append(`${d} ${h}`.trim()); return s; }));
-    fact("pd-today", now && now.cloneNode(true), `Today ${days[today][1]}`, button("fi-link", "All hours", () => { mine.hours = true; settle(view); }));
-  } else if (days) fact("", now, ...days.map(([d, h]) => `${d} ${h}`.trim()));
-  else if (full.hours) fact("", now, String(full.hours).replace(/\s*[;\n]\s*/g, " · "));
+    fact("pd-week", open(), ...days.map(([d, h], k) => { const s = el(k === today ? "strong" : "span", "pl-day"); s.append(`${d} ${h}`.trim()); return s; }));
+    fact("pd-today", open(), `Today ${days[today][1]}`, button("fi-link", "All hours", () => { mine.hours = true; settle(view); }));
+  } else if (days) fact("", open(), ...days.map(([d, h]) => `${d} ${h}`.trim()));
+  else if (full.hours) fact("", open(), String(full.hours).replace(/\s*[;\n]\s*/g, " · "));
   fact("is-extra", weather, full.wheelchair && `Wheelchair: ${{ yes: "yes", limited: "partly", no: "no" }[full.wheelchair] ?? full.wheelchair}`);
   view.append(facts);
 
   const ways = el("div", "pl-ways"), spot = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
   const maps = `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: [p.name, full.address || p.city || spot].filter(Boolean).join(", ") })}`;
-  ways.append(link("Directions", `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`), link("Google Maps", maps));
-  if (onNear) ways.append(button("fi-link", "Nearby", onNear));
-  if (!looking || pictured) ways.append(button("fi-link pd-flip", !map ? "3D map" : pictured ? "Photos and reviews" : "Reviews", () => flip(view, !map)));
+  ways.append(link(tr("Directions"), `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`), link("Google Maps", maps));
+  if (onNear) ways.append(button("fi-link", tr("Nearby"), onNear));
+  if ((!looking || pictured) && (pictured || !nameless)) ways.append(button("fi-link pd-flip", tr(!map ? "3D map" : pictured ? "Photos and reviews" : "Reviews"), () => flip(view, !map)));
   if (onSave) ways.append(heart(p.name, saved, onSave));
   view.append(ways);
-  if (map) view.append(streetLink("Building", onStreet, p));
+  if (map) view.append(streetLink(p.type && !OUTDOORS.test(p.type) ? "Building" : "View", onStreet, p));
 
   // What is written about it, each source a text of its own.
   const guide = guideOf(p), texts = [];
@@ -263,14 +276,14 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   view.classList.toggle("has-two", texts.length > 1);
   if (texts.length) view.append(...texts.map((t) => voice(view, t, mine)));
   else if (looking) view.append(note("Looking for photos and texts…"));
-  if (guide === undefined) guideFor(p).then((found) => { if (found && kept === mine) document.querySelector(".pl-page.is-new")?.again(); }); // the page may have been drawn again since
+  if (guide === undefined && !nameless) guideFor(p).then((found) => { if (found && kept === mine) document.querySelector(".pl-page.is-new")?.again(); }); // the page may have been drawn again since
 
   if (events.length) {
     const programme = el("section", "pl-events");
     programme.append(el("h3", "", "At this place"));
     for (const e of events) {
       const context = venueContext(e, eventDay, eventNow), row = button("pl-event", "", () => onEvent(e, context));
-      row.append(el("strong", "", e.name), el("span", "", [dateLine(e), timeLine(e, context), e.room, (e.status !== "confirmed" || e.state) && statusLabel(e)].filter(Boolean).join(" · ")));
+      row.append(el("strong", "", e.name), el("span", "", [dateLine(e), timeLine(e, context), e.building && e.building !== p.name && e.building, e.room, (e.status !== "confirmed" || e.state) && statusLabel(e)].filter(Boolean).join(" · ")));
       programme.append(row);
     }
     view.append(programme);

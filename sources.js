@@ -1,5 +1,5 @@
 // Where everything on the page comes from. One page of words that opens over any mode and changes nothing else.
-import { el } from "./panel.js?v=2027.84";
+import { el } from "./panel.js?v=2027.91";
 
 const LIST = [
   ["Temperatures", [
@@ -21,6 +21,7 @@ const LIST = [
     ["Wikipedia", "https://en.wikipedia.org", " ("], ["CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/", ") and "],
     ["Wikimedia Commons", "https://commons.wikimedia.org", ", each photo with its own credit"],
   ]],
+  ["Ratings and reviews of places", [["Google Maps", "https://www.google.com/maps", ", asked for as a place is opened and not kept ("], ["terms", "https://maps.google.com/help/terms_maps/", ", "], ["privacy", "https://policies.google.com/privacy", ")"]]],
   ["Good to know about a city", [["Wikivoyage", "https://en.wikivoyage.org", " ("], ["CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/", "), "], ["GeoNames", "https://www.geonames.org", " and "], ["IEC World Plugs", "https://www.iec.ch/world-plugs", ", shortened"]]],
   ["Visas", [["Wikipedia", "https://en.wikipedia.org/wiki/Category:Visa_requirements_by_nationality", " ("], ["CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/", ") and official immigration sites, checked January 1, 2027. Confirm with the embassy or airline before travel"]]],
   ["Travel advice", [["U.S. Department of State", "https://travel.state.gov", ", checked January 1, 2027. What it advises not to visit isn't suggested"]]],
