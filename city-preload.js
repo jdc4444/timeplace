@@ -32,7 +32,7 @@ export function canPreload(browser) {
 // key navigation and avoid downloading a succession of cities while browsing.
 export function cityPreloader(prepare) {
   let selected = false, timer;
-  const run = at => { if (at) prepare(at).catch(() => {}); };
+  const run = at => { if (at) prepare(at, selected).catch(() => {}); };
   return {
     async start(find) {
       const hint = await find();
@@ -43,7 +43,21 @@ export function cityPreloader(prepare) {
       selected = true;
       clearTimeout(timer);
       if (immediate) run(at);
-      else timer = setTimeout(() => run(at), 220);
+      else timer = setTimeout(() => run(at), 90);
     },
   };
+}
+
+// The URL is available before the map, event list or landmarks. Start the
+// city lookup without waiting for any of them. Only the matched city's
+// public ID is needed to prefetch its base geometry.
+export function placeFromHash(hash) {
+  const match = /^#place\/(-?[\d.]+),(-?[\d.]+)\//.exec(hash);
+  if (!match || !(Math.abs(+match[1]) <= 90 && Math.abs(+match[2]) <= 180)) return null;
+  return { lat: +match[1], lng: +match[2] };
+}
+
+export const linkedPlace = placeFromHash(globalThis.location?.hash);
+if (linkedPlace && canPreload(navigator) && !document.hidden) {
+  import("./open-cities.js?v=2027.22").then(city => city.prepareDetailed(linkedPlace)).catch(() => {});
 }

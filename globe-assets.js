@@ -1,5 +1,7 @@
-import { unpackTerrain } from "./terrain-pack.js?v=2027.21";
-import { unpackOutlines } from "./outline-format.js?v=2027.21";
+import { unpackTerrain } from "./terrain-pack.js?v=2027.22";
+import { canPreload, linkedPlace } from "./city-preload.js?v=2027.22";
+import { fetchEvents } from "./events.js?v=2027.22";
+import { unpackOutlines } from "./outline-format.js?v=2027.22";
 
 // A small independent module so the map can download while Three and the UI load.
 // The globe imports this same module. Only the matching device profile is requested.
@@ -201,13 +203,19 @@ export async function fetchJsonWithFallback(urls, { timeoutMs = 12000 } = {}) {
 export const browser = detectBrowserProfile();
 export const profile = selectRenderProfile({ browser, memoryHint: Number(navigator.deviceMemory || NaN) });
 
+// On 8K desktops the calendar can transfer while the CPU displaces the
+// sphere. Start it before decoding the samples, also on fallback or error.
+function startEvents() {
+  fetchEvents().catch(() => {});
+}
+
 async function fetchTerrain(width) {
   if (typeof DecompressionStream !== "function") return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 60000);
   try {
     const res = await fetch(`./data/terrain-${width}.v1.bin`, { signal: controller.signal, priority: "high" });
-    return await unpackTerrain(res, width);
+    return await unpackTerrain(res, width, startEvents);
   } catch (error) {
     console.warn("Using original terrain grids", error);
     return null;
@@ -215,9 +223,17 @@ async function fetchTerrain(width) {
     clearTimeout(timer);
   }
 }
-export const terrain = fetchTerrain(profile.textureWidth);
-// Begin the calendar transfer without waiting for the renderer or city modules.
-import("./events.js?v=2027.21").then(({ fetchEvents }) => fetchEvents()).catch(() => {});
+export const terrain = fetchTerrain(profile.textureWidth).finally(startEvents);
+
+if (linkedPlace && canPreload(navigator) && !document.hidden) {
+  const hash = location.hash;
+  import("./local-city.js?v=2027.22").then(city => {
+    if (location.hash === hash && !document.hidden && !city.isLocalCityOpen()) {
+      return city.prepareCity(linkedPlace, true);
+    }
+  }).catch(() => {});
+}
+if (profile.textureWidth < 8192 || location.hash) startEvents();
 const lines = (sources, timeoutMs = profile.geoTimeoutMs) => fetchJsonWithFallback(sources, { timeoutMs });
 export const outlines = Promise.all([
   lines(profile.countriesSources), lines(profile.riversSources), lines(profile.lakesSources),

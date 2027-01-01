@@ -1,8 +1,8 @@
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
-import * as nicetime from "./nicetime.js?v=2027.21";
-import { areaRow, charts, choices, niceRow, pageHead, prefsView, setUnit, yearBars, yearTable } from "./nicetime-view.js?v=2027.21";
-import { listHeader, monthName, note, openable, textRow } from "./panel.js?v=2027.21";
+import * as nicetime from "./nicetime.js?v=2027.22";
+import { areaRow, charts, choices, niceRow, pageHead, prefsView, setUnit, yearBars, yearTable } from "./nicetime-view.js?v=2027.22";
+import { listHeader, monthName, note, openable, textRow } from "./panel.js?v=2027.22";
 
 const KEEP = "small-world.nicetime";
 const FRESH = { unit: "both", prefs: { ...nicetime.STANDARD }, lines: true, fill: false, dots: true, wire: false, alone: false, every: false, saved: [], home: null };

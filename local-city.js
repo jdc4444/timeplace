@@ -7,17 +7,17 @@
 //   map styles (Light/Dark/Streets/Satellite), Zoom/Tilt/Bearing sliders, 3D Buildings & Pins toggles,
 //   saved per-place cameras, click-any-building OSM/Wikipedia inspector, and nearby event/place skyline pins.
 
-import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.21";
-import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, regionalFraming, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.21";
-import { articleFor, localizedArticle } from "./city-article.js?v=2027.21";
-import { dayIndex } from "./calendar.js?v=2027.21";
-import { dayRankScore } from "./event-rank.js?v=2027.21";
-import { COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js?v=2027.21";
-import { fetchFromLookups, lookups } from "./lookups.js?v=2027.21";
-import { cityBackdrop, detailedAt, openDetailed, prepareDetailed, sunAt } from "./open-cities.js?v=2027.21";
-import { queryNearest, resolvePlace } from "./places-client.js?v=2027.21";
-import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.21";
-import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.21";
+import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.22";
+import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, regionalFraming, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.22";
+import { articleFor, localizedArticle } from "./city-article.js?v=2027.22";
+import { dayIndex } from "./calendar.js?v=2027.22";
+import { dayRankScore } from "./event-rank.js?v=2027.22";
+import { fetchEvents, COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js?v=2027.22";
+import { fetchFromLookups, lookups } from "./lookups.js?v=2027.22";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.22";
+import { queryNearest, resolvePlace } from "./places-client.js?v=2027.22";
+import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.22";
+import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.22";
 
 const ARCGIS_CSS_URL = "https://js.arcgis.com/4.34/esri/themes/light/main.css";
 const ARCGIS_BASE = "https://js.arcgis.com/4.34/@arcgis/core";
@@ -35,7 +35,7 @@ const BASEMAP_STYLES = {
 let sdkPromise = null;
 let arcModules = null;
 let view = null;
-let scenePromise = null;
+let scenePromise = null, regionalScene = null;
 let buildingsLayer = null;
 let footprintLayer = null;
 let pinsLayer = null;
@@ -110,7 +110,6 @@ let requestToken = 0;
 let landmarksPromise = null;
 let landmarksList = [];
 let landmarkIndex = -1;
-let eventsCachePromise = null;
 let staticWeatherMetaPromise = null;
 const osmLookupCache = new Map();
 
@@ -152,7 +151,7 @@ function ensureStylesheets(withArc = false) {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2027.21";
+    link.href = "./local-city.css?v=2027.22";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }
@@ -344,16 +343,8 @@ async function ensureLandmarks() {
   return landmarksPromise;
 }
 
-async function ensureEventsCorpus() {
-  if (!eventsCachePromise) {
-    eventsCachePromise = fetch("./data/events-2027.json")
-      .then((r) => (r.ok ? r.json() : []))
-      .catch(() => {
-        eventsCachePromise = null;
-        return [];
-      });
-  }
-  return eventsCachePromise;
+function ensureEventsCorpus() {
+  return fetchEvents().catch(() => []);
 }
 
 function syncLandmarkIndexForSelection(sel) {
@@ -1255,10 +1246,38 @@ function buildDom(hostContainer = document.body) {
 }
 
 // ── SceneView Initialization (Open 3D Buildings + 0-Paris-flash initial camera) ──
-export async function prepareCity(at) {
+let preparation = 0;
+export async function prepareCity(at, selected = false) {
   ensureStylesheets();
-  if (currentMapStyle === "detailed" && await prepareDetailed(at)) return;
-  if (!at.hint && !isLocalCityOpen()) await loadArcGisModules();
+  const turn = ++preparation;
+  ensureLandmarks().catch(() => {});
+  if (currentMapStyle === "detailed") {
+    // A location guess may warm static data, never a second WebGL context.
+    // On a selected place, prepare the actual renderer and its street tiles.
+    if (selected && (navigator.deviceMemory ?? 8) > 4 && !/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+      const place = await detailedAt(at);
+      if (turn !== preparation || isLocalCityOpen() || document.hidden) return;
+      if (place) {
+        const target = { ...at, coordPrecision: at.name ? "site" : "city" };
+        target.landmark = landmarkFor(target, await ensureLandmarks());
+        if (turn !== preparation || isLocalCityOpen() || document.hidden) return;
+        const { eye, orbit } = savedViews(target);
+        stageDetailed(place, orbit || (eye ? detailFromEye(eye, target) : framing(target)));
+        return;
+      }
+    } else if (await prepareDetailed(at)) return;
+  }
+  if (at.hint || turn !== preparation || isLocalCityOpen()) return;
+  cancelStagedCity();
+  const { WebScene } = await loadArcGisModules();
+  if (selected && turn === preparation && !scenePromise && !document.hidden && !regionalScene) {
+    // Fetch the regional map definition once, without creating a second
+    // graphics context or starting a hidden SceneView.
+    const scene = regionalScene = new WebScene({ portalItem: { id: OSM_3D_WEBSCENE_ID } });
+    scene.load().catch(() => {
+      if (regionalScene === scene) { regionalScene = null; scene.destroy(); }
+    });
+  }
 }
 
 function overhead(lat, lng, z) {
@@ -1277,9 +1296,8 @@ function ensureSceneView(lat, lng, flight) {
 async function createScene(initialLat, initialLng, flight) {
   const { WebScene, SceneView, SceneLayer, GraphicsLayer } = await loadArcGisModules();
 
-  const scene = new WebScene({
-    portalItem: { id: OSM_3D_WEBSCENE_ID },
-  });
+  const scene = regionalScene ?? new WebScene({ portalItem: { id: OSM_3D_WEBSCENE_ID } });
+  regionalScene = null;
 
   footprintLayer = new GraphicsLayer({ title: "Small World Building Footprints" });
   pinsLayer = new GraphicsLayer({
@@ -2088,7 +2106,7 @@ async function arrive(camera, { lat, lng, flight }, token) {
   }
 
   await view.goTo(camera, flight?.reduced ? { animate: false } : {
-    duration: flight ? 1650 : 1100,
+    duration: flight ? 360 : 320,
     easing: flight ? "out-cubic" : "in-out-cubic",
   }).catch(err => { if (err?.name !== "AbortError") throw err; });
   if (!current() || !flight) return;
@@ -2218,6 +2236,7 @@ export async function openLocalCity(selection = {}) {
     throw new Error("openLocalCity requires numeric lat and lng");
   }
 
+  ++preparation;
   const token = ++requestToken;
   const { flight, ...details } = selection;
   currentSelection = { ...details, lat, lng, skyline: null };

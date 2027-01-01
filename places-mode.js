@@ -1,19 +1,19 @@
 // The Nearest and Anywhere modes: what is open, and what each press leads to.
 // All map results come from open data. Places UI Kit runs separately, on demand.
-import { eventsAt } from "./place-events.js?v=2027.21";
-import { CHOSEN } from "./chosen.js?v=2027.21";
-import { KINDS } from "./kinds.js?v=2027.21";
-import { lookups } from "./lookups.js?v=2027.21";
-import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.21";
-import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.21";
-import * as nicetime from "./nicetime.js?v=2027.21";
-import { choices } from "./nicetime-view.js?v=2027.21";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.21";
-import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.21";
+import { eventsAt } from "./place-events.js?v=2027.22";
+import { CHOSEN } from "./chosen.js?v=2027.22";
+import { KINDS } from "./kinds.js?v=2027.22";
+import { lookups } from "./lookups.js?v=2027.22";
+import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.22";
+import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.22";
+import * as nicetime from "./nicetime.js?v=2027.22";
+import { choices } from "./nicetime-view.js?v=2027.22";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.22";
+import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.22";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.21", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.22", import.meta.url).href;
 document.head.append(looks);
 
 // Travellers first; the catalog itself starts with car dealers.

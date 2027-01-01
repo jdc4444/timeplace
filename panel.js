@@ -1,9 +1,9 @@
-import { eventSlot } from "./event-time.js?v=2027.21";
+import { eventSlot } from "./event-time.js?v=2027.22";
 // Event list rows and the single-event view. Everything is set as text, never
 // as HTML, because names and descriptions come from outside sources.
-import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.21";
-import { rarityBadge } from "./event-rank.js?v=2027.21";
-import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, showLine, timeLine } from "./events.js?v=2027.21";
+import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.22";
+import { rarityBadge } from "./event-rank.js?v=2027.22";
+import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, showLine, timeLine } from "./events.js?v=2027.22";
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);

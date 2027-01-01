@@ -1,12 +1,12 @@
-import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.21";
-import { coversLand } from "./terrain-pack.js?v=2027.21";
-import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.21";
-import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.21";
-import { eventSlot } from "./event-time.js?v=2027.21";
-import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.21";
-import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.21";
+import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.22";
+import { coversLand } from "./terrain-pack.js?v=2027.22";
+import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.22";
+import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.22";
+import { eventSlot } from "./event-time.js?v=2027.22";
+import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2027.22";
+import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.22";
 import * as THREE from "./vendor/three.module.js";
-import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.21";
+import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.22";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import {
   createForecastTexture,
@@ -18,17 +18,17 @@ import {
   setAtlasDay,
   setLandMask,
   startAtlasBuild,
-} from "./thermal-layer.js?v=2027.21";
-import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.21";
-import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.21";
-import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.21";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.21";
-import { setupSources } from "./sources.js?v=2027.21";
-import { createCountries, paintBorders } from "./countries.js?v=2027.21";
-import * as nicetime from "./nicetime.js?v=2027.21";
-import { createNicetimeMode } from "./nicetime-mode.js?v=2027.21";
-import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.21";
-import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.21";
+} from "./thermal-layer.js?v=2027.22";
+import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.22";
+import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.22";
+import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.22";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.22";
+import { setupSources } from "./sources.js?v=2027.22";
+import { createCountries, paintBorders } from "./countries.js?v=2027.22";
+import * as nicetime from "./nicetime.js?v=2027.22";
+import { createNicetimeMode } from "./nicetime-mode.js?v=2027.22";
+import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.22";
+import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.22";
 import {
   besideParent,
   parentEvent,
@@ -46,15 +46,15 @@ import {
   setVisibilityFilter,
   setSearchResults as setFireworksSearchResults,
   setMaxParticles,
-} from "./festival-fireworks.js?v=2027.21";
+} from "./festival-fireworks.js?v=2027.22";
 import {
   createLabelSystem,
   updateLabels,
   setLabelPlaces,
   setLabelTerrainExag,
   updateLabelVisibility,
-} from "./festival-labels.js?v=2027.21";
-import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.21";
+} from "./festival-labels.js?v=2027.22";
+import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.22";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
@@ -614,10 +614,10 @@ if (!stage || !statusEl) {
   throw new Error("Missing required DOM nodes.");
 }
 
-const preloader = cityPreloader(async at => {
+const preloader = cityPreloader(async (at, selected) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.21");
-  if (!landing) await city.prepareCity(at);
+  const city = await import("./local-city.js?v=2027.22");
+  if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected);
 });
 
 let graphicsUnavailable = false;
@@ -629,7 +629,7 @@ boot().catch((error) => {
 
 async function boot() {
   // Resolve a city while the globe boots. Don't request a new permission on page load.
-  if (canPreload(navigator) && !document.hidden) {
+  if (!linkedPlace && canPreload(navigator) && !document.hidden) {
     preloader.start(async () => {
       const hint = await startupHint(navigator, () => {
         try { return JSON.parse(localStorage.getItem("small-world.nicetime"))?.home; }
@@ -637,7 +637,7 @@ async function boot() {
       }, Intl.DateTimeFormat().resolvedOptions().timeZone);
       // A time zone alone is a guess. Let the globe finish downloading
       // first. A known home, granted location or explicit choice starts now.
-      if (hint?.hint) await terrain;
+      if (hint?.hint) await terrain.then(() => fetchEvents());
       return hint;
     }).catch(() => {});
   }
@@ -834,8 +834,30 @@ async function boot() {
     );
     const masks = outlines.then(([countries, , lakes]) =>
       terrainMasks(countries, lakes, requestedTextureWidth));
-    const [packed, initialMasks, [countriesGeo, riversGeo, lakesGeo, stateLinesGeo], regionList] =
-      await Promise.all([profile.textureWidth === requestedTextureWidth ? terrain : null, masks, outlines, regions]);
+    // Position and project the full sphere while elevation bytes are in
+    // flight. Keep the geographic angles at double precision until sampled.
+    const early = requestedTextureWidth >= 8192 && !profile.isMobile;
+    let projected;
+    if (early) {
+      const size = resolveMeshSegments(requestedTextureWidth);
+      projected = projectSphere(RADIUS, size.width, size.height);
+      await waitForNextFrame();
+    }
+    const [[countriesGeo, riversGeo, lakesGeo, stateLinesGeo], initialMasks] = await Promise.all([outlines, masks]);
+    const countries = createCountries(countriesGeo);
+    const borders = (width, mask, sampler) => buildVectorBorderGroup({
+      codeOf: countries.codeOf, countriesGeo, stateLinesGeo, riversGeo, lakesGeo,
+      radius: RADIUS, heightSampler: sampler, landMaskData: mask,
+      landMaskWidth: width, landMaskHeight: width / 2,
+      terrainExaggeration: materialSettings.terrainExaggeration,
+      normalStrength: materialSettings.normalStrength,
+      countryStepDeg: profile.borderCountryStepDeg,
+      stateStepDeg: profile.borderStateStepDeg,
+      riverStepDeg: profile.hydroRiverStepDeg,
+      lakeStepDeg: profile.hydroLakeStepDeg
+    });
+    const traced = early ? borders(requestedTextureWidth, initialMasks.landMaskData) : null;
+    const [packed, regionList] = await Promise.all([profile.textureWidth === requestedTextureWidth ? terrain : null, regions]);
 
     // Use the active browser's actual mask. A different coastline, GPU size
     // or unavailable decoder goes through the original full-resolution path.
@@ -861,7 +883,7 @@ async function boot() {
     const heightSampler = createCompositeHeightSampler(baseHeightSampler, await detail);
     heightTexture?.dispose();
 
-    const countries = createCountries(countriesGeo);
+    if (textureWidth !== requestedTextureWidth) projected = null;
     const { reliefMesh, borderOverlay } = await withRegionalDetail(async () => {
       setStatus("Generating terrain micro-detail normals...", "loading");
       const normalMaxW = profile.budgetPhone ? 1024 : profile.isMobile ? 2048 : Math.min(4096, Math.max(2048, Math.floor(textureWidth / 2)));
@@ -874,6 +896,7 @@ async function boot() {
       });
 
       const reliefMesh = buildReliefMesh({
+        projected,
         radius: RADIUS,
         widthSegments: segments.width,
         heightSegments: segments.height,
@@ -890,26 +913,12 @@ async function boot() {
       });
       setStatus("Tracing vector borders...", "loading");
       await waitForNextFrame();
-      const borderOverlay = buildVectorBorderGroup({
-        codeOf: countries.codeOf,
-        countriesGeo,
-        stateLinesGeo,
-        riversGeo,
-        lakesGeo,
-        radius: RADIUS,
-        heightSampler,
-        landMaskData,
-        landMaskWidth: textureWidth,
-        landMaskHeight: textureHeight,
-        terrainExaggeration: materialSettings.terrainExaggeration,
-        normalStrength: materialSettings.normalStrength,
-        countryStepDeg: profile.borderCountryStepDeg,
-        stateStepDeg: profile.borderStateStepDeg,
-        riverStepDeg: profile.hydroRiverStepDeg,
-        lakeStepDeg: profile.hydroLakeStepDeg
-      });
+      const borderOverlay = traced && textureWidth === requestedTextureWidth
+        ? traced : borders(textureWidth, landMaskData, heightSampler);
+      borderOverlay.finish?.(heightSampler);
       return { reliefMesh, borderOverlay };
     });
+    projected = null;
     const globe = reliefMesh.mesh;
     const globeMaterial = reliefMesh.material;
     globeGroup.add(globe);
@@ -1683,7 +1692,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.21");
+      streets ??= await import("./local-city.js?v=2027.22");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,
@@ -2125,7 +2134,9 @@ function setupFestivalFireworks({
     const done = new Promise((resolve, reject) => { finish = resolve; fail = reject; });
     function step(now) {
       if (id !== zoomAnimId || !landing) { finish(false); return; }
-      elapsed += Math.max(0, Math.min(150, now - last));
+      // Keep the same scale match and camera path. Drive them from wall
+      // time so a slow frame during a tile upload doesn't extend the trip.
+      elapsed += Math.max(0, Math.min(160, now - last)) * (handoff && !handoff.detail ? 4 : 6.5);
       last = now;
       if (!entry && !reduced) {
         const pose = approach(startHeight, elapsed);
@@ -2179,7 +2190,7 @@ function setupFestivalFireworks({
     freezeAutoSpinUntil = start + 5000;
     (function step(now) {
       if (id !== zoomAnimId) return;
-      const t = reduced ? 1 : Math.min(1, Math.max(0, now - start) / 1300), e = easeInOutCubic(t);
+      const t = reduced ? 1 : Math.min(1, Math.max(0, now - start) / 420), e = easeInOutCubic(t);
       camera.position.copy(swingCamera(from, to.camera, e, 0));
       camera.lookAt(0, 0, 0);
       globeGroup.rotation.y = y + turn * e;
@@ -3823,28 +3834,13 @@ function computeShapedReliefDisplacement(reliefValue, exaggeration, contrast) {
   return softenedRelief * BASE_RELIEF.displacementScale * ex * reliefGain * peakCompensation;
 }
 
-function buildReliefMesh({
-  radius,
-  widthSegments,
-  heightSegments,
-  heightSampler,
-  terrainNormalMap,
-  landMaskData,
-  landMaskWidth,
-  landMaskHeight,
-  lakeMaskData,
-  lakeMaskWidth,
-  lakeMaskHeight,
-  terrainExaggeration,
-  normalStrength
-}) {
+function projectSphere(radius, widthSegments, heightSegments) {
   const geometry = reliefGrid(radius, widthSegments, heightSegments);
   const positionAttr = geometry.attributes.position;
   const vertexCount = positionAttr.count;
   const positions = positionAttr.array;
   const directions = new Float32Array(positions.length);
-  const relief = new Float32Array(vertexCount);
-  const colors = new Float32Array(vertexCount * 3);
+  const angles = new Float64Array(vertexCount * 2);
 
   for (let i = 0; i < vertexCount; i += 1) {
     const i3 = i * 3;
@@ -3863,6 +3859,37 @@ function buildReliefMesh({
     // vector borders share the exact same reference frame.
     const lon = Math.atan2(dz, dx) * LONGITUDE_ORIENTATION;
     const lat = Math.asin(clamp(dy, -1, 1));
+    angles[2*i] = lon;
+    angles[2*i + 1] = lat;
+  }
+  return { geometry, directions, angles };
+}
+
+function buildReliefMesh({
+  projected,
+  radius,
+  widthSegments,
+  heightSegments,
+  heightSampler,
+  terrainNormalMap,
+  landMaskData,
+  landMaskWidth,
+  landMaskHeight,
+  lakeMaskData,
+  lakeMaskWidth,
+  lakeMaskHeight,
+  terrainExaggeration,
+  normalStrength
+}) {
+  const { geometry, directions, angles } = projected ?? projectSphere(radius, widthSegments, heightSegments);
+  const positionAttr = geometry.attributes.position;
+  const vertexCount = positionAttr.count;
+  const positions = positionAttr.array;
+  const relief = new Float32Array(vertexCount);
+  const colors = new Float32Array(vertexCount * 3);
+  for (let i = 0; i < vertexCount; i++) {
+    const i3 = i * 3;
+    const lon = angles[i * 2], lat = angles[i * 2 + 1];
     const u = lon / (Math.PI * 2) + 0.5;
     const v = 0.5 - lat / Math.PI;
     const coverage = landMaskData ? sampleMaskNearest(landMaskData, landMaskWidth, landMaskHeight, u, v) : null;
@@ -4163,8 +4190,26 @@ function buildVectorBorderGroup({
     }
   };
 
-  updateTerrain(terrainExaggeration, normalStrength);
+  // Tracing and densification are independent of heights. Delayed layers
+  // retain only sample coordinates until the whole pass succeeds, so a
+  // missing regional sample can still retry against the original texture.
+  const finish = sampler => {
+    for (const layer of layers) {
+      const samples = layer.samples;
+      if (!samples) continue;
+      for (let i = 0; i < layer.vertexCount; i++) {
+        const u = samples[2*i], v = samples[2*i + 1];
+        if (Number.isNaN(u)) { layer.relief[i] = layer.relief[i-1]; continue; }
+        const land = sampleMaskNearest(landMaskData, landMaskWidth, landMaskHeight, u, v);
+        layer.relief[i] = land ? computeLandRelief(sampler.sample(u, v), land) : 0;
+      }
+    }
+    for (const layer of layers) layer.samples = null;
+    updateTerrain(terrainExaggeration, normalStrength);
+  };
+  if (heightSampler) updateTerrain(terrainExaggeration, normalStrength);
   return {
+    finish: heightSampler ? null : finish,
     group: layers.length ? group : null,
     updateTerrain: layers.length ? updateTerrain : null,
     countryLayer,
@@ -4219,6 +4264,7 @@ function createVectorBorderLayer({
   const positions = new Float32Array(vertexCount * 3);
   const directions = new Float32Array(vertexCount * 3);
   const relief = new Float32Array(vertexCount);
+  const samples = heightSampler ? null : new Float64Array(vertexCount * 2);
 
   for (let i = 0; i < vertexCount; i += 1) {
     const lon = segments[i * 2];
@@ -4230,6 +4276,7 @@ function createVectorBorderLayer({
       directions[k] = directions[k - 3];
       directions[k + 1] = directions[k - 2];
       directions[k + 2] = directions[k - 1];
+      if (samples) samples[2*i] = NaN;
       relief[i] = relief[i - 1];
       continue;
     }
@@ -4244,13 +4291,18 @@ function createVectorBorderLayer({
     const sampleLat = Math.asin(clamp(shiftedDirection.y, -1, 1)) * THREE.MathUtils.RAD2DEG;
     const u = (normalizeLon(sampleLon) + 180) / 360;
     const v = (90 - sampleLat) / 180;
+    directions[i * 3] = shiftedDirection.x;
+    directions[i * 3 + 1] = shiftedDirection.y;
+    directions[i * 3 + 2] = shiftedDirection.z;
+    if (samples) {
+      samples[2*i] = u;
+      samples[2*i + 1] = v;
+      continue;
+    }
     const coverage = landMaskData ? sampleMaskNearest(landMaskData, landMaskWidth, landMaskHeight, u, v) : null;
     const heightValue = coverage === 0 ? 0 : heightSampler.sample(u, v);
     const land = coverage ?? (heightValue > 0.5002 ? 1 : 0);
 
-    directions[i * 3] = shiftedDirection.x;
-    directions[i * 3 + 1] = shiftedDirection.y;
-    directions[i * 3 + 2] = shiftedDirection.z;
     relief[i] = computeLandRelief(heightValue, land);
   }
 
@@ -4272,6 +4324,7 @@ function createVectorBorderLayer({
     geometry,
     positionAttr,
     positions,
+    samples,
     directions,
     relief,
     vertexCount,

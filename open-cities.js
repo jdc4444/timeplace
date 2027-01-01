@@ -1,4 +1,4 @@
-import { orbitFromGaze } from "./landmark-camera.js?v=2027.21";
+import { orbitFromGaze } from "./landmark-camera.js?v=2027.22";
 // OpenCities (opencities.dev): real cities in fine detail, made by many hands. Where it has a spot, the
 // 3D view opens there. Code MIT, data ODbL: the credit in the corner of its map has to stay readable.
 const SITE = "https://opencities.dev";
@@ -59,7 +59,10 @@ export async function prepareDetailed(at) {
     place = await detailedAt(at);
   }
   if (!place) return false;
-  const { id } = place;
+  return warmPlace(place.id);
+}
+
+async function warmPlace(id) {
   if (warm?.id === id && performance.now() - warm.since < 120000) return true;
   warm?.controller.abort();
   const controller = new AbortController();
@@ -68,7 +71,8 @@ export async function prepareDetailed(at) {
   const opts = { priority: "low", signal: controller.signal };
   loadKit().catch(() => {});
   try {
-    const url = baseAsset(await readScene(id, opts), id);
+    const url = baseAsset(await readScene(id, { ...opts, cache: "no-cache" }), id);
+    entry.validated = true;
     if (url) {
       const base = await fetch(url, opts);
       if (!base.ok) throw new Error("City base unavailable");
@@ -103,15 +107,88 @@ export function lightAt(date, at) {
   return height < -4 ? "night" : height < 9 ? (rising ? "sunrise" : "sunset") : height < 35 && !rising ? "afternoon" : "noon";
 }
 
-/** Opens a place inside `box`. Gives { id, goTo, mark, environment, close }, or fails after 12 seconds. */
-export async function openDetailed(box, place, { camera, label, onPick, onCredit, signal }) {
+// One parked renderer, only for an explicit selection. Cancel on another
+// city, tab hide or inactivity. Never pin a running render loop off screen.
+let staged = null;
+function discard(entry) {
+  if (staged === entry) staged = null;
+  clearTimeout(entry.timer);
+  entry.controller.abort();
+  entry.scene?.close();
+  entry.box.remove();
+}
+
+export function cancelStagedCity() {
+  if (staged) discard(staged);
+}
+
+export function stageDetailed(place, camera) {
+  if (staged?.id === place.id) return;
+  if (staged) discard(staged);
+  const box = document.createElement("div");
+  box.inert = true;
+  box.style.cssText = "position:fixed;inset:0;visibility:hidden;pointer-events:none";
+  document.body.append(box);
+  const controller = new AbortController();
+  const entry = staged = { box, id: place.id, controller };
+  const stop = () => { if (staged === entry) discard(entry); };
+  entry.timer = setTimeout(stop, 30000);
+  document.addEventListener("visibilitychange", stop, { once: true, signal: controller.signal });
+  if (backdrop?.id !== place.id) warmPlace(place.id).catch(() => {});
+  entry.ready = mountDetailed(box, place, {
+    camera, label: place.name + " in 3D", signal: controller.signal,
+  }).then(scene => {
+    entry.scene = scene;
+    if (controller.signal.aborted) { scene.close(); return null; }
+    // Let the provider present its first frame and begin street streaming.
+    // A click during this pair of frames already owns the renderer.
+    if (staged === entry) requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (staged === entry && !scene.park()) stop();
+    }));
+    return scene;
+  }).catch(() => { stop(); return null; });
+}
+
+export async function openDetailed(box, place, options) {
+  if (staged && staged.id !== place.id) discard(staged);
+  const entry = staged;
+  if (!entry) return mountDetailed(box, place, options);
+  staged = null;
+  clearTimeout(entry.timer);
+  const cancel = () => discard(entry);
+  const { signal } = options;
+  if (signal?.aborted) cancel();
+  else signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    const scene = await entry.ready;
+    if (signal?.aborted) throw new DOMException("Flight cancelled", "AbortError");
+    if (!scene?.attach(box, options)) {
+      discard(entry);
+      return mountDetailed(box, place, options);
+    }
+    return scene;
+  } catch (error) {
+    discard(entry);
+    if (signal?.aborted) throw error;
+    return mountDetailed(box, place, options);
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+    entry.controller.abort();
+    entry.box.remove();
+  }
+}
+
+async function mountDetailed(box, place, { camera, label, onPick, onCredit, signal }) {
   if (warm && warm.id !== place.id) warm.controller.abort();
   const holder = document.createElement("div");
   holder.className = "sw-detailed";
   holder.style.cssText = "position:absolute;inset:0";
   box.append(holder);
-  let remove = null, light = "", sky, timer, abort;
-  const close = () => { try { remove?.(); } finally { holder.remove(); } };
+  let remove = null, light = "", sky, timer, abort, watch;
+  const close = () => {
+    try { watch?.disconnect(); remove?.(); }
+    finally { remove = null; holder.remove(); }
+  };
   try {
     const city = await new Promise((ready, fail) => {
       let stopped = false;
@@ -124,18 +201,36 @@ export async function openDetailed(box, place, { camera, label, onPick, onCredit
       loadKit().then(({ mountCity }) => {
         if (stopped) return;
         remove = mountCity(holder, {
-          place: place.id, label, onReady: ready, onError: fail, onPick,
+          // Allow the provider to use a manifest we just revalidated.
+          preloaded: warm?.id === place.id && warm.validated && performance.now() - warm.since < 120000,
+          place: place.id, label, onReady: ready, onError: fail, onPick: item => onPick?.(item),
           camera,
         });
       }).catch(fail);
     });
     // Its credit has to stay readable, so whoever puts controls over the map hears how tall it is
     const credit = holder.querySelector('a[href*="opencities"]')?.parentElement;
-    const watch = credit && new ResizeObserver(() => onCredit?.(credit.offsetHeight));
+    watch = credit && new ResizeObserver(() => onCredit?.(credit.offsetHeight));
     watch?.observe(credit);
     let height = camera.height;
     return {
       id: place.id,
+      park() {
+        if (!city.rest || !city.setCamera) return false;
+        city.rest(true);
+        return true;
+      },
+      attach(target, options) {
+        const canvas = holder.querySelector("canvas");
+        if (!canvas || !city.setCamera || canvas.getContext("webgl2")?.isContextLost()) return false;
+        onPick = options.onPick;
+        onCredit = options.onCredit;
+        target.append(holder);
+        city.rest?.(false);
+        this.setCamera(options.camera);
+        if (credit) onCredit?.(credit.offsetHeight);
+        return true;
+      },
       setCamera: city.setCamera && (pose => { height = pose.height; city.setCamera(pose); }),
       getCamera: city.gaze && (() => ({ ...orbitFromGaze(city.gaze().cam), height })),
       goTo: (to, meters) => city.goTo([to.lat, to.lng], meters),

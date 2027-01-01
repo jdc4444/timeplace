@@ -5,10 +5,11 @@ export function predictionContext(left, above, corner, right) {
   return 32 - Math.clz32(Math.abs(left - corner) + Math.abs(above - corner) + Math.abs(right - above));
 }
 
-export async function unpackTerrain(response, width) {
+export async function unpackTerrain(response, width, onDownloaded) {
   if (!response.ok) throw new Error("Terrain request failed");
   const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
   const buffer = await new Response(stream).arrayBuffer();
+  onDownloaded?.();
   const view = new DataView(buffer);
   const bytes = new Uint8Array(buffer);
   let p = 0;
