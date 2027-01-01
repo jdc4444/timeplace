@@ -225,7 +225,7 @@
 }
 
 .is-detailed :is(.sw-cam-field, .sw-cam-toggles) { display: none; }
-.sw-city-details[hidden], .sw-wiki-btn[hidden] { display: none; }
+.sw-city-details[hidden], .sw-wiki-btn[hidden], .sw-place-btn[hidden] { display: none; }
 .sw-city-details { padding-top: 5px; }
 .sw-city-card { width: fit-content; max-width: min(390px, calc(100vw - 24px)); }
 .sw-city-card:has(.sw-city-details[hidden]) { padding: 10px 12px; min-width: 196px; }

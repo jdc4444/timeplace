@@ -437,6 +437,24 @@ function noArticle(rawTitle) {
   return false;
 }
 
+// Asked before the card offers Wikipedia. Without an answer the button stays: pressing it tells what is wrong.
+const articleChecks = new Map();
+function hasArticle(rawTitle) {
+  if (!articleChecks.has(rawTitle)) articleChecks.set(rawTitle, (async () => {
+    try {
+      const signal = AbortSignal.timeout(6000), article = await localizedArticle(rawTitle, "en", signal);
+      if (!article) return article === null && wikiLanguageEl.value !== "en";
+      const url = new URL("https://en.wikipedia.org/w/api.php");
+      url.search = new URLSearchParams({ action: "query", titles: article.title, redirects: "1", prop: "pageprops", ppprop: "disambiguation", format: "json", origin: "*" });
+      const response = await fetch(url, { signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const page = Object.values((await response.json()).query?.pages || {})[0];
+      return Boolean(page) && page.missing == null && page.invalid == null && page.pageprops?.disambiguation == null;
+    } catch { articleChecks.delete(rawTitle); return true; }
+  })());
+  return articleChecks.get(rawTitle);
+}
+
 // The sheet opens once there is something to read. `asked`: someone pressed for it, so a failed connection is told.
 // `switching`: another language for the open article, so the sheet stays and the way back with it.
 async function openWikipediaArticle(rawTitle, { metaText = "", initialState = "peek", asked = false, switching = false } = {}) {
@@ -2001,6 +2019,8 @@ function updateCard(sel, bldgInfo, weatherInfo, { keepWeatherLine = false } = {}
     const wikiBtn = el("button", "sw-place-btn", "Wikipedia");
     wikiBtn.type = "button";
     wikiBtn.dataset.wiki = wikiCandidate;
+    wikiBtn.hidden = true;
+    hasArticle(wikiCandidate).then((yes) => { if (yes) wikiBtn.hidden = false; else wikiBtn.remove(); });
     wikiBtn.addEventListener("click", () => {
       const metaBits = [
         displayHeight ? `${Math.round(displayHeight)} m` : null,
