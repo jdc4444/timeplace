@@ -1981,7 +1981,7 @@ input {
 @media (max-width: 640px) {
   .viewport.in-places { --map-top: calc(var(--pl-above) + 5.2rem); --map-height: 35dvh; }
   .viewport.in-places > #local-city-stage.is-result-map { inset: var(--map-top) 0 auto; height: var(--map-height); }
-  .viewport.in-places:not(.map-full):has(> .is-result-map, .pl-page .sw-preview.requested, .pl-front .sw-preview-play[hidden]) #festival-info {
+  .viewport.in-places:not(.map-full):has(> .is-result-map, .pl-page .sw-preview.requested:not(.pd-inline-map), .pl-front .sw-preview-play[hidden]) #festival-info {
     top: calc(var(--map-top) + var(--map-height) + 6px);
     max-height: none;
     bottom: 0;

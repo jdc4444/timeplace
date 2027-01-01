@@ -1,10 +1,10 @@
 import { sourceNote } from "./source-note.js?v=2027.84";
-import { t as tr } from "./app-language.js?v=2028.19";
+import { t as tr } from "./app-language.js?v=2028.23";
 import { venueContext } from "./place-events.js?v=2027.84";
 import { articleSections } from "./wiki.js?v=2027.93";
 // What Places shows beside the globe. Everything is set as text, never as HTML.
 import { statusLabel, timeLine } from "./events.js?v=2027.84";
-import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2028.20";
+import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2028.23";
 import { distance } from "./units.js?v=2027.84";
 import { heart } from "./nicetime-view.js?v=2028.20";
 

@@ -14,11 +14,15 @@ export function connectBrowser(host, at, open) {
     play.disabled = waiting;
     play.hidden = false;
   };
+  const inline = host.classList.contains("pd-inline-map");
   const start = full => {
     if (!host.isConnected) return;
     play.hidden = true;
     host.classList.add("requested");
     open(host, full).catch(() => host.retry());
+    if (!full && inline && !host.classList.contains("ready")) {
+      say("Loading 3D…", { waiting: true });
+    }
   };
   host.retry = () => {
     host.classList.remove("requested", "ready");
@@ -37,7 +41,14 @@ export function connectBrowser(host, at, open) {
   if (document.querySelector(".viewport.map-full")) { host.stopObserving = () => {}; start(true); return; }
   // The same city, drawn again with its map already open: nothing to wait for.
   if (host.classList.contains("ready")) { host.stopObserving = () => {}; start(false); return; }
-  const observed = host.closest(".in-places #festival-info") || host;
+  if (inline) {
+    // Ordinary wheel and trackpad scrolling continue down the place page.
+    // The expanded map retains all its own gestures.
+    host.addEventListener("wheel", event => {
+      if (!event.ctrlKey) event.stopPropagation();
+    }, { capture: true, passive: true });
+  }
+  const observed = inline ? host : host.closest(".in-places #festival-info") || host;
   const observer = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting || document.hidden || !host.isConnected) return;
     observer.disconnect();

@@ -1,4 +1,4 @@
-import { t as tr } from "./app-language.js?v=2028.19";
+import { t as tr } from "./app-language.js?v=2028.23";
 import { cityField, locationButton, whereIAm } from "./city-field.js?v=2028.04";
 // Places: what is open, and what each press leads to.
 // Everything here comes from open data.
@@ -16,8 +16,8 @@ import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wik
 import * as nicetime from "./nicetime.js?v=2027.93";
 import { choices } from "./nicetime-view.js?v=2028.20";
 import { distance, height, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.20";
-import * as venuePage from "./place-draft.js?v=2028.20";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.23";
+import * as venuePage from "./place-draft.js?v=2028.23";
 import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.20";
 
 let redraw = () => {};
@@ -730,6 +730,7 @@ export function createPlacesMode(globe) {
       showPlace(k);
     };
     const schedule = globe.schedule(), eventNow = new Date();
+    const reviewState = { active: false, expanded: false, placeScroll: 0 };
     const refreshHours = async () => {
       if (mine !== asked) return;
       const fresh = await ask("place", { id: p.id, name: p.name, ...spotAt(p), openOnly: true });
@@ -745,7 +746,7 @@ export function createPlacesMode(globe) {
       const more = known();
       const venue = { ...p, local: more?.local ?? p.local, names: more?.names ?? p.names };
       globe.showPage((venuePage.isOn() ? venuePage.placePage : placePage)(initial, {
-        again: redraw, looking, refreshHours,
+        again: redraw, looking, refreshHours, reviewState,
         eventDay: schedule.day, eventNow, events: inspectOnly ? [] : eventsAt(venue, schedule.events, schedule.day, eventNow), onEvent: globe.openEvent,
         onNear: () => globe.nearPlace({ ...globe.place(), name: p.name, back: { name: `Back to ${p.name}`, go: backHere } }),
         up: { name: list.title, go: backToList }, today, from: list.from && (list.from.name ?? `the middle of ${list.from.city}`), more, loading, weather,
@@ -800,7 +801,6 @@ export function createPlacesMode(globe) {
         const rows = others.map((x, n) => placeRow(x, () => { list = { title: `${many(p.kind)} ${inOrNear(from)} ${nameOf(from)}`, places: others, alternatives:places, from, again: every }; open(n); }, { kind: false, how: how() }));
         const all = openable(el("div", "pl-act", `See the list ${inOrNear(from)} ${nameOf(from)}`), every);
         same.replaceChildren(...(rows.length ? [el("h3", "pl-group", "Another choice"), ...rows] : []),all);
-        venuePage.resettle();
         rows.forEach((row, n) => row.setShot(leadOf(others[n])));
         pictures(others, rows, mine);
       }).catch(() => {});

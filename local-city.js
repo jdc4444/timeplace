@@ -904,7 +904,7 @@ function placeViewer(full) {
   const { host } = entry;
   const viewport = document.querySelector(".viewport");
   const places = host.closest(".pl-front, .pl-list, .pl-page")?.closest(".viewport.in-places");
-  const mapped = places && !full;
+  const mapped = places && !full && !host.classList.contains("pd-inline-map");
   const target = full || mapped ? viewport : host;
   overlayEl.classList.toggle("is-result-map", Boolean(mapped));
   overlayEl.classList.toggle("map-ready", entry.ready);

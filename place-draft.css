@@ -1,4 +1,4 @@
-/* The draft of a new place page (?draft=place). The picture ends at a plain edge and the words have their own space. */
+/* A live 3D preview, followed by the place details. */
 
 .pl-trial {
   position: absolute;
@@ -11,7 +11,7 @@
   font-family: var(--type);
 }
 .viewport:not(:has(.pl-page)) .pl-trial { display: none; }
-.pl-trial button, .pd-more {
+.pl-trial button {
   padding: 0.25rem 0;
   border: 0;
   background: none;
@@ -20,133 +20,123 @@
   cursor: pointer;
 }
 .pl-trial button[aria-pressed="true"] { color: #000; }
-.pl-trial button:hover, .pd-more:hover { color: #000; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.pl-trial button:hover { color: #000; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 
-/* ── Words ── */
+/* A place has one scrolling column, starting with its live 3D view. */
+.viewport.in-places:not(.map-full):has(.pl-page.is-new) #festival-info {
+  inset: calc(var(--pl-above) + 3.8rem) var(--pl-edge) 0;
+  width: min(100% - 2 * var(--pl-edge), 920px);
+  max-width: none;
+  max-height: none;
+  overscroll-behavior-x: contain;
+  margin-inline: auto;
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.viewport.in-places:has(.pl-page.is-new) :is(.stage, .zoom, .bottom-bar) { visibility: hidden; }
+.in-places .pl-page .sw-preview.pd-inline-map.ready {
+  display: block;
+  width: 100%;
+  height: min(51dvh, 500px);
+  overflow: hidden;
+  margin: 0.75rem 0 1rem;
+  padding: 0;
+}
+.in-places .pd-inline-map.ready > .fi-street {
+  display: block;
+  position: absolute;
+  inset: 4px 4px auto auto;
+}
+.in-places .pd-inline-map.ready:has(> :is(.on-dark, .is-detailed)) > .fi-street::before {
+  filter: brightness(0) invert(1);
+}
+.pd-inline-map > #local-city-stage.is-embedded {
+  height: 100%;
+  aspect-ratio: auto;
+  transition: none;
+}
 
 .pl-page.is-new .pl-name {
-  margin: 0.1rem 0 0.7rem;
-  font-size: clamp(28px, 2.4vw, 40px);
-  line-height: 1.04;
+  margin: 0.1rem 0 0.5rem;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.1;
   letter-spacing: -0.04em;
   text-wrap: balance;
 }
-.pd-name-button, .pd-disclosure {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.pd-disclosure {
-  min-height: 44px;
-  font: 500 14px/1.3 var(--type);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.pd-disclosure::after {
-  content: "";
-  display: inline-block;
-  width: 0.38em;
-  height: 0.38em;
-  margin-left: 0.65em;
-  border-bottom: 1px solid;
-  border-right: 1px solid;
-  transform: translateY(-0.16em) rotate(45deg);
-}
-.pd-disclosure[aria-expanded="true"]::after {
-  transform: rotate(225deg);
-}
-.is-new .pl-local { margin: -0.3rem 0 0.7rem; }
-.in-places .is-new .pl-facts { font-size: 13px; font-variant-numeric: lining-nums; }
+.is-new .pl-local { margin-bottom: 0.5rem; }
+.in-places .is-new .pl-facts { font-size: 14px; font-variant-numeric: lining-nums; }
 .is-new .pl-fact { padding: 0.36rem 0; border-top: 1px solid rgba(24, 34, 48, 0.16); }
-.is-new .pl-facts { border-bottom: 1px solid rgba(24, 34, 48, 0.16); }
-.is-new .pl-fact.is-lead { font-size: 14px; }
-.is-new .pd-today { display: none; }
-.is-new.is-folded .pd-today { display: flex; }
-.is-new.is-folded :is(.pd-week, .is-extra), .is-new.is-tight .is-extra { display: none; }
-.is-new .pd-today .fi-link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.is-new .pl-facts:not(:empty) { border-bottom: 1px solid rgba(24, 34, 48, 0.16); }
 .is-new .pl-ways { margin: 0.5rem 0 0.2rem; }
 
+.pd-voice { max-width: 70ch; }
 .pd-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
   margin: 0.8rem 0 0;
-  font: 400 18px/1.42 var(--type);
+  font: 400 18px/1.5 var(--type);
   font-variant-numeric: lining-nums;
-  letter-spacing: -0.012em;
   white-space: pre-line;
-  color: var(--pl-ink);
 }
-.pd-text a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.pd-by { font-size: 13px; letter-spacing: 0; color: var(--pl-soft); }
-.pd-by strong { font-weight: 500; color: var(--pl-ink); }
-.pd-by a { text-decoration: none; }
-.pd-by a:hover { text-decoration: underline; }
+.pd-foot { margin: 0.25rem 0 0.8rem; }
+.pd-from { font-size: 13px; color: var(--pl-soft); text-underline-offset: 3px; }
+.is-new .pl-shot { margin-top: 1.5rem; }
+.is-new .pl-shot img { border-radius: 0; }
 
-/* What visitors wrote: short beside each other, or all of it */
-.pd-reviews { font: 400 15px/1.45 var(--type); font-variant-numeric: lining-nums; color: var(--pl-ink); }
-.pd-reviews a { color: inherit; text-underline-offset: 3px; }
-.pd-head { display: flex; align-items: baseline; gap: 1rem; margin-bottom: 0.6rem; }
-.pd-head .pd-more { margin-left: auto; color: var(--pl-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.pd-columns { display: grid; gap: 1rem 1.6rem; }
-.pd-review p { margin: 0.25rem 0 0; white-space: pre-line; letter-spacing: -0.006em; }
-.pd-review .pd-by { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pd-reviews:not(.is-open) .pd-review p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-/* No other map in sight while Google's reviews are read */
-.viewport.in-places:has(.pl-page.is-new):has(.pd-reviews) :is(.stage, .zoom, .bottom-bar) { visibility: hidden; }
-.pd-foot { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.25rem; }
-.pd-more[hidden] { display: none; }
-.pd-foot .pd-from { text-decoration: none; margin-left: auto; font-size: 13px; line-height: 1.3; padding: 0.25rem 0; color: var(--pl-soft); }
-.has-two .pd-text { font-size: 16px; }
-
-/* ── The photo and the reviews: one frame, always in the same place ── */
-
-.pd-stand .pl-shot:not(.is-on), .viewport:not(.in-places) .pd-stand, .viewport:not(:has(.pl-page.is-new)) .pd-stand, .sources-open .pd-stand { display: none; }
-.viewport :is(.is-new, .pd-stand) .pl-shot img { border-radius: 0; object-fit: cover !important; object-position: 50% 40%; }
-@media (min-width: 641px) {
-  .pd-stand {
-    position: fixed;
-    z-index: 6;
-    top: calc(clamp(20px, 4vh, 50px) + 3.8rem);
-    bottom: clamp(14px, 3vh, 30px);
-    left: var(--pl-edge);
-    right: calc(var(--pl-edge) + min(340px, 47vw) + clamp(20px, 3.2vw, 56px));
-    display: flex;
-    flex-direction: column;
-    gap: 0.9rem;
-    pointer-events: none;
-  }
-  .pd-stand > * { pointer-events: auto; }
-  .pd-stand .pl-shot { flex: 1 1 0; display: flex; flex-direction: column; min-height: 30%; margin: 0; }
-  .pd-stand .pl-shot img { flex: 1; min-height: 0; max-height: none; }
-  .pd-stand .pl-photo-nav { width: 64px; height: 90px; }
-  .pd-stand .pl-photo-nav::before { width: 15px; height: 15px; }
-  .pd-stand .pd-reviews { flex: none; display: flex; flex-direction: column; max-height: 66%; }
-  .pd-stand .pd-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden auto; scrollbar-width: none; }
-  .pd-stand .pd-reviews:not(.is-open) .pd-review:nth-child(n + 4) { display: none; }
-  .pd-stand.is-bare .pd-reviews { max-height: 100%; font-size: 17px; }
-  .pd-stand.is-bare .pd-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pd-stand.is-bare .pd-reviews:not(.is-open) .pd-review:nth-child(n) { display: block; }
-  /* Under the picture there is nothing to see of the globe, and no date to set */
-  .viewport.in-places:has(.pl-page.is-new):has(.pd-stand .pl-shot.is-on) :is(.stage, .zoom, .bottom-bar) { visibility: hidden; }
-  .viewport.in-places .festival-info:has(.is-new) { max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 3.8rem - 76px - var(--pd-cut, 0px)); } /* it ends under a whole row */
-}
-@media (min-width: 641px) and (max-width: 1100px) { .pd-stand .pd-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pd-stand .pd-reviews:not(.is-open) .pd-review:nth-child(n + 3) { display: none; } }
-@media (min-width: 641px) and (max-aspect-ratio: 1/1) {
-  .pd-stand .pl-shot { flex: 0 1 min(52vh, 78vw); }
-  .pd-stand .pd-columns { grid-template-columns: minmax(0, 1fr); }
-  .pd-stand .pd-reviews { max-height: 60%; }
-}
-@media (min-width: 641px) and (max-width: 1000px) { .pl-trial { transform: translateX(-100%); } } /* clear of the tabs */
 @media (max-width: 640px) {
   .pl-trial { left: auto; right: 16px; transform: none; top: calc(var(--pl-above, 20px) + 0.1rem); }
+  .viewport.in-places:not(.map-full):has(.pl-page.is-new) #festival-info {
+    inset: var(--content) var(--edge) 0;
+    width: auto;
+  }
   .pl-page.is-new .pl-name { font-size: clamp(28px, 8.4vw, 36px); }
-  .is-new .pd-reviews { margin: 1.1rem 0 0; padding-top: 0.7rem; border-top: 1px solid rgba(24, 34, 48, 0.16); }
-  :is(.is-new, .pd-stand) .pl-shot { margin: 0 0 0.9rem; }
-  :is(.is-new, .pd-stand) .pl-shot img { aspect-ratio: 4 / 3; max-height: none; }
+  .in-places .pl-page .sw-preview.pd-inline-map.ready { height: 38dvh; }
+  .is-new .pl-shot img { aspect-ratio: 4 / 3; max-height: none; }
+}
+
+/* Reviews are the horizontal destination. The place itself reads vertically. */
+.pl-page.is-new { touch-action: pan-y; }
+.pd-review-switch, .pd-more {
+  padding: 0.25rem 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: 500 13px/1.3 var(--type);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.pd-review-switch { margin-left: auto; }
+.pd-review-switch::after {
+  content: "";
+  display: inline-block;
+  width: 0.36em;
+  height: 0.36em;
+  margin-left: 0.55em;
+  border-top: 1px solid;
+  border-right: 1px solid;
+  transform: translateY(-0.1em) rotate(45deg);
+}
+.is-reviewing .pd-review-switch::after { content: none; }
+.viewport.map-full .pd-review-switch { display: none; }
+.festival-info:has(.is-reviewing) > .pl-same { display: none; }
+.pd-review-panel { max-width: 70ch; }
+.pd-review-panel .pd-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.pd-review-panel .pd-by { color: var(--pl-soft); font-size: 13px; }
+.pd-review-panel a { color: inherit; text-underline-offset: 3px; }
+.pd-review-panel .pd-review { margin-bottom: 1.5rem; }
+.pd-review-panel .pd-review p {
+  margin: 0.35rem 0;
+  font: 400 16px/1.55 var(--type);
+  white-space: pre-line;
+}
+.pd-reviews:not(.is-open) .pd-review p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
 }

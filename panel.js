@@ -1,5 +1,5 @@
 import { sourceNote } from "./source-note.js?v=2027.84";
-import { language, locale } from "./app-language.js?v=2028.19";
+import { language, locale } from "./app-language.js?v=2028.23";
 import { eventSlot } from "./event-time.js?v=2027.25";
 import { canPreload } from "./city-preload.js?v=2028.20";
 // Event list rows and the single-event view. Everything is set as text, never
@@ -123,7 +123,7 @@ export function streetLink(what, onStreet, place, scene) {
   host.append(play, button);
   if (globalThis.customElements) {
     button.onclick = () => host.openStreet();
-    import("./city-browser.js?v=2028.20").then(({ connectBrowser }) => {
+    import("./city-browser.js?v=2028.23").then(({ connectBrowser }) => {
       if (host.isConnected) connectBrowser(host, { ...place, ...(what === "City" ? {coordPrecision:"city"} : {}) }, (...args) => host.openStreet(...args));
     }).catch(() => { button.textContent = "↗"; });
   }

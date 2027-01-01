@@ -1,4 +1,4 @@
-import { t as tr } from "./app-language.js?v=2028.19";
+import { t as tr } from "./app-language.js?v=2028.23";
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
 import { breaths } from "./clouds.js?v=2028.08";
 import { daysInWords, kindsNeeded, learnPlaces, shareOf, suggest, ADVICE } from "./go.js?v=2027.93";
@@ -6,7 +6,7 @@ import { kindOf, KINDS as PLACES, loadKinds, sayPlaces } from "./place-kinds.js?
 import { cityField } from "./city-field.js?v=2028.04";
 import { choices, scoreBar } from "./nicetime-view.js?v=2028.20";
 import { degrees, distance, within } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable } from "./panel.js?v=2028.20";
+import { el, listHeader, note, openable } from "./panel.js?v=2028.23";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2027.93";
 import { formatVisaShort, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";

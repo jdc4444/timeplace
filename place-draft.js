@@ -1,23 +1,22 @@
-import { t as tr } from "./app-language.js?v=2028.19";
+import { t as tr } from "./app-language.js?v=2028.23";
 import { sourceNote } from "./source-note.js?v=2027.84";
 // The page of one place. It was the owner's draft until 2027-01-02 and is everyone's since. Where the address says
 // ?draft=place a switch turns between it and the page before (placePage in places-view.js) on the same place.
-// From the old Nearest page: one large picture that keeps its frame, the facts always in the same order, and a
-// text set large that ends on a whole line and opens where it stands. Short of room, the facts fold before the text.
+// The 3D preview and the full place details share a single scroll.
 import { venueContext } from "./place-events.js?v=2027.84";
 import { statusLabel, timeLine } from "./events.js?v=2027.84";
-import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2028.20";
+import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2028.23";
 import { distance } from "./units.js?v=2027.84";
 import { heart } from "./nicetime-view.js?v=2028.20";
 import { allWays, button, creditsOf, fitted, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2028.20";
+import { reviewed, reviewsOf } from "./reviews.js?v=2028.23";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
-import { reviewed, reviewsOf, without } from "./reviews.js?v=2028.20";
 
 // Called once places.css is in, because this one comes after it.
 export function dress() {
   const looks = document.createElement("link");
   looks.rel = "stylesheet";
-  looks.href = new URL("./place-draft.css?v=2028.19", import.meta.url).href;
+  looks.href = new URL("./place-draft.css?v=2028.23", import.meta.url).href;
   document.head.append(looks);
 }
 
@@ -47,54 +46,6 @@ export function addSwitch(again) {
   });
 }
 
-// ── What the reader chose, kept while the page of a place is written again ──
-
-let kept = { of: null };
-const choice = (p) => {
-  const of = `${p.name}@${p.lat},${p.lng}`;
-  if (kept.of !== of) kept = { of, open: {}, details: false, map: null, found: null };
-  return kept;
-};
-
-// ── Two screens ──
-// One has everything in one layout: photo, facts, texts, reviews. The other is the 3D map. They are never there together,
-// because Google allows its reviews only away from maps that aren't its own. The map button goes from one to the other.
-
-const viewport = document.querySelector(".viewport");
-// The photo and the reviews stand beside the column, not in it: Safari cuts a fixed picture off at the edge of a scrolling parent.
-// On a phone they stay between the words.
-const stand = el("div", "pd-stand");
-viewport.append(stand);
-function hang(view) {
-  const parts = [view.shot, view.said].filter(Boolean), beside = innerWidth > 640;
-  if (!beside) {
-    if (view.shot && view.shot.parentElement !== view) view.querySelector(".pl-facts").before(view.shot);
-    if (view.said && view.said.parentElement !== view) view.querySelector(".context-credit").before(view.said);
-  }
-  const here = beside ? parts : [];
-  if (here.length !== stand.children.length || here.some((x, k) => stand.children[k] !== x)) stand.replaceChildren(...here);
-  stand.classList.toggle("is-bare", !view.shot);
-}
-
-function flip(view, toMap) {
-  choice(view.place).map = toMap;
-  view.again();
-}
-
-// The reviews of a place are asked for once its page has been looked at for a moment, so turning through places uses none up.
-let listening = 0;
-function listen(p, mine, chosen) {
-  clearTimeout(listening);
-  if (mine.found) return;
-  listening = setTimeout(async () => {
-    const view = document.querySelector(".pl-page.is-new");
-    if (kept !== mine || !view || view.onMap) return;
-    if (document.hidden) { listen(p, mine, chosen); return; }
-    mine.found = await reviewsOf(p);
-    if (kept === mine) document.querySelector(".pl-page.is-new")?.hear();
-  }, chosen ? 0 : 1200);
-}
-
 // A picture that fills half a screen is asked for larger, once the first one is there.
 function sharp(box) {
   const img = box.querySelector("img");
@@ -112,47 +63,6 @@ function sharp(box) {
   return box;
 }
 
-// ── The text ──
-
-// The texts share the room that is left and each ends on a whole line. What is just a line longer is shown whole.
-function settle(view) {
-  const texts = [...view.querySelectorAll(".pd-text")], info = view.closest(".festival-info");
-  if (!info || !view.offsetParent) return;
-  const wide = innerWidth > 640, mine = choice(view.place), n = texts.length;
-  info.style.removeProperty("--pd-cut");
-  view.classList.toggle("is-folded", !mine.details);
-  view.classList.remove("is-tight");
-  if (!n) return trim(view, info, wide);
-  const line = parseFloat(getComputedStyle(texts[0]).lineHeight), foot = 42;
-  const room = () => {
-    const after = view.nextElementSibling?.childElementCount || view.querySelector(".pl-events") ? 104 : 26;
-    const top = texts[0].getBoundingClientRect().top - info.getBoundingClientRect().top + info.scrollTop;
-    return Math.floor(((parseFloat(getComputedStyle(info).maxHeight) || innerHeight) - top - after - foot * n) / line);
-  };
-  if (wide && !mine.details && room() < 4 * n) view.classList.add("is-tight");
-  texts.forEach((t) => { t.style.webkitLineClamp = "none"; });
-  const all = texts.map((t) => Math.round(t.scrollHeight / line)), left = Math.max(3 * n, room());
-  // The first is given more, and each gets what the other doesn't need
-  const first = Math.min(all[0], Math.max(Math.ceil(left * (n > 1 ? 0.58 : 1)), left - (all[1] ?? 0)));
-  const fits = wide ? [first, left - first] : [8, 5];
-  texts.forEach((t, k) => {
-    if (!mine.details && all[k] > fits[k] + 1) t.style.webkitLineClamp = String(fits[k]);
-  });
-  trim(view, info, wide);
-}
-// The column never ends in the middle of a row.
-function trim(view, info, wide) {
-  if (!wide || info.scrollTop) return;
-  const end = info.getBoundingClientRect().bottom;
-  for (const row of view.parentElement.querySelectorAll(".pl-events h3, .pl-event, .pl-group, .pl-row, .pl-act, .pl-credits")) {
-    const { top, bottom } = row.getBoundingClientRect();
-    if (top < end && bottom > end + 1) { info.style.setProperty("--pd-cut", `${Math.ceil(end - top)}px`); return; }
-  }
-}
-const settling = new ResizeObserver(() => document.querySelectorAll(".pl-page.is-new").forEach((view) => { hang(view); settle(view); }));
-settling.observe(document.documentElement);
-document.fonts?.ready.then(() => document.querySelectorAll(".pl-page.is-new").forEach(settle));
-
 function voice({ name, text, href }) {
   const box = el("div", "pd-voice"), foot = el("div", "pd-foot");
   foot.append(href ? link(name, href, "pd-from") : el("span", "pd-from", name));
@@ -160,11 +70,87 @@ function voice({ name, text, href }) {
   return box;
 }
 
+function addReviews(view, bar, content, place, maps, state) {
+  const panel = el("div", "pd-review-panel");
+  panel.id = "place-reviews";
+  panel.setAttribute("aria-label", tr("Reviews"));
+  const toggle = button("pd-review-switch", "", () => switchTo(!state.active));
+  toggle.setAttribute("aria-controls", panel.id);
+  bar.append(toggle);
+  view.append(panel);
+
+  function paint(found) {
+    const focused = panel.contains(document.activeElement);
+    const reviews = reviewed(found, maps, state.expanded, () => {
+      state.expanded = !state.expanded;
+      paint(found);
+    });
+    const unavailable = found?.failed ? "Reviews couldn’t load." : "No reviews available here.";
+    panel.replaceChildren(el("h3", "pl-group", tr("Reviews")), reviews || note(found ? unavailable : "Loading reviews…"));
+    if (focused) panel.querySelector(".pd-more")?.focus({ preventScroll: true });
+  }
+
+  function draw() {
+    toggle.textContent = tr(state.active ? "Back to place" : "Reviews");
+    toggle.setAttribute("aria-expanded", String(state.active));
+    // Google's reviews have their own view, away from the map.
+    view.classList.toggle("is-reviewing", state.active);
+    content.hidden = state.active;
+    panel.hidden = !state.active;
+    if (!state.active) return;
+    paint(state.found);
+    if (!state.found) reviewsOf(place).then(found => {
+      state.found = found;
+      if (view.isConnected && state.active) paint(found);
+    });
+  }
+
+  function switchTo(active) {
+    if (active === state.active || view.closest(".map-full")) return;
+    const scroller = view.closest(".festival-info");
+    if (active) state.placeScroll = scroller.scrollTop;
+    const focusWasInside = content.contains(document.activeElement) || panel.contains(document.activeElement);
+    state.active = active;
+    draw();
+    scroller.scrollTop = active ? 0 : state.placeScroll;
+    if (focusWasInside) toggle.focus({ preventScroll: true });
+  }
+
+  const onMedia = (target) => target.closest(".pd-inline-map, .pl-shot, input, textarea, select");
+  let start;
+  view.addEventListener("touchstart", (e) => {
+    start = e.touches.length === 1 && !onMedia(e.target) ? e.touches[0] : null;
+  }, { passive: true });
+  view.addEventListener("touchcancel", () => { start = null; });
+  view.addEventListener("touchend", (e) => {
+    if (!start || e.touches.length) return;
+    const end = e.changedTouches[0];
+    const dx = end.clientX - start.clientX, dy = end.clientY - start.clientY;
+    start = null;
+    if (Math.abs(dx) > Math.max(64, Math.abs(dy) * 1.8)) switchTo(dx < 0);
+  }, { passive: true });
+
+  let across = 0, last = 0;
+  view.addEventListener("wheel", (e) => {
+    if (e.ctrlKey || onMedia(e.target) || Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5) return;
+    const toReviews = e.deltaX > 0;
+    if (state.active === toReviews || view.closest(".map-full")) return;
+    e.preventDefault();
+    if (e.timeStamp - last > 180 || Math.sign(across) !== Math.sign(e.deltaX)) across = 0;
+    last = e.timeStamp;
+    across += e.deltaX;
+    if (Math.abs(across) > 70) {
+      across = 0;
+      switchTo(toReviews);
+    }
+  }, { passive: false });
+  draw();
+}
+
 // ── The page ──
 
-export function placePage(p, { up, from, eventDay, eventNow, events = [], onEvent, onNear, more, loading, at, of, onStep, onBack = true, onStreet, saved, onSave, weather, today, refreshHours, again, looking = loading }) {
-  const view = el("article", "pl-page pl-tall is-new"), mine = choice(p);
-  view.place = p;
+export function placePage(p, { up, from, eventDay, eventNow, events = [], onEvent, onNear, more, loading, at, of, onStep, onBack = true, onStreet, saved, onSave, weather, today, refreshHours, again, reviewState, looking = loading }) {
+  const view = el("article", "pl-page pl-tall is-new");
   const full = { ...p, ...Object.fromEntries(Object.entries(more ?? {}).filter(([, v]) => v != null && v !== "")) };
   if (p.kind && p.kind !== "-") full.kind = p.kind;
   const nameless = p.feature?.unnamed || (p.type === "building" && p.name === "Building"); // a house pressed on the 3D map: nobody wrote about it
@@ -182,12 +168,13 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   view.append(bar, title);
   if (full.local && full.local !== p.name) view.append(el("div", "pl-local", full.local));
 
-  // The photo and the reviews, or the map in their place. The 3D map starts only when it is asked for, or where there is no photo.
-  const pictured = full.photos?.length > 0, map = mine.map ?? (!pictured && !looking);
-  view.classList.toggle("has-photos", pictured);
-  view.onMap = map;
-  view.again = again;
-  view.shot = pictured && !map ? sharp(photos([...full.photos], p.name)) : null;
+  const content = el("div", "pd-place-content");
+  view.append(content);
+  const map = streetLink(p.type && !OUTDOORS.test(p.type) ? "Building" : "View", onStreet, p);
+  if (map) {
+    map.classList.add("pd-inline-map");
+    content.append(map);
+  }
 
   // The facts: what and how far, where, how to reach it, when.
   const facts = el("div", "pl-facts");
@@ -216,7 +203,6 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   const open = () => { if (!full.hours || full.openNow == null) return null; const said = el("strong"); watchOpening(said, full, recheck); return said; };
   if (days?.length > 6) {
     fact("pd-week", open(), ...days.map(([d, h], k) => { const s = el(k === today ? "strong" : "span", "pl-day"); s.append(`${d} ${h}`.trim()); return s; }));
-    fact("pd-today", open(), `Today ${days[today][1]}`);
   } else if (days) fact("", open(), ...days.map(([d, h]) => `${d} ${h}`.trim()));
   else if (full.hours) fact("", open(), String(full.hours).replace(/\s*[;\n]\s*/g, " · "));
   const accolades = full.accolades?.length ? full.accolades : p.accolades?.length ? p.accolades : null;
@@ -229,16 +215,14 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
     fact("", ...accNodes);
   }
   fact("is-extra", weather, full.wheelchair && `Wheelchair: ${{ yes: "yes", limited: "partly", no: "no" }[full.wheelchair] ?? full.wheelchair}`);
-  view.append(facts);
+  content.append(facts);
 
   const ways = el("div", "pl-ways"), spot = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
   const maps = `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: [p.name, full.address || p.city || spot].filter(Boolean).join(", ") })}`;
-  ways.append(link(tr("Directions"), `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`), link("Google Maps", maps));
+  ways.append(link(tr("Directions"), `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`));
   if (onNear) ways.append(button("fi-link", tr("Nearby"), onNear));
-  if ((!looking || pictured) && (pictured || !nameless)) ways.append(button("fi-link pd-flip", tr(!map ? "3D map" : pictured ? "Photos and reviews" : "Reviews"), () => flip(view, !map)));
   if (onSave) ways.append(heart(p.name, saved, onSave));
-  view.append(ways);
-  if (map) view.append(streetLink(p.type && !OUTDOORS.test(p.type) ? "Building" : "View", onStreet, p));
+  content.append(ways);
 
   // What is written about it, each source a text of its own.
   const guide = guideOf(p), texts = [];
@@ -249,31 +233,10 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
     const section = el("div");
     section.id = "place-text";
     section.append(...texts.map(voice));
-    view.append(section);
+    content.append(section);
   }
-  else if (looking) view.append(note("Looking for photos and texts…"));
-  if (texts.length || facts.querySelector(".pd-week, .is-extra")) {
-    const name = button("pd-name-button", p.name, toggleDetails);
-    const disclosure = button("pd-disclosure", "", toggleDetails);
-    for (const control of [name, disclosure]) {
-      control.setAttribute("aria-controls", texts.length ? "place-facts place-text" : "place-facts");
-    }
-    title.replaceChildren(name);
-    ways.after(disclosure);
-    function updateDisclosure() {
-      for (const control of [name, disclosure]) control.setAttribute("aria-expanded", String(mine.details));
-      disclosure.textContent = tr(mine.details ? "Hide details" : "Show details");
-    }
-    function setExpanded(expanded) {
-      mine.details = expanded;
-      updateDisclosure();
-      settle(view);
-    }
-    function toggleDetails() { setExpanded(!mine.details); }
-    view.expandDetails = () => setExpanded(true);
-    updateDisclosure();
-  }
-  if (guide === undefined && !nameless) guideFor(p).then((found) => { if (found && kept === mine) document.querySelector(".pl-page.is-new")?.again(); }); // the page may have been drawn again since
+  else if (looking) content.append(note("Looking for photos and texts…"));
+  if (guide === undefined && !nameless) guideFor(p).then((found) => { if (found) again(); });
 
   if (events.length) {
     const programme = el("section", "pl-events");
@@ -283,22 +246,14 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
       row.append(el("strong", "", e.name), el("span", "", [dateLine(e), timeLine(e, context), e.building && e.building !== p.name && e.building, e.room, (e.status !== "confirmed" || e.state) && statusLabel(e)].filter(Boolean).join(" · ")));
       programme.append(row);
     }
-    view.append(programme);
+    content.append(programme);
   }
+  if (full.photos?.length) content.append(sharp(photos([...full.photos], p.name)));
+
+  if (!nameless) addReviews(view, bar, content, p, maps, reviewState);
+
   const credits = creditsOf(p, full);
   if (guide) credits.append(" · ", link("Wikivoyage", guide.href), " (", link("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"), ")");
   view.append(sourceNote(credits));
-  view.hear = () => {
-    const chosen = !pictured && mine.map === false;
-    view.said?.remove();
-    view.said = map ? null : reviewed(mine.found, maps, Boolean(mine.open.reviews), () => { mine.open.reviews = !mine.open.reviews; view.hear(); }) ?? (chosen ? without(mine.found, maps) : null);
-    hang(view);
-  };
-  view.hear();
-  if (!map && (pictured || mine.map === false)) listen(p, mine, mine.map === false);
-  requestAnimationFrame(() => settle(view));
   return view;
 }
-
-/** The list of other places under the page came or went: the text takes the room that is left. */
-export const resettle = () => document.querySelectorAll(".pl-page.is-new").forEach(settle);

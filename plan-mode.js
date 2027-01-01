@@ -1,4 +1,4 @@
-import { t as tr } from "./app-language.js?v=2028.19";
+import { t as tr } from "./app-language.js?v=2028.23";
 // Plan: a trip of several stops, with the days in each, the weather and events of those days and the way between.
 // The travel times are in plan.js, what is kept is in trips.js, and the globe comes in as `globe`.
 import { buildPlan, estimateTravel, formatDuration, checkTrip, respectsDates, connectionWarnings } from "./plan.js?v=2027.93";
@@ -9,7 +9,7 @@ import { createGo, inWords } from "./go-view.js?v=2028.21";
 import { cityField } from "./city-field.js?v=2028.04";
 import { choices, scoreBar } from "./nicetime-view.js?v=2028.20";
 import { degrees, distance, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable } from "./panel.js?v=2028.20";
+import { el, listHeader, note, openable } from "./panel.js?v=2028.23";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { inferAccess } from "./events.js?v=2027.84";
 import * as nicetime from "./nicetime.js?v=2027.93";
