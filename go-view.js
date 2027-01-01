@@ -1,5 +1,6 @@
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
-import { daysInWords, shareOf, suggest, ADVICE } from "./go.js?v=2027.60";
+import { daysInWords, kindsNeeded, shareOf, suggest, ADVICE } from "./go.js?v=2027.66";
+import { kindOf, KINDS as PLACES, loadKinds, sayPlaces } from "./place-kinds.js?v=2027.66";
 import { cityField } from "./city-field.js?v=2027.64";
 import { choices, scoreBar } from "./nicetime-view.js?v=2027.63";
 import { degrees, distance, within } from "./units.js?v=2027.49";
@@ -8,7 +9,7 @@ import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2027.48";
 import { formatVisaShort, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
 
-const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./go.css?v=2027.48", import.meta.url).href });
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./go.css?v=2027.65", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
 document.head.append(looks);
 
@@ -24,7 +25,7 @@ export function inWords(q, { when, where, kind } = {}) {
   const a = daysInWords(q.from, q.from), b = daysInWords(q.to, q.to);
   const days = when ?? (q.open ? "" : a === b ? `on ${a}` : MONTHS.includes(daysInWords(q.from, q.to)) ? `in ${daysInWords(q.from, q.to)}` : `${a} to ${a.split(" ")[0] === b.split(" ")[0] ? b.split(" ")[1] : b}`);
   const place = where ?? (q.near && !q.fromHome ? (q.within ? `within ${within(q.within)} of ${q.near.name}` : `near ${q.near.name}`) : q.region ? `in ${q.region.name}` : q.fromHome || q.missing ? "" : "anywhere");
-  const what = kind ?? (q.run ? "a marathon or race" : q.categories.map((c) => c.toLowerCase()).join(" or "));
+  const what = kind ?? (q.run ? "a marathon or race" : [...q.kinds.map((id) => kindOf(id).name), ...q.categories].map((c) => c.toLowerCase()).join(" or "));
   return [start, q.visaFree && "visa-free", what && `for ${what}`, days, place].filter(Boolean).join(" ");
 }
 
@@ -36,11 +37,11 @@ export async function createGo(globe) {
   let usual; // the balance, once someone has set it
   try { usual = JSON.parse(localStorage.getItem(KEEP))?.share; } catch { /* not kept */ }
   if (!(usual >= 0 && usual <= 1)) usual = undefined;
-  let q = null, page = null, share = 0, all = false, answer = null, turn = 0, languages = null, transit = null, visas = [], passportKey = "", advisories = null, scroll = 0;
+  let q = null, page = null, share = 0, all = false, answer = null, turn = 0, languages = null, transit = null, visas = [], passportKey = "", advisories = null, kinds = new Map(), scroll = 0;
   const forecasts = new Map(); // city → its fifteen days, or null while they come
 
   const think = () => {
-    const found = suggest(q, { events: globe.events(), me: globe.me(), share, languages, transit, visas, advisories, forecastFor: (i) => forecasts.get(i) ?? null });
+    const found = suggest(q, { events: globe.events(), me: globe.me(), share, languages, transit, visas, advisories, kinds, forecastFor: (i) => forecasts.get(i) ?? null });
     if (globe.skip) for (const k of ["picks", "more", "further", "sun"]) found[k] = found[k].filter((c) => !globe.skip(c.where)); // already in the trip
     return found;
   };
@@ -58,6 +59,9 @@ export async function createGo(globe) {
     if ((me?.caution || me?.passports?.length) && !advisories) {
       tasks.push(loadAdvisories().then((d) => { advisories = d?.items ?? null; }).catch(() => {}));
     }
+    // The places, one small file for each kind: what was asked for, or what someone likes.
+    const want = kindsNeeded(q, me).filter((id) => !kinds.has(id));
+    if (want.length) tasks.push(loadKinds(want).then((docs) => { for (const [id, doc] of docs) kinds.set(id, doc); }));
     if (tasks.length) await Promise.all(tasks);
   }
 
@@ -71,20 +75,42 @@ export async function createGo(globe) {
     sky.addEventListener("keydown", (e) => e.stopPropagation());
     w.append(`${daysInWords(c.from, c.to)} · `, event ? sky : sky.textContent);
     const far = el("div", "nt-top");
-    far.append(el("div", "fi-location", [where.country, where.km > 20 && distance(where.km)].filter(Boolean).join(" · ")), globe.planLink({ name: where.city, country: where.country, lat: where.lat, lng: where.lng }, () => ({ from: isoDay(c.from), to: isoDay(Math.max(c.to, Math.min(LAST, c.from + 1))), ...(event && { event: event.id }) })));
+    far.append(el("div", "fi-location", [where.country, where.km > 20 && distance(where.km)].filter(Boolean).join(" · ")), globe.planLink({ name: where.city, country: where.country, lat: where.lat, lng: where.lng }, () => ({ from: isoDay(c.stay?.[0] ?? c.from), to: isoDay(c.stay?.[1] ?? Math.max(c.to, Math.min(LAST, c.from + 1))), ...(event && { event: event.id }) })));
     r.append(top, far, w);
     const entryMeta = [
       c.visa && formatVisaShort(c.visa, { multiplePassports: visas.length > 1 }),
       c.advisory && c.advisory.l >= 3 && `U.S. State Dept Level ${c.advisory.l}`,
     ].filter(Boolean).join(" · ");
     if (entryMeta) r.append(el("div", "fi-date", entryMeta));
+    const has = () => { for (const p of c.places ?? []) r.append(placesLine(p, where)); };
+    if (!event) has();
+    if (c.also) r.append(onThen(c.also, c.alsoDay));
     if (event) {
       r.append(el("div", "go-event", event.name));
       if (c.others.length) r.append(el("div", "fi-date", `Also ${c.others.slice(0, 2).map((e) => e.name).join(", ")}${c.others.length > 2 ? ` and ${c.others.length - 2} more` : ""}`));
       if (event.status !== "confirmed") r.append(el("div", "fi-status", "Date not confirmed yet"));
+      has();
     }
     if (why) r.append(el("div", "fi-status", why));
     return r;
+  }
+
+  // "Pebble Beach Golf Links, Spyglass Hill and 21 more": the last words open all of them in Places.
+  function placesLine(p, where) {
+    const k = kindOf(p.kind), [names, all] = sayPlaces(p), line = el("div", "go-event", names);
+    if (!all) return line;
+    if (!k?.search || !globe.findPlaces) { line.append(all); return line; }
+    const b = button("go-sky", all, (e) => { e.stopPropagation(); scroll = globe.scroll(); globe.findPlaces(`${k.search} in ${where.city}, ${where.country}`); });
+    b.addEventListener("keydown", (e) => e.stopPropagation());
+    b.setAttribute("aria-label", `${all}: every ${k.one} in ${where.city}`);
+    line.append(b);
+    return line;
+  }
+  function onThen(event, day) {
+    const line = el("div", "fi-date", "Also on: "), b = button("go-sky", event.name, (e) => { e.stopPropagation(); scroll = globe.scroll(); globe.openEvent(event, day); });
+    b.addEventListener("keydown", (e) => e.stopPropagation());
+    line.append(b);
+    return line;
   }
 
   // ── How it was read. Every part can be pressed and changed, and the search bar says the new question. ──
@@ -108,8 +134,9 @@ export async function createGo(globe) {
     part(q.near ? `${q.within ? `Within ${distance(q.within)} of` : "Near"} ${q.near.name}` : q.region?.name ?? "Anywhere", () => [
       cityField((i) => ask({ where: `near ${placeName(i)}` }), (guess) => globe.locate((i) => ask({ where: `near ${placeName(i)}` }), guess)),
       choices("Where", [["anywhere", "Anywhere"], ...REGIONS.map((r) => [`in ${r}`, r])], (w) => (q.region ? w === `in ${q.region.name}` : !q.near && w === "anywhere"), (where) => ask({ where }))]);
-    part(q.run ? "Races" : q.categories.join(", ") || "Anything", () => [
-      choices("What", [["", "Anything"], ...KINDS.map((k) => [k.toLowerCase(), k])], (k) => (k ? q.categories.some((c) => c.toLowerCase() === k) : !q.categories.length && !q.run), (kind) => ask({ kind }))]);
+    part(q.run ? "Races" : [...q.kinds.map((id) => kindOf(id).name), ...q.categories].join(", ") || "Anything", () => [
+      choices("What", [["", "Anything"], ...KINDS.map((k) => [k.toLowerCase(), k])], (k) => (k ? q.categories.some((c) => c.toLowerCase() === k) : !q.categories.length && !q.run && !q.kinds.length), (kind) => ask({ kind })),
+      choices("Places", PLACES.map((k) => [k.name.toLowerCase(), k.name, k.id]), (k) => q.kinds.some((id) => kindOf(id).name.toLowerCase() === k), (kind) => ask({ kind }))]);
     return [line, edit];
   }
   // "London, Canada" when London alone would be the other one.
@@ -140,9 +167,9 @@ export async function createGo(globe) {
   }
 
   function slider() {
-    const box = el("div", "go-balance"), input = Object.assign(el("input"), { type: "range", min: 10, max: 90, step: 5, value: Math.round(share * 100) }), ends = el("div", "nt-ends");
-    const say = () => input.setAttribute("aria-valuetext", `Weather ${100 - Number(input.value)}, events ${input.value}`);
-    input.setAttribute("aria-label", "What counts more, weather or events");
+    const box = el("div", "go-balance"), input = Object.assign(el("input"), { type: "range", min: 10, max: 90, step: 5, value: Math.round(share * 100) }), ends = el("div", "nt-ends"), other = q.kinds.length ? (q.kinds.length === 1 ? kindOf(q.kinds[0]).name : "Places") : kinds.size > 1 && globe.me()?.interests?.length && !q.categories.length && !q.run ? "Events and places" : "Events";
+    const say = () => input.setAttribute("aria-valuetext", `Weather ${100 - Number(input.value)}, ${other.toLowerCase()} ${input.value}`);
+    input.setAttribute("aria-label", `What counts more, weather or ${other.toLowerCase()}`);
     let queued = 0;
     input.addEventListener("input", () => {
       share = usual = Number(input.value) / 100;
@@ -153,7 +180,7 @@ export async function createGo(globe) {
     });
     input.addEventListener("change", () => forecast());
     say();
-    ends.append(el("span", "", "Weather"), el("span", "", "Events"));
+    ends.append(el("span", "", "Weather"), el("span", "", other));
     box.append(input, ends);
     return box;
   }
@@ -170,8 +197,8 @@ export async function createGo(globe) {
       ...(list.length > near.length ? [button("fi-link go-more", `${list.length - near.length} more`, () => { all = true; fill(); forecast(); })] : []),
       ...(further.length ? [listHeader(near.length ? "Further away, but better" : "Further away"), ...further.map((c) => row(c))] : []),
       ...(sun.length ? [listHeader("For the weather"), ...sun.map((c) => row(c, "No major event listed"))] : []),
-      ...(shown.length ? [] : [note(q.warm ? "Nowhere warm with something on. Try other days, or a wider area." : "Nothing found. Try other days, or a wider area.")]));
-    globe.pins(shown.map((c) => c.event).filter(Boolean));
+      ...(shown.length ? [] : [note(q.warm ? q.kinds.length ? "Nowhere warm with these. Try other days, or a wider area." : "Nowhere warm with something on. Try other days, or a wider area." : "Nothing found. Try other days, or a wider area.")]));
+    globe.pins(shown.map((c) => c.event).filter(Boolean), shown.filter((c) => !c.event && c.places).map((c) => ({ ...c.where, name: c.where.city })));
   }
 
   // For the next days the forecast replaces what is usual, once it is here, and the order may change with it.

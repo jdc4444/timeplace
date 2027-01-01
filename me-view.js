@@ -20,7 +20,9 @@ const DOES = { home: "Events opens with this city, and Near me in Weather starts
   temperature: "Every city in Weather is scored by this.",
   languages: "Ask the search bar where to go: countries that speak these come up a little sooner.",
   getAround: "Ask the search bar where to go: Metro and Bus lift cities known to have them. The others are kept, but not used yet.",
-  interests: "Ask the search bar where to go: events of these kinds come first.",
+  sport: "Plan puts cities with good places for these first.",
+  nature: "Plan puts cities close to these first.",
+  interests: "Plan puts cities with these first: the places that have them, and the events.",
   caution: "U.S. Department of State travel advisories appear on city pages and in Plan. This sets what Where should I go leaves out unless you name the country.",
   energy: "Ask the search bar where to go: busy cities or quiet places come up sooner.",
   vibe: "Ask the search bar where to go: Metropolis and Countryside count. The others are kept, but not used yet." };

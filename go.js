@@ -7,6 +7,7 @@ import { inferAccess, isOff, VALID_CATEGORIES } from "./events.js?v=2027.25";
 import { parseSearchQuery, searchFestivals } from "./search.js?v=2027.37";
 import { lookupRegion, countryMatches } from "./data/un-subregions.js";
 import * as nicetime from "./nicetime.js?v=2027.48";
+import { around, kindOf, kindsFor, takeKinds } from "./place-kinds.js?v=2027.66";
 import { bestVisaFor, isNoAdvanceVisa } from "./visas.js?v=2027.55";
 
 const clamp = (low, high, v) => Math.max(low, Math.min(high, v));
@@ -98,7 +99,13 @@ export function readWish(text, options) {
   const near = text.replace(new RegExp(`\\b(?:in|at)\\s+(?!(?:the\\s+)?(?:early|mid|late|summer|winter|spring|autumn|fall|${MONTH})\\b)`, "i"), "near ");
   options = { ...options, sure: true };
   const q = readQuestion(`where should I go ${text}`, options) ?? readQuestion(`where should I go ${near === text ? `near ${text}` : near}`, options);
-  return q && (q.categories.length || q.run || q.weather || q.visaFree || q.region || !q.open || (q.near && !q.fromHome)) ? q : null;
+  return q && (q.categories.length || q.kinds.length || q.run || q.weather || q.visaFree || q.region || !q.open || (q.near && !q.fromHome)) ? q : null;
+}
+
+// Miami Beach is a city, and so is Surf City after "in"; a "warm beach" is not the village of that name.
+function isCity(name, sure) {
+  const hit = nicetime.isLoaded() ? nicetime.findCities(name)[0] : null;
+  return Boolean(hit?.exact && (sure || hit.pop >= 50_000));
 }
 
 // Null when it is an ordinary search. `here` is what "near me" and no place at all mean: home, if it is known.
@@ -119,6 +126,8 @@ export function readQuestion(text, { now = new Date(), home = null, here = home,
     }
   }
 
+  const { kinds, rest: others } = takeKinds(rest, isCity);
+  rest = others;
   const tone = { weather: WEATHER.test(rest), warm: WARM.test(rest), run: RUN.test(rest), visaFree: VISA_FREE.test(rest) };
   if (tone.visaFree) rest = rest.replace(new RegExp(VISA_FREE, "g"), " ");
   tone.event = !tone.weather && new RegExp(`\\b(?:${THINGS}|interesting|happening)\\b`).test(rest);
@@ -160,7 +169,7 @@ export function readQuestion(text, { now = new Date(), home = null, here = home,
     : p.subregions?.length ? { subregions: p.subregions, name: title(all, p.subregions) } : null;
   const anywhere = /\b(?:anywhere|worldwide|in\s+the\s+world)\b/.test(all);
   const fromHome = !near && !region && !anywhere && home && !missing;
-  return { from, to, open, over, near: fromHome ? home : near, fromHome: !!fromHome, missing, within, region, categories,
+  return { from, to, open, over, near: fromHome ? home : near, fromHome: !!fromHome, missing, within, region, categories, kinds,
     weather: tone.weather, warm: tone.warm, event: tone.event || (!tone.weather && categories.length > 0), run: tone.run, visaFree: tone.visaFree, unread };
 }
 const CONTINENTS = ["southeast asia", "south east asia", "east asia", "south asia", "central asia", "middle east", "northern europe", "western europe", "eastern europe", "southern europe", "north america", "south america", "central america", "latin america", "north africa", "west africa", "east africa", "southern africa", "central africa", "europe", "africa", "asia", "oceania", "caribbean", "scandinavia", "balkans", "americas"];
@@ -173,7 +182,8 @@ const title = (text, subregions) => { const name = CONTINENTS.find((c) => text.i
 // Left out of what is suggested, unless the country itself was asked about. Searching is never limited by it.
 export const ADVICE = { checked: "2027-01-01", source: "https://travel.state.gov/content/travel/en/traveladvisories/traveladvisories.html",
   countries: ["Afghanistan", "Belarus", "Burkina Faso", "Central African Republic", "Chad", "Democratic Republic of the Congo", "Haiti", "Iran", "Iraq", "Lebanon", "Libya", "Mali", "Myanmar", "Niger", "North Korea", "Russia", "Somalia", "South Sudan", "Sudan", "Syria", "Uganda", "Ukraine", "Yemen"] };
-const warned = (country) => ADVICE.countries.some((c) => countryMatches(country, c));
+const remember = (f) => { const known = new Map(); return (x) => { if (!known.has(x)) known.set(x, f(x)); return known.get(x); }; };
+const warned = remember((country) => ADVICE.countries.some((c) => countryMatches(country, c)));
 
 const INDOOR = /\b(?:museum|gallery|galleries|hall|opera|theat(?:er|re)|arena|library|auditorium|cinema|conservator(?:y|io)|philharmon\w*|palais|messe|cent(?:er|re))\b/i;
 const MIXED = /\b(?:biennale|biennial|triennial|triennale|design\s+week|film\s+festival|book\s+fair|literary|expo)\b/i;
@@ -234,12 +244,14 @@ function placeOf(e) {
 }
 const CODES = { "Türkiye": "Turkey", "Congo - Kinshasa": "Democratic Republic of the Congo", "Congo - Brazzaville": "Republic of the Congo", "Bosnia & Herzegovina": "Bosnia and Herzegovina", Macao: "Macau", "Palestinian Territories": "Palestine", "Trinidad & Tobago": "Trinidad and Tobago", "São Tomé & Príncipe": "São Tomé and Príncipe", "Antigua & Barbuda": "Antigua and Barbuda", "U.S. Virgin Islands": "United States Virgin Islands", "St. Vincent & Grenadines": "Saint Vincent and the Grenadines", "St. Kitts & Nevis": "Saint Kitts and Nevis", "Myanmar (Burma)": "Myanmar" };
 const country = (name) => CODES[name] ?? name;
+const matches = remember((c) => remember((x) => countryMatches(x, c)));
+const regionOf = remember((name) => lookupRegion(name)?.subregion);
 function inRegion(where, region) {
   if (!region) return true;
   if (region.state) return where.state === region.state;
-  if (region.countries) return region.countries.some((c) => countryMatches(country(where.country), c));
-  const its = lookupRegion(country(where.country))?.subregion;
-  return region.subregions.some((s) => s === its || countryMatches(country(where.country), s));
+  if (region.countries) return region.countries.some((c) => matches(c)(country(where.country)));
+  const its = regionOf(country(where.country));
+  return region.subregions.some((s) => s === its || matches(s)(country(where.country)));
 }
 
 // A day between the middles of two months is a bit of both.
@@ -256,6 +268,12 @@ function weatherOn(i, day, forecast) {
     const { score } = nicetime.dayScore({ ...one, sun: forecast.model[k] });
     if (Number.isFinite(score)) return { source: "forecast", score, day: one.max * 1.8 + 32, night: one.min * 1.8 + 32, rain: one.rain };
   }
+  const key = i * 400 + day;
+  if (!usuals.has(key)) usuals.set(key, usually(i, day));
+  return usuals.get(key);
+}
+const usuals = new Map(); // the slider asks for the same days again and again
+function usually(i, day) {
   const w = usualOn(i, day);
   return { source: "usual", score: nicetime.niceness(w), day: w.day, night: w.night, sunny: w.sunny, wet: w.wet };
 }
@@ -282,10 +300,43 @@ const NEAR = 3000; // km: what is further is shown apart
 export const EVENTS_SHARE = 0.55; // what events count for, and weather the rest
 
 // How much events count for: what was set by hand, else what the question asks for, else the usual.
-export const shareOf = (q, usual = EVENTS_SHARE) => (q.weather ? 0.3 : q.event || q.run ? 0.75 : usual);
+export const shareOf = (q, usual = EVENTS_SHARE) => (q.weather ? 0.3 : q.event || q.run || q.kinds?.length ? 0.75 : usual);
+
+// Which files of places an answer needs: what was asked for, or what someone likes, and the sights of a city.
+export const kindsNeeded = (q, me) => (q.kinds.length ? q.kinds : [...kindsFor(me).map((k) => k.id), ...(q.run || q.categories.length ? [] : ["sights"])]);
+
+// What a day is like for skiing: the cold that keeps the snow, in the valley, 41 °F or less, and no use from 59 °F.
+const snow = (w) => ({ ...w, score: clamp(0, 100, (100 * (59 - w.day)) / 18) });
+// The months asked about, each as its days and the one in its middle.
+function parts({ from, to }) {
+  const list = [];
+  for (let a = from; a <= to;) {
+    const d = new Date(Date.UTC(2027, 0, 1 + a)), b = Math.min(to, a + monthDays(d.getUTCMonth()) - d.getUTCDate());
+    list.push({ from: a, to: b, middle: Math.round((a + b) / 2) });
+    a = b + 1;
+  }
+  // A few days at the edge of a month belong to the longer part beside them.
+  return to - from < 31 ? [{ from, to, middle: Math.round((from + to) / 2) }] : list;
+}
+// Places already in a list, so that the next one can be told to be far enough from all of them.
+function spread() {
+  const cells = new Map(), cell = (w, a = 0, b = 0) => `${Math.floor(w.lat) + a},${Math.floor(w.lng) + b}`;
+  return {
+    add(w) { const k = cell(w); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(w); },
+    near(w, reach) {
+      const wide = Math.ceil(reach / 111 / Math.max(0.1, Math.cos((w.lat * Math.PI) / 180))), tall = Math.ceil(reach / 111), list = [];
+      for (let a = -tall; a <= tall; a++) for (let b = -wide; b <= wide; b++) for (const x of cells.get(cell(w, a, b)) ?? []) if (km(x, w) <= reach) list.push(x);
+      return list;
+    },
+  };
+}
+// What is on near a city that has the places: the same for every position of the slider.
+const ons = new WeakMap();
+// Two good things in one place: the better one, and a little of the other.
+const both = (a, b) => { const [x, y] = a > b ? [a, b] : [b, a]; return x + (100 - x) * 0.18 * (y / 100); };
 
 // { picks, further, more, others }: the picks, best first. `forecastFor(i)` may give a city's fifteen days.
-export function suggest(q, { events, me = null, share = shareOf(q), forecastFor = () => null, languages = null, transit = null, visas = null, advisories = null } = {}) {
+export function suggest(q, { events, me = null, share = shareOf(q), forecastFor = () => null, languages = null, transit = null, visas = null, advisories = null, kinds = null } = {}) {
   const transitSets = transit ? { metro: new Set(transit.metro ?? []), bus: new Set(transit.bus ?? []) } : null;
   const cities = new Map();
   for (const e of candidates(events, q)) {
@@ -311,19 +362,60 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
     (!q.visaFree || !visas?.length || isNoAdvanceVisa(v));
   const scoreOf = (weather, thing) => Math.max(15, weather) ** (1 - share) * Math.max(15, thing) ** share;
 
-  const found = [];
-  for (const [at, list] of cities) {
+  const found = [], docs = kinds ?? new Map(), liked = q.kinds.length || q.run || q.categories.length ? [] : kindsFor(me).filter((k) => docs.has(k.id)), sights = docs.get("sights");
+  // Asked for a kind of place: the cities are those that have it, and what is on there comes second.
+  if (q.kinds.length) {
+    const asked = q.kinds.map((id) => docs.get(id)).filter(Boolean), had = spread(), spans = parts(q), flags = q.kinds.map(kindOf);
+    const inside = flags.every((k) => k.inside) ? 0.6 : 0, cold = flags.every((k) => k.snow), warm = q.warm || flags.some((k) => k.warm), on = ons.get(q) ?? new Map(), busy = spread();
+    ons.set(q, on);
+    for (const [at, list] of cities) busy.add({ lat: at.lat, lng: at.lng, list });
+    for (const doc of asked) for (const h of doc.list) {
+      if (asked.length > 1 && had.near(h, doc.reach).length) continue;
+      had.add(h);
+      const where = from({ ...nicetime.city(h.i), code: nicetime.codeOf(h.i) }), visa = visaOf(where);
+      if (!allowed(where, visa)) continue;
+      const places = asked.map((d) => (d === doc ? h : around(d, h))).filter(Boolean), good = places.reduce((a, p) => a + p.score, 0) / asked.length;
+      let best = null;
+      for (const s of spans) {
+        const usual = weatherOn(h.i, s.middle, forecastFor(h.i)), weather = cold ? snow(usual) : usual;
+        if (warm && weather.day < 68) continue;
+        const score = scoreOf(weather.score + inside * (Math.max(weather.score, 62) - weather.score), good) * personal(me, q, null, where, languages, transitSets, visa);
+        if (!best || score > best.score) best = { score, weather, ...s };
+      }
+      if (best) found.push({ score: best.score, day: best.middle, from: best.from, to: best.to, stay: [best.middle, Math.min(LAST, best.middle + 4)], weather: best.weather, where, visa, advisory: advisories?.[where.code] ?? null, event: null, others: [], places });
+    }
+    // Something worth being there for lifts a city a little.
+    for (const c of found) {
+      const key = `${c.where.i} ${c.from}`;
+      if (!on.has(key)) {
+        let top = null;
+        for (const e of busy.near(c.where, 30).flatMap((x) => x.list)) {
+          const day = Math.max(c.from, dayIndex(e.start));
+          if (day > c.to || day > dayIndex(e.end || e.start)) continue;
+          const v = interest(e, day, q);
+          if (!top || v > top.v) top = { e, v, day };
+        }
+        on.set(key, top);
+      }
+      const top = on.get(key);
+      if (top?.v >= 38) { c.also = top.e; c.alsoDay = top.day; c.score *= 1 + (0.06 * top.v) / 100; }
+      // "Golf near Lisbon" is a drive away, not a flight.
+      if (q.near && !q.fromHome) c.score /= 1 + c.where.km / 400;
+    }
+  } else for (const [at, list] of cities) {
     const where = from(at), { i } = where, visa = visaOf(where);
     if (!allowed(where, visa)) continue;
-    const forecast = forecastFor(i);
-    let best = null;
+    const forecast = forecastFor(i), sight = sights && around(sights, where);
+    let best = null, here = null; // the kind of place someone likes that this city is best for
+    for (const k of liked) { const h = around(docs.get(k.id), where); if (h && (!here || h.score * k.w > here.score * here.w)) here = { ...h, w: k.w }; }
     for (let day = q.from; day <= q.to; day++) {
       const today = list.filter((e) => dayIndex(e.start) <= day && dayIndex(e.end || e.start) >= day).map((e) => ({ e, v: interest(e, day, q) })).sort((a, b) => b.v - a.v || a.e.name.localeCompare(b.e.name));
       if (!today.length) continue;
-      const weather = weatherOn(i, day, forecast), inside = indoors(today[0].e), thing = Math.min(100, today[0].v + 0.18 * (today[1]?.v ?? 0) + 0.08 * (today[2]?.v ?? 0));
+      const weather = weatherOn(i, day, forecast), inside = indoors(today[0].e); let thing = Math.min(100, today[0].v + 0.18 * (today[1]?.v ?? 0) + 0.08 * (today[2]?.v ?? 0));
       const felt = weather.score + inside * (Math.max(weather.score, 62) - weather.score);
+      if (here) { thing = both(thing, here.score * here.w); } else if (sight) thing += (100 - thing) * 0.18 * (sight.score / 100);
       const score = scoreOf(felt, thing) * personal(me, q, today[0].e, where, languages, transitSets, visa);
-      if (!best || score > best.score + 1e-9) best = { score, day, weather, event: today[0].e, others: today.slice(1).map((t) => t.e), thing };
+      if (!best || score > best.score + 1e-9) best = { score, day, weather, event: today[0].e, others: today.slice(1).map((t) => t.e), thing, ...(here && { places: [here] }) };
     }
     if (!best || (q.warm && best.weather.day < 68)) continue;
     // The days to be there: as long as it lasts, up to five, and within what was asked.
@@ -332,10 +424,30 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
     found.push({ ...best, where, visa, advisory: advisories?.[where.code] ?? null, from: first, to: Math.min(end, first + 4) });
   }
 
+  // And cities for what someone likes, when nothing is on there.
+  const taken = spread(), spans = liked.length ? parts(q) : [];
+  for (const c of found) taken.add(c.where);
+  for (const k of liked) for (const h of docs.get(k.id).list) {
+    if (taken.near(h, 40).length) continue;
+    const where = from({ ...nicetime.city(h.i), code: nicetime.codeOf(h.i) }), visa = visaOf(where), kind = kindOf(k.id);
+    if (!allowed(where, visa)) continue;
+    let best = null;
+    for (const s of spans) {
+      const usual = weatherOn(h.i, s.middle, forecastFor(h.i)), weather = kind?.snow ? snow(usual) : usual;
+      if ((q.warm || kind?.warm) && weather.day < 68) continue;
+      const score = scoreOf(weather.score, h.score * k.w) * personal(me, q, null, where, languages, transitSets, visa);
+      if (!best || score > best.score) best = { score, weather, ...s };
+    }
+    if (!best) continue;
+    taken.add(where);
+    found.push({ score: best.score, day: best.middle, from: best.from, to: best.to, stay: [best.middle, Math.min(LAST, best.middle + 4)], weather: best.weather, where, visa, advisory: advisories?.[where.code] ?? null, event: null, others: [], places: [h] });
+  }
+
   // Going outward: a city is worth it when it beats everything closer. Nearly as good will do while it is near.
   const order = (a, b) => b.score - a.score || (a.where.km ?? 0) - (b.where.km ?? 0) || a.where.city.localeCompare(b.where.city);
   let picks, further = [], more;
-  if (q.near) {
+  if (q.near && q.kinds.length && !q.fromHome) { more = found.filter((c) => c.where.km <= NEAR).sort(order); picks = []; }
+  else if (q.near) {
     let bar = scoreOf(70, 38); // and it has to beat a nice place where nothing is on
     picks = [];
     for (const c of [...found].sort((a, b) => a.where.km - b.where.km || order(a, b))) {
@@ -351,7 +463,7 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
   // Somewhere for the weather alone, when that was asked or when little is on. It says so itself.
   const sun = [], away = [];
   const good = found.filter((c) => c.score >= 65 && (c.where.km ?? 0) <= NEAR).length;
-  if (!q.run && !q.categories.length && (1 - share >= 0.6 || good < 5)) {
+  if (!q.run && !q.categories.length && !q.kinds.length && (1 - share >= 0.6 || good < 5)) {
     const middle = Math.round((q.from + q.to) / 2), busy = new Set(found.map((c) => c.where.i));
     for (const i of nicetime.rankedCities()) {
       if (busy.has(i)) continue;

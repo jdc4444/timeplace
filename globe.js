@@ -24,11 +24,11 @@ import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } f
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.25";
 import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2027.63";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.49";
-import { setupSheet, setupSources } from "./sources.js?v=2027.63";
+import { setupSheet, setupSources } from "./sources.js?v=2027.66";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
 import * as trips from "./trips.js?v=2027.48";
 import { whyNoLocation } from "./city-field.js?v=2027.64";
-import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.60";
+import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.66";
 import { createCountries, paintBorders } from "./countries.js?v=2027.48";
 import * as nicetime from "./nicetime.js?v=2027.48";
 import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.64";
@@ -1604,7 +1604,7 @@ function setupFestivalFireworks({
     if (!plan) {
       showRows("", [], () => null, [note("Loading…")]);
       try {
-        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.64"), import("./trip-line.js?v=2027.48")]);
+        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.66"), import("./trip-line.js?v=2027.48")]);
         tripLine ??= createTripLine(globeGroup);
         plan ??= await createPlanMode(forPlan);
       } catch (error) {
@@ -1649,8 +1649,9 @@ function setupFestivalFireworks({
       _slideTo?.(q.from);
       if (q.to > q.from) activateRange(q.from, q.to);
     },
-    pins(events) {
+    pins(events, cities = []) {
       if (mode !== "plan" || trips.trip().stops.length) return;
+      setLabelPlaces(cities.length ? cities : null, { dots: cities.length > 0 });
       searchResults = events ?? [];
       setFireworksSearchResults(events);
       updateLabels();
@@ -1697,6 +1698,12 @@ function setupFestivalFireworks({
     scroll: forNicetime.scroll,
     turnTo: (places) => rotateToResults(places),
     openEvent: (e, day) => forPlan.openEvent(e, day),
+    findPlaces(text) {
+      // Back returns to the plan and its question, whatever Places adds to the history.
+      const state = { plan: true, asked: askedAddress() }, bare = location.pathname + location.search;
+      if (mode === "plan") { history.replaceState(state, "", bare); history.pushState(state, "", bare); }
+      askPlaces(text);
+    },
     async openCity(where) {
       fromPlan();
       await setMode("nicetime");
@@ -1725,7 +1732,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.64"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.66"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -1769,7 +1776,7 @@ function setupFestivalFireworks({
     if (landing) return;
     if (askedAddress()) { const asked = askedAddress(); setMode("plan").then(() => { if (mode === "plan") _searchFor(asked); }); }
     else if (addressed()) openAddressed();
-    else if (e.state?.plan) setMode("plan");
+    else if (e.state?.plan) setMode("plan").then(() => { if (mode === "plan" && e.state.asked) _searchFor(e.state.asked); });
     else if (mode === "places") setMode("events");
   });
 

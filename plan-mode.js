@@ -1,9 +1,10 @@
 // Plan: a trip of several stops, with the days in each, the weather and events of those days and the way between.
 // The travel times are in plan.js, what is kept is in trips.js, and the globe comes in as `globe`.
 import { buildPlan, estimateTravel, formatDuration } from "./plan.js?v=2027.48";
-import { daysInWords, readQuestion, readWish, stays } from "./go.js?v=2027.60";
+import { daysInWords, readQuestion, readWish, stays } from "./go.js?v=2027.66";
 import * as kept from "./trips.js?v=2027.48";
-import { createGo, inWords } from "./go-view.js?v=2027.64";
+import { kindOf } from "./place-kinds.js?v=2027.66";
+import { createGo, inWords } from "./go-view.js?v=2027.66";
 import { cityField } from "./city-field.js?v=2027.64";
 import { choices, scoreBar } from "./nicetime-view.js?v=2027.63";
 import { degrees, distance, units } from "./units.js?v=2027.49";
@@ -254,9 +255,9 @@ export async function createPlanMode(globe) {
   const keyOf = (q) => JSON.stringify([q, globe.forGo.me(), kept.trip().stops.map((s) => [s.lat, s.lng]), globe.events().length, units()]);
   const read = (text) => readWish(text, { home: globe.home() });
   const isCity = (text) => { const hit = nicetime.findCities(text)[0]; return hit?.exact ? hit : null; };
-  const wishIn = (text) => { const q = read(text); return q && (q.categories.length || !q.open || !isCity(text)) ? { ...q, text } : null; };
+  const wishIn = (text) => { const q = read(text); return q && (q.categories.length || !q.open || !isCity(text) || (q.kinds.length && kindOf(q.kinds[0]).words.test(text.toLowerCase().trim()) && !/\s/.test(text.trim()))) ? { ...q, text } : null; };
   async function whereNext() {
-    go ??= createGo({ ...globe.forGo, show: (nodes) => next.replaceChildren(...nodes), scroll: () => 0, pins: (found) => globe.pins(wish ? found : null), skip: planned, searchElse: globe.searchElse,
+    go ??= createGo({ ...globe.forGo, show: (nodes) => next.replaceChildren(...nodes), scroll: () => 0, pins: (found, cities) => globe.pins(wish ? found : null, cities), skip: planned, searchElse: globe.searchElse,
       turnTo: (places) => { if (!kept.trip().stops.length && globe.isOpen()) globe.turnTo(places); }, planLink: addButton });
     const t = kept.trip(), last = t.stops.at(-1), end = t.start && last ? Math.max(today(), dayIndex(t.start) + nights(t)) : null;
     const q = { ...(wish ?? readQuestion("where should I go", { home: globe.home() })) };

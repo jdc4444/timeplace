@@ -9,6 +9,7 @@ const LIST = [
   ]],
   ["Sun and rain", [["NASA POWER", "https://power.larc.nasa.gov", " and ERA5, 2006–2025. Hours of sun matched to station averages from "], ["Deutscher Wetterdienst", "https://opendata.dwd.de/climate_environment/CDC/", " (CC BY 4.0)"]]],
   ["Events", [["", "", "Each event links to the pages its dates and details come from"]]],
+  ["Places in Plan", [["Wikidata", "https://www.wikidata.org", " and "], ["© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright", " ("], ["ODbL", "https://opendatacommons.org/licenses/odbl/", "). Every city scored by how many places of a kind it has and how well known they are"]]],
   ["Places", [
     ["© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright", ", "],
     ["Overture Maps Foundation", "https://docs.overturemaps.org/attribution", ", and "],
