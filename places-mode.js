@@ -768,7 +768,7 @@ export function createPlacesMode(globe) {
     const slot = el("div"), notes = city ? slot : el("div", "pl-guide-notes"), book = city ? null : bookButton(notes);
     slot.hidden = true;
     if (!city) notes.append(slot);
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.100").then(async (m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.01").then(async (m) => {
       const i = nicetime.cityFor(at);
       const brief = await m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
       if (book && !slot.hidden) book.show(brief?.city ?? brief?.country);

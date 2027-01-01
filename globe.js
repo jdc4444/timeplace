@@ -36,11 +36,11 @@ import { NOT_PLACED } from "./city-field.js?v=2027.93";
 import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.93";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2027.93";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.100";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.01";
 import { heart } from "./nicetime-view.js?v=2027.99";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.100";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.01";
 import {
   besideParent,
   parentEvent,

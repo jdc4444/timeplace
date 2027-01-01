@@ -5,8 +5,8 @@ import { height, units } from "./units.js?v=2027.84";
 import { el } from "./panel.js?v=2027.99";
 import { answer as meAnswer } from "./about-you.js?v=2027.94";
 import { budgetFit, cityCosts, loadCosts } from "./costs.js?v=2027.94";
-import { ICONS } from "./city-icons.js?v=2027.92";
-import { glance } from "./city-glance.js?v=2027.92";
+import { ICONS } from "./city-icons.js?v=2028.01";
+import { glance } from "./city-glance.js?v=2028.01";
 import { bestVisaFor, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
 
 const BASE = "./data/city-briefs/";
@@ -158,6 +158,8 @@ function dashboard(g, { costBands = null, dailyBudget = null } = {}) {
   if (g.ways.length) tile(icons(...g.ways.slice(0, 4).map((w) => WAY[w])), list(g.ways.slice(0, 4)), "Getting around", g.ways.length > 2 ? "wide" : "");
   if (g.apps.length) tile(icons("device-mobile"), g.apps.join(", "), "Ride apps");
 
+  for (const f of g.facts) tile(icons(f.icon), f.text, f.name);
+
   // 4. Plugs & Unambiguous Driving Side
   if (g.plugs.length) {
     const row = el("span", "cg-plugs");
@@ -194,7 +196,7 @@ function dashboard(g, { costBands = null, dailyBudget = null } = {}) {
   return grid.children.length ? grid : null;
 }
 
-// Non-repetitive local prose below the icons: real signature dishes & only specific nuances not already shown in tiles.
+// Non-repetitive local prose below the icons: real signature dishes and anything a border or an advisory asks for.
 function practicalNotes(g) {
   const wrap = el("div", "cb-notes");
 
@@ -207,9 +209,9 @@ function practicalNotes(g) {
     wrap.append(row);
   }
 
-  if (g.specificTips?.length) {
+  if (g.warnings.length) {
     const row = el("div", "cb-row");
-    row.append(el("div", "cb-label", "Notes"), ...g.specificTips.slice(0, 2).map((t) => el("div", "cb-value", t)));
+    row.append(el("div", "cb-label", "Before you go"), ...g.warnings.map((t) => el("div", "cb-value", t)));
     wrap.append(row);
   }
 

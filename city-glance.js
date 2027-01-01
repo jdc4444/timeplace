@@ -116,31 +116,64 @@ export function paymentAcceptance(field, cc = "") {
   };
 }
 
-// Extract only non-obvious payment tips (specific transit cards, QR wallets, ATM/change quirks) without repeating the payment icons
-const SPECIFIC_PAY_RX = /\b(alipay|wechat|upi|pix|promptpay|suica|pasmo|icoca|octopus|t-money|ez-link|rabbit|mrt|bts|sube|navigo|tfl|oyster|omny|clipper|istanbulkart|İstanbulkart|nol\b|bip!|ov-chipkaart|klappi[ðd]|euronet|dynamic currency|small (?:notes|bills|change)|shortage|pegged|auto-cap)\b/i;
-const GENERIC_PAY_CLAUSE_RX = /^(?:almost\s+completely\s+contactless:\s*)?(?:physical\s+|contactless\s+|major\s+)?(?:rupay\/)?(?:visa|mastercard|cards?|apple\s*pay|google\s*pay)\b[^;()]*$/i;
+// ── What the sentences about transit and money say beyond the other tiles, as a few short facts ──
+// Only what is stated plainly is taken; anything unclear is left out rather than guessed.
 
-function extractMoneyTip(rawDetail) {
-  if (!rawDetail) return "";
-  // If there is an explicit parenthetical transit/faregate tip (like Bangkok's MRT/BTS note), surface it cleanly
-  const paren = /\(([^()]{18,})\)\.?$/.exec(rawDetail);
-  const body = paren ? rawDetail.slice(0, paren.index).trim() : rawDetail;
-  const kept = clauses(body)
-    .map((c) => c.trim().replace(/^[,;:\s]+|[,;:\s]+$/g, ""))
-    .filter((c) => c && SPECIFIC_PAY_RX.test(c) && !(GENERIC_PAY_CLAUSE_RX.test(c) && !SPECIFIC_PAY_RX.test(c)));
-  if (paren && SPECIFIC_PAY_RX.test(paren[1])) kept.push(paren[1].trim());
-  if (!kept.length) return "";
-  const joined = kept.join("; ");
-  return /[.!?]$/.test(joined) ? joined : `${joined}.`;
+const FARE_CARDS = [
+  "Rabbit Card", "Octopus", "Suica", "PASMO", "ICOCA", "SUGOCA", "T-money", "EZ-Link", "Navigo", "Oyster", "Clipper",
+  "SUBE", "Istanbulkart", "SmartRider", "Hafilat", "Opal", "myki", "OV-chipkaart", "Jiaotong Card", "SUMA 10", "Västtrafik card", "EasyCard", "Touch 'n Go", "TAP card", "Ventra", "Presto",
+].map((name) => [name, word(name)]).concat([["Nol card", /\bnol\b/i]]);
+const WALLETS = [["Alipay", /\balipay\b/i], ["WeChat Pay", /\bwechat\b/i], ["UPI", /\bupi\b/i], ["Pix", /\bpix\b/i], ["PromptPay", /\bpromptpay\b/i]];
+const RIDE = /\b(mrt|bts|mtr|metro|subway|transit|trams?|buses|bus|trains?|ferr(?:y|ies)|gates?|faregates?|turnstiles?|onboard|tube)\b/i;
+const TAP = /\b(contactless|tap[- ]to[- ]pay|tap(?:s|ping)?\b(?! water)|nfc)\b/i;
+const BANK = /\b(visa|mastercard|bank|credit|debit|payment|contactless (?:cards?|accepted|tap))\b/i; // a bank card, not the city's own
+const MONEY = String.raw`(?:(?:[A-Z]{0,3}[$€£¥₩₽₹฿₺₫₱]|(?:CHF|AMD|DA|EC\$|Rs|kr|zł)\s?)\d[\d.,]*(?:[–-][$€£¥₩₽₹฿₺₫₱]?\d[\d.,]*)?|\d[\d.,]*\s?(?:kr|zł|AMD|CHF|Kč|Ft))`;
+const amount = (text, ...shapes) => { for (const shape of shapes) { const hit = new RegExp(shape.replaceAll("AMT", `(${MONEY})`), "i").exec(text); if (hit) return hit[1].replace(/[.,]$/, ""); } return ""; };
+
+// The stretch a pair of brackets belongs to: "5-line Metro" in "5-line Metro (06:00–22:00), buses". After an "and" it may
+// belong to the whole list, as in "metro and river boats (06:00–00:00)", so then nothing is named.
+const ofWhat = (text, at) => { const before = text.slice(0, at).replace(/\([^)]*\)/g, " ").split(/[,;.+]/).at(-1); return /&|\band\b/.test(before) ? "" : before.split(/\bplus\b/).at(-1); };
+const openFrom = (from, to, half) => {
+  if (!half) return shortHours(`${from}–${to}`, false);
+  const one = (t) => { const [h, m] = t.split(":").map(Number); return h % 24 === 0 && !m ? "midnight" : `${hour(t, true)} ${h % 24 >= 12 ? "pm" : "am"}`; };
+  return `${one(from)}–${one(to)}`;
+};
+
+function transitFacts(transit, payment, known, half, cc) {
+  const ride = String(transit ?? ""), pay = String(payment ?? ""), facts = [];
+  const lines = [...clauses(pay.replace(/[()]/g, "; ")), ...clauses(ride.replace(/[()]/g, "; "))].filter((c) => !NOT.test(c));
+
+  // Named only when the sentence is about that one network.
+  const network = (c) => { const all = (c ?? "").match(/\b(MRT|MTR|BTS|TfL|TRA|metro|subway|trams?|bus(?:es)?|trains?|ferr(?:y|ies))\b/gi) ?? []; return all.length === 1 && /^(MRT|MTR|BTS)$/.test(all[0]) ? ` on the ${all[0]}` : ""; };
+  const tap = lines.find((c) => /\bOMNY\b/.test(c) || TAP.test(c) && RIDE.test(c) && BANK.test(c) && !/hotels|malls|caf[eé]s|restaurants|shops|smart card|required|mandatory/i.test(c));
+  if (tap && !NO_FOREIGN_CARDS_CC.has(cc)) {
+    facts.push({ icon: "contactless-payment", text: network(tap) ? `Tap your card${network(tap)}` : "Tap your card to ride", name: "Paying on transit" });
+  }
+  // In the order the city's own text gives them, so its own card comes first.
+  const all = lines.join("; "), cards = FARE_CARDS.map(([name, rx]) => [name, all.search(rx), rx]).filter(([, at]) => at >= 0).sort((x, y) => x[1] - y[1]).slice(0, 2);
+  if (cards.length) facts.push({ icon: "cardholder", text: cards.map(([name]) => name).join(", ") + (cards.length === 1 ? network(lines.find((c) => cards[0][2].test(c))) : ""), name: "Transit card" });
+
+  // "Metro " where the figure belongs to the metro alone and there are other ways around.
+  const only = (at) => { const open = ride.lastIndexOf("(", at), one = said(ofWhat(ride, open < 0 || ride.slice(open, at).includes(")") ? at : open), WAYS); return one.length === 1 && known.length > 1 ? `${one[0]} ` : ""; };
+  const times = [...ride.matchAll(/(\d\d:\d\d)[–-](\d\d:\d\d)/g)];
+  // One pair of hours only: with more, or with days or night fares, a single time would mislead.
+  if (times.length === 1 && !/\b(mon|tue|wed|thu|fri|sat|sun|daily except|night|weekdays?|weekends?)/i.test(ride) && !/from\s+$/i.test(ride.slice(0, times[0].index))) {
+    facts.push({ icon: "clock", text: `${only(times[0].index) || "Runs "}${openFrom(times[0][1], times[0][2], half)}`, name: "Transit hours" });
+  }
+
+  const single = amount(ride, "AMT\\s?(?:/ride|a ride|per ride|flat|single|adult\\b(?! day))", "(?:single|flat|flat-fare)\\s(?:fare\\s)?AMT");
+  const day = amount(ride, "AMT\\s?(?:adult\\s)?day[- ](?:pass|ticket)", "(?:day|1-day) (?:pass|ticket)\\s?AMT");
+  // A day pass alone is often a sightseeing one.
+  if (single) facts.push({ icon: "ticket", text: [`${only(ride.indexOf(single))}${single} a ride`, day && `${day} day pass`].filter(Boolean).join(" · "), name: "Fares" });
+  return facts;
 }
 
-// Only keep transit prose when it names specific lines, operators, fare cards, or operating hours beyond the generic mode icons
-const SPECIFIC_TRANSIT_RX = /\b(line|lines|loop|jr\b|bts|mrt|srt|rer|s-bahn|u-bahn|t-bane|subte|tube|overground|elizabeth|dlr|vaporetto|metrob[uú]s|suburban|card|pass|suica|pasmo|octopus|oyster|navigo|sube|t-money|app|\d\d:\d\d|24[- ]hour)\b/i;
-
-function extractTransitTip(rawTransit) {
-  const t = String(rawTransit ?? "").trim();
-  if (!t || !SPECIFIC_TRANSIT_RX.test(t)) return "";
-  return /[.!?]$/.test(t) ? t : `${t}.`;
+function moneyFacts(payment, methods) {
+  const lines = clauses(String(payment ?? "").replace(/[()]/g, "; ")), facts = [];
+  const wallets = WALLETS.filter(([, rx]) => lines.some((c) => rx.test(c) && !NOT.test(c))).map(([name]) => name);
+  if (wallets.length && !/alipay/i.test(methods?.note ?? "")) facts.push({ icon: "qr-code", text: wallets.slice(0, 2).join(", "), name: "QR payments" });
+  if (lines.some((c) => /\b(?:carry|bring|hoard|keep)\b.*\bsmall (?:notes|bills|change)\b|\bshortage of (?:small|change|coins)/i.test(c))) facts.push({ icon: "coins", text: "Carry small notes", name: "Cash" });
+  return facts;
 }
 
 function money(field, cc = "") {
@@ -154,9 +187,7 @@ function money(field, cc = "") {
     name = new Intl.DisplayNames("en", { type: "currency" }).of(code);
   } catch {}
   const methods = paymentAcceptance(field, cc);
-  const rawDetail = text.replace(/^[^·(]{2,45}\s*\([A-Z]{3}\)\s*(?:·\s*)?/, "").trim();
-  const tip = extractMoneyTip(rawDetail);
-  return { code, sign, name, methods, tip };
+  return { code, sign, name, methods };
 }
 
 const VISA = {
@@ -207,8 +238,10 @@ export function glance(brief, { visa = null, advisory = null, metro = false, hal
       : null;
 
   const moneyInfo = money(b.payment, b.cc);
-  const transitTip = extractTransitTip(b.transit?.value);
-  const specificTips = [moneyInfo?.tip, transitTip, visa?.n || "", warning?.note || ""].filter(Boolean);
+  const ways = [...new Set([...(metro ? ["Metro"] : []), ...said(b.transit?.value, WAYS)])];
+  const facts = [...transitFacts(b.transit?.value, b.payment?.value, ways, half, String(b.cc ?? "").toUpperCase()), ...moneyFacts(b.payment?.value, moneyInfo?.methods)];
+  // What a border or an advisory says can't be drawn, and matters too much to leave out.
+  const warnings = [visa?.n || "", warning?.note || ""].filter(Boolean);
 
   return {
     languages: languages(b.language),
@@ -220,9 +253,10 @@ export function glance(brief, { visa = null, advisory = null, metro = false, hal
     meters: meters && meters >= 600 ? meters : null,
     meals: mealHours,
     foodItems,
-    ways: [...new Set([...(metro ? ["Metro"] : []), ...said(b.transit?.value, WAYS)])],
+    ways,
     apps: said(`${b.rideshare?.value ?? ""}; ${b.taxi?.value ?? ""}; ${b.transit?.value ?? ""}`, APPS.map((a) => [a, word(a)])).slice(0, 3),
-    specificTips,
+    facts,
+    warnings,
     visa: visa
       ? {
           word: VISA[visa.s] ?? "Visa required",
