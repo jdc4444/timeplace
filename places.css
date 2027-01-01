@@ -85,6 +85,7 @@
 .pl-hints { display: flex; flex-wrap: wrap; gap: 0 0.95rem; height: 1.75rem; margin: 0.1rem 0 0.2rem; overflow: hidden; font: 400 13px/1.75rem var(--type); color: var(--pl-soft); pointer-events: auto; }
 .pl-hints[hidden] { display: none; }
 .pl-hints .nt-choice { height: 1.75rem; padding: 0; font: inherit; }
+.pl-hints .pl-go { color: var(--pl-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .pl-guide-notes .cb-box { margin: 0.6rem 0 1rem; }
 .pl-front > .pl-bar { margin-bottom: 0.1rem; }
 .pl-front > .pl-bar .city-locate { margin: -10px 0; }

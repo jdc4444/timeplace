@@ -36,11 +36,11 @@ import { NOT_PLACED } from "./city-field.js?v=2028.04";
 import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.93";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2027.93";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.16";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.18";
 import { heart } from "./nicetime-view.js?v=2028.11";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.17";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.18";
 import {
   besideParent,
   parentEvent,
@@ -2148,7 +2148,7 @@ function setupFestivalFireworks({
     showClouds();
     getFireworksPoints().visible = festive;
     if (location.hash && !askedAddress() && (events || mode === "nicetime" || mode === "plan")) history.pushState(null, "", location.pathname + location.search);
-    nicetime.showCities(mode === "nicetime" || mode === "places", { plain: mode === "places" });
+    nicetime.showCities(mode === "nicetime"); // Places shows them itself, while a city is being chosen
     nicetime.mark(null);
     document.getElementById("event-filters").hidden = !events;
     levels.hidden = monthsEl.hidden = mode !== "nicetime";
@@ -2206,9 +2206,10 @@ function setupFestivalFireworks({
     write: (text) => _writeSearch(text),
     home: () => nice?.about.home(),
     openStreets,
-    // Their names on the globe, when they are far enough apart to have any.
-    spots(list) {
-      nicetime.showCities(!list.length, { plain: true });
+    // Their names on the globe, when they are far enough apart to have any. The dots of all other cities are only there to
+    // choose one from: around a chosen place, or while it is looked up, they would pass for results.
+    spots(list, { choose = false } = {}) {
+      nicetime.showCities(choose && !list.length, { plain: true });
       setLabelPlaces(list.length ? list.map((p) => ({ ...p, city: p.name })) : nicetime.bigCities(), { dots: list.length > 0 });
       updateLabels();
     },

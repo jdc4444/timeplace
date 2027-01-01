@@ -24,7 +24,7 @@ let redraw = () => {};
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2028.16", import.meta.url).href;
+looks.href = new URL("./places.css?v=2028.18", import.meta.url).href;
 document.head.append(looks);
 venuePage.dress();
 // The page before stays one press away for the owner, where the address says ?draft=place.
@@ -367,7 +367,7 @@ export function createPlacesMode(globe) {
       field, textRow(tr("The whole world"), "", showWorld),
       ...(rows.length ? [heading, ...rows] : []), ...savedRows());
     field.querySelector("input").focus({ preventScroll: true });
-    globe.spots([]);
+    globe.spots([], { choose: true });
   }
 
   // Around where someone is. Anything they press meanwhile wins over an answer that comes later.
@@ -382,6 +382,19 @@ export function createPlacesMode(globe) {
       mine = asked;
     }, (error) => { if (mine === asked) no(error); });
     return { still: () => mine === asked, next() { mine = asked; } };
+  }
+  // "Where I am" beside a chosen place. Far from it, in Bangkok with Amsterdam open, that is no point to start from there:
+  // the page stays, says so, and offers the other city.
+  function fromMe(h, say, go) {
+    say("Finding where you are…");
+    whereIAm((spot) => {
+      const me = { ...cityOf(nicetime.cityFor(spot)), ...spot, name: "you" }, km = nicetime.kmBetween(me, h);
+      if (km < 60) { go(me); return; }
+      const there = el("button", "nt-choice pl-go", `Go to ${me.city}`);
+      there.type = "button";
+      there.onclick = () => go(me);
+      say(`You're in ${me.city}, ${distance(Math.round(km))} away.`, there);
+    }, () => say("Couldn't tell where you are."));
   }
   // The device may be unable to say, or be waiting for its owner's yes. Either way there is soon a list to read, around the
   // best that is known, and a position that comes later still counts.
@@ -461,13 +474,19 @@ export function createPlacesMode(globe) {
       return box;
     });
     const wait = note(""), all = activeFront.reduce((n, g) => n + g.types.length, 0), page = el("article", "pl-front pl-tall"), bar = el("div", "pl-bar"), street = el("div", "pl-city-slot"), brief = goodToKnow(here, () => front === now, !here.name || here.name === "you" || here.name === here.city), title = bigTitle(isCity(here) ? "" : tr("Places near"), nameOf(here), askWhere);
-    const me = locationButton(nearMe);
+    const told = el("div", "pl-hints");
+    told.hidden = true;
+    told.setAttribute("aria-live", "polite");
+    const me = locationButton(() => {
+      if (here.name === "you" || here.guess) { nearMe(); return; }
+      fromMe(here, (...words) => { told.hidden = false; told.replaceChildren(...words); }, (spot) => { if (told.isConnected) showNear(spot, { zoom: true, quiet: true }); });
+    });
     bar.append(howFar(() => now.fill()), me);
     const exactly = here.name === "you" && here.within ? note(`${here.city}. Your position is known to within ${closely(here.within)}.`) : here.why ? note(here.why) : "";
     const missing = el("details", "pl-unlisted");
     missing.hidden = true;
     const searchKind = t => showKind(t.type, here, {back:toFront()});
-    page.append(...upTo(here.back), ...(brief.book ? [titleLine(title, brief.book), brief.notes, exactly] : [title, exactly, brief.notes]), bar, street, wait, ...groups, missing, el("h3", "pl-group", "Every other kind"), kindColumns(activeRest, (t) => {
+    page.append(...upTo(here.back), ...(brief.book ? [titleLine(title, brief.book), brief.notes, exactly] : [title, exactly, brief.notes]), bar, told, street, wait, ...groups, missing, el("h3", "pl-group", "Every other kind"), kindColumns(activeRest, (t) => {
       const p = now.found.find((x) => x.type === t.type);
       if (p) open(list.places.indexOf(p)); else showKind(t.type, here, { back: toFront() });
     }, { tiny: true }));
@@ -541,7 +560,7 @@ export function createPlacesMode(globe) {
     name.setAttribute("aria-label", `${nameOf(h)}. Change the starting point`);
     hints.hidden = true;
     hints.setAttribute("aria-live", "polite");
-    const say = (text) => hints.replaceChildren(text);
+    const say = (...words) => hints.replaceChildren(...words);
     const go = (spot) => { if (!line.isConnected) return; close(); if (spot.name !== "you") globe.write(nameOf(spot)); globe.zoomTo(spot); move(spot); };
     const outside = (e) => { if (!line.contains(e.target) && !hints.contains(e.target)) close(); };
     let input = null, me = null;
@@ -560,10 +579,7 @@ export function createPlacesMode(globe) {
       const field = input = el("input", "pl-where pl-type");
       Object.assign(field, { type: "text", autocomplete: "off", enterKeyHint: "search", placeholder: nameOf(h), size: Math.max(12, nameOf(h).length) });
       field.setAttribute("aria-label", "Start from a landmark, an address or a city");
-      me = locationButton(() => {
-        say("Finding where you are…");
-        whereIAm((spot) => go({ ...cityOf(nicetime.cityFor(spot)), ...spot, name: "you" }), () => say("Couldn't tell where you are."));
-      });
+      me = locationButton(() => fromMe(h, say, go));
       name.replaceWith(field);
       pin.replaceWith(me);
       const apart = (p) => nicetime.kmBetween(p, h) > 0.05;
@@ -835,7 +851,7 @@ export function createPlacesMode(globe) {
     globe.leaveSearch();
     address("anywhere");
     globe.setPlace(null);
-    globe.spots([]);
+    globe.spots([], { choose: true });
     globe.zoomOut();
     const page = el("article", "pl-front pl-tall"), heading = listHeader("Lately");
     const lately = kept.asked.map((q) => past(openable(el("div", "pl-act", q), () => searchWide(q)), q, () => heading,
@@ -864,7 +880,7 @@ export function createPlacesMode(globe) {
     const began = performance.now();
     slot.hidden = true;
     if (!city) notes.append(slot);
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.12").then(async (m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.18").then(async (m) => {
       const i = nicetime.cityFor(at);
       const brief = await m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
       if (city && !slot.hidden && performance.now() - began > 60) unfold(slot);
@@ -914,6 +930,7 @@ export function createPlacesMode(globe) {
       keep();
     }
     const back = { name: "Places", go: () => here ? showNear(here, { zoom: true }) : showWorld() };
+    globe.spots([]);
     globe.showPage(...upTo(back), bigTitle("Looking…"));
     try {
       const spot = where ? await findWhere(where) : null;
@@ -1057,7 +1074,7 @@ export function createPlacesMode(globe) {
     at = -1;
     here = null;
     globe.setPlace(null);
-    globe.spots([]);
+    globe.spots([], { choose: true });
     const cities = largest(area);
     globe.flyTo(nicetime.around(area.cities ?? cities));
     globe.showPage(...upTo({ name: "Somewhere else", go: askWhere }), bigTitle(`Places in ${area.name}`),
