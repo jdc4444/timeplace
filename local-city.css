@@ -64,6 +64,7 @@
 
 /* Aerial photographs are taken by day */
 .sw-city-scene.is-smoky .esri-view-surface canvas { filter: sepia(var(--smoke)) brightness(calc(1 - var(--smoke) * .3)) contrast(calc(1 - var(--smoke) * .3)); }
+.sw-city-scene.is-hazy-night .esri-view-surface::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--haze); background: linear-gradient(var(--haze-color), color-mix(in srgb, var(--haze-color) 45%, transparent) 40%, transparent 95%); }
 .sw-city-scene.is-night .esri-view-surface canvas { filter: brightness(.34) saturate(.55); }
 
 #local-city-stage .sw-credit-source { visibility: hidden !important; }

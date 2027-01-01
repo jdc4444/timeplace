@@ -1,7 +1,7 @@
 import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.25";
 import { coversLand } from "./terrain-pack.js?v=2027.25";
 import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.25";
-import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.71";
+import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.72";
 import { eventSlot } from "./event-time.js?v=2027.25";
 import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2027.71";
 import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.25";
@@ -24,7 +24,8 @@ import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } f
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.25";
 import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2027.71";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.49";
-import { setupSheet, setupSources } from "./sources.js?v=2027.71";
+import { createClouds } from "./clouds.js?v=2027.72";
+import { setupSheet, setupSources } from "./sources.js?v=2027.72";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
 import * as trips from "./trips.js?v=2027.48";
 import { NOT_PLACED } from "./city-field.js?v=2027.70";
@@ -554,6 +555,8 @@ let seasonalDay = null; // calendar day → frame in the seasonal reference
 let manifest = null;    // where the temperatures come from, or null when it can't be read
 let forecast = null;    // 15-day forecast, or null when missing or out of date
 let wireframe = () => {}; // takes the land and sea away, once the globe is built
+let clouds = null, solid = true; // the clouds of the day, over Weather's solid globe
+const showClouds = () => clouds?.(mode === "nicetime" && solid && !rangeActive, isoDay(thermalDay));
 let landColors = null;  // countries in Nicetime's colours, shown in place of temperatures
 
 // ── Custom Slider Helpers ──
@@ -623,7 +626,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async (at, selected) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.71");
+  const city = await import("./local-city.js?v=2027.72");
   if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected);
 });
 
@@ -963,11 +966,15 @@ async function boot() {
       nicetime.far.value = on ? 0.16 : 1;
       globe.visible = sheenShell.visible = !on;
       if (tinted) tinted.visible = false;
+      solid = !on;
+      showClouds();
       if (!on || !fill) return;
       tinted ??= globeGroup.add(new THREE.Mesh(new THREE.SphereGeometry(RADIUS, 128, 64), countries.land(countries.fill(fill)))).children.at(-1);
       tinted.renderOrder = -1;
       tinted.visible = true;
     };
+    clouds = createClouds(THREE, globeGroup, RADIUS * 1.012, () => isoDay(today()));
+    setInterval(showClouds, 600000);
     globeMaterialRef = globeMaterial;
     shellMaterialRef = sheenShell.material;
 
@@ -1140,6 +1147,7 @@ function setStatus(text, state) {
 
 function updateDayLabel(calDay) {
   if (_onDay) _onDay(calDay);
+  showClouds();
   if (!dateFullEl) return;
   updateWeatherLabel(calDay);
   if (!rangeActive) {
@@ -1884,6 +1892,7 @@ function setupFestivalFireworks({
     if (mode === "plan") enabledCategories.clear(), document.querySelectorAll("#event-filters .cat-toggle").forEach((b) => b.classList.remove("is-on"));
     fireworksEnabled = festive;
     thermalEnabled = mode !== "nicetime";
+    showClouds();
     getFireworksPoints().visible = festive;
     if (location.hash && !askedAddress() && (events || mode === "nicetime" || mode === "plan")) history.pushState(null, "", location.pathname + location.search);
     nicetime.showCities(mode === "nicetime" || mode === "places", { plain: mode === "places" });
@@ -1964,7 +1973,7 @@ function setupFestivalFireworks({
   // Ahead of any intent: what every regional map needs. A phone waits for a first touch.
   function warmRegional() {
     document.removeEventListener("pointerdown", warmRegional, true);
-    if (canPreload(navigator) && !document.hidden) import("./local-city.js?v=2027.71").then(m => m.prepareRegional()).catch(() => {});
+    if (canPreload(navigator) && !document.hidden) import("./local-city.js?v=2027.72").then(m => m.prepareRegional()).catch(() => {});
   }
   document.addEventListener("pointerdown", warmRegional, true);
   if (matchMedia("(hover: hover)").matches) setTimeout(() => (window.requestIdleCallback ?? setTimeout)(warmRegional), 2500);
@@ -1975,7 +1984,7 @@ function setupFestivalFireworks({
 
   async function openStreets(sel, host, full = false) {
     if (host) {
-      streets ??= await import("./local-city.js?v=2027.71");
+      streets ??= await import("./local-city.js?v=2027.72");
       if (landing || !host.isConnected) return;
       return streets.browseCity(host, full, {
         date: isoDay(thermalDay), ...sel, name: sel.name || sel.city,
@@ -2011,7 +2020,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.71");
+      streets ??= await import("./local-city.js?v=2027.72");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,

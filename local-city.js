@@ -96,7 +96,7 @@ function ensureStylesheets(withArc = false) {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2027.71";
+    link.href = "./local-city.css?v=2027.72";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }
@@ -422,6 +422,10 @@ function applyEnvironment() {
   // Smoke and dust color the picture itself. This map has no air of its own to put them in.
   sceneContainerEl.style.setProperty("--smoke", (much * (color[2] < .8 ? .5 : .3)).toFixed(3));
   sceneContainerEl.classList.toggle("is-smoky", much > .08);
+  // After dark it has no fog either: far streets then sink into what the city lights up
+  sceneContainerEl.classList.toggle("is-hazy-night", night && all > 3e-4);
+  sceneContainerEl.style.setProperty("--haze", Math.min(.62, all * 700).toFixed(3));
+  sceneContainerEl.style.setProperty("--haze-color", much > .2 ? "#6b6152" : "#565c69");
   try {
     view.environment.weather = sky.rain ? { type: "rainy", cloudCover, precipitation: falls }
       : sky.snow ? { type: "snowy", cloudCover, precipitation: falls, snowCover: "enabled" }
