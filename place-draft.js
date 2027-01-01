@@ -263,7 +263,7 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   view.classList.toggle("has-two", texts.length > 1);
   if (texts.length) view.append(...texts.map((t) => voice(view, t, mine)));
   else if (looking) view.append(note("Looking for photos and texts…"));
-  if (guide === undefined) guideFor(p).then((found) => { if (found && view.isConnected) again(); });
+  if (guide === undefined) guideFor(p).then((found) => { if (found && kept === mine) document.querySelector(".pl-page.is-new")?.again(); }); // the page may have been drawn again since
 
   if (events.length) {
     const programme = el("section", "pl-events");
