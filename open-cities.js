@@ -1,4 +1,4 @@
-import { orbitFromGaze } from "./landmark-camera.js?v=2027.25";
+import { orbitFromGaze } from "./landmark-camera.js?v=2027.40";
 // OpenCities (opencities.dev): real cities in fine detail, made by many hands. Where it has a spot, the
 // 3D view opens there. Code MIT, data ODbL: the credit in the corner of its map has to stay readable.
 const SITE = "https://opencities.dev";
@@ -91,7 +91,7 @@ const inside = ([, , lat, lng, reach], at) => reach - 111195 * Math.max(Math.abs
 /** The place on OpenCities that has this spot, { id, name }, or null. */
 export async function detailedAt(at) {
   const best = (await listed()).map((p) => [inside(p, at), p]).filter(([m]) => m > EDGE).sort((a, b) => b[0] - a[0])[0];
-  return best ? { id: best[1][0], name: best[1][1], reach: best[1][4] } : null;
+  return best ? { id: best[1][0], name: best[1][1], lat: best[1][2], lng: best[1][3], reach: best[1][4] } : null;
 }
 
 /** How high the sun stands at a moment, in degrees, and whether it is still rising. */
@@ -100,7 +100,9 @@ export function sunAt(date, { lat, lng }) {
   const l = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD, tilt = 23.439 * RAD;
   const dec = Math.asin(Math.sin(tilt) * Math.sin(l)), ra = Math.atan2(Math.cos(tilt) * Math.sin(l), Math.cos(l));
   const hour = (((18.697374558 + 24.06570982441908 * days) * 15 + lng) * RAD - ra) % (2 * Math.PI);
-  return { height: Math.asin(Math.sin(lat * RAD) * Math.sin(dec) + Math.cos(lat * RAD) * Math.cos(dec) * Math.cos(hour)) / RAD, rising: Math.sin(hour) < 0 };
+  return {
+    height: Math.asin(Math.sin(lat * RAD) * Math.sin(dec) + Math.cos(lat * RAD) * Math.cos(dec) * Math.cos(hour)) / RAD, rising: Math.sin(hour) < 0,
+  };
 }
 export function lightAt(date, at) {
   const { height, rising } = sunAt(date, at);
@@ -243,9 +245,10 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
         city.adopt(previous);
       },
       environment(date, spot, weather) {
-        const now = lightAt(date, spot), falling = { rainy: "rain", snowy: "snow" }[weather] ?? null;
+        const now = lightAt(date, spot);
         if (now !== light) city.time(light = now);
-        if (falling !== sky) city.weather(sky = falling);
+        // The second value is how much of the sky the clouds cover. The more, the thicker the air.
+        if (weather !== sky) city.weather(...({ rainy: ["rain"], snowy: ["snow"], cloudy: [null, .95], foggy: [null, 1] }[sky = weather] ?? [null]));
       },
       close,
     };

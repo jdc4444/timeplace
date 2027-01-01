@@ -1,4 +1,5 @@
 import { eventSlot } from "./event-time.js?v=2027.25";
+import { canPreload } from "./city-preload.js?v=2027.40";
 // Event list rows and the single-event view. Everything is set as text, never
 // as HTML, because names and descriptions come from outside sources.
 import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.25";
@@ -54,14 +55,14 @@ export function openable(node, onOpen) {
   return node;
 }
 
-let posterTimer;
+let hoverTimer;
 export function anticipateMap(row, selected) {
-  const cancel = () => clearTimeout(posterTimer);
+  const cancel = () => clearTimeout(hoverTimer);
   const start = () => {
     cancel();
-    posterTimer = setTimeout(() => {
-      if (row.isConnected) import("./city-browser.js?v=2027.25").then(m => m.preparePoster(selected())).catch(() => {});
-    }, 85);
+    hoverTimer = setTimeout(() => {
+      if (row.isConnected && canPreload(navigator)) import("./open-cities.js?v=2027.40").then(m => m.prepareDetailed(selected())).catch(() => {});
+    }, 250);
   };
   row.addEventListener("pointerenter", start);
   row.addEventListener("pointerleave", cancel);
@@ -97,25 +98,15 @@ export function streetLink(what, onStreet, place) {
   const host = el("sw-city-browser", "sw-preview");
   host.previewKey = key;
   host.openStreet = onStreet;
-  const image = el("img", "sw-preview-map");
-  image.alt = "";
-  const credit = el("div", "sw-preview-credit");
-  for (const [name, url] of [["OpenFreeMap", "https://openfreemap.org/"], ["© OpenMapTiles", "https://openmaptiles.org/"], ["© OpenStreetMap", "https://www.openstreetmap.org/copyright"], ["Terrain", "./data/city-posters/credits.txt"]]) {
-    const link = el("a", "", name);
-    link.href = url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    credit.append(link);
-  }
   const button = el("button", "fi-street");
   button.type = "button";
   const play = el("button", "sw-preview-play", "Start 3D");
   play.type = "button";
   play.hidden = true;
-  host.append(image, credit, play, button);
+  host.append(play, button);
   if (globalThis.customElements) {
     button.onclick = () => host.openStreet();
-    import("./city-browser.js?v=2027.25").then(({ connectBrowser }) => {
+    import("./city-browser.js?v=2027.40").then(({ connectBrowser }) => {
       if (host.isConnected) connectBrowser(host, { ...place, ...(what === "City" ? {coordPrecision:"city"} : {}) }, (...args) => host.openStreet(...args));
     }).catch(() => { button.textContent = "↗"; });
   }

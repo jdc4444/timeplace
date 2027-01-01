@@ -231,11 +231,27 @@ export function skylineBearing(at, scene) {
   return facing;
 }
 
+// Where a whole city is best looked at: [city lat, lng, spot lat, lng, facing, tallest building]
+// from data/city-views.json. The listed point of a city is often only a road junction.
+export function outlookFor(at, list) {
+  let best = null, off = 3000;
+  for (const row of list) {
+    if (Math.abs(row[0] - at.lat) > .03) continue;
+    const d = metres(at.lat, at.lng, row[0], row[1]);
+    if (d < off) { off = d; best = row; }
+  }
+  return best && { lat: best[2], lng: best[3], facing: best[4], high: best[5] };
+}
+
 export function framing(sel) {
   const { lat, lng, landmark } = sel;
   const name = landmark?.name || sel.building || sel.venue || sel.name || "";
   const h = Number(landmark?.height || sel.height) || 0;
   const area = !landmark && (["city", "district"].includes(sel.coordPrecision) || (!sel.coordPrecision && !sel.building && !sel.venue));
+  if (area && sel.outlook) {
+    const { lat, lng, facing, high } = sel.outlook;
+    return { at: [lat, lng], facing, rise: .36, distance: Math.min(2200, Math.max(1250, high * 6)) };
+  }
   let shot = landmark && landmarkShots.get(landmark.name);
   if (!shot) {
     // A consistent approach for the same place, even on a different tour.
@@ -251,10 +267,11 @@ export function framing(sel) {
   return { at: [landmark?.lat ?? lat, landmark?.lng ?? lng], facing, rise, distance };
 }
 
-export function regionalFraming(pose) {
+export function regionalFraming(pose, height = 1100) {
   const [lat, lng] = pose.at;
-  // ArcGIS uses zoom at the target. A higher tilt brings the eye lower.
-  const zoom = Math.log2(156543 * Math.cos(lat * rad) * 1100 / pose.distance);
+  // ArcGIS uses zoom at the target, for a picture of this many pixels: the
+  // small preview must stand as far off as the full window. A higher tilt brings the eye lower.
+  const zoom = Math.log2(156543 * Math.cos(lat * rad) * Math.max(120, height) / pose.distance);
   return { target: [lng, lat], heading: pose.facing, tilt: Math.min(84, 90 - pose.rise / rad),
     zoom: Math.max(11, Math.min(19, zoom)) };
 }

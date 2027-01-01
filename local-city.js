@@ -8,13 +8,14 @@
 //   saved per-place cameras, click-any-building OSM/Wikipedia inspector, and nearby event/place skyline pins.
 
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
-import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, regionalFraming, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.25";
+import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, outlookFor, regionalFraming as regionalPose, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.40";
 import { articleFor, localizedArticle } from "./city-article.js?v=2027.25";
 import { dayIndex } from "./calendar.js?v=2027.25";
 import { dayRankScore } from "./event-rank.js?v=2027.25";
 import { fetchEvents, COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js?v=2027.25";
 import { fetchFromLookups, lookups } from "./lookups.js?v=2027.25";
-import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.25";
+import { dress } from "./city-look.js?v=2027.40";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.40";
 import { queryNearest, resolvePlace } from "./places-client.js?v=2027.25";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.25";
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.25";
@@ -26,8 +27,7 @@ const OPEN_3D_BUILDINGS_ID = "c444b24b184c4523a5dc96248bfea4e1";
 const CAMERA_STORAGE_KEY = "smallworld-3d-cameras-v1";
 
 const BASEMAP_STYLES = {
-  light: "topo-vector",
-  dark: "dark-gray-vector",
+  light: "white",
   streets: "streets-navigation-vector",
   satellite: "satellite",
 };
@@ -37,6 +37,7 @@ let arcModules = null;
 let view = null;
 let scenePromise = null, regionalScene = null;
 let buildingsLayer = null;
+let regionalBuildings = []; // both building layers, so either can wear the look
 let footprintLayer = null;
 let pinsLayer = null;
 let activeHighlight = null;
@@ -97,7 +98,7 @@ let userMovedSun = false;
 let currentShadowsOn = true;
 let currentBuildingsOn = true;
 let currentPinsOn = true;
-let currentMapStyle = "detailed"; // OpenCities where it has the spot, and the light map elsewhere
+let currentMapStyle = "detailed"; // OpenCities where it has the spot. Elsewhere plain white
 let autoTerrainSatelliteActive = false;
 let currentAutoAtmosphere = "sunny";
 let currentWeatherOverride = "auto";
@@ -170,8 +171,10 @@ async function loadArcGisModules() {
       import(`${ARCGIS_BASE}/geometry/Polygon.js`),
       import(`${ARCGIS_BASE}/geometry/Polyline.js`),
       import(`${ARCGIS_BASE}/geometry/Point.js`),
+      import(`${ARCGIS_BASE}/layers/VectorTileLayer.js`),
+      import(`${ARCGIS_BASE}/Basemap.js`),
     ])
-      .then(([WebScene, SceneView, SceneLayer, GraphicsLayer, Graphic, Polygon, Polyline, Point]) => {
+      .then(([WebScene, SceneView, SceneLayer, GraphicsLayer, Graphic, Polygon, Polyline, Point, VectorTileLayer, Basemap]) => {
         arcModules = {
           WebScene: WebScene.default,
           SceneView: SceneView.default,
@@ -181,6 +184,8 @@ async function loadArcGisModules() {
           Polygon: Polygon.default,
           Polyline: Polyline.default,
           Point: Point.default,
+          VectorTileLayer: VectorTileLayer.default,
+          Basemap: Basemap.default,
         };
         return arcModules;
       })
@@ -261,6 +266,20 @@ export function computeSolarUtcDate(isoDate, localHour, { zone, lng = 0 } = {}) 
   const solarOffsetHours = (Number(lng) || 0) / 15;
   const utcMillis = Date.UTC(y, m - 1, d, 0, 0, 0) + (localHour - solarOffsetHours) * 3600000;
   return new Date(utcMillis);
+}
+
+const regionalFraming = (pose) => regionalPose(pose, sceneContainerEl?.clientHeight || undefined);
+
+// The best spot to look at each city from, for places without an exact address
+let cityViews = null;
+function ensureCityViews() {
+  return cityViews ??= fetch("./data/city-views.json", { signal: AbortSignal.timeout(2500) })
+    .then((r) => (r.ok ? r.json() : [])).catch(() => { cityViews = null; return []; });
+}
+// A detailed city ends somewhere: its view must lie well inside
+function outlookIn(at, views, place) {
+  const spot = outlookFor(at, views);
+  return spot && (!place || Math.hypot(spot.lat - place.lat, (spot.lng - place.lng) * Math.cos(at.lat * Math.PI / 180)) * 111320 < place.reach * .7) ? spot : null;
 }
 
 /**
@@ -728,8 +747,13 @@ function applyEnvironment() {
     return;
   }
 
-  view.environment.lighting = needsWinterLightFloor
-    ? { type: "virtual", directShadowsEnabled: false }
+  const look = autoTerrainSatelliteActive ? "satellite" : BASEMAP_STYLES[currentMapStyle] || "white";
+  dress(view, look, regionalBuildings, arcModules).catch(() => {});
+
+  // After dark the real sun would leave only murky grey, so the map keeps an even light
+  const dark = needsWinterLightFloor || sunElev < 4;
+  view.environment.lighting = dark
+    ? { type: "virtual", directShadowsEnabled: !arriving && currentShadowsOn && !needsWinterLightFloor }
     : {
         type: "sun",
         date: solarDate,
@@ -740,13 +764,13 @@ function applyEnvironment() {
 
   try {
     if (activeWeather === "rainy") {
-      view.environment.weather = { type: "rainy", cloudCover: 0.75, precipitation: 0.52 };
+      view.environment.weather = { type: "rainy", cloudCover: dark ? 0.2 : 0.75, precipitation: 0.52 };
     } else if (activeWeather === "snowy") {
-      view.environment.weather = { type: "snowy", cloudCover: 0.82, precipitation: 0.6 };
+      view.environment.weather = { type: "snowy", cloudCover: dark ? 0.2 : 0.82, precipitation: 0.6 };
     } else if (activeWeather === "foggy") {
       view.environment.weather = { type: "foggy", fogStrength: 0.34 };
     } else if (activeWeather === "cloudy") {
-      view.environment.weather = { type: "cloudy", cloudCover: 0.68 };
+      view.environment.weather = { type: "cloudy", cloudCover: dark ? 0.3 : 0.68 };
     } else {
       view.environment.weather = { type: "sunny", cloudCover: 0.12 };
     }
@@ -1068,7 +1092,7 @@ function buildDom(hostContainer = document.body) {
   });
   weatherGroup.append(weatherSelectEl);
 
-  // 5. Map Style Popover (Light / Dark / Streets / Satellite)
+  // 5. Map Style Popover (Detailed / White / Streets / Satellite)
   const styleWrap = el("div", "sw-popover-wrap");
   styleBtnEl = el("button", "sw-dock-btn", "Map Style");
   styleBtnEl.type = "button";
@@ -1078,8 +1102,7 @@ function buildDom(hostContainer = document.body) {
   const styleGrid = el("div", "sw-style-grid");
   for (const [key, label] of [
     ["detailed", "Detailed"],
-    ["light", "Light"],
-    ["dark", "Dark"],
+    ["light", "White"],
     ["streets", "Streets"],
     ["satellite", "Satellite"],
   ]) {
@@ -1091,8 +1114,9 @@ function buildDom(hostContainer = document.body) {
       for (const node of styleGrid.querySelectorAll(".sw-style-choice")) {
         node.classList.toggle("is-active", node === b);
       }
-      if (view?.map) view.map.basemap = BASEMAP_STYLES[key] || "topo-vector";
-      if ((key === "detailed") !== Boolean(detailed)) reopenHere();
+      autoTerrainSatelliteActive = false;
+      if (detailed || key === "detailed") reopenHere();
+      else applyEnvironment();
     });
     styleGrid.append(b);
   }
@@ -1304,6 +1328,7 @@ export async function prepareCity(at, selected = false) {
       if (place) {
         const target = { ...at, coordPrecision: at.name ? "site" : "city" };
         target.landmark = landmarkFor(target, await ensureLandmarks());
+        target.outlook = outlookIn(target, await ensureCityViews(), place);
         if (turn !== preparation || isLocalCityOpen() || document.hidden) return;
         const { eye, orbit } = savedViews(target);
         stageDetailed(place, orbit || (eye ? detailFromEye(eye, target) : framing(target)));
@@ -1415,6 +1440,7 @@ async function createScene(initialLat, initialLng, flight) {
     scene.add(open3d);
     // The regional view can already fly while the upgraded building layer loads.
     buildingsLayer = legacyOsmBuildings;
+    regionalBuildings = [legacyOsmBuildings, open3d];
     open3d.when().then(() => {
       open3d.visible = buildingsLayer?.visible ?? currentBuildingsOn;
       buildingsLayer = open3d;
@@ -1425,6 +1451,7 @@ async function createScene(initialLat, initialLng, flight) {
     });
   } catch {
     buildingsLayer = legacyOsmBuildings;
+    regionalBuildings = [legacyOsmBuildings];
     if (buildingsLayer) {
       buildingsLayer.popupEnabled = false;
       buildingsLayer.visible = currentBuildingsOn;
@@ -2098,14 +2125,6 @@ function placeViewer(full) {
   entry.full = full;
   const { host } = entry;
   const target = full ? document.body : host;
-  // An early expansion should also have the opening image, even when the
-  // renderer or regional tiles are still on their way.
-  overlayEl.querySelector(".sw-expanded-poster")?.remove();
-  if (full && !entry.ready) {
-    const poster = el("div", "sw-expanded-poster");
-    poster.append(host.querySelector("img").cloneNode(), host.querySelector(".sw-preview-credit").cloneNode(true));
-    overlayEl.append(poster);
-  }
   overlayEl.classList.toggle("is-embedded", !full);
   overlayEl.classList.toggle("is-expanded", full);
   if (overlayEl.parentElement !== target) target.append(overlayEl);
@@ -2121,7 +2140,6 @@ function browserReady(token) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (entry !== browserView || token !== requestToken) return;
     entry.ready = true;
-    overlayEl.querySelector(".sw-expanded-poster")?.remove();
     entry.host.classList.add("ready");
   }));
 }
@@ -2229,12 +2247,13 @@ async function arrive(camera, { lat, lng, flight }, token) {
 
   const immediate = flight?.reduced || (!flight && browserView && !browserView.ready);
   await view.goTo(camera, immediate ? { animate: false } : {
-    duration: flight ? 360 : 320,
+    // The flight comes down over the listed point; the best view may lie a few km on
+    duration: flight ? (currentSelection.outlook ? 1100 : 360) : 320,
     easing: flight ? "out-cubic" : "in-out-cubic",
   }).catch(err => { if (err?.name !== "AbortError") throw err; });
   if (current() && !flight && browserView && !browserView.ready) {
     // SceneView.when() can precede the first terrain tile by seconds. Keep
-    // the poster over the view through the initial basemap update.
+    // the preview covered through the initial basemap update.
     const started = performance.now();
     let stable = 0;
     while (current()) {
@@ -2416,13 +2435,17 @@ export async function openLocalCity(selection = {}) {
   loadingEl.textContent = flight ? "Flying to " + (selection.city || selection.name || "the city") + "…" : "Loading 3D buildings & solar shadows…";
   loadingEl.hidden = false;
   updateCard(currentSelection, null, null);
-  const [place, landmarks] = await Promise.all([detailedAt({ lat, lng }), ensureLandmarks()]);
+  const [place, landmarks, views] = await Promise.all([detailedAt({ lat, lng }), ensureLandmarks(), ensureCityViews()]);
   if (token !== requestToken) return;
+  currentSelection.outlook = outlookIn(currentSelection, views, currentMapStyle === "detailed" && place);
   currentSelection.landmark = landmarkFor(currentSelection, landmarks);
   if (currentSelection.landmark) currentSelection.height ??= currentSelection.landmark.height;
   syncLandmarkIndexForSelection(currentSelection);
-  const detChoice = stylePopoverEl?.querySelector('[data-style="detailed"]');
-  if (detChoice) detChoice.hidden = !place;
+  // Without a detailed city, white is what shows, whatever the choice was elsewhere
+  for (const b of stylePopoverEl?.querySelectorAll("[data-style]") || []) {
+    if (b.dataset.style === "detailed") b.hidden = !place;
+    b.classList.toggle("is-active", b.dataset.style === (!place && currentMapStyle === "detailed" ? "light" : currentMapStyle));
+  }
   if (place && currentMapStyle === "detailed") {
     if (await openDetailedCity(place, selection, token)) return;
   }
@@ -2462,7 +2485,6 @@ export async function openLocalCity(selection = {}) {
   // Restore user's chosen basemap if a previous wilderness/marine view auto-switched to satellite
   if (autoTerrainSatelliteActive && view?.map) {
     autoTerrainSatelliteActive = false;
-    view.map.basemap = BASEMAP_STYLES[currentMapStyle] || "topo-vector";
   }
 
   applyEnvironment();
@@ -2546,7 +2568,7 @@ export async function openLocalCity(selection = {}) {
       view?.map
     ) {
       autoTerrainSatelliteActive = true;
-      view.map.basemap = "satellite";
+      applyEnvironment();
       if (!savedCam && !currentSelection.landmark) {
         view.goTo({ target: [targetLng, targetLat], zoom: 15.6, heading: 18, tilt: 62 }, flight?.reduced ? { animate: false } : { duration: 900 }).catch(() => {});
       }
@@ -2562,7 +2584,6 @@ export function closeLocalCity() {
   if (browserView) {
     browserView = null;
     overlayEl.hidden = true;
-    overlayEl.querySelector(".sw-expanded-poster")?.remove();
     overlayEl.classList.remove("is-embedded", "is-expanded");
     overlayEl.querySelector(".sw-city-header-row .sw-city-back").textContent = "← Globe";
     document.body.append(overlayEl);

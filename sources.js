@@ -1,5 +1,5 @@
 // Where everything on the page comes from. One page of words that opens over any mode and changes nothing else.
-import { el } from "./panel.js?v=2027.25";
+import { el } from "./panel.js?v=2027.40";
 
 const LIST = [
   ["Temperatures", [
@@ -20,7 +20,6 @@ const LIST = [
   ["Cities and regions", [["GeoNames", "https://www.geonames.org", " (CC BY 4.0)"]]],
   ["Borders, rivers and lakes", [["Natural Earth", "https://www.naturalearthdata.com", ""]]],
   ["Relief", [["ETOPO1, NOAA", "https://www.ncei.noaa.gov/products/etopo-global-relief-model", ""]]],
-  ["Opening maps", [["OpenFreeMap", "https://openfreemap.org/", ", "], ["© OpenMapTiles", "https://openmaptiles.org/", ", "], ["© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright", " and "], ["Mapzen Terrain Tiles on AWS", "./data/city-posters/credits.txt", ""]]],
   ["3D city", [["OpenCities", "https://opencities.dev", " and "], ["Esri", "https://www.esri.com", ", with their own credits on the map"]]],
   ["Type", [["Raleway", "https://fonts.google.com/specimen/Raleway", ", SIL Open Font License"]]],
 ];
