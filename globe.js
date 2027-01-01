@@ -2725,7 +2725,7 @@ function setupFestivalFireworks({
     }
 
     // ── Cycling placeholder (pre-shuffled pool from search.js) ──
-    let phIndex = 0;
+    let phIndex = 0, cityIdeas = null;
     const typing = () => document.activeElement === input;
 
     // The examples keep playing until something is typed. In a chosen box the real
@@ -2746,7 +2746,7 @@ function setupFestivalFireworks({
       placeholderEl.classList.add("is-fading");
       if (cursorEl) cursorEl.classList.add("is-hidden");
       setTimeout(() => {
-        const ideas = mode === "events" ? SEARCH_PLACEHOLDERS : mode === "anywhere" ? examples : nicetime.bigCities().map((c) => c.city);
+        const ideas = mode === "events" ? SEARCH_PLACEHOLDERS : mode === "anywhere" ? examples : (cityIdeas ??= nicetime.cityIdeas());
         phIndex = (phIndex + 1) % ideas.length;
         placeholderEl.textContent = (mode === "events" && eventIdeas?.next().value) || ideas[phIndex];
         placeholderEl.classList.remove("is-fading");

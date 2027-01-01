@@ -100,12 +100,14 @@
           const hint = document.getElementById("search-placeholder");
           // A small set of real searches available before the calendar arrives.
           const groups = [
-            ["Fireworks in Bangkok", "Carnival in Brazil", "Diwali in India", "Lanterns in Taiwan", "Snow in Japan"],
+            ["Fireworks in Bangkok", "Carnival in Brazil", "Lanterns in Taiwan", "Snow in Japan"],
             ["Wine in Chile", "Jazz in Montreal", "Art in Paris", "Opera in Italy", "Music in Austin",
              "Food in Mexico", "Books in London", "Design in Milan", "Coffee in Colombia", "Art in Lagos",
              "Film in Venice", "Comedy in Edinburgh", "Music in Barcelona", "Jazz in New Orleans"],
             ["Winter in Norway", "Summer in Seoul", "Spring in Kyoto", "March in Morocco", "October in France", "April in Amsterdam"]
           ];
+          // About one person in three lives in one of these two: each has a place among the first ten.
+          const always = [["Diwali in India", "Holi in India", "Art in Kochi"], ["Ice in Harbin", "Art in Shanghai", "Spring in China"]];
           const seen = "small-world.search-intro";
           let previous = "";
           try { previous = localStorage.getItem(seen) || ""; } catch {}
@@ -121,13 +123,16 @@
           const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
           // All of them, a kind at a time, those not seen for longest first. None comes twice.
           const past = previous.split("|");
-          const age = new Map(groups.flat().map(text => [text, past.lastIndexOf(text) + Math.random()]));
-          for (const group of groups) group.sort((a, b) => age.get(a) - age.get(b));
+          const age = new Map([...groups, ...always].flat().map(text => [text, past.lastIndexOf(text) + Math.random()]));
+          for (const group of [...groups, ...always]) group.sort((a, b) => age.get(a) - age.get(b));
           groups.push(...groups.splice(0, Math.floor(Math.random() * groups.length)));
           const queue = [];
           for (let i = 0; i < Math.max(...groups.map(group => group.length)); i++) {
             for (const group of groups) if (group[i]) queue.push(group[i]);
           }
+          for (const country of always) country.forEach((text, i) => {
+            queue.splice(i ? 10 + Math.floor(Math.random() * (queue.length - 9)) : Math.floor(Math.random() * 9), 0, text);
+          });
           if (destination) queue.splice(0, queue.length, destination);
           hint.textContent = destination ? "Search places" : queue[0];
           const began = performance.now();

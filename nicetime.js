@@ -344,6 +344,13 @@ export function bigCities() {
   return list;
 }
 
+// The same cities as suggestions: the largest of every country first, then every second largest, and so on.
+export function cityIdeas() {
+  const had = new Map();
+  return bigCities().map((c) => { const turn = had.get(c.country) ?? 0; had.set(c.country, turn + 1); return { c, turn }; })
+    .sort((a, b) => a.turn - b.turn).map(({ c }) => c.city);
+}
+
 // ── A city's whole year ──
 
 // The original twenty-year averages, in 73 steps of five days. Only the open city's part is fetched.

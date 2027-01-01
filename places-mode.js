@@ -28,7 +28,7 @@ const FRONT = CHOSEN.map(([group, types]) => ({ group, types: types.map((type) =
 const chosen = new Set(CHOSEN.flatMap(([, types]) => types));
 const REST = GROUPS.map((g) => ({ group: g.group, types: g.types.filter((t) => !chosen.has(t.type)) }));
 
-export const examples = ["opera house in Paris", "art museum in Kyoto", "botanical garden in Singapore", "coffee shop in Rome", "library in New York", "castle in Scotland"];
+export const examples = ["opera house in Paris", "garden in Suzhou", "art museum in Kyoto", "market in Delhi", "botanical garden in Singapore", "coffee shop in Rome", "library in New York", "castle in Scotland"];
 
 // "opera house in Paris", as opposed to the name of an event.
 export const asksForPlaces = (text) => /\S\s+(in|near|around)\s+\S/i.test(text);

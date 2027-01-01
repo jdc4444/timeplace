@@ -1282,7 +1282,7 @@ export function autoCapitalize(text) {
 // The fallback covers the short interval before the calendar arrives.
 export const SEARCH_PLACEHOLDERS = [
   "Music in Barcelona", "Carnival", "Food in Tokyo", "Art in Paris",
-  "Diwali, India", "Film in Cannes", "Jazz", "Holi",
+  "Diwali, India", "Film in Cannes", "Art in Shanghai", "Jazz", "Holi",
   "summer in Spain", "Religious festivals in Mexico",
 ];
 
@@ -1417,8 +1417,19 @@ export function* buildPlaceholders(festivals) {
     pool.add(uniqueTriples[i]);
   }
 
-  const validated = [];
-  for (const q of shuffle([...pool])) {
+  // About one person in three lives in India or China, so every ten suggestions have one of each.
+  const theirs = ["India", "China"].map((country) => shuffle([
+    ...catCountryArr.filter(([, c]) => c === country).map(([cat]) => `${cat} in ${country}`),
+    ...monthCountryArr.filter(([, c]) => c === country).map(([m]) => `${MONTHS[+m]} in ${country}`),
+  ]));
+  for (const q of theirs.flat()) pool.delete(q);
+  const rest = shuffle([...pool]), validated = [];
+  const places = [];
+  while (rest.length) {
+    const at = validated.length % 10;
+    if (!at && places.length !== validated.length / 10 + 1) places.push(shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]));
+    const due = theirs.find((list, i) => list.length && places.at(-1)[i] === at);
+    const q = (due ?? rest).pop();
     const parsed = parseSearchQuery(q);
     if (!hasSearchCriteria(parsed) || !festivals.some(f => scoreFestival(f, parsed) > 0)) continue;
     const text = q.charAt(0).toUpperCase() + q.slice(1);
