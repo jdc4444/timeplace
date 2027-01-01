@@ -12,7 +12,12 @@ const GOOGLE_TYPE = new Set(["restaurant", "cafe", "bar", "bakery", "museum", "a
   "hindu_temple", "mosque", "synagogue", "library", "movie_theater", "amusement_park", "spa"]);
 
 const fold = (s) => String(s ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-const words = (s) => new Set(fold(s).split(" ").filter((w) => w.length > 1));
+// The proper name identifies a place; connective and category words don't. Left in, "Musée du Louvre" and "Musée du
+// Luxembourg" would match on "musee du", while "Musée du Louvre" and "Louvre Museum" would miss on musee vs museum.
+const STOP = new Set([
+  "the", "of", "at", "in", "and", "a", "an", "la", "le", "les", "el", "los", "las", "de", "del", "du", "des", "di", "da", "do", "dos", "das", "der", "den", "het", "il", "lo", "au", "aux", "et", "y", "van", "von", "l", "d",
+  "museum", "musee", "museo", "museu", "gallery", "galerie", "maison", "house", "palais", "palace", "chateau", "castle", "church", "eglise", "iglesia", "chiesa", "temple", "cathedral", "cathedrale", "basilica", "basilique", "park", "parc", "parque", "jardin", "garden", "giardini", "hotel", "restaurant", "cafe", "bar", "theatre", "theater", "teatro", "opera", "tower", "tour", "torre", "monument", "memorial", "centre", "center", "centro"]);
+const words = (s) => { const all = fold(s).split(" ").filter((w) => w.length > 1), kept = all.filter((w) => !STOP.has(w)); return new Set(kept.length ? kept : all); };
 /** The same place: names share most of their words and stand within 400 m. */
 function same(mine, g) {
   const a = words(mine.name), b = words(g.name);
