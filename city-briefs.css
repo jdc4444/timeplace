@@ -25,6 +25,7 @@
 /* Flat monochrome payment method marks: solid ink black when accepted, muted grey when not */
 .cg-money-top { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
 .cg-pay-strip { display: inline-flex; align-items: center; gap: 8px; }
+.cg-pay-strip.has-own { flex: 1; flex-wrap: wrap; gap: 8px 6px; height: 16px; margin-right: -12px; overflow: hidden; } /* what doesn't fit whole isn't shown */
 .cg-pay { display: inline-flex; align-items: center; line-height: 1; }
 .cg-pay svg { display: block; height: 16px; width: auto; }
 .cg-pay.is-on { color: #141d29; }

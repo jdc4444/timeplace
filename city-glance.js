@@ -77,8 +77,10 @@ export function paymentAcceptance(field, cc = "") {
       mastercard: false,
       applePay: false,
       googlePay: false,
+      alipay: true,
+      wechatPay: true,
       cash: true,
-      note: "Alipay / WeChat QR (link foreign card)",
+      note: "Link a foreign card in the app",
     };
   }
   if (NO_FOREIGN_CARDS_CC.has(code) || explicitCashOnly) {
@@ -171,7 +173,7 @@ function transitFacts(transit, payment, known, half, cc) {
 function moneyFacts(payment, methods) {
   const lines = clauses(String(payment ?? "").replace(/[()]/g, "; ")), facts = [];
   const wallets = WALLETS.filter(([, rx]) => lines.some((c) => rx.test(c) && !NOT.test(c))).map(([name]) => name);
-  if (wallets.length && !/alipay/i.test(methods?.note ?? "")) facts.push({ icon: "qr-code", text: wallets.slice(0, 2).join(", "), name: "QR payments" });
+  if (wallets.length && !methods?.alipay) facts.push({ icon: "qr-code", text: wallets.slice(0, 2).join(", "), name: "QR payments" });
   if (lines.some((c) => /\b(?:carry|bring|hoard|keep)\b.*\bsmall (?:notes|bills|change)\b|\bshortage of (?:small|change|coins)/i.test(c))) facts.push({ icon: "coins", text: "Carry small notes", name: "Cash" });
   return facts;
 }
