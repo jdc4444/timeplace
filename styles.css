@@ -684,11 +684,15 @@ input {
   padding: 0;
   border: none;
   background: none;
-  font: 400 var(--large)/1 "Helvetica Neue", Arial, sans-serif;
-  color: rgba(24, 34, 48, 0.66);
-  text-align: right;
+  display: grid;
+  place-items: center end;
+  color: rgba(24, 34, 48, 0.78);
   cursor: pointer;
 }
+.nt-heart svg, .nt-heart-word svg { display: block; }
+.nt-heart[aria-pressed="true"] svg { fill: currentColor; }
+.nt-heart-word { display: inline-block; vertical-align: -0.28em; }
+.nt-heart-word svg { width: 1.25em; height: 1.25em; }
 
 .nt-heart[aria-pressed="true"] {
   color: #c0322b;

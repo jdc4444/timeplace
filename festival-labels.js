@@ -1,4 +1,4 @@
-import { dayRankScore } from "./event-rank.js?v=2028.30";
+import { dayRankScore } from "./event-rank.js?v=2028.31";
 import { isOff } from "./events.js?v=2027.84";
 import { drawRoutes } from "./routes.js?v=2027.25";
 import * as THREE from "./vendor/three.module.js";

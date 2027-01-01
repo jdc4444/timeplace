@@ -9,8 +9,8 @@ import { cityField, NOT_PLACED } from "./city-field.js?v=2028.04";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
 import { city, cityFor } from "./nicetime.js?v=2027.93";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
-import { choices, heart } from "./nicetime-view.js?v=2028.30";
-import { el, openable } from "./panel.js?v=2028.30";
+import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.31";
+import { el, openable } from "./panel.js?v=2028.31";
 
 const listHeader = text => el("h3", "me-section", tr(text));
 const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.98", import.meta.url).href });
@@ -209,7 +209,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       ["Cities and countries", weather.saved().map((s) => row(s.name, [s.state, s.kind === "city" ? s.country : s.region].filter((x) => x && x !== s.name).join(", "), () => openCity(s), () => weather.toggle(s)))],
       ["Places", places.saved().map((p) => row(p.name, [p.type && p.type[0].toUpperCase() + p.type.slice(1).replaceAll("_", " "), p.city].filter(Boolean).join(" · "), () => openPlace(p), () => places.toggle(p)))],
     ].filter(([, rows]) => rows.length);
-    if (!groups.length) return [listHeader("Saved"), el("p", "fi-note", tr("Tap ♡ to save cities, places and events here."))];
+    if (!groups.length) return [listHeader("Saved"), withHeart(el("p", "fi-note", tr("Tap ♡ to save cities, places and events here.")))];
     return groups.flatMap(([name, rows]) => [listHeader(`${tr("Saved")} · ${tr(name)}`), ...rows]);
   }
 

@@ -2,7 +2,7 @@ import { t as tr, locale } from "./app-language.js?v=2028.25";
 import { forecastFactors } from "./nicetime.js?v=2027.93";
 // What Nicetime shows beside the globe. Everything is set as text, never as HTML.
 import { degrees, distance, figure, setUnits, shown, speed, SYSTEMS, units, wetness } from "./units.js?v=2027.84";
-import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2028.30";
+import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2028.31";
 
 // ── Figures ──
 
@@ -52,9 +52,22 @@ function figures(p, all = false) {
 
 const more = (p) => [`${tr("Night")} ${degrees(p.night)}`, count(Math.round(p.wet), tr("wet day"), tr("wet days")), `${Math.round(p.light)} ${tr("h of light")}`, p.km != null ? distance(p.km) : ""].filter(Boolean).join(" · ");
 
+const HEART = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3C8.6 18 3.1 13.9 3.1 9.1A4.9 4.9 0 0 1 12 6.3a4.9 4.9 0 0 1 8.9 2.8C20.9 13.9 15.4 18 12 20.3Z"/></svg>';
+// Words with the heart drawn where they say ♡
+export function withHeart(node) {
+  const [before, after] = node.textContent.split("♡");
+  if (after == null) return node;
+  const icon = el("span", "nt-heart-word");
+  icon.innerHTML = HEART;
+  icon.setAttribute("role", "img");
+  icon.setAttribute("aria-label", "♡");
+  node.replaceChildren(before, icon, after);
+  return node;
+}
 export function heart(what, saved, onToggle) {
-  const b = el("button", "nt-heart", saved ? "♥" : "♡");
-  const say = () => { b.textContent = saved ? "♥" : "♡"; b.setAttribute("aria-pressed", String(saved)); b.setAttribute("aria-label", `Save ${what}`); };
+  const b = el("button", "nt-heart");
+  b.innerHTML = HEART;
+  const say = () => { b.setAttribute("aria-pressed", String(saved)); b.setAttribute("aria-label", `Save ${what}`); };
   b.type = "button";
   b.addEventListener("click", (e) => { e.stopPropagation(); saved = onToggle(); say(); });
   b.addEventListener("keydown", (e) => e.stopPropagation());
