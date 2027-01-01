@@ -2110,7 +2110,7 @@ function placeViewer(full) {
   overlayEl.classList.toggle("is-expanded", full);
   if (overlayEl.parentElement !== target) target.append(overlayEl);
   const back = overlayEl.querySelector(".sw-city-header-row .sw-city-back");
-  back.textContent = full ? "↙ Minimize" : "← Globe";
+  back.textContent = full ? "Minimize" : "← Globe";
   if (full) back.focus({ preventScroll: true });
   if (entry.ready) host.classList.add("ready");
 }

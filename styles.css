@@ -1743,36 +1743,28 @@ input {
 .sw-preview.pictured:not(.ready) .sw-preview-credit { display: flex; }
 .sw-preview-credit a { color: #182230; text-decoration: none; }
 .sw-preview-credit a:hover { text-decoration: underline; }
-.sw-preview > .fi-street, .sw-preview-play, .sw-preview-kind {
+.sw-preview > .fi-street, .sw-preview-play {
   position: absolute;
   z-index: 3;
   background: #ffffffed;
   border-radius: 18px;
-  box-shadow: 0 1px 5px #10253f2b;
-  font: 600 12px/1 var(--type);
+  font: 500 13px/1 var(--type);
   color: #182230;
   border: 0;
 }
-.sw-preview-kind {
-  top: 9px;
-  left: 9px;
-  padding: 6px 9px;
-  pointer-events: none;
-}
-.sw-preview.requested:not(.ready) .sw-preview-kind::before {
+/* While the map loads, a thin ring turns around the expand button. */
+.sw-preview.requested:not(.ready) > .fi-street::after {
   content: "";
-  display: inline-block;
-  margin-right: 5px;
-  height: 8px;
-  width: 8px;
-  border: 1px solid #b0b8bf;
+  position: absolute;
+  inset: 0;
+  border: 1px solid transparent;
   border-top-color: #182230;
   border-radius: 50%;
   animation: preview-spin .9s linear infinite;
 }
 @keyframes preview-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .sw-preview.requested:not(.ready) .sw-preview-kind::before { animation: none; }
+  .sw-preview.requested:not(.ready) > .fi-street::after { animation: none; }
 }
 .sw-preview > .fi-street {
   top: 8px;
@@ -1780,17 +1772,18 @@ input {
   margin: 0;
   width: 34px;
   height: 34px;
-  padding: 8px;
+  padding: 7px;
 }
+/* Phosphor Light "arrows-out", the full-screen icon of SuperModal. */
 .sw-preview > .fi-street::before {
   content: "";
   display: block;
   width: 100%;
   height: 100%;
-  background: center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23182230' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.7'%3E%3Cpath d='M12 3h5v5m0-5-5.5 5.5M8 17H3v-5m0 5 5.5-5.5'/%3E%3C/svg%3E");
+  background: center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%23182230' d='M214 48v48a6 6 0 0 1-12 0V62.48l-45.76 45.76a6 6 0 0 1-8.48-8.48L193.52 54H160a6 6 0 0 1 0-12h48a6 6 0 0 1 6 6M99.76 147.76L54 193.52V160a6 6 0 0 0-12 0v48a6 6 0 0 0 6 6h48a6 6 0 0 0 0-12H62.48l45.76-45.76a6 6 0 0 0-8.48-8.48M208 154a6 6 0 0 0-6 6v33.52l-45.76-45.76a6 6 0 0 0-8.48 8.48L193.52 202H160a6 6 0 0 0 0 12h48a6 6 0 0 0 6-6v-48a6 6 0 0 0-6-6M62.48 54H96a6 6 0 0 0 0-12H48a6 6 0 0 0-6 6v48a6 6 0 0 0 12 0V62.48l45.76 45.76a6 6 0 0 0 8.48-8.48Z'/%3E%3C/svg%3E");
 }
 .sw-preview-play { left: 50%; top: 50%; transform: translate(-50%,-50%); padding: 10px 14px; cursor: pointer; }
-.sw-preview > button:hover { background: white; box-shadow: 0 1px 7px #10253f44; }
+.sw-preview > button:hover { background: white; }
 .sw-preview > button:focus-visible { outline: 2px solid #182230; outline-offset: 2px; }
 #local-city-stage.is-embedded {
   position: absolute;

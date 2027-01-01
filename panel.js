@@ -112,7 +112,7 @@ export function streetLink(what, onStreet, place) {
   const play = el("button", "sw-preview-play", "Start 3D");
   play.type = "button";
   play.hidden = true;
-  host.append(image, credit, el("span", "sw-preview-kind", "3D"), play, button);
+  host.append(image, credit, play, button);
   if (globalThis.customElements) {
     button.onclick = () => host.openStreet();
     import("./city-browser.js?v=2027.25").then(({ connectBrowser }) => {
