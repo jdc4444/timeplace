@@ -65,6 +65,8 @@ for (const name of git("ls-files", "*.css", "index.html").toString().trim().spli
   }
 }
 
+// Both public deployments build the indexes from the same committed inputs.
+execFileSync(process.execPath, ["scripts/build-plan-places.mjs"], { stdio: "inherit" });
 rmSync("r", { recursive: true, force: true });
 const head = git("rev-parse", "HEAD").toString().trim(), now = pack(head), kept = new Set([now.id]);
 // The release before this one stays, however old it is, and so does everything since yesterday.

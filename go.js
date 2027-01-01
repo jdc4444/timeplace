@@ -7,7 +7,7 @@ import { inferAccess, isOff, VALID_CATEGORIES } from "./events.js?v=2027.84";
 import { parseSearchQuery, searchFestivals } from "./search.js?v=2028.31";
 import { lookupRegion, countryMatches } from "./data/un-subregions.js";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { around, kindOf, kindsFor, takeKinds } from "./place-kinds.js?v=2028.27";
+import { around, kindOf, kindsFor, takeKinds } from "./place-kinds.js?v=2028.35";
 import { bestVisaFor, isNoAdvanceVisa } from "./visas.js?v=2027.55";
 
 const clamp = (low, high, v) => Math.max(low, Math.min(high, v));
@@ -88,7 +88,7 @@ function placeAt(words, here) {
 
 const FILL = new RegExp(`\\b(?:${SUPER}|${PLACES}|${THINGS}|where|which|what|whats|what's|is|are|it|its|it's|has|have|the|a|an|i|we|you|me|my|us|should|could|can|do|does|did|would|will|shall|might|to|go|goes|going|travel|traveling|travelling|visit|fly|head|be|think|recommend|suggest|for|of|at|on|in|during|around|about|and|or|with|weather|climate|somewhere|someplace|some|anywhere|worldwide|world|whole|there|that|this|take|send|week|weeks|days?|weekend|long|short|nice|good|great|best|part|from|by|during|please|worth|see|happening|really|very|trip|year)\\b`, "g");
 const WARM = /\b(?:warm|warmest|hot|hottest|sunny|sunniest|sun|sunshine|beach|tropical)\b/, WEATHER = /\b(?:weather|climate|warm|warmest|hot|hottest|sunny|sunniest|sun|sunshine|cool|coolest|mild|dry|driest|beach|tropical)\b/;
-const RUN = /\b(?:marathons?|triathlons?|running|run|races?|cycling|sports?|ironman)\b/;
+const RUN = /\b(?:marathons?|triathlons?|running|run|races?|cycling|ironman)\b/;
 const VISA_FREE = /\b(?:visa[- ]?free|without\s+a\s+visa|no\s+visa(?:\s+needed|\s+required)?)\b/;
 const FREE_ADMISSION = /\b(?:free(?:\s+admission|\s+entry)?|without\s+tickets?)\b/;
 
@@ -127,7 +127,7 @@ export function readQuestion(text, { now = new Date(), home = null, here = home,
     }
   }
 
-  const { kinds, rest: others } = takeKinds(rest, isCity);
+  const { kinds: explicitKinds, rest: others } = takeKinds(rest, isCity);
   rest = others;
   const tone = { weather: WEATHER.test(rest), warm: WARM.test(rest), run: RUN.test(rest), visaFree: VISA_FREE.test(rest), free: false };
   if (tone.visaFree) rest = rest.replace(new RegExp(VISA_FREE, "g"), " ");
@@ -153,12 +153,20 @@ export function readQuestion(text, { now = new Date(), home = null, here = home,
   const words = rest.replace(FILL, " ").replace(new RegExp(WEATHER, "g"), " ").replace(/\s+/g, " ").trim();
   const carnival = /\bcarnivals?\b/.test(rest);
   const p = parseSearchQuery([words, carnival && "carnival"].filter(Boolean).join(" "));
-  // A food plan for a named city stays in that city and its immediate area.
-  const food = kinds.includes("food"), foodEvents = p.categories?.includes("Food");
-  // "City" is normally a filler word, but belongs to names such as Mexico City.
-  const namedCity = (food || foodEvents) && /\bcity\b/.test(rest) ? parseSearchQuery(rest).cities?.[0] : null;
+  const categories = (p.categories ?? []).filter(c => !(tone.run && /marathon|sport/i.test(c)));
+  if (explicitKinds.includes("food") && /\bfood\b(?!\s+places?\b)/.test(all) && !categories.includes("Food")) categories.push("Food");
+  // A broad subject is useful both for things to see and for things on during these dates.
+  const placeFor = { Art: "artmuseum", Architecture: "architecture", Food: "food", Film: "cinema", Folk: "heritage",
+    Religious: "sacred", Music: "concert", Sports: "sportsite", Nature: "park", Theater: "theater", Literary: "books",
+    History: "heritage", Culture: "heritage", Gastronomy: "food", Coffee: "coffee_shop", Wine: "winery" };
+  const placesAsked = !tone.run && !tone.free && !/\b(?:festivals?|events?|exhibitions?|expos?|fairs?|shows?|concerts?)\b/.test(rest);
+  const inferredKinds = placesAsked ? [...new Set(categories.map(c => placeFor[c]).filter(Boolean))].filter(id => !explicitKinds.includes(id)) : [];
+  const kinds = [...explicitKinds, ...inferredKinds];
+  // "City" is usually filler, but belongs to names such as Mexico City.
+  const cityQuestion = kinds.length || categories.includes("Food");
+  const namedCity = cityQuestion && /\bcity\b/.test(rest) ? parseSearchQuery(rest).cities?.[0] : null;
   const name = namedCity ?? p.cities?.[0] ?? p.name;
-  const cityHit = !near && !state && (food || foodEvents) && name && nicetime.isLoaded() && nicetime.findCities(name)[0];
+  const cityHit = !near && !state && cityQuestion && name && nicetime.isLoaded() && nicetime.findCities(name)[0];
   const city = cityHit?.exact ? nicetime.city(cityHit.i) : null;
   if (!near && p.cities?.length && !state && !city) return null;
 
@@ -172,15 +180,13 @@ export function readQuestion(text, { now = new Date(), home = null, here = home,
   const over = days.to < today;
   const from = clamp(0, LAST, over ? days.from : Math.max(days.from, today)), to = clamp(from, LAST, days.to);
 
-  const categories = (p.categories ?? []).filter((c) => !(tone.run && /marathon|sport/i.test(c)));
-  if (food && /\bfood\b(?!\s+places?\b)/.test(all) && !categories.includes("Food")) categories.push("Food");
   const unread = (city ? "" : p.name ?? "").split(" ").filter((w) => w.length > 2 && !new RegExp(`^(?:${THINGS}|new|next|week)$`).test(w) && !RUN.test(w));
   if (loose && unread.length) return null;
   const region = city ? { city, name: city.city } : state ? { state, name: state } : p.countries?.length ? { countries: p.countries, name: p.countries.join(" and ") }
     : p.subregions?.length ? { subregions: p.subregions, name: title(all, p.subregions) } : null;
   const anywhere = /\b(?:anywhere|worldwide|in\s+the\s+world)\b/.test(all);
   const fromHome = !near && !region && !anywhere && home && !missing;
-  return { from, to, open, over, near: fromHome ? home : near, fromHome: !!fromHome, missing, within, region, categories, kinds,
+  return { from, to, open, over, near: fromHome ? home : near, fromHome: !!fromHome, missing, within, region, categories, kinds, inferredKinds,
     weather: tone.weather, warm: tone.warm, event: tone.event || (!tone.weather && categories.length > 0), run: tone.run, visaFree: tone.visaFree, free: tone.free, unread };
 }
 const CONTINENTS = ["southeast asia", "south east asia", "east asia", "south asia", "central asia", "middle east", "northern europe", "western europe", "eastern europe", "southern europe", "north america", "south america", "central america", "latin america", "north africa", "west africa", "east africa", "southern africa", "central africa", "europe", "africa", "asia", "oceania", "caribbean", "scandinavia", "balkans", "americas"];
@@ -420,12 +426,12 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
       if (q.near && !q.fromHome) c.score /= 1 + c.where.km / 400;
     }
   }
-  // Food plans can also show a relevant event in a city with no ranked food listings.
-  const foodAndEvents = q.kinds.includes("food") && q.categories.includes("Food");
-  const foodCities = foodAndEvents ? spread() : null;
-  if (foodCities) for (const c of found) foodCities.add(c.where);
-  if (!q.kinds.length || foodAndEvents) for (const [at, list] of cities) {
-    if (foodCities?.near(at, 30).length) continue;
+  // A matching event is still useful in a city with no indexed places for this subject.
+  const joint = q.kinds.length && q.categories.length;
+  const venueCities = joint ? spread() : null;
+  if (venueCities) for (const c of found) venueCities.add(c.where);
+  if (!q.kinds.length || joint) for (const [at, list] of cities) {
+    if (venueCities?.near(at, 30).length) continue;
     const where = from(at), { i } = where, visa = visaOf(where);
     if (!allowed(where, visa)) continue;
     const forecast = forecastFor(i), sight = sights && around(sights, where);

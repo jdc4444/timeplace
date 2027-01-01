@@ -1,3 +1,7 @@
 node_modules/
 .DS_Store
 .claude/
+
+# Generated when Plan is packed
+/data/plan-place-kinds/
+/data/plan-place-cities/

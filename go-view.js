@@ -1,8 +1,8 @@
 import { t as tr } from "./app-language.js?v=2028.25";
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
 import { breaths } from "./clouds.js?v=2028.08";
-import { daysInWords, kindsNeeded, learnPlaces, shareOf, suggest, ADVICE } from "./go.js?v=2028.31";
-import { kindOf, KINDS as PLACES, loadKinds, sayPlaces } from "./place-kinds.js?v=2028.27";
+import { daysInWords, kindsNeeded, learnPlaces, shareOf, suggest, ADVICE } from "./go.js?v=2028.35";
+import { kindOf, KINDS as PLACES, loadKinds, ratePlanCity, sayPlaces } from "./place-kinds.js?v=2028.35";
 import { cityField } from "./city-field.js?v=2028.04";
 import { choices, scoreBar } from "./nicetime-view.js?v=2028.34";
 import { degrees, distance, within } from "./units.js?v=2027.84";
@@ -22,7 +22,7 @@ const REGIONS = ["Europe", "Asia", "East Asia", "Southeast Asia", "South Asia", 
 const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2027, m, 1).toLocaleDateString("en-US", { month: "long" }));
 
 const foodAndEvents = q => q.kinds.includes("food") && q.categories.includes("Food");
-const topics = q => [...q.kinds.map((id) => kindOf(id).name), ...q.categories];
+const topics = q => [...q.kinds.filter(id => !q.inferredKinds?.includes(id)).map(id => kindOf(id).name), ...q.categories];
 
 // The question in the words the search bar takes, with one part changed.
 export function inWords(q, { when, where, kind } = {}) {
@@ -43,11 +43,13 @@ export async function createGo(globe) {
   let usual; // the balance, once someone has set it
   try { usual = JSON.parse(localStorage.getItem(KEEP))?.share; } catch { /* not kept */ }
   if (!(usual >= 0 && usual <= 1)) usual = undefined;
+  let localKinds = null, checkingPlaces = false;
+  const cityScope = q => q.region?.city ?? (!q.fromHome && q.near && !q.near.area ? q.near : null);
   let q = null, page = null, share = 0, all = false, answer = null, turn = 0, languages = null, transit = null, visas = [], passportKey = "", advisories = null, kinds = new Map(), scroll = 0;
   const forecasts = new Map(); // city → its fifteen days, or null while they come
 
   const think = () => {
-    const found = suggest(q, { events: globe.events(), me: globe.me(), share, languages, transit, visas, advisories, kinds, forecastFor: (i) => forecasts.get(i) ?? null });
+    const found = suggest(q, { events: globe.events(), me: globe.me(), share, languages, transit, visas, advisories, kinds: localKinds ?? kinds, forecastFor: (i) => forecasts.get(i) ?? null });
     if (globe.skip) for (const k of ["picks", "more", "further", "sun"]) found[k] = found[k].filter((c) => !globe.skip(c.where)); // already in the trip
     return found;
   };
@@ -69,6 +71,17 @@ export async function createGo(globe) {
     const want = kindsNeeded(q, me).filter((id) => !kinds.has(id));
     if (want.length) tasks.push(loadKinds(want).then((docs) => { for (const [id, doc] of docs) kinds.set(id, doc); }));
     if (tasks.length) await Promise.all(tasks);
+  }
+
+  async function rateCity(question, request) {
+    const where = cityScope(question);
+    if (!where || !question.kinds.length) return;
+    const ranked = await ratePlanCity(kinds, question.kinds, where, globe.me());
+    if (request !== turn) return;
+    checkingPlaces = false;
+    localKinds = ranked;
+    answer = think();
+    fill();
   }
 
   function row(c, why) {
@@ -103,7 +116,20 @@ export async function createGo(globe) {
 
   // "Pebble Beach Golf Links, Spyglass Hill and 21 more": the last words open all of them in Places.
   function placesLine(p, where) {
-    const k = kindOf(p.kind), [names, all] = sayPlaces(p), line = el("div", "go-event", names);
+    const k = kindOf(p.kind), [names, all] = sayPlaces(p), line = el("div", "go-event");
+    if (p.kind === "atlas" && p.links) {
+      for (const [i, [name, href]] of p.links.entries()) {
+        if (i) line.append(", ");
+        const a = el("a", "go-sky", name);
+        Object.assign(a, { href, target: "_blank", rel: "noopener" });
+        a.addEventListener("click", e => e.stopPropagation());
+        a.addEventListener("keydown", e => e.stopPropagation());
+        line.append(a);
+      }
+      if (p.count > p.links.length) line.append(` and ${p.count - p.links.length} more`);
+      return line;
+    }
+    line.append(names);
     if (!all) return line;
     if (!k?.search || !globe.findPlaces) { line.append(all); return line; }
     const b = button("go-sky", all, (e) => { e.stopPropagation(); scroll = globe.scroll(); globe.findPlaces(`${k.search} in ${where.city}, ${where.country}`); });
@@ -173,7 +199,7 @@ export async function createGo(globe) {
   }
 
   function slider() {
-    const box = el("div", "go-balance"), input = Object.assign(el("input"), { type: "range", min: 10, max: 90, step: 5, value: Math.round(share * 100) }), ends = el("div", "nt-ends"), other = foodAndEvents(q) ? "Food places and events" : q.kinds.length ? (q.kinds.length === 1 ? kindOf(q.kinds[0]).name : "Places") : kinds.size > 1 && globe.me()?.interests?.length && !q.categories.length && !q.run ? "Events and places" : "Events";
+    const box = el("div", "go-balance"), input = Object.assign(el("input"), { type: "range", min: 10, max: 90, step: 5, value: Math.round(share * 100) }), ends = el("div", "nt-ends"), other = foodAndEvents(q) ? "Food places and events" : q.kinds.length && q.categories.length ? "Places and events" : q.kinds.length ? (q.kinds.length === 1 ? kindOf(q.kinds[0]).name : "Places") : kinds.size > 1 && globe.me()?.interests?.length && !q.categories.length && !q.run ? "Events and places" : "Events";
     const say = () => input.setAttribute("aria-valuetext", `Weather ${100 - Number(input.value)}, ${other.toLowerCase()} ${input.value}`);
     input.setAttribute("aria-label", `What counts more, weather or ${other.toLowerCase()}`);
     let queued = 0;
@@ -203,7 +229,7 @@ export async function createGo(globe) {
       ...(list.length > near.length ? [button("fi-link go-more", `${list.length - near.length} more`, () => { all = true; fill(); forecast(); })] : []),
       ...(further.length ? [listHeader(near.length ? "Further away, but better" : "Further away"), ...further.map((c) => row(c))] : []),
       ...(sun.length ? [listHeader("For the weather"), ...sun.map((c) => row(c, "No major event listed"))] : []),
-      ...(shown.length ? [] : [note(q.warm ? q.kinds.length ? "Nowhere warm with these. Try other days, or a wider area." : "Nowhere warm with something on. Try other days, or a wider area." : "Nothing found. Try other days, or a wider area.")]));
+      ...(shown.length ? [] : [note(checkingPlaces ? "Looking for places…" : q.warm ? q.kinds.length ? "Nowhere warm with these. Try other days, or a wider area." : "Nowhere warm with something on. Try other days, or a wider area." : "Nothing found. Try other days, or a wider area.")]));
     globe.pins(shown.map((c) => c.event).filter(Boolean), shown.filter((c) => !c.event && c.places).map((c) => ({ ...c.where, name: c.where.city })));
   }
 
@@ -225,6 +251,8 @@ export async function createGo(globe) {
     async open(question) {
       const mine = ++turn;
       q = question;
+      localKinds = null;
+      checkingPlaces = Boolean(question.kinds.length && cityScope(question));
       all = false;
       share = shareOf(q, usual);
       await Promise.all([loadPersonalLookups(), learnPlaces(q, globe.events(), breaths(8))]);
@@ -233,6 +261,7 @@ export async function createGo(globe) {
       draw();
       globe.turnTo(answer.picks.length || q.region ? shown.slice(0, FIRST).map((c) => c.where) : shown.slice(0, 1).map((c) => c.where));
       forecast();
+      rateCity(question, mine);
     },
     // Back from an event, a category was pressed, or Me changed.
     async again() {
@@ -244,6 +273,7 @@ export async function createGo(globe) {
       answer = think();
       draw();
       globe.scroll(keepScroll);
+      rateCity(q, mine);
     },
     // The slider was moved: the same question for other days.
     days(from, to) {
