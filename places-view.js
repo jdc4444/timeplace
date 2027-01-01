@@ -308,7 +308,7 @@ export function placePage(p, { up, from, mode, eventDay, eventNow, events = [], 
   const ways = el("div", "pl-ways"), spot = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
   ways.append(link("Directions", `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`),
     button("fi-link", "Google photos & reviews", () => showGoogle({ ...p, address: full.address })));
-  if (onNear) ways.append(button("fi-link", "Nearby", onNear));
+  if (onNear) ways.append(button("fi-link", "Nearest", onNear));
   if (onSave) ways.append(heart(p.name, saved, onSave));
   copy.append(ways, streetLink(p.type && !OUTDOORS.test(p.type) ? "Building" : "View", onStreet, p));
   if (full.photos?.length) copy.append(photos([...full.photos], p.name));

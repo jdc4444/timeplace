@@ -1156,7 +1156,7 @@ function buildDom(hostContainer = document.body) {
     currentPinsOn = pinsCheckEl.checked;
     if (pinsLayer) pinsLayer.visible = currentPinsOn;
   });
-  pinsToggle.append(pinsCheckEl, el("span", "", "Nearby Event & Place Pins"));
+  pinsToggle.append(pinsCheckEl, el("span", "", "Event & Place Pins"));
 
   togglesBox.append(bldgToggle, shadowToggle, pinsToggle);
 
