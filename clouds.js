@@ -6,7 +6,7 @@ const CELLS = [72, 36]; // pieces of five degrees
 async function picture(day, wide) {
   // Without a time it sends its newest. The hour in the address keeps the browser from showing last week's.
   const when = day ? `&time=${day}T12:00:00Z` : `&hour=${Math.floor(Date.now() / 36e5)}`;
-  const resp = await fetch(`${SEEN}&width=${wide}&height=${wide / 2}${when}`, { signal: AbortSignal.timeout(20000) });
+  const resp = await fetch(`${SEEN}&width=${wide}&height=${wide / 2}${when}`, { signal: AbortSignal.timeout(45000) });
   if (!resp.ok || !/jpeg/.test(resp.headers.get("content-type"))) throw new Error("No cloud picture");
   const image = await createImageBitmap(await resp.blob()), canvas = document.createElement("canvas");
   canvas.width = image.width; canvas.height = image.height;
@@ -102,6 +102,6 @@ export function createClouds(THREE, parent, radius, today) {
     shown = on; wanted = key;
     clearTimeout(waiting);
     fade();
-    if (on && key && key !== asked) waiting = setTimeout(() => load(key, day === now ? "" : day).catch((error) => console.warn("Clouds:", error.message)), 300);
+    if (on && key && key !== asked) waiting = setTimeout(() => load(key, day === now ? "" : day).catch((error) => { console.warn("Clouds:", error.message); if (wanted === key) wanted = null; /* asked again later */ }), 300);
   };
 }

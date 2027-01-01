@@ -344,11 +344,13 @@ async function fetchPointWeatherWithFallback(lat, lng, isoDate) {
 // What it is like there at this moment, or that day's forecast when nobody can say
 async function weatherFor(lat, lng, day) {
   if (isNow()) { const now = await readAir(lat, lng).catch(() => null); if (now) return now; }
-  // Another day falls out as our own forecast or its usual weather says, in the mist, smoke and lying snow expected at that hour
+  // A day gone by is shown as it was, and an event at its own hour. Any other day falls out as our own forecast or
+  // its usual weather says, in the mist, smoke and lying snow expected at that hour.
   const hour = computeSolarUtcDate(day, currentLocalHour, currentSelection ?? { lng }), ahead = (hour - Date.now()) / 864e5;
-  const [info, extra] = await Promise.all([
-    fetchPointWeatherWithFallback(lat, lng, day), ahead > -1 && ahead < 14 ? readAir(lat, lng, hour).catch(() => null) : null,
-  ]);
+  const exact = ahead < 0 || parseHourString(currentSelection?.time) !== null;
+  const there = ahead > -90 && ahead < 14 ? readAir(lat, lng, hour).catch(() => null) : null;
+  if (exact) { const seen = await there; if (seen) return seen; }
+  const [info, extra] = await Promise.all([fetchPointWeatherWithFallback(lat, lng, day), there]);
   return info ? dayAir(info, extra) : extra;
 }
 
