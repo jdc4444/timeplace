@@ -30,7 +30,7 @@
     <script async type="module" src="./city-preload.js?v=2027.25"></script>
     <script async type="module" src="./globe-assets.js?v=2027.25"></script>
     <link rel="modulepreload" href="./vendor/three.module.js" />
-    <link rel="modulepreload" href="./globe.js?v=2027.34" />
+    <link rel="modulepreload" href="./globe.js?v=2027.35" />
     <link rel="modulepreload" href="./places-view.js?v=2027.25" />
     <link rel="modulepreload" href="./places-kit.js?v=2027.25" />
     <!-- Start the deeper import chains with the globe instead of waiting
@@ -42,7 +42,7 @@
     <link rel="modulepreload" href="./nicetime.js?v=2027.25" />
     <link rel="modulepreload" href="./weather.js?v=2027.25" />
     <link rel="preload" href="./fonts/raleway-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=2027.34" />
+    <link rel="stylesheet" href="./styles.css?v=2027.35" />
   </head>
   <body>
     <main class="viewport is-loading in-events" aria-label="The World">
@@ -75,7 +75,6 @@
           const root = example.closest(".viewport");
           const hint = document.getElementById("search-placeholder");
           // A small set of real searches available before the calendar arrives.
-          // Always show three kinds of question together, even on a fast first visit.
           const groups = [
             ["Fireworks in Bangkok", "Carnival in Brazil", "Diwali in India", "Lanterns in Taiwan", "Snow in Japan"],
             ["Wine in Chile", "Jazz in Montreal", "Art in Paris", "Opera in Italy", "Music in Austin",
@@ -84,37 +83,63 @@
             ["Winter in Norway", "Summer in Seoul", "Spring in Kyoto", "March in Morocco", "October in France", "April in Amsterdam"]
           ];
           const seen = "small-world.search-intro";
-          let previous, timer;
-          try { previous = localStorage.getItem(seen); } catch {}
+          let previous = "", timer, shown = 0, ready = false, skip = false;
+          try { previous = localStorage.getItem(seen) || ""; } catch {}
+          const firstVisit = !previous;
           const animate = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-          if (!previous && animate) example.classList.add("first-visit");
-          function showExamples() {
-            const rows = groups.map(group => {
-              const options = group.filter(text => !previous?.split("|").includes(text));
-              const row = document.createElement("span");
-              row.textContent = options[Math.floor(Math.random() * options.length)];
-              return row;
-            });
-            // Vary which example leads into the real search field.
-            rows.unshift(...rows.splice(Math.floor(Math.random() * rows.length)));
-            previous = rows.map(row => row.textContent).join("|");
-            hint.textContent = rows[0].textContent;
-            example.replaceChildren(...rows);
-            example.classList.remove("is-fading");
-            if (animate) timer = setTimeout(() => {
-              example.classList.add("is-fading");
-              timer = setTimeout(showExamples, 200);
-            }, 4000);
-          }
-          showExamples();
+          const interactions = new AbortController();
           const done = new MutationObserver(() => {
             if (root.classList.contains("is-loading")) return;
-            clearTimeout(timer);
+            ready = true;
             done.disconnect();
+            if (skip || !firstVisit || shown >= 3 || root.classList.contains("is-unavailable")) finish();
+          });
+          function finish() {
+            clearTimeout(timer);
+            interactions.abort();
+            example.classList.remove("playing");
             if (!root.classList.contains("is-unavailable")) {
               try { localStorage.setItem(seen, previous); } catch {}
             }
-          });
+          }
+          for (const event of ["pointerdown", "keydown", "wheel"]) {
+            document.addEventListener(event, () => {
+              skip = true;
+              if (ready) finish();
+            }, {capture: true, passive: true, signal: interactions.signal});
+          }
+          let queue = [];
+          function showNext() {
+            if (!queue.length) {
+              queue = groups.map(group => {
+                const options = group.filter(text => !previous.split("|").includes(text));
+                return options[Math.floor(Math.random() * options.length)];
+              });
+              queue.unshift(...queue.splice(Math.floor(Math.random() * queue.length)));
+              previous = queue.join("|");
+            }
+            const text = queue.shift();
+            if (!ready) hint.textContent = text;
+            example.classList.remove("is-fading");
+            example.classList.add("playing");
+            const start = performance.now();
+            function tick() {
+              const count = firstVisit && animate ? 1 + Math.floor((performance.now() - start) / 32) : text.length;
+              example.textContent = text.slice(0, count);
+              if (count < text.length) {
+                timer = setTimeout(tick, 32);
+                return;
+              }
+              timer = setTimeout(() => {
+                shown++;
+                if (ready && shown >= 3) return finish();
+                if (animate) example.classList.add("is-fading");
+                timer = setTimeout(showNext, animate ? 140 : 0);
+              }, firstVisit && animate ? 850 : 1350);
+            }
+            tick();
+          }
+          showNext();
           done.observe(root, { attributes: true, attributeFilter: ["class"] });
         }
       </script>
@@ -157,6 +182,6 @@
       </div>
 
     </main>
-    <script type="module" src="./globe.js?v=2027.34"></script>
+    <script type="module" src="./globe.js?v=2027.35"></script>
   </body>
 </html>
