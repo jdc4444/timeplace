@@ -2,7 +2,7 @@
 // pixel is 3 to 6 meters wide, and near the ground that is a smear. Here the land round the place gets
 // its own sharp aerial photo from the country's open survey, in the colors the city already has.
 // Without one the smear is evened out, and grass and soil get a fine grain. Nothing here delays the city.
-const METERS = 111320, HALF = 330;
+const METERS = 111320, HALF = 280;
 const held = new WeakMap();
 
 // Map tiles by country. All are open data that may be shown with their name. The United States' own service is slow,
@@ -25,7 +25,26 @@ const away = (a, b) => Math.max(Math.abs(a.lat - b.lat) * METERS, Math.abs(a.lng
 let list = null;
 const kept = () => list ??= fetch("./data/ground.json", { signal: AbortSignal.timeout(4000) }).then((r) => r.ok ? r.json() : []).catch(() => { list = null; return []; });
 function picture(url, signal) {
-  return fetch(url, { signal }).then((r) => { if (!r.ok) throw new Error("No photo here"); return r.blob(); }).then((b) => createImageBitmap(b));
+  return fetch(url, { signal }).then((r) => { if (!r.ok) throw new Error("No photo here"); return r.blob(); }).then((b) => createImageBitmap(b, { premultiplyAlpha: "none" }));
+}
+
+// One lost tile would cost the whole photo, so it is asked for twice more
+const again = (get, signal, left = 2) => get().catch((e) => {
+  if (!left || signal?.aborted) throw e;
+  return new Promise((done) => setTimeout(done, 500)).then(() => again(get, signal, left - 1));
+});
+
+// Haze lends a photo its own tint. What has the least color in it, streets and roofs, tells which.
+function tint(image) {
+  const pen = new OffscreenCanvas(64, 64).getContext("2d", { willReadFrequently: true });
+  pen.drawImage(image, 0, 0, 64, 64);
+  const { data } = pen.getImageData(0, 0, 64, 64), grays = [];
+  for (let i = 0; i < data.length; i += 4) {
+    const rgb = [data[i], data[i + 1], data[i + 2]], light = rgb[0] * .3 + rgb[1] * .59 + rgb[2] * .11;
+    if (light > 45 && light < 235 && (data[i + 3] === 255 || data[i + 3] < 145)) grays.push({ hue: rgb.map((v) => v / light), off: (Math.max(...rgb) - Math.min(...rgb)) / light });
+  }
+  const few = grays.sort((a, b) => a.off - b.off).slice(0, Math.ceil(grays.length * .35));
+  return few.length < 40 ? [1, 1, 1] : [0, 1, 2].map((k) => Math.min(1.2, Math.max(.8, few.reduce((sum, p) => sum + p.hue[k], 0) / few.length)));
 }
 
 /** The sharp photo round a spot, or null. `photos` are the city's own: half widths in meters, and where the sharpest lies. */
@@ -39,23 +58,40 @@ export async function groundPhoto({ id, center, photos, sharpest }, spot, signal
   }
   const [name, href, url] = SOURCES[country] ?? [];
   if (!url) return null;
-  const canvas = new OffscreenCanvas(1024, 1024), pen = canvas.getContext("2d"), half = HALF / Math.cos(spot.lat * Math.PI / 180);
+  const half = HALF / Math.cos(spot.lat * Math.PI / 180);
   const x = spot.lng * WORLD / 360, y = Math.log(Math.tan(Math.PI / 4 + spot.lat * Math.PI / 360)) * WORLD / 2 / Math.PI;
-  const left = (x - half + WORLD / 2) / ONE, top = (WORLD / 2 - y - half) / ONE, wide = 2 * half / ONE, each = 1024 / wide, jobs = [];
+  const left = (x - half + WORLD / 2) / ONE, top = (WORLD / 2 - y - half) / ONE, wide = 2 * half / ONE, size = Math.min(2048, Math.round(wide * 256)), each = size / wide, jobs = [];
+  const canvas = new OffscreenCanvas(size, size), pen = canvas.getContext("2d", { alpha: false });
   for (let i = Math.floor(left); i < left + wide; i++) for (let j = Math.floor(top); j < top + wide; j++)
-    jobs.push(picture(url(ZOOM, i, j), signal).then((b) => { pen.drawImage(b, (i - left) * each, (j - top) * each, each + .5, each + .5); b.close(); }));
+    jobs.push(again(() => picture(url(ZOOM, i, j), signal), signal).then((b) => [b, 0, 0, b.width],
+      // Refused for good: its quarter of the next coarser one, so a single tile never costs the photo
+      () => again(() => picture(url(ZOOM - 1, i >> 1, j >> 1), signal), signal).then((b) => [b, (i & 1) * b.width / 2, (j & 1) * b.height / 2, b.width / 2]))
+      .then(([b, x, y, part]) => { pen.drawImage(b, x, y, part, part, (i - left) * each, (j - top) * each, each + .5, each + .5); b.close(); }));
   await Promise.all(jobs);
   return { at: spot, half: HALF, name, href, image: canvas };
 }
 
 const WHERE = /* glsl */ `
-  uniform sampler2D swGround; uniform vec4 swBox;
+  uniform sampler2D swGround; uniform vec4 swBox; uniform vec3 swCast;
   float swHere(vec2 at) { vec2 off = abs(vec2(at.x, -at.y) - swBox.xy) / swBox.z; return swBox.w * (1.0 - smoothstep(0.72, 0.98, max(off.x, off.y))); }
 `;
 const ABOVE = /* glsl */ `
   float swHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float swNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(swHash(i), swHash(i + vec2(1.0, 0.0)), f.x), mix(swHash(i + vec2(0.0, 1.0)), swHash(i + 1.0), f.x), f.y); }
-  vec3 fromAbove(vec2 at) {
+  // Between the photo's own points the land goes smooth, not in streaks: a cubic in four readings
+  vec3 swSharp(vec2 uv) {
+    vec2 size = vec2(textureSize(swGround, 0)), x = uv * size - 0.5, i = floor(x), f = x - i, g = 1.0 - f;
+    vec3 c = texture2D(swGround, uv).rgb; // the fourth number says how much grows there, where the survey measured it
+    float close = 1.0 - smoothstep(0.5, 1.0, max(length(dFdx(uv) * size), length(dFdy(uv) * size)));
+    if (close <= 0.0) return c;
+    vec2 w0 = g * g * g / 6.0, w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w3 = f * f * f / 6.0, s0 = w0 + w1, s1 = 1.0 - s0;
+    vec2 a = (i - 0.5 + w1 / s0) / size, b = (i + 1.5 + w3 / s1) / size;
+    vec3 even = s0.y * (s0.x * textureLod(swGround, a, 0.0).rgb + s1.x * textureLod(swGround, vec2(b.x, a.y), 0.0).rgb)
+      + s1.y * (s0.x * textureLod(swGround, vec2(a.x, b.y), 0.0).rgb + s1.x * textureLod(swGround, b, 0.0).rgb);
+    return mix(c, even + (c - even) * 0.35, close);
+  }
+  // land: 1 on the ground, 0 on a roof, where nothing grows
+  vec3 swAbove(vec2 at, float land) {
     float m = max(length(dFdx(at)), length(dFdy(at))), here = swHere(at), rough1 = swRough(at);
     vec3 even = swPlain(at, 5.5), soft = mix(swPlain(at, 0.0), even, 0.8 * rough1);
     float green = smoothstep(0.98, 1.10, soft.g / max(max(soft.r, soft.b), 0.001));
@@ -65,17 +101,39 @@ const ABOVE = /* glsl */ `
     if (here <= 0.0) return soft;
     // Its own detail, in the color and light the city has here: shade is lifted and white paving held back
     vec2 uv = (vec2(at.x, -at.y) - swBox.xy) / (2.0 * swBox.z) + 0.5; uv.y = 1.0 - uv.y;
-    vec3 sharp = texture2D(swGround, uv).rgb, wide = textureLod(swGround, uv, 7.0).rgb;
-    float l = dot(sharp, vec3(0.3, 0.59, 0.11)) + 0.02, w = dot(wide, vec3(0.3, 0.59, 0.11)) + 0.02;
-    // The photo's tone as a whole leans to the city's, and its blue shade turns gray: water is drawn apart
-    vec3 all = textureLod(swGround, vec2(0.5), 10.0).rgb + 0.02, far = swPlain(at, 8.0) + 0.02, luma = vec3(0.3, 0.59, 0.11);
-    vec3 tone = clamp(mix(vec3(1.0), (far / dot(far, luma)) / (all / dot(all, luma)), 0.3), 0.92, 1.1), hue = sharp / l * tone;
-    hue = mix(hue, even / (dot(even, luma) + 0.02), smoothstep(-0.02, 0.22, hue.b - hue.r));
+    const vec3 luma = vec3(0.3, 0.59, 0.11);
+    float points = float(textureSize(swGround, 0).x) / (2.0 * swBox.z);
+    vec3 some = textureLod(swGround, uv, log2(6.0 * points)).rgb, wide = textureLod(swGround, uv, log2(70.0 * points)).rgb;
+    // The edge of a lawn is a little ragged, never a soft line
+    float ragged = 1.0 - smoothstep(0.1, 0.35, m);
+    vec2 stir = (vec2(swNoise(at * 3.1), swNoise(at * 3.1 + 40.0)) - 0.5) * 0.35 * ragged / (2.0 * swBox.z);
+    vec3 sharp = swSharp(uv + stir), near = textureLod(swGround, uv, log2(1.6 * points)).rgb;
+    sharp = max(sharp + (sharp - near) * 0.5 * ragged, 0.0);
+    float l = dot(sharp, luma) + 0.02, s = dot(some, luma) + 0.02, w = dot(wide, luma) + 0.02, n = dot(near, luma) + 0.02;
+    vec3 hue = sharp / l / mix(vec3(1.0), swCast, 0.8);
+    // What grows, from infrared or else from its green. The camera's haze turns it teal, so it gets the green of grass
+    vec3 pale = near / n / swCast;
+    float leaf = texture2D(swGround, uv + stir).a * 2.125 - 1.0833;
+    float grows = leaf < 1.03 ? smoothstep(0.10, 0.24, leaf)
+      : max(smoothstep(0.04, 0.12, pale.g - pale.r), smoothstep(0.10, 0.22, pale.g - pale.b) * 0.8) * (1.0 - smoothstep(0.40, 0.58, n));
+    grows *= land;
+    vec3 grass = mix(vec3(0.86, 1.16, 0.55), vec3(1.10, 1.07, 0.62), clamp(0.5 + 2.2 * (pale.r - pale.g), 0.0, 1.0));
+    hue = mix(hue, even / (dot(even, luma) + 0.02), (1.0 - grows) * (0.3 + 0.6 * smoothstep(0.0, 0.25, hue.b - min(hue.r, hue.g))));
+    hue = mix(hue, grass, 0.7 * grows * (1.0 - smoothstep(0.38, 0.60, l))); // not on the bright rim of a path
     hue /= max(0.3, dot(hue, luma));
-    float lit = (dot(even, vec3(0.3, 0.59, 0.11)) + 0.02) * pow(l / w, 0.62);
-    lit = lit > 0.55 ? 0.55 + 0.27 * (1.0 - exp(-(lit - 0.55) / 0.27)) : lit;
-    return mix(soft, hue * lit * (1.0 + 0.5 * fine), here);
+    // Broad light and shade lean to the city's. Trees stand on this land themselves, so their shade printed on it is lifted
+    float lawn = mix(0.42, 0.34, grows), broad = dot(even, luma) + 0.02;
+    // On paving, people, cars and their shade would be stains: what is small and dark is held back there
+    float speck = l / s, swFine = mix(speck < 1.0 ? 1.0 - 0.42 * (1.0 - exp(-(1.0 - speck) / 0.42)) : min(speck, 1.5), pow(n / s, 0.55) * clamp(l / n, 0.6, 1.5), grows);
+    float lit = mix(broad, max(broad, 0.24), 0.6 * grows) * pow(s / w, lawn) * swFine;
+    lit = lit > 0.55 ? 0.55 + 0.33 * (1.0 - exp(-(lit - 0.55) / 0.33)) : lit;
+    // Blades up close, in tufts; stone stays as it is but for a trace of grit
+    float tuft = swNoise(at * 1.3 + 11.0) - 0.5, blade = swNoise(at * vec2(9.0, 6.0)) - 0.5, grit = swNoise(at * 14.0) - 0.5;
+    lit *= 1.0 + grows * (tuft * 0.22 * (1.0 - smoothstep(0.3, 1.0, m)) + blade * 0.38 * (1.0 - smoothstep(0.04, 0.14, m)))
+      + (1.0 - grows) * grit * 0.10 * (1.0 - smoothstep(0.03, 0.1, m));
+    return mix(soft, hue * lit, here);
   }
+  vec3 fromAbove(vec2 at) { return swAbove(at, 1.0); }
 `;
 const patch = (text) => {
   if (!text.includes("vec3 fromAbove(vec2 at)")) return text;
@@ -87,13 +145,13 @@ const patch = (text) => {
   const body = t.slice(at, end);
   t = t.slice(0, at) + "\n" + WHERE + body.replace("float smeared(", "float swRough(") + last + "  float smeared(vec2 at) { return swRough(at) * (1.0 - swHere(at)); }\n" + ABOVE + t.slice(end + last.length);
   t = t.replace("float town = mix(uTown, 1.0,", "float town = mix(max(uTown, 0.8 * swHere(vPos.xz)), 1.0,");
-  return t;
+  return t.replace("paint = mix(paint, fromAbove(vPos.xz),", "paint = mix(paint, swAbove(vPos.xz, 0.0),");
 };
 
 /** Before the city's first program is built. */
 export function holdGround(canvas, gl) {
   if (held.has(canvas)) return;
-  const state = { box: [0, 0, HALF, 0], texture: null, turn: 1, gl }, seen = new WeakMap(), unit = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS) - 3; // the renderer uploads its own through the last one
+  const state = { box: [0, 0, HALF, 0], cast: [1, 1, 1], texture: null, turn: 1, gl }, seen = new WeakMap(), unit = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS) - 3; // the renderer uploads its own through the last one
   held.set(canvas, state);
   const source = gl.shaderSource, use = gl.useProgram, attach = gl.attachShader, ours = new WeakSet(), programs = new WeakSet();
   gl.shaderSource = function (shader, text) { const t = patch(text); if (t !== text) ours.add(shader); return source.call(gl, shader, t); };
@@ -114,10 +172,10 @@ export function holdGround(canvas, gl) {
     use.call(gl, program);
     if (!program || !programs.has(program)) return;
     let one = seen.get(program);
-    if (!one) { seen.set(program, one = { box: gl.getUniformLocation(program, "swBox"), turn: 0 }); const s = gl.getUniformLocation(program, "swGround"); if (s) gl.uniform1i(s, unit); }
+    if (!one) { seen.set(program, one = { box: gl.getUniformLocation(program, "swBox"), cast: gl.getUniformLocation(program, "swCast"), turn: 0 }); const s = gl.getUniformLocation(program, "swGround"); if (s) gl.uniform1i(s, unit); }
     if (one.turn === state.turn) return;
     one.turn = state.turn;
-    gl.uniform4f(one.box, ...state.box);
+    gl.uniform4f(one.box, ...state.box); gl.uniform3f(one.cast, ...state.cast);
   };
 }
 
@@ -127,6 +185,7 @@ export async function layGround(canvas, { photo, center, redraw }) {
   if (!state || !photo || state.gl.isContextLost()) return;
   const mine = state.now = {}, start = performance.now();
   state.fill(state.texture ??= state.gl.createTexture(), photo.image);
+  state.cast = tint(photo.image);
   const at = [(photo.at.lng - center[1]) * across(center[0]), (photo.at.lat - center[0]) * METERS];
   await new Promise((done) => (function step() {
     if (state.now !== mine || state.gl.isContextLost()) return done();
