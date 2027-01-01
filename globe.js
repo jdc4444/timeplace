@@ -28,7 +28,7 @@ import { createCountries, paintBorders } from "./countries.js?v=2027.25";
 import * as nicetime from "./nicetime.js?v=2027.25";
 import { createNicetimeMode } from "./nicetime-mode.js?v=2027.25";
 import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.25";
-import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.29";
+import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.30";
 import {
   besideParent,
   parentEvent,
@@ -1491,8 +1491,11 @@ function setupFestivalFireworks({
     month: thisMonth, day: () => thermalDay, goToMonth, onPhone, leaveSearch,
     place: () => place,
     setPlace(p) {
+      // Complete a picked city, but keep a compound query on a month redraw.
+      if (p?.city && (!searchBox.value || p.city !== place?.city || p.country !== place?.country)) {
+        _writeSearch(p.city);
+      }
       place = p; nicetime.mark(p); preloader.select(p);
-      if (p?.city && !searchBox.value) _writeSearch(p.city);
     },
     pressLevel: (level) => levels.querySelectorAll(".cat-toggle").forEach((b) => b.classList.toggle("is-on", b.dataset.level === level)),
     showRows, showPage,
@@ -2638,6 +2641,7 @@ function setupFestivalFireworks({
     // The box says what is on the page, without looking for it again.
     _writeSearch = (text) => {
       clearTimeout(debounceTimer);
+      clearTimeout(capitalizeTimer);
       input.value = text;
       clearBtn.style.display = text ? "" : "none";
       input.dispatchEvent(new Event(text ? "focus" : "blur"));

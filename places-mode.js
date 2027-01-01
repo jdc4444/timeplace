@@ -485,7 +485,7 @@ export function createPlacesMode(globe) {
     globe.spots([]);
     const pick = (t) => { if (here) inPlace(t); else run(t.kind); };
     const page = el("article", "pl-front pl-any"), lately = kept.asked.map((q) => openable(el("div", "pl-act", q), () => globe.searchFor(q)));
-    const world = here && openable(el("div", "pl-act", "The whole world"), () => { globe.setPlace(null); globe.zoomOut(); showKinds(); });
+    const world = here && openable(el("div", "pl-act", "The whole world"), () => { globe.leaveSearch(); globe.setPlace(null); globe.zoomOut(); showKinds(); });
     const row = (label, ...nodes) => { const d = el("div", "pl-bar"); d.append(el("span", "pl-label", label), ...nodes); return d; };
     page.append(row(here ? `In ${nameOf(here)}` : "In the whole world", ...(world ? [world] : [])), ...(here && Number.isFinite(here.lat) && Number.isFinite(here.lng) ? [inThe3dCity(here, [])] : []), ...(lately.length ? [row("Lately", ...lately)] : []), ...savedRows(),
       kindColumns(FRONT, pick), el("h3", "pl-group", "Every other kind"), kindColumns(REST, pick, { tiny: true }));
@@ -639,6 +639,7 @@ export function createPlacesMode(globe) {
   // A country is too large to be near to: its largest cities are offered instead.
   function pickArea(area) {
     globe.leaveSearch();
+    globe.write(area.name);
     asked++;
     list = null;
     at = -1;
@@ -648,7 +649,7 @@ export function createPlacesMode(globe) {
     const cities = largest(area), nearest = mode === "nearest";
     globe.flyTo(nicetime.around(area.cities ?? cities));
     globe.showPage(...upTo({ name: nearest ? "Somewhere else" : "Places", go: nearest ? askWhere : showKinds }), bigTitle(nearest ? `Nearest to where in ${area.name}?` : `Places in ${area.name}`),
-      ...cities.map((c) => textRow(c.city, whereLine(c), () => (nearest ? showNear(c, { zoom: true }) : (globe.setPlace(c), globe.zoomTo(c), showKinds())))),
+      ...cities.map((c) => textRow(c.city, whereLine(c), () => (nearest ? showNear(c, { zoom: true }) : (globe.setPlace(c), globe.write(c.city), globe.zoomTo(c), showKinds())))),
       ...(nearest ? [] : [kindColumns(FRONT, (t) => globe.searchFor(`${t.kind} in ${area.name}`))]));
   }
 
@@ -709,7 +710,7 @@ export function createPlacesMode(globe) {
       if (at >= 0) backToList();
       else if (list?.back) list.back.go();
       else if (mode === "nearest" && here) { askWhere(); globe.zoomOut(); }
-      else if (mode === "anywhere" && here) { globe.setPlace(null); globe.zoomOut(); showKinds(); }
+      else if (mode === "anywhere" && here) { globe.leaveSearch(); globe.setPlace(null); globe.zoomOut(); showKinds(); }
     },
     stop() { asked++; globe.spots([]); },
   };
