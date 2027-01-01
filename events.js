@@ -118,6 +118,8 @@ export function problem(e) {
   }
   if (e.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time)) return "bad time";
   if (e.endTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(e.endTime)) return "bad endTime";
+  if (e.subtitle != null && (typeof e.subtitle !== "string" || !e.subtitle.trim() || e.subtitle.length > 160)) return "bad subtitle";
+  if (e.sources != null && (!Array.isArray(e.sources) || !e.sources.every((u) => Boolean(httpUrl(u))))) return "bad sources array";
   if (e.status === "confirmed" && !httpUrl(e.source)) return "confirmed without a source";
   return null;
 }
@@ -297,6 +299,24 @@ export function timeLine(e, context) {
 export function sourceOf(e) {
   const href = httpUrl(e?.source);
   return href ? { href, host: new URL(href).hostname.replace(/^www\./, "") } : null;
+}
+
+export function sourcesOf(e) {
+  const list = [e?.source, ...(Array.isArray(e?.sources) ? e.sources : [])];
+  const out = [];
+  const seenHref = new Set();
+  const seenHost = new Set();
+  for (const raw of list) {
+    const href = httpUrl(raw);
+    if (!href) continue;
+    const normHref = href.replace(/\/$/, "");
+    const host = new URL(href).hostname.replace(/^www\./, "");
+    if (seenHref.has(normHref) || seenHost.has(host)) continue;
+    seenHref.add(normHref);
+    seenHost.add(host);
+    out.push({ href, host });
+  }
+  return out;
 }
 
 export function weatherDay(e, day) {

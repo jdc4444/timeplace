@@ -4,7 +4,7 @@ import { canPreload } from "./city-preload.js?v=2027.57";
 // as HTML, because names and descriptions come from outside sources.
 import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.25";
 import { rarityBadge } from "./event-rank.js?v=2027.25";
-import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, showLine, timeLine } from "./events.js?v=2027.25";
+import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, sourcesOf, statusLabel, showLine, timeLine } from "./events.js?v=2027.25";
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -74,7 +74,9 @@ export function anticipateMap(row, selected) {
 export function eventRow(e, { context, tags, onOpen }) {
   const row = openable(el("div", "fi-top-entry"), onOpen);
   anticipateMap(row, () => e);
-  row.append(el("div", "fi-name", e.name), el("div", "fi-location", cityLine(e)), el("div", "fi-date", whenLine(e, context)));
+  row.append(el("div", "fi-name", e.name));
+  if (e.subtitle) row.append(el("div", "fi-status", e.subtitle));
+  row.append(el("div", "fi-location", cityLine(e)), el("div", "fi-date", whenLine(e, context)));
   const { upcomingMain } = eventSlot(e, context);
   if (upcomingMain) row.append(el("div", "fi-date", showLine(upcomingMain) + " local time"));
   const notes = [rarityBadge(e), access(e)].filter(Boolean).join(" · ");
@@ -125,6 +127,7 @@ export function eventView(e, { context, tags, weather, heart, parent, programme,
   name.setAttribute("aria-label", `${e.name}. Back to the list`);
   if (heart) { const top = el("div", "nt-top"); top.append(name, heart); view.append(top); }
   else view.append(name);
+  if (e.subtitle) view.append(el("div", "fi-status", e.subtitle));
   if (parent) view.append(openable(el("div", "fi-link", `Part of ${parent.name}`), () => onOpen(parent)));
 
   view.append(el("div", "fi-location", cityLine(e)));
@@ -167,8 +170,7 @@ export function eventView(e, { context, tags, weather, heart, parent, programme,
   for (const line of [peakLine(e), rarityBadge(e), access(e)]) if (line) view.append(el("div", "fi-status", line));
 
   const status = el("div", "fi-status", certainty(e));
-  const source = sourceOf(e);
-  if (source) {
+  for (const source of sourcesOf(e)) {
     const link = el("a", "fi-link", source.host);
     link.href = source.href;
     link.target = "_blank";
