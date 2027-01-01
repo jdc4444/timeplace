@@ -1,8 +1,8 @@
 // The Me page: a few questions, one to a page, what they say together, and everything kept with ♡.
 // It opens over any mode like Sources does, and closing it leaves the mode, the place and the day as they were.
 import * as you from "./about-you.js?v=2027.41";
-import { cityField } from "./city-field.js?v=2027.37";
-import { choices, degrees, heart } from "./nicetime-view.js?v=2027.41";
+import { cityField } from "./city-field.js?v=2027.46";
+import { choices, degrees, heart } from "./nicetime-view.js?v=2027.46";
 import { el, listHeader, openable } from "./panel.js?v=2027.41";
 
 const TITLE = "Me";
@@ -13,8 +13,12 @@ document.head.append(looks);
 const COMMON = ["en", "zh", "es", "hi", "ar", "fr", "pt", "ru", "ja", "de", "ko", "it"];
 const OTHERS = "af am az be bg bn bs ca cs cy da el et eu fa fi ga gl gu he hr hu hy id is ka kk km kn lo lt lv mk ml mn mr ms mt my nb ne nl pa pl ro si sk sl so sq sr sv sw ta te th tl tr uk ur uz vi xh yo yue zu".split(" ");
 // What an answer does today. Said on the page, so that nobody takes the trouble for an effect that isn't there.
-const DOES = { home: "Events opens with this city, and Near me in Weather starts here.", temperature: "Every city in Weather is scored by this." };
-const LATER = "Kept for your recommendations. It changes nothing yet.";
+const DOES = { home: "Events opens with this city, and Near me in Weather starts here.", temperature: "Every city in Weather is scored by this.",
+  languages: "Ask the search bar where to go: countries that speak these come up a little sooner.",
+  interests: "Ask the search bar where to go: events of these kinds come first.",
+  energy: "Ask the search bar where to go: busy cities or quiet places come up sooner.",
+  vibe: "Ask the search bar where to go: Metropolis and Countryside count. The others are kept, but not used yet." };
+const LATER = "Kept for you. Not used yet.";
 
 const button = (className, text, onPress) => { const b = el("button", className, text); b.type = "button"; b.addEventListener("click", onPress); return b; };
 

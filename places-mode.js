@@ -1,4 +1,4 @@
-import { cityField, locationButton } from "./city-field.js?v=2027.37";
+import { cityField, locationButton } from "./city-field.js?v=2027.46";
 // The Nearest and Anywhere modes: what is open, and what each press leads to.
 // All map results come from open data. Places UI Kit runs separately, on demand.
 import { eventsAt } from "./place-events.js?v=2027.25";
@@ -6,11 +6,11 @@ import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
 import { lookups } from "./lookups.js?v=2027.25";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.25";
-import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.25";
-import * as nicetime from "./nicetime.js?v=2027.25";
-import { choices } from "./nicetime-view.js?v=2027.41";
+import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.46";
+import * as nicetime from "./nicetime.js?v=2027.46";
+import { choices } from "./nicetime-view.js?v=2027.46";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.41";
-import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.41";
+import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.46";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";

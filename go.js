@@ -1,0 +1,348 @@
+// "Where should I go in mid December near Hong Kong?"
+// Reads such a question, and answers it with cities where the weather is usually nice and something worth
+// the trip is on. Nothing here touches the page, and nothing is asked of any server.
+import { dayIndex, isoDay, LAST, civilDay } from "./calendar.js?v=2027.25";
+import { dayRankScore, eventDurationDays } from "./event-rank.js?v=2027.25";
+import { inferAccess, isOff, VALID_CATEGORIES } from "./events.js?v=2027.25";
+import { parseSearchQuery, searchFestivals } from "./search.js?v=2027.37";
+import { lookupRegion, countryMatches } from "./data/un-subregions.js";
+import * as nicetime from "./nicetime.js?v=2027.46";
+
+const clamp = (low, high, v) => Math.max(low, Math.min(high, v));
+const km = nicetime.kmBetween;
+
+// ── Is it this kind of question? ──
+
+const SUPER = "best|nicest|greatest|warmest|hottest|sunniest|coolest|driest|prettiest|most\\s+(?:interesting|beautiful|fun|exciting|important|famous|unusual)|top|biggest";
+const PLACES = "places?|spots?|cit(?:y|ies)|towns?|countr(?:y|ies)|destinations?|trips?|getaways?|holidays?|vacations?";
+const THINGS = "festivals?|events?|carnivals?|celebrations?|marathons?|races?|concerts?|parad(?:e|es)";
+const ASKS = [
+  /\b(?:where|which\s+(?:city|place|country|town|part\s+of\s+the\s+world))\b.{0,40}\b(?:go|goes|travel|visit|fly|head|holiday|vacation|be)\b/,
+  /\bwhere\b.{0,24}\b(?:nicest|best|warm|warmest|sunny|sunniest|hot|hottest|cool|coolest|nice|dry|driest|good)\b/,
+  /^(?:take|send)\s+me\s+(?:somewhere|anywhere)\b/,
+  /^(?:somewhere|someplace|some\s+place|a\s+(?:nice\s+|warm\s+|sunny\s+)?place)\b/,
+];
+const LOOSE = [ // these only count when everything in them was understood
+  new RegExp(`^(?:the\\s+)?(?:${SUPER})\\s+(?:${PLACES})\\b`),
+  new RegExp(`^(?:the\\s+)?(?:${SUPER})\\s+(?:weather|climate)\\b`),
+  new RegExp(`^(?:the\\s+)?(?:${SUPER})\\b.{0,40}\\b(?:${THINGS})\\b`),
+];
+const OTHER = /\b(?:eat|dinner|lunch|breakfast|brunch|drink|coffee|sleep|stay|park|buy)\b/; // a question for Places
+
+const tidy = (text) => text.toLowerCase().replace(/[’`]/g, "'").replace(/[?!.]+(?=\s|$)/g, " ").replace(/\bmid-(?=\w)/g, "mid ").replace(/\b(\d{1,2})(?:st|nd|rd|th)\b/g, "$1").replace(/\s+/g, " ").trim();
+// Quick, and without any data: is this worth loading the cities for?
+export const asksWhere = (text) => { const q = tidy(text); return !OTHER.test(q) && (ASKS.some((r) => r.test(q)) || LOOSE.some((r) => r.test(q))); };
+
+// ── What does it say? ──
+
+const MONTHS = "january february march april may june july august september october november december".split(" ");
+const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const monthAt = (word) => MONTHS.findIndex((m) => m.startsWith(word.slice(0, 3)));
+const monthDays = (m) => new Date(Date.UTC(2027, m + 1, 0)).getUTCDate();
+const on = (m, d) => dayIndex(`2027-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+
+// Times that depend on today, and weeks of a month. Everything else is read by the search itself.
+function when(text, now) {
+  const today = civilDay(now), weekday = (now.getDay() + 6) % 7; // Monday is 0
+  const sunday = today - weekday + 6;
+  const RULES = [
+    [new RegExp(`\\b(${MONTH})\\s+(\\d{1,2})\\s*(?:to|until|till|through|and|-|–)\\s*(?:(${MONTH})\\s+)?(\\d{1,2})\\b`), (m) => { const a = on(monthAt(m[1]), m[2]), b = on(monthAt(m[3] ?? m[1]), m[4]); return b >= a ? [a, b] : null; }],
+    [new RegExp(`\\b(\\d{1,2})\\s*(?:to|until|till|through|and|-|–)\\s*(\\d{1,2})\\s+(?:of\\s+)?(${MONTH})\\b`), (m) => { const a = on(monthAt(m[3]), m[1]), b = on(monthAt(m[3]), m[2]); return b >= a ? [a, b] : null; }],
+    [/\b(?:this|the)\s+weekend\b/, () => [Math.max(today, sunday - 1), sunday]],
+    [/\bnext\s+weekend\b/, () => [sunday + 6, sunday + 7]],
+    [/\b(?:this\s+week)\b/, () => [today, sunday]],
+    [/\bnext\s+week\b/, () => [sunday + 1, sunday + 7]],
+    [/\btomorrow\b/, () => [today + 1, today + 1]],
+    [/\b(?:today|tonight|now|right\s+now)\b/, () => [today, today]],
+    [/\bthis\s+month\b/, () => [today, on(now.getMonth(), monthDays(now.getMonth()))]],
+    [/\bnext\s+month\b/, () => { const m = now.getMonth() + 1; return m > 11 ? null : [on(m, 1), on(m, monthDays(m))]; }],
+    [/\b(?:in\s+the\s+)?next\s+(\d+|two|three|four|few|couple\s+of)\s+(days|weeks|months)\b/, (m) => [today, today + ({ two: 2, three: 3, four: 4, few: 3, "couple of": 2 }[m[1].replace(/\s+/g, " ")] ?? Number(m[1])) * { days: 1, weeks: 7, months: 30 }[m[2]]]],
+    [new RegExp(`\\b(?:the\\s+)?(first|second|third|last)\\s+(?:week|half)\\s+(?:of|in)\\s+(${MONTH})\\b`), (m) => { const k = monthAt(m[2]), n = { first: 0, second: 1, third: 2 }[m[1]], half = /half/.test(m[0]), end = monthDays(k);
+      return half ? (n ? [on(k, 16), on(k, end)] : n === 0 ? [on(k, 1), on(k, 15)] : [on(k, 16), on(k, end)]) : n == null ? [on(k, end - 6), on(k, end)] : [on(k, 1 + 7 * n), on(k, 7 + 7 * n)]; }],
+  ];
+  for (const [rule, days] of RULES) {
+    const hit = text.match(rule), found = hit && days(hit);
+    if (found) return { from: found[0], to: found[1], rest: text.replace(hit[0], " ") };
+  }
+  return null;
+}
+
+const KNOWN = { "new york": "New York City", nyc: "New York City", la: "Los Angeles", sf: "San Francisco", bali: "Denpasar", saigon: "Ho Chi Minh City", dc: "Washington", "washington dc": "Washington" };
+const point = (i) => { const c = nicetime.city(i); return { name: c.city, country: c.country, lat: c.lat, lng: c.lng, i }; };
+// The longest run of words from the start that is a place: "hong kong in mid december" is Hong Kong.
+function placeAt(words, here) {
+  if (/^(?:me|here|home|my\s+(?:place|home|city))\b/.test(words)) return here ? { place: here, rest: words.replace(/^(?:me|here|home|my\s+\w+)\b/, " ") } : { missing: true, rest: words.replace(/^(?:me|here|home|my\s+\w+)\b/, " ") };
+  const list = words.replace(/^the\s+/, "").split(" ");
+  for (let n = Math.min(5, list.length); n; n--) {
+    const name = list.slice(0, n).join(" ").replace(/[,;]$/, ""), rest = list.slice(n).join(" ");
+    if (name.length < 2) continue;
+    const known = KNOWN[name] ?? name, hit = nicetime.findCities(known)[0];
+    const area = nicetime.findAreas(name).find((a) => a.name.toLowerCase() === name);
+    if (hit?.exact && (!area || area.country === nicetime.city(hit.i).country)) return { place: point(hit.i), rest };
+    if (area) { const at = nicetime.area(area); return { place: { name: area.name, country: area.country ?? "", lat: at.lat, lng: at.lng, area: true }, rest }; }
+  }
+  return null;
+}
+
+const FILL = new RegExp(`\\b(?:${SUPER}|${PLACES}|${THINGS}|where|which|what|whats|what's|is|are|it|its|it's|has|have|the|a|an|i|we|you|me|my|us|should|could|can|do|does|did|would|will|shall|might|to|go|goes|going|travel|traveling|travelling|visit|fly|head|be|think|recommend|suggest|for|of|at|on|in|during|around|about|and|or|with|weather|climate|somewhere|someplace|some|anywhere|worldwide|world|whole|there|that|this|take|send|week|weeks|days?|weekend|long|short|nice|good|great|best|part|from|by|during|please|worth|see|happening|really|very|trip|year)\\b`, "g");
+const WARM = /\b(?:warm|warmest|hot|hottest|sunny|sunniest|sun|sunshine|beach|tropical)\b/, WEATHER = /\b(?:weather|climate|warm|warmest|hot|hottest|sunny|sunniest|sun|sunshine|cool|coolest|mild|dry|driest|beach|tropical)\b/;
+const RUN = /\b(?:marathons?|triathlons?|running|run|races?|cycling|sports?|ironman)\b/;
+
+// Null when it is an ordinary search. `here` is what "near me" and no place at all mean: home, if it is known.
+export function readQuestion(text, { now = new Date(), home = null, here = home } = {}) {
+  if (!asksWhere(text)) return null;
+  const all = tidy(text), loose = !ASKS.some((r) => r.test(all));
+  let rest = all, near = null, within = null, missing = false;
+
+  const far = rest.match(/\b(?:within|less\s+than|under|up\s+to|max(?:imum)?)\s+([\d.,]+)\s*(km|kms|kilomet(?:er|re)s?|mi|miles?)\s+(?:of|from|around|away\s+from)\s+(.+)$/);
+  const close = far ?? rest.match(/\b(near|nearby|close\s+to|closest\s+to|around|not\s+(?:too\s+)?far\s+from|from)\s+(.+)$/);
+  if (close) {
+    const found = new RegExp(`^(?:${MONTH}|\\d|mid|early|late|now|today|the\\s+(?:first|second|third|last))\\b`).test(close.at(-1)) ? null : placeAt(close.at(-1), here);
+    if (found) {
+      near = found.place ?? null;
+      missing = !!found.missing;
+      if (far) within = Number(far[1].replace(/,/g, "")) * (/^mi/.test(far[2]) ? 1.609 : 1);
+      rest = `${rest.slice(0, close.index)} ${found.rest}`;
+    }
+  }
+
+  const tone = { weather: WEATHER.test(rest), warm: WARM.test(rest), run: RUN.test(rest) };
+  tone.event = !tone.weather && new RegExp(`\\b(?:${THINGS}|interesting|happening)\\b`).test(rest);
+
+  let days = when(rest, now);
+  if (days) rest = days.rest;
+  rest = rest.replace(new RegExp(`\\b(\\d{1,2})\\s+(?:of\\s+)?(${MONTH})\\b`, "g"), "$2 $1");
+
+  // "in Tuscany", "in Europe", "in California": what the search knows, and the American states.
+  let state = null;
+  for (const a of rest.matchAll(/\b(?:in|to|across)\s+([a-z ]+)/g)) {
+    const list = a[1].trim().split(" ");
+    for (let n = Math.min(3, list.length); n && !state; n--) {
+      const name = list.slice(0, n).join(" "), hit = nicetime.findAreas(name).find((x) => x.state && x.name.toLowerCase() === name);
+      if (hit && !/^(?:georgia|washington|new york)$/.test(name)) { state = hit.name; rest = rest.replace(name, " "); }
+    }
+  }
+  const words = rest.replace(FILL, " ").replace(new RegExp(WEATHER, "g"), " ").replace(/\s+/g, " ").trim();
+  const carnival = /\bcarnivals?\b/.test(rest);
+  const p = parseSearchQuery([words, carnival && "carnival"].filter(Boolean).join(" "));
+  if (!near && p.cities?.length) {
+    if (!state) return null; // "best places in Paris" is for Places, and "festivals in Paris" an ordinary search
+  }
+
+  if (!days && p.dateRange && !(carnival && p.holidayDate)) days = { from: dayIndex(p.dateRange.start), to: dayIndex(p.dateRange.end) };
+  if (!days && p.months?.length) { const first = Math.min(...p.months), last = Math.max(...p.months); days = { from: on(first, 1), to: on(last, monthDays(last)) }; }
+  const open = !days, today = civilDay(now);
+  days ??= { from: today, to: today + 30 };
+  const over = days.to < today;
+  const from = clamp(0, LAST, over ? days.from : Math.max(days.from, today)), to = clamp(from, LAST, days.to);
+
+  const categories = (p.categories ?? []).filter((c) => !(tone.run && /marathon|sport/i.test(c)));
+  const unread = (p.name ?? "").split(" ").filter((w) => w.length > 2 && !new RegExp(`^(?:${THINGS}|new|next|week)$`).test(w) && !RUN.test(w));
+  if (loose && unread.length) return null;
+  const region = state ? { state, name: state } : p.countries?.length ? { countries: p.countries, name: p.countries.join(" and ") }
+    : p.subregions?.length ? { subregions: p.subregions, name: title(all, p.subregions) } : null;
+  const anywhere = /\b(?:anywhere|worldwide|in\s+the\s+world)\b/.test(all);
+  const fromHome = !near && !region && !anywhere && home && !missing;
+  return { from, to, open, over, near: fromHome ? home : near, fromHome: !!fromHome, missing, within, region, categories,
+    weather: tone.weather, warm: tone.warm, event: tone.event || (!tone.weather && categories.length > 0), run: tone.run, unread };
+}
+const CONTINENTS = ["southeast asia", "south east asia", "east asia", "south asia", "central asia", "middle east", "northern europe", "western europe", "eastern europe", "southern europe", "north america", "south america", "central america", "latin america", "north africa", "west africa", "east africa", "southern africa", "central africa", "europe", "africa", "asia", "oceania", "caribbean", "scandinavia", "balkans", "americas"];
+const capital = (s) => s.replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
+const title = (text, subregions) => { const name = CONTINENTS.find((c) => text.includes(c)); return name ? capital(name) : subregions.join(", "); };
+
+// ── The answer ──
+
+// "Do not travel", the highest level of the United States Department of State, as it stood on this day.
+// Left out of what is suggested, unless the country itself was asked about. Searching is never limited by it.
+export const ADVICE = { checked: "2027-01-01", source: "https://travel.state.gov/content/travel/en/traveladvisories/traveladvisories.html",
+  countries: ["Afghanistan", "Belarus", "Burkina Faso", "Central African Republic", "Chad", "Democratic Republic of the Congo", "Haiti", "Iran", "Iraq", "Lebanon", "Libya", "Mali", "Myanmar", "Niger", "North Korea", "Russia", "Somalia", "South Sudan", "Sudan", "Syria", "Uganda", "Ukraine", "Yemen"] };
+const warned = (country) => ADVICE.countries.some((c) => countryMatches(country, c));
+
+const INDOOR = /\b(?:museum|gallery|galleries|hall|opera|theat(?:er|re)|arena|library|auditorium|cinema|conservator(?:y|io)|philharmon\w*|palais|messe|cent(?:er|re))\b/i;
+const MIXED = /\b(?:biennale|biennial|triennial|triennale|design\s+week|film\s+festival|book\s+fair|literary|expo)\b/i;
+const TAKES_PART = /\b(?:marathon|maratón|maratona|triathlon|ironman|duathlon|gran\s*fondo|half[- ]marathon|ultra[- ]?trail|fun\s+run|parkrun|ekiden|\d+\s?k\s+run|trail\s+run)\b/i;
+const MEETING = /\b(?:congress|conference|symposium|summit|convention|trade\s+(?:fair|show)|workshop|colloqui\w+)\b/i;
+const indoors = (e) => (e.room || INDOOR.test(`${e.venue ?? ""} ${e.building ?? ""}`) ? 0.6 : MIXED.test(`${e.name} ${e.desc}`) ? 0.35 : 0);
+
+// From the calendar's score for the day to 0–100. The listed hour of a show counts for nothing here:
+// it says what was written down, not what is worth a journey.
+const curve = (s) => clamp(0, 100, Math.round(100 * ((clamp(22, 98, s) - 22) / 76) ** 0.85));
+const worked = new WeakMap(); // event → its interest per day, so a slider can move freely
+function interest(e, day, q) {
+  let days = worked.get(e);
+  if (!days) worked.set(e, days = new Map());
+  const key = q.run ? -1 - day : day;
+  if (!days.has(key)) days.set(key, interestOf(e, day, q));
+  return days.get(key);
+}
+function interestOf(e, day, q) {
+  const length = eventDurationDays(e), start = dayIndex(e.start), end = dayIndex(e.end || e.start), peaks = e.peaks ?? [];
+  let s = dayRankScore(e.time ? { ...e, time: undefined } : e, day, {});
+  // The calendar lifts the first two days of a long run, as news. To someone who travels they are like any opening: 4.
+  if (length > 21 && !peaks.length) s -= day === start ? 9 : day === start + 1 ? 3 : 0;
+  let v = curve(s);
+  if (length > 21 && day > start + 2 && day < end - 1 && !peaks.some((d) => dayIndex(d) === day)) v *= Math.max(0.45, (21 / length) ** 0.45);
+  if (!q.run && TAKES_PART.test(e.name)) v *= 0.85;
+  return v;
+}
+
+// What can be a reason to go. An event of many cities counts through its days in each, never as a whole.
+function candidates(events, q) {
+  const byId = new Map(events.map((e) => [e.id, e])), spread = new Set();
+  for (const e of events) { const parent = e.parentId && byId.get(e.parentId); if (parent && km(parent, e) > 50) spread.add(parent.id); }
+  const specific = q.categories.filter((c) => !VALID_CATEGORIES.has(c)), broad = q.categories.filter((c) => VALID_CATEGORIES.has(c));
+  const kind = specific.length ? new Set(searchFestivals(events, { categories: specific }).map((e) => e.id)) : null;
+  if (specific.includes("Classical")) for (const e of events) if (e.cat === "Music" && /philharmon|symphon|orchest|chamber music|baroque|\b(?:bach|mozart|beethoven|wagner)\b/i.test(e.name)) kind.add(e.id);
+  return events.filter((e) => {
+    const start = dayIndex(e.start), end = dayIndex(e.end || e.start);
+    if (end < q.from || start > q.to || isOff(e) || !Number.isFinite(e.lat)) return false;
+    if (e.parentId ? !spread.has(e.parentId) : spread.has(e.id)) return false;
+    if (["accreditation", "permit"].includes(inferAccess(e)) || (MEETING.test(e.name) && !/festival/i.test(e.name))) return false;
+    if (q.run && !TAKES_PART.test(e.name) && !/\b(?:race|rally|grand prix|regatta|tour|cycling|run|ski)\b/i.test(e.name)) return false;
+    if ((kind && !kind.has(e.id)) || (broad.length && !broad.includes(e.cat))) return false;
+    return true;
+  });
+}
+
+// A place keeps its own name; its weather and its size come from the closest city in the list.
+const places = new Map();
+function placeOf(e) {
+  const key = `${e.city}|${e.country}`;
+  if (!places.has(key)) {
+    let i = nicetime.cityFor(e), c = nicetime.city(i);
+    if (km(c, e) > 40) c = nicetime.city(i = nicetime.closestCity(e));
+    places.set(key, { ...c, pop: km(c, e) > 40 ? 0 : c.pop, city: e.city, country: e.country, lat: e.lat, lng: e.lng, i, code: nicetime.codeOf(i) });
+  }
+  return places.get(key);
+}
+const CODES = { "Türkiye": "Turkey", "Congo - Kinshasa": "Democratic Republic of the Congo", "Congo - Brazzaville": "Republic of the Congo", "Bosnia & Herzegovina": "Bosnia and Herzegovina", Macao: "Macau", "Palestinian Territories": "Palestine", "Trinidad & Tobago": "Trinidad and Tobago", "São Tomé & Príncipe": "São Tomé and Príncipe", "Antigua & Barbuda": "Antigua and Barbuda", "U.S. Virgin Islands": "United States Virgin Islands", "St. Vincent & Grenadines": "Saint Vincent and the Grenadines", "St. Kitts & Nevis": "Saint Kitts and Nevis", "Myanmar (Burma)": "Myanmar" };
+const country = (name) => CODES[name] ?? name;
+function inRegion(where, region) {
+  if (!region) return true;
+  if (region.state) return where.state === region.state;
+  if (region.countries) return region.countries.some((c) => countryMatches(country(where.country), c));
+  const its = lookupRegion(country(where.country))?.subregion;
+  return region.subregions.some((s) => s === its || countryMatches(country(where.country), s));
+}
+
+// A day between the middles of two months is a bit of both.
+const lastOf = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+function usualOn(i, day) {
+  const d = new Date(Date.UTC(2027, 0, 1 + day)), m = d.getUTCMonth(), at = m + (d.getUTCDate() - 0.5) / lastOf[m] - 0.5, a = Math.floor(at), t = at - a;
+  const x = nicetime.usual(i, (a + 12) % 12), y = nicetime.usual(i, (a + 1) % 12);
+  return Object.fromEntries(Object.keys(x).map((k) => [k, x[k] * (1 - t) + y[k] * t]));
+}
+function weatherOn(i, day, forecast) {
+  const k = forecast ? forecast.dates.findIndex((d) => civilDay(d) === day) : -1;
+  if (k >= 0 && forecast.max[k] != null) {
+    const one = Object.fromEntries(["max", "min", "rain", "wind", "cloud", "humidity"].map((x) => [x, forecast[x][k]]));
+    const { score } = nicetime.dayScore({ ...one, sun: forecast.model[k] });
+    if (Number.isFinite(score)) return { source: "forecast", score, day: one.max * 1.8 + 32, night: one.min * 1.8 + 32, rain: one.rain };
+  }
+  const w = usualOn(i, day);
+  return { source: "usual", score: nicetime.niceness(w), day: w.day, night: w.night, sunny: w.sunny, wet: w.wet };
+}
+
+// ── What someone said about themselves. Unanswered is 1, and stays 1. ──
+
+const LIKES = { art: ["Art", "Design"], sport: ["Sports", "Adventure"], history: ["Historical", "Heritage"], nature: ["Nature"], music: ["Music"], food: ["Food"], architecture: ["Architecture"], theater: ["Theater", "Dance"], spiritual: ["Religious"], party: ["Carnival"] };
+const place = (k) => 0.72 ** k; // the first answer counts most
+export const USED = new Set(["home", "temperature", "languages", "interests", "energy"]); // the questions that reach this file
+const firstOf = (list, test) => { const k = list.findIndex(test); return k < 0 ? 0 : place(k); };
+function personal(me, q, event, where, languages) {
+  if (!me) return 1;
+  let by = 1;
+  if (event && !q.categories.length && !q.run && me.interests?.length) by *= 1 + 0.14 * firstOf(me.interests, (x) => LIKES[x]?.includes(event.cat));
+  if (languages && me.languages?.length) by *= 1 + 0.04 * firstOf(me.languages, (l) => languages[where.code]?.includes(l));
+  if (me.vibe?.length) by *= 1 + 0.1 * firstOf(me.vibe, (v) => (v === "metropolis" ? where.pop >= 1e6 : v === "countryside" ? where.pop < 5e4 : false));
+  if (me.energy != null) by *= 1 + 0.08 * ((me.energy - 50) / 50) * clamp(-1, 1, (Math.log10(Math.max(2e4, where.pop)) - 5.4) / 1.3);
+  return clamp(0.88, 1.22, by);
+}
+
+const NEAR = 3000; // km: what is further is shown apart
+export const EVENTS_SHARE = 0.55; // what events count for, and weather the rest
+
+// How much events count for: what was set by hand, else what the question asks for, else the usual.
+export const shareOf = (q, usual = EVENTS_SHARE) => (q.weather ? 0.3 : q.event || q.run ? 0.75 : usual);
+
+// { picks, further, more, others }: the picks, best first. `forecastFor(i)` may give a city's fifteen days.
+export function suggest(q, { events, me = null, share = shareOf(q), forecastFor = () => null, languages = null } = {}) {
+  const cities = new Map();
+  for (const e of candidates(events, q)) {
+    const where = placeOf(e);
+    if (!cities.has(where)) cities.set(where, []);
+    cities.get(where).push(e);
+  }
+  const limit = q.within ?? Infinity, named = (c) => q.region?.countries?.some((x) => countryMatches(country(c), x));
+  const from = (c) => ({ ...c, km: q.near ? km(q.near, c) : null });
+  const allowed = (w) => (w.km ?? 0) <= limit && inRegion(w, q.region) && (!warned(country(w.country)) || named(w.country));
+  const scoreOf = (weather, thing) => Math.max(15, weather) ** (1 - share) * Math.max(15, thing) ** share;
+
+  const found = [];
+  for (const [at, list] of cities) {
+    const where = from(at), { i } = where;
+    if (!allowed(where)) continue;
+    const forecast = forecastFor(i);
+    let best = null;
+    for (let day = q.from; day <= q.to; day++) {
+      const today = list.filter((e) => dayIndex(e.start) <= day && dayIndex(e.end || e.start) >= day).map((e) => ({ e, v: interest(e, day, q) })).sort((a, b) => b.v - a.v || a.e.name.localeCompare(b.e.name));
+      if (!today.length) continue;
+      const weather = weatherOn(i, day, forecast), inside = indoors(today[0].e), thing = Math.min(100, today[0].v + 0.18 * (today[1]?.v ?? 0) + 0.08 * (today[2]?.v ?? 0));
+      const felt = weather.score + inside * (Math.max(weather.score, 62) - weather.score);
+      const score = scoreOf(felt, thing) * personal(me, q, today[0].e, where, languages);
+      if (!best || score > best.score + 1e-9) best = { score, day, weather, event: today[0].e, others: today.slice(1).map((t) => t.e), thing };
+    }
+    if (!best || (q.warm && best.weather.day < 68)) continue;
+    // The days to be there: as long as it lasts, up to five, and within what was asked.
+    const start = Math.max(q.from, dayIndex(best.event.start)), end = Math.min(q.to, dayIndex(best.event.end || best.event.start));
+    const first = Math.max(start, Math.min(best.day, end - 4));
+    found.push({ ...best, where, from: first, to: Math.min(end, first + 4) });
+  }
+
+  // Going outward: a city is worth it when it beats everything closer. Nearly as good will do while it is near.
+  const order = (a, b) => b.score - a.score || (a.where.km ?? 0) - (b.where.km ?? 0) || a.where.city.localeCompare(b.where.city);
+  let picks, further = [], more;
+  if (q.near) {
+    let bar = scoreOf(70, 38); // and it has to beat a nice place where nothing is on
+    picks = [];
+    for (const c of [...found].sort((a, b) => a.where.km - b.where.km || order(a, b))) {
+      const close = c.where.km <= NEAR || q.within;
+      if (c.score >= bar - (close ? 2 : 0) && (close || c.score > bar)) { (close ? picks : further).push(c); c.beats = true; }
+      bar = Math.max(bar, c.score);
+    }
+    picks.sort(order);
+    further = further.sort(order).slice(0, 3);
+    more = found.filter((c) => !c.beats && c.where.km <= Math.max(NEAR, q.within ?? 0)).sort(order);
+  } else { more = [...found].sort(order); picks = []; }
+
+  // Somewhere for the weather alone, when that was asked or when little is on. It says so itself.
+  const sun = [], away = [];
+  const good = found.filter((c) => c.score >= 65 && (c.where.km ?? 0) <= NEAR).length;
+  if (!q.run && !q.categories.length && (1 - share >= 0.6 || good < 5)) {
+    const middle = Math.round((q.from + q.to) / 2), busy = new Set(found.map((c) => c.where.i));
+    for (const i of nicetime.rankedCities()) {
+      if (busy.has(i)) continue;
+      const where = from({ ...nicetime.city(i), code: nicetime.codeOf(i) });
+      const beyond = (where.km ?? 0) > (q.within ?? NEAR);
+      if ((beyond && q.within) || !allowed(where)) continue;
+      const weather = weatherOn(i, middle, forecastFor(i));
+      if ((q.warm && weather.day < 68) || (beyond && weather.score < 80)) continue;
+      (beyond ? away : sun).push({ where, weather, day: middle, from: Math.max(q.from, middle - 2), to: Math.min(q.to, middle + 2), event: null, others: [], score: scoreOf(weather.score, 38) * personal(me, q, null, where, languages) });
+    }
+    sun.sort(order);
+    // None near enough: then the closest ones where it is really nice.
+    const two = [];
+    for (const c of sun.length || !away.length ? sun : away.sort((a, b) => a.where.km - b.where.km)) { if (two.length === 2) break; if (two.every((x) => km(x.where, c.where) > 300)) two.push(c); }
+    sun.splice(0, sun.length, ...two);
+  }
+  return { picks, more, further, sun, advice: !!q.region?.countries?.some(warned) };
+}
+
+// The question again, in plain words: what the search bar holds after a part of it is changed.
+const DAY = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+const named = (day) => DAY.format(new Date(Date.UTC(2027, 0, 1 + day)));
+export const daysInWords = (a, b) => {
+  const [x, y] = [named(a), named(b)], m = x.split(" ")[0];
+  if (a === b) return x;
+  return m === y.split(" ")[0] ? (isoDay(a).endsWith("-01") && Number(y.split(" ")[1]) === monthDays(MONTHS.indexOf(m.toLowerCase())) ? m : `${x}–${y.split(" ")[1]}`) : `${x} – ${y}`;
+};

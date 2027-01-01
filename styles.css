@@ -91,7 +91,8 @@ input {
   top: clamp(20px, 4vh, 50px);
   left: clamp(20px, 3vw, 40px);
   z-index: 7;
-  width: min(420px, 42vw);
+  width: max(42vw, min(600px, 100vw - 470px)); /* a whole question fits */
+  max-width: 600px;
   margin-top: -0.4rem; /* its first line stands on that of the modes */
 }
 
