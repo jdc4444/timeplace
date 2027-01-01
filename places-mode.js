@@ -4,7 +4,7 @@ import { cityField, locationButton } from "./city-field.js?v=2027.48";
 import { eventsAt } from "./place-events.js?v=2027.25";
 import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
-import { lookups } from "./lookups.js?v=2027.25";
+import { reach, whyNoAnswer } from "./lookups.js?v=2027.25";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.25";
 import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.48";
 import * as nicetime from "./nicetime.js?v=2027.48";
@@ -69,7 +69,7 @@ const loadProvinces = () => (provinces ??= fetch("./data/provinces.json").then((
 
 async function ask(path, params) {
   const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== false).map(([k, v]) => [k, v === true ? "1" : String(v)]));
-  const resp = await fetch(`${lookups}/api/open/${path}?${q}`, { signal: AbortSignal.timeout(45000) });
+  const resp = await reach(`/api/open/${path}?${q}`, { signal: AbortSignal.timeout(45000) });
   if (!resp.ok) throw new Error(`${path} didn't answer (${resp.status})`);
   return resp.json();
 }
@@ -215,7 +215,7 @@ export function createPlacesMode(globe) {
     keep();
   }
   function failed(what, again) {
-    globe.showPage(bigTitle(what), note("The place lookup didn't answer. It may be busy."), textRow("Try again", "", again));
+    globe.showPage(bigTitle(what), note(whyNoAnswer()), textRow("Try again", "", again));
   }
 
   // What is listed also stands in the 3D city.

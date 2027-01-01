@@ -3,7 +3,7 @@
 // Safe by default: connects to /api/places/{anywhere,nearest,resolve} and /api/quota/status
 // (strict open-only $0.00 default unless guarded Pro-tier Google Places is explicitly enabled).
 
-import { lookups } from "./lookups.js?v=2027.25";
+import { lookups, reach } from "./lookups.js?v=2027.25";
 
 export const CURATED_NEAREST_GROUPS = [
   { id: "culture", label: "Art & Museums", types: ["art_museum", "museum", "art_gallery", "sculpture"] },
@@ -31,7 +31,7 @@ export const ANYWHERE_EXAMPLES = [
 export async function resolvePlace(query) {
   const q = String(query || "").trim();
   if (!q) return null;
-  const resp = await fetch(`${lookups}/api/places/resolve?q=${encodeURIComponent(q)}`);
+  const resp = await reach(`/api/places/resolve?q=${encodeURIComponent(q)}`);
   if (!resp.ok) throw new Error(`Resolve failed (${resp.status})`);
   const data = await resp.json();
   return data.found ? data.location : null;
@@ -42,7 +42,7 @@ export async function searchAnywhere(query, { openOnly = false } = {}) {
   if (!q) return { query: "", anchor: null, count: 0, results: [] };
   const params = new URLSearchParams({ q });
   if (openOnly) params.set("openOnly", "1");
-  const resp = await fetch(`${lookups}/api/places/anywhere?${params}`);
+  const resp = await reach(`/api/places/anywhere?${params}`);
   if (!resp.ok) throw new Error(`Anywhere query failed (${resp.status})`);
   return resp.json();
 }
@@ -58,13 +58,13 @@ export async function queryNearest({ lat, lng, types = [], radiusMeters = 15000,
   });
   if (types.length) params.set("types", types.join(","));
   if (openOnly) params.set("openOnly", "1");
-  const resp = await fetch(`${lookups}/api/places/nearest?${params}`);
+  const resp = await reach(`/api/places/nearest?${params}`);
   if (!resp.ok) throw new Error(`Nearest query failed (${resp.status})`);
   return resp.json();
 }
 
 export async function fetchQuotaStatus() {
-  const resp = await fetch(`${lookups}/api/quota/status`);
+  const resp = await reach(`/api/quota/status`);
   if (!resp.ok) throw new Error(`Quota check failed (${resp.status})`);
   return resp.json();
 }
