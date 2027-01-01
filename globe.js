@@ -22,14 +22,14 @@ import {
 import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.25";
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.25";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.25";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.40";
-import { setupSheet, setupSources } from "./sources.js?v=2027.40";
-import { isSavedEvent, toggleEvent } from "./about-you.js?v=2027.40";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.41";
+import { setupSheet, setupSources } from "./sources.js?v=2027.41";
+import { isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
 import { createCountries, paintBorders } from "./countries.js?v=2027.25";
 import * as nicetime from "./nicetime.js?v=2027.25";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.40";
-import { degrees as niceDegrees, heart } from "./nicetime-view.js?v=2027.40";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.40";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.41";
+import { degrees as niceDegrees, heart } from "./nicetime-view.js?v=2027.41";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.41";
 import {
   besideParent,
   parentEvent,
@@ -1583,7 +1583,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.40"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.41"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
