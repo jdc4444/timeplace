@@ -711,15 +711,15 @@ function clearOutline() {
 }
 
 // ── One light, floating over the page's own place. A whole city and a list of places need none. ──
-// The same picture as .sw-dot in styles.css. On the pale map by day white shows only in a warm halo.
+// The same picture as .sw-dot in styles.css. On the pale map by day white shows only in a faint gray-blue halo.
 const lights = {};
 const WHITE = [[0, "255,255,255,.92"], [.22, "255,255,255,.92"], [.28, "255,252,244,.4"], [.42, "255,248,232,.2"], [.68, "255,244,222,.07"], [1, "255,242,216,0"]];
-const WARM = [[0, "255,255,255,.95"], [.21, "255,255,255,.95"], [.28, "255,206,112,.75"], [.42, "255,192,88,.34"], [.68, "255,184,80,.1"], [1, "255,180,76,0"]];
+const COOL = [[0, "255,255,255,1"], [.21, "255,255,255,1"], [.28, "122,146,178,.4"], [.42, "130,154,186,.18"], [.68, "138,162,194,.05"], [1, "140,164,196,0"]];
 function lightPicture(dark) {
   if (lights[dark]) return lights[dark];
   const canvas = document.createElement("canvas"), side = canvas.width = canvas.height = 144, pen = canvas.getContext("2d");
   const glow = pen.createRadialGradient(side / 2, side / 2, 0, side / 2, side / 2, side / 2);
-  for (const [at, color] of dark ? WHITE : WARM) glow.addColorStop(at, `rgba(${color})`);
+  for (const [at, color] of dark ? WHITE : COOL) glow.addColorStop(at, `rgba(${color})`);
   pen.fillStyle = glow;
   pen.fillRect(0, 0, side, side);
   return lights[dark] = canvas.toDataURL();
