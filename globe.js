@@ -1,10 +1,11 @@
-import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.19";
-import { browser, profile, takeImage, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.19";
-import { eventSlot } from "./event-time.js?v=2027.19";
-import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.19";
-import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.19";
+import { coversLand } from "./terrain-pack.js?v=2027.20";
+import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.20";
+import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.20";
+import { eventSlot } from "./event-time.js?v=2027.20";
+import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.20";
+import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.20";
 import * as THREE from "./vendor/three.module.js";
-import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.19";
+import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.20";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import {
   createForecastTexture,
@@ -16,17 +17,17 @@ import {
   setAtlasDay,
   setLandMask,
   startAtlasBuild,
-} from "./thermal-layer.js?v=2027.19";
-import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.19";
-import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.19";
-import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.19";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.19";
-import { setupSources } from "./sources.js?v=2027.19";
-import { createCountries, paintBorders } from "./countries.js?v=2027.19";
-import * as nicetime from "./nicetime.js?v=2027.19";
-import { createNicetimeMode } from "./nicetime-mode.js?v=2027.19";
-import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.19";
-import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.19";
+} from "./thermal-layer.js?v=2027.20";
+import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.20";
+import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.20";
+import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.20";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.20";
+import { setupSources } from "./sources.js?v=2027.20";
+import { createCountries, paintBorders } from "./countries.js?v=2027.20";
+import * as nicetime from "./nicetime.js?v=2027.20";
+import { createNicetimeMode } from "./nicetime-mode.js?v=2027.20";
+import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.20";
+import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.20";
 import {
   besideParent,
   parentEvent,
@@ -44,15 +45,15 @@ import {
   setVisibilityFilter,
   setSearchResults as setFireworksSearchResults,
   setMaxParticles,
-} from "./festival-fireworks.js?v=2027.19";
+} from "./festival-fireworks.js?v=2027.20";
 import {
   createLabelSystem,
   updateLabels,
   setLabelPlaces,
   setLabelTerrainExag,
   updateLabelVisibility,
-} from "./festival-labels.js?v=2027.19";
-import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.19";
+} from "./festival-labels.js?v=2027.20";
+import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.20";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
@@ -614,7 +615,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async at => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.19");
+  const city = await import("./local-city.js?v=2027.20");
   if (!landing) await city.prepareCity(at);
 });
 
@@ -628,10 +629,16 @@ boot().catch((error) => {
 async function boot() {
   // Resolve a city while the globe boots. Don't request a new permission on page load.
   if (canPreload(navigator) && !document.hidden) {
-    preloader.start(() => startupHint(navigator, () => {
-      try { return JSON.parse(localStorage.getItem("small-world.nicetime"))?.home; }
-      catch { return null; }
-    }, Intl.DateTimeFormat().resolvedOptions().timeZone)).catch(() => {});
+    preloader.start(async () => {
+      const hint = await startupHint(navigator, () => {
+        try { return JSON.parse(localStorage.getItem("small-world.nicetime"))?.home; }
+        catch { return null; }
+      }, Intl.DateTimeFormat().resolvedOptions().timeZone);
+      // A time zone alone is a guess. Let the globe finish downloading
+      // first. A known home, granted location or explicit choice starts now.
+      if (hint?.hint) await terrain;
+      return hint;
+    }).catch(() => {});
   }
   setStatus("Loading high-resolution elevation and map data...", "loading");
   // Direct links need the city index. Ordinary globe visits still skip it.
@@ -664,10 +671,6 @@ async function boot() {
   const maxTextureSize = Number(renderer?.capabilities?.maxTextureSize || 8192);
   const requestedTextureWidth = resolveSupportedTextureWidth(profile.textureWidth, maxTextureSize);
   const heightMapSources = resolveHeightMapSources(requestedTextureWidth);
-  // A GPU limit can overrule the early device hint. Release an unused image.
-  const hintedSource = resolveHeightMapSources(profile.textureWidth)[0];
-  if (heightMapSources[0] !== hintedSource) takeImage(hintedSource);
-
   const scene = new THREE.Scene();
   // Context loss can happen during lighting setup, long before the frame
   // loop exists. Give the browser time to restore its own context first.
@@ -826,15 +829,18 @@ async function boot() {
       `Loading elevation texture (${Math.round(requestedTextureWidth / 1024)}K target)...`,
       "loading"
     );
-    const detail = regions.then(loadRegionalDetailOverlays);
-    // Rasterize the two masks while the larger elevation file is in flight.
-    // If a fallback has a different resolution, rebuild at its exact size.
-    const elevation = loadTextureWithFallback(heightMapSources, { timeoutMs: 60000 });
     const masks = outlines.then(([countries, , lakes]) =>
       terrainMasks(countries, lakes, requestedTextureWidth));
-    const [heightTexture, initialMasks, [countriesGeo, riversGeo, lakesGeo, stateLinesGeo]] =
-      await Promise.all([elevation, masks, outlines]);
-    const imageSize = getImageIntrinsicSize(heightTexture.image);
+    const [packed, initialMasks, [countriesGeo, riversGeo, lakesGeo, stateLinesGeo], regionList] =
+      await Promise.all([profile.textureWidth === requestedTextureWidth ? terrain : null, masks, outlines, regions]);
+
+    // Use the active browser's actual mask. A different coastline, GPU size
+    // or unavailable decoder goes through the original full-resolution path.
+    const grid = packed && coversLand(packed.data, initialMasks.landMaskData, requestedTextureWidth)
+      ? packed : null;
+    const detail = loadRegionalDetailOverlays(regionList, grid?.regions);
+    const heightTexture = grid ? null : await loadTextureWithFallback(heightMapSources, { timeoutMs: 60000 });
+    const imageSize = grid ? { width: requestedTextureWidth } : getImageIntrinsicSize(heightTexture.image);
     const sourceTextureWidth = resolveSupportedTextureWidth(
       imageSize.width || requestedTextureWidth, maxTextureSize
     );
@@ -846,60 +852,64 @@ async function boot() {
 
     setStatus("Building vector terrain mesh (this may take a few seconds)...", "loading");
     await waitForNextFrame();
-    const baseHeightSampler = createHeightSampler(heightTexture.image, textureWidth, textureHeight);
+    const baseHeightSampler = grid
+      ? scalarSampler(grid.data, textureWidth, textureHeight)
+      : createHeightSampler(heightTexture.image, textureWidth, textureHeight);
     const heightSampler = createCompositeHeightSampler(baseHeightSampler, await detail);
-    heightTexture.dispose();
+    heightTexture?.dispose();
 
-    setStatus("Generating terrain micro-detail normals...", "loading");
-    const normalMaxW = profile.budgetPhone ? 1024 : profile.isMobile ? 2048 : Math.min(4096, Math.max(2048, Math.floor(textureWidth / 2)));
-    const normalMaxH = profile.budgetPhone ? 512 : profile.isMobile ? 1024 : Math.min(2048, Math.max(1024, Math.floor(textureHeight / 2)));
-    const terrainNormalMap = createTerrainNormals({
-      sampler: heightSampler, width: normalMaxW, height: normalMaxH,
-      landMaskData, landMaskWidth: textureWidth, landMaskHeight: textureHeight,
-      strength: 3.2,
-      anisotropy: Math.max(1, Math.floor(renderer.capabilities.getMaxAnisotropy() * 0.75))
-    });
+    const countries = createCountries(countriesGeo);
+    const { reliefMesh, borderOverlay } = await withRegionalDetail(async () => {
+      setStatus("Generating terrain micro-detail normals...", "loading");
+      const normalMaxW = profile.budgetPhone ? 1024 : profile.isMobile ? 2048 : Math.min(4096, Math.max(2048, Math.floor(textureWidth / 2)));
+      const normalMaxH = profile.budgetPhone ? 512 : profile.isMobile ? 1024 : Math.min(2048, Math.max(1024, Math.floor(textureHeight / 2)));
+      const terrainNormalMap = createTerrainNormals({
+        sampler: heightSampler, width: normalMaxW, height: normalMaxH,
+        landMaskData, landMaskWidth: textureWidth, landMaskHeight: textureHeight,
+        strength: 3.2,
+        anisotropy: Math.max(1, Math.floor(renderer.capabilities.getMaxAnisotropy() * 0.75))
+      });
 
-    const reliefMesh = buildReliefMesh({
-      radius: RADIUS,
-      widthSegments: segments.width,
-      heightSegments: segments.height,
-      heightSampler,
-      terrainNormalMap,
-      landMaskData,
-      landMaskWidth: textureWidth,
-      landMaskHeight: textureHeight,
-      lakeMaskData,
-      lakeMaskWidth: textureWidth,
-      lakeMaskHeight: textureHeight,
-      terrainExaggeration: materialSettings.terrainExaggeration,
-      normalStrength: materialSettings.normalStrength
+      const reliefMesh = buildReliefMesh({
+        radius: RADIUS,
+        widthSegments: segments.width,
+        heightSegments: segments.height,
+        heightSampler,
+        terrainNormalMap,
+        landMaskData,
+        landMaskWidth: textureWidth,
+        landMaskHeight: textureHeight,
+        lakeMaskData,
+        lakeMaskWidth: textureWidth,
+        lakeMaskHeight: textureHeight,
+        terrainExaggeration: materialSettings.terrainExaggeration,
+        normalStrength: materialSettings.normalStrength
+      });
+      setStatus("Tracing vector borders...", "loading");
+      await waitForNextFrame();
+      const borderOverlay = buildVectorBorderGroup({
+        codeOf: countries.codeOf,
+        countriesGeo,
+        stateLinesGeo,
+        riversGeo,
+        lakesGeo,
+        radius: RADIUS,
+        heightSampler,
+        landMaskData,
+        landMaskWidth: textureWidth,
+        landMaskHeight: textureHeight,
+        terrainExaggeration: materialSettings.terrainExaggeration,
+        normalStrength: materialSettings.normalStrength,
+        countryStepDeg: profile.borderCountryStepDeg,
+        stateStepDeg: profile.borderStateStepDeg,
+        riverStepDeg: profile.hydroRiverStepDeg,
+        lakeStepDeg: profile.hydroLakeStepDeg
+      });
+      return { reliefMesh, borderOverlay };
     });
     const globe = reliefMesh.mesh;
     const globeMaterial = reliefMesh.material;
     globeGroup.add(globe);
-
-    setStatus("Tracing vector borders...", "loading");
-    await waitForNextFrame();
-    const countries = createCountries(countriesGeo);
-    const borderOverlay = buildVectorBorderGroup({
-      codeOf: countries.codeOf,
-      countriesGeo,
-      stateLinesGeo,
-      riversGeo,
-      lakesGeo,
-      radius: RADIUS,
-      heightSampler,
-      landMaskData,
-      landMaskWidth: textureWidth,
-      landMaskHeight: textureHeight,
-      terrainExaggeration: materialSettings.terrainExaggeration,
-      normalStrength: materialSettings.normalStrength,
-      countryStepDeg: profile.borderCountryStepDeg,
-      stateStepDeg: profile.borderStateStepDeg,
-      riverStepDeg: profile.hydroRiverStepDeg,
-      lakeStepDeg: profile.hydroLakeStepDeg
-    });
     if (borderOverlay.group) {
       globeGroup.add(borderOverlay.group);
     }
@@ -1298,7 +1308,20 @@ function setupFestivalFireworks({
   // Auto-enable festivals on startup
   (async () => {
     setStatus("Loading events...", "loading");
-    try { await loadFestivalData(); } catch (error) {
+    try {
+      const events = await loadFestivalData();
+      // Preflight the same directions used by labels and fireworks, including
+      // future events added independently of the static elevation pack.
+      if (!profile.skipRegionalOverlays) await withRegionalDetail(() => {
+        for (const f of events) {
+          const dir = lonLatToDirection(f.lng, f.lat);
+          heightSampler.sample(
+            Math.atan2(dir.z, dir.x) * LONGITUDE_ORIENTATION / (Math.PI * 2) + 0.5,
+            0.5 - Math.asin(clamp(dir.y, -1, 1)) / Math.PI
+          );
+        }
+      });
+    } catch (error) {
       console.error("Events unavailable", error);
       setStatus("The events couldn't be loaded. Check the connection and reload the page.", "warn");
       return;
@@ -1651,7 +1674,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.19");
+      streets ??= await import("./local-city.js?v=2027.20");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,
@@ -3426,15 +3449,6 @@ function createLightingRig(scene, camera, controls) {
 }
 
 async function loadTexture(url) {
-  const ready = takeImage(url);
-  if (ready) {
-    if (!ready.complete) await new Promise((resolve, reject) => {
-      ready.onload = resolve;
-      ready.onerror = () => reject(new Error("Unable to load " + url));
-    });
-    if (!ready.naturalWidth) throw new Error("Invalid elevation data: " + url);
-    return new THREE.Texture(ready);
-  }
   const loader = new THREE.TextureLoader();
   loader.setCrossOrigin("anonymous");
   const texture = await loader.loadAsync(url);
@@ -3465,7 +3479,28 @@ async function loadTextureWithFallback(urls, { timeoutMs = 18000 } = {}) {
   throw latestError || new Error("Unable to load texture from fallback list.");
 }
 
-async function loadRegionalDetailOverlays(list) {
+// New events and changed border data may ask for another mountain sample.
+// Restart the calculation with that original grid before publishing a frame.
+class MissingDetail extends Error {
+  constructor(overlay) {
+    super("Missing regional elevation: " + overlay.id);
+    this.overlay = overlay;
+  }
+}
+async function withRegionalDetail(build) {
+  for (;;) {
+    try {
+      return await build();
+    } catch (error) {
+      if (!(error instanceof MissingDetail)) throw error;
+      const [full] = await loadRegionalDetailOverlays([error.overlay.source]);
+      if (!full) throw error;
+      error.overlay.sampler = full.sampler;
+    }
+  }
+}
+
+async function loadRegionalDetailOverlays(list, samples) {
   // Preserve compositing order even when the images arrive out of order.
   const overlays = await Promise.all(list.map(async (region, i) => {
     const path = String(region?.path || "").trim();
@@ -3482,16 +3517,19 @@ async function loadRegionalDetailOverlays(list) {
     }
 
     try {
-      const texture = await withTimeout(
+      const sparse = samples?.[region.id];
+      const texture = sparse ? null : await withTimeout(
         loadTexture(path),
         26000,
         `Regional overlay load timed out: ${path}`
       );
-      const imageSize = getImageIntrinsicSize(texture.image);
+      const imageSize = sparse ? {} : getImageIntrinsicSize(texture.image);
       const width = Math.max(2, Number(region.width) || imageSize.width || 0);
       const height = Math.max(2, Number(region.height) || imageSize.height || 0);
-      const sampler = createHeightSampler(texture.image, width, height);
+      const sampler = sparse ? scalarSampler(sparse, width, height)
+        : createHeightSampler(texture.image, width, height);
       const result = {
+        source: region,
         id: String(region.id || `region-${i + 1}`),
         sampler,
         lonMin: normalizeLon(lonMin),
@@ -3501,7 +3539,7 @@ async function loadRegionalDetailOverlays(list) {
         featherDeg: Math.max(0, Number(region.feather_deg) || 0),
         strength: clamp(Number(region.strength) || 1, 0, 1)
       };
-      if (typeof texture.dispose === "function") {
+      if (typeof texture?.dispose === "function") {
         texture.dispose();
       }
       return result;
@@ -3584,6 +3622,10 @@ function createHeightSampler(heightImage, width, height) {
   canvas.width = 1;
   canvas.height = 1;
 
+  return scalarSampler(data, width, height);
+}
+
+function scalarSampler(data, width, height) {
   return {
     width,
     height,
@@ -3638,6 +3680,7 @@ function createCompositeHeightSampler(baseSampler, regionalOverlays) {
         const localU = clamp((lonShifted - overlay.lonMin) / lonSpan, 0, 1);
         const localV = clamp((overlay.latMax - lat) / latSpan, 0, 1);
         const detailValue = overlay.sampler.sample(localU, localV);
+        if (!Number.isFinite(detailValue)) throw new MissingDetail(overlay);
 
         let edgeBlend = 1;
         if (overlay.featherDeg > 0) {

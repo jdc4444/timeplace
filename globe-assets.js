@@ -1,4 +1,5 @@
-import { unpackOutlines } from "./outline-format.js?v=2027.19";
+import { unpackTerrain } from "./terrain-pack.js?v=2027.20";
+import { unpackOutlines } from "./outline-format.js?v=2027.20";
 
 // A small independent module so the map can download while Three and the UI load.
 // The globe imports this same module. Only the matching device profile is requested.
@@ -200,32 +201,27 @@ export async function fetchJsonWithFallback(urls, { timeoutMs = 12000 } = {}) {
 export const browser = detectBrowserProfile();
 export const profile = selectRenderProfile({ browser, memoryHint: Number(navigator.deviceMemory || NaN) });
 
-// Request decoding during module loading. Keep the image until the renderer
-// takes it, including on browsers that do not implement image.decode().
-const prepared = new Map();
-function preloadImage(path) {
-  const image = new Image();
-  image.crossOrigin = "anonymous";
-  image.src = path;
-  if (image.decode) image.decode().catch(() => {});
-  prepared.set(path, image);
+async function fetchTerrain(width) {
+  if (typeof DecompressionStream !== "function") return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);
+  try {
+    const res = await fetch(`./data/terrain-${width}.v1.bin`, { signal: controller.signal, priority: "high" });
+    return await unpackTerrain(res, width);
+  } catch (error) {
+    console.warn("Using original terrain grids", error);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
-export function takeImage(path) {
-  const image = prepared.get(path);
-  prepared.delete(path);
-  return image;
-}
+export const terrain = fetchTerrain(profile.textureWidth);
 // Begin the calendar transfer without waiting for the renderer or city modules.
-import("./events.js?v=2027.19").then(({ fetchEvents }) => fetchEvents()).catch(() => {});
-preloadImage(resolveHeightMapSources(profile.textureWidth)[0]);
+import("./events.js?v=2027.20").then(({ fetchEvents }) => fetchEvents()).catch(() => {});
 const lines = (sources, timeoutMs = profile.geoTimeoutMs) => fetchJsonWithFallback(sources, { timeoutMs });
 export const outlines = Promise.all([
   lines(profile.countriesSources), lines(profile.riversSources), lines(profile.lakesSources),
   profile.deferStates ? null : lines(profile.statesSources, profile.stateTimeoutMs),
 ]);
 export const regions = profile.skipRegionalOverlays ? Promise.resolve([]) :
-  lines(ASSETS.regionalDetailOverlays, 26000).then(meta => {
-    const list = Array.isArray(meta?.regions) ? meta.regions : [];
-    for (const region of list) if (region.path) preloadImage(region.path);
-    return list;
-  });
+  lines(ASSETS.regionalDetailOverlays, 26000).then(meta => Array.isArray(meta?.regions) ? meta.regions : []);
