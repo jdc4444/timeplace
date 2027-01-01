@@ -25,8 +25,8 @@ async function api(host, params) {
 }
 
 // Fast check that a place summary is written in English rather than an untranslated local OSM/Wikipedia tag.
-const EN_WORDS = /\b(the|of|to|and|with|from|is|are|was|were|has|have|its|for|into|at|by|that|this|which|where|their|during|through|across|around|between|over|under|every|held|runs|opens|brings|gathers|turns|fills|stages|features|includes|houses|located|founded|built|established|known|inside|along|after|before)\b/gi;
-const NON_EN_WORDS = /\b(el|es|un|una|uno|unos|unas|al|por|para|con|como|sobre|entre|desde|hasta|pero|donde|cuando|tambi[eé]n|durante|ubicad[oa]s?|situad[oa]s?|fundad[oa]s?|inaugurad[oa]s?|dedicad[oa]s?|exposici[oó]n|colecci[oó]n|celebraci[oó]n|est[áa]n?|son|sus|le|les|des|une|est|dans|avec|pour|sur|aux|cette|sont|situ[eé]e?s?|fond[eé]e?s?|della|delle|degli|nel|nella|sono|situat[oa]|fondat[oa]|uma|dos|das|pelo|pela|s[ãa]o|der|die|das|den|dem|ein|eine|einer|und|mit|von|f[üu]r|auf|ist|sind|wurde)\b/gi;
+const EN_WORDS = /\b(?:the|of|to|on|and|with|from|is|are|was|were|has|have|its|for|into|at|by|that|this|which|where|their|during|through|across|around|between|over|under|every|held|runs|opens|brings|gathers|turns|fills|stages|features|includes|houses|located|founded|built|established|known|inside|along|after|before|[a-z]{3,}['’]s|[a-z]{4,}ing)\b/gi;
+const NON_EN_WORDS = /(?<![-\p{L}])(?:el|es|un|una|uno|unos|unas|al|por|para|con|como|sobre|entre|desde|hasta|pero|donde|cuando|tambi[eé]n|durante|ubicad[oa]s?|situad[oa]s?|fundad[oa]s?|inaugurad[oa]s?|dedicad[oa]s?|exposici[oó]n|colecci[oó]n|celebraci[oó]n|est[áa]n?|son|sus|le|les|des|une|est|dans|avec|pour|sur|aux|cette|sont|situ[eé]e?s?|fond[eé]e?s?|della|delle|degli|nel|nella|sono|situat[oa]|fondat[oa]|uma|dos|das|pelo|pela|s[ãa]o|der|die|das|den|dem|ein|eine|einer|und|mit|von|f[üu]r|auf|ist|sind|wurde)(?![-\p{L}])/giu;
 const ROMANCE_PARTICLES = /\b(la|del|las|los|de|en|y|du|au|di|da|do|em)\b/gi;
 
 export function isEnglishProse(text) {
