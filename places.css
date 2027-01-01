@@ -234,18 +234,7 @@
 
 /* ── Google's own card ── */
 
-/* Google's own list, first on the page. The box opens when the list is there, so nothing waits empty. */
-.pl-first {
-  position: relative;
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 450ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.pl-first.is-here { grid-template-rows: 1fr; margin: 0.2rem 0 1.6rem; }
-.pl-first:not(.is-here) > gmp-place-search { position: absolute; inset: 0 0 auto; opacity: 0; pointer-events: none; }
-.pl-first.is-here > gmp-place-search { min-height: 0; overflow: hidden; }
-.pl-first > gmp-place-search { margin-left: -16px; width: calc(100% + 16px); } /* its own inner margin */
-.pl-first > gmp-place-search, .pl-google :is(gmp-place-search, gmp-place-details) {
+.pl-google :is(gmp-place-search, gmp-place-details) {
   color-scheme: light;
   border: none;
   background: none;
@@ -260,7 +249,6 @@
   --gmp-mat-color-outline-decorative: #18223026;
   --gmp-star-rating-color: #141a22;
 }
-@media (prefers-reduced-motion: reduce) { .pl-first { transition: none; } }
 .pl-google {
   background: white; color: #141414; border: none; width: min(440px, 96vw); max-height: 90dvh;
   padding: 0 16px 16px; border-radius: 14px; overflow: auto; overscroll-behavior: contain;

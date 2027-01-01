@@ -1,5 +1,5 @@
-// Google's own elements. Their content stays inside the widget, separate from the open map, saved places and
-// photo collection: Google allows its lists beside another map, but nothing in them may be copied or kept, only a place's id.
+// Only load the Google-provided elements on request. Their content stays inside the widget, separate from the
+// open map, saved places and photo collection: nothing in it may be copied or kept, only a place's id.
 import { mayAskGoogle } from "./lookups.js?v=2027.25";
 
 let library;
@@ -50,54 +50,6 @@ export function kitWidget(p, { onLoad, onFail, onSelect }, place = null) {
   }
   root.append(request, document.createElement("gmp-place-all-content"));
   return root;
-}
-
-// ── Google's list, first on a page of Places ──
-
-// The same spot and kind again is the same list, put back: that asks Google nothing. Twelve are kept while the page is open.
-const shown = new Map();
-const KEPT = 12, AROUND = [1200, 3000, 8000]; // what is well known close by comes first, as in the standalone Nearest
-const FARTHEST = 50000; // one kind is sorted by distance, so one wide question finds the same nearest places
-let noMore = ""; // why Google isn't asked any more today
-
-/** An empty box that opens when Google's list is there, and stays shut when there is none. */
-export function googleList({ lat, lng }, { type = null, text = null } = {}) {
-  const key = [Number(lat).toFixed(3), Number(lng).toFixed(3), type ?? "", text ?? ""].join("|");
-  let box = shown.get(key);
-  if (box) shown.delete(key);
-  else { box = document.createElement("section"); box.className = "pl-first"; box.setAttribute("aria-label", "From Google Maps"); fill(box, key, { lat: Number(lat), lng: Number(lng) }, type, text); }
-  shown.set(key, box);
-  if (shown.size > KEPT) shown.delete(shown.keys().next().value);
-  return box;
-}
-
-async function fill(box, key, center, type, text) {
-  const gone = () => shown.get(key) === box && shown.delete(key);
-  try {
-    // A page that is left at once asks nothing.
-    await new Promise((done) => setTimeout(done, 400));
-    if (!box.isConnected) { gone(); return; }
-    await places();
-    for (const radius of text ? [0] : type ? [FARTHEST] : AROUND) {
-      if (!box.isConnected) { gone(); return; }
-      noMore ||= await mayAskGoogle();
-      if (noMore) { if (noMore === "uncounted") noMore = ""; gone(); return; }
-      const list = document.createElement("gmp-place-search"), ask = document.createElement(text ? "gmp-place-text-search-request" : "gmp-place-nearby-search-request");
-      list.setAttribute("orientation", "HORIZONTAL");
-      list.setAttribute("selectable", "");
-      if (text) { ask.textQuery = text; ask.locationBias = { center, radius: 8000 }; }
-      else { ask.locationRestriction = { center, radius }; ask.rankPreference = type ? "DISTANCE" : "POPULARITY"; if (type) ask.includedTypes = [type]; }
-      ask.maxResultCount = 20;
-      list.append(ask, document.createElement("gmp-place-standard-content"));
-      list.addEventListener("gmp-select", (e) => { if (e.place) showGoogle(null, e.place); });
-      const came = new Promise((ok, no) => { list.addEventListener("gmp-load", ok); list.addEventListener("gmp-error", () => no(Error("Google didn't answer"))); setTimeout(() => no(Error("Google took too long")), 15000); });
-      box.replaceChildren(list);
-      await came;
-      // A few around the corner are enough; with fewer it looks further out.
-      if (list.places.length >= (type || text ? 1 : 5)) { box.classList.add("is-here"); return; }
-    }
-    if (box.firstChild?.places?.length) box.classList.add("is-here"); else box.replaceChildren();
-  } catch (error) { console.warn("Google's list:", error.message); box.replaceChildren(); gone(); }
 }
 
 // Which of Google's places a place is, once it has been picked. Google lets its ids be kept.
