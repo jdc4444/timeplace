@@ -801,7 +801,7 @@ async function boot() {
   controls.enableDamping = true;
   controls.frameDamping = true;
   controls.dampingFactor = 0.14;
-  let spin = 0, interacting = false;
+  let spin = 0, interacting = false, lastRim = 0;
   const motion = { id: 0, step: null };
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   function takeControl() {
@@ -1199,6 +1199,15 @@ async function boot() {
       const gap = priorDistance - controls.maxDistance;
       const immediate = !drewGlobe || reduceMotion.matches || Math.abs(gap) < .001;
       camera.position.setLength(controls.maxDistance + (immediate ? 0 : gap * Math.exp(-12 * dt)));
+    }
+    // Only soften the edges reached by a manual phone zoom. Keep the
+    // complete overview untouched and the city handoff edge to edge.
+    const rim = mobileScreen.matches && !landing
+      ? Math.round(100 * Math.max(0, Math.min(.14, (controls.maxDistance / camera.position.length() - 1) * .65))) : 0;
+    if (rim !== lastRim) {
+      lastRim = rim;
+      stage.style.setProperty("--rim", rim + "%");
+      stage.classList.toggle("zoomed", rim > 0);
     }
     moveGlobe(!drewGlobe ? 1 : dt);
     const showMarks = !landing && camera.position.length() >= controls.minDistance - 0.02;

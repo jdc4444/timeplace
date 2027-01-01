@@ -42,6 +42,9 @@
   .viewport:not(.in-places) #festival-info {max-height:calc(100dvh - var(--content) - var(--foot) - var(--space) - 8px);mask-image:none}
   .viewport:not(.in-places).nt-list-open #festival-info {max-height:calc(100dvh - var(--content) - var(--foot) - 8px)}
   .viewport:not(.is-landing) #stage {top:auto;bottom:var(--foot);height:var(--space);mask-image:none;opacity:1}
+  .viewport:not(.is-landing) #stage.zoomed.stage {
+    mask-image:linear-gradient(transparent, #000 var(--rim), #000 calc(100% - var(--rim)), transparent);
+  }
   .viewport.nt-list-open:not(.is-dragging) #stage {visibility:hidden}
   .viewport.is-dragging.nt-list-open #festival-info {visibility:hidden}
   .viewport:not(.in-places,.is-landing):has(#festival-info[style*="display: none"]) #stage {
