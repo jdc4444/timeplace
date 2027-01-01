@@ -7,7 +7,7 @@ import {
   NUM_POINTS,
   renderPixelData,
   tempToRGB,
-} from "./thermal-render.js?v=2027.20";
+} from "./thermal-render.js?v=2027.21";
 
 export { COLORWAY_MAP, tempToRGB };
 

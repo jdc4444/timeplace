@@ -7,9 +7,9 @@
 //   3. Interestingness & Sense of Place (0–28): vernacular/ritual/elemental/architectural
 //      distinctiveness + sub-city building/monument specificity minus B2B/generic-format penalties
 //   4. Certainty & Schedule Polish (0–12): primary-sourced 2027 confirmation + exact time/programme depth
-import { eventSlot, localMinute } from "./event-time.js?v=2027.20";
-import { dayIndex, civilDay } from "./calendar.js?v=2027.20";
-import { isOff, inferAccess, shouldLaunchFirework, unclampedDurationDays } from "./events.js?v=2027.20";
+import { eventSlot, localMinute } from "./event-time.js?v=2027.21";
+import { dayIndex, civilDay } from "./calendar.js?v=2027.21";
+import { isOff, inferAccess, shouldLaunchFirework, unclampedDurationDays } from "./events.js?v=2027.21";
 
 export { shouldLaunchFirework };
 

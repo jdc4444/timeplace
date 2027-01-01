@@ -1,11 +1,12 @@
-import { coversLand } from "./terrain-pack.js?v=2027.20";
-import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.20";
-import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.20";
-import { eventSlot } from "./event-time.js?v=2027.20";
-import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.20";
-import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.20";
+import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.21";
+import { coversLand } from "./terrain-pack.js?v=2027.21";
+import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.21";
+import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.21";
+import { eventSlot } from "./event-time.js?v=2027.21";
+import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.21";
+import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.21";
 import * as THREE from "./vendor/three.module.js";
-import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.20";
+import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.21";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import {
   createForecastTexture,
@@ -17,17 +18,17 @@ import {
   setAtlasDay,
   setLandMask,
   startAtlasBuild,
-} from "./thermal-layer.js?v=2027.20";
-import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.20";
-import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.20";
-import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.20";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.20";
-import { setupSources } from "./sources.js?v=2027.20";
-import { createCountries, paintBorders } from "./countries.js?v=2027.20";
-import * as nicetime from "./nicetime.js?v=2027.20";
-import { createNicetimeMode } from "./nicetime-mode.js?v=2027.20";
-import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.20";
-import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.20";
+} from "./thermal-layer.js?v=2027.21";
+import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.21";
+import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.21";
+import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.21";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.21";
+import { setupSources } from "./sources.js?v=2027.21";
+import { createCountries, paintBorders } from "./countries.js?v=2027.21";
+import * as nicetime from "./nicetime.js?v=2027.21";
+import { createNicetimeMode } from "./nicetime-mode.js?v=2027.21";
+import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.21";
+import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.21";
 import {
   besideParent,
   parentEvent,
@@ -45,15 +46,15 @@ import {
   setVisibilityFilter,
   setSearchResults as setFireworksSearchResults,
   setMaxParticles,
-} from "./festival-fireworks.js?v=2027.20";
+} from "./festival-fireworks.js?v=2027.21";
 import {
   createLabelSystem,
   updateLabels,
   setLabelPlaces,
   setLabelTerrainExag,
   updateLabelVisibility,
-} from "./festival-labels.js?v=2027.20";
-import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.20";
+} from "./festival-labels.js?v=2027.21";
+import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.21";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
@@ -615,7 +616,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async at => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.20");
+  const city = await import("./local-city.js?v=2027.21");
   if (!landing) await city.prepareCity(at);
 });
 
@@ -642,7 +643,9 @@ async function boot() {
   }
   setStatus("Loading high-resolution elevation and map data...", "loading");
   // Direct links need the city index. Ordinary globe visits still skip it.
-  if (addressed()) nicetime.loadNicetime().catch(() => {});
+  const directPlace = addressed();
+  if (directPlace) nicetime.loadNicetime().catch(() => {});
+  const directDetail = directPlace ? regions.then(list => loadRegionalDetailOverlays(list)) : null;
   // Keep the manifest ahead of the versioned dates, but overlap both with terrain.
   const weatherInfo = Promise.all([
     loadWeatherManifest().then(async meta => [meta, await loadSeasonalDates()]),
@@ -838,7 +841,7 @@ async function boot() {
     // or unavailable decoder goes through the original full-resolution path.
     const grid = packed && coversLand(packed.data, initialMasks.landMaskData, requestedTextureWidth)
       ? packed : null;
-    const detail = loadRegionalDetailOverlays(regionList, grid?.regions);
+    const detail = directDetail ?? loadRegionalDetailOverlays(regionList, grid?.regions);
     const heightTexture = grid ? null : await loadTextureWithFallback(heightMapSources, { timeoutMs: 60000 });
     const imageSize = grid ? { width: requestedTextureWidth } : getImageIntrinsicSize(heightTexture.image);
     const sourceTextureWidth = resolveSupportedTextureWidth(
@@ -1313,12 +1316,16 @@ function setupFestivalFireworks({
       // Preflight the same directions used by labels and fireworks, including
       // future events added independently of the static elevation pack.
       if (!profile.skipRegionalOverlays) await withRegionalDetail(() => {
-        for (const f of events) {
+        const check = f => {
           const dir = lonLatToDirection(f.lng, f.lat);
           heightSampler.sample(
             Math.atan2(dir.z, dir.x) * LONGITUDE_ORIENTATION / (Math.PI * 2) + 0.5,
             0.5 - Math.asin(clamp(dir.y, -1, 1)) / Math.PI
           );
+        };
+        for (const f of events) {
+          check(f);
+          if (hasRoute(f)) forEachRoutePoint(f.path, check);
         }
       });
     } catch (error) {
@@ -1539,10 +1546,12 @@ function setupFestivalFireworks({
     typedEarly = null;
     pressMode(next);
     leaveSearch();
-    if (next !== "events" && !nicetime.isLoaded()) {
+    if (next !== "events" && (!nicetime.isLoaded() || heightSampler.needsDetail?.())) {
       setStatus("Loading cities...", "loading");
       try {
-        await nicetime.loadNicetime();
+        // Cities, searches and pins can land anywhere in a mountain patch.
+        // Fetch its complete grid in parallel with the first city index.
+        await Promise.all([nicetime.loadNicetime(), heightSampler.completeDetail?.()]);
       } catch (error) {
         console.error("Cities unavailable", error);
         setStatus("The city list couldn't be loaded. Check the connection and try again.", "warn");
@@ -1674,7 +1683,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.20");
+      streets ??= await import("./local-city.js?v=2027.21");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,
@@ -3493,11 +3502,18 @@ async function withRegionalDetail(build) {
       return await build();
     } catch (error) {
       if (!(error instanceof MissingDetail)) throw error;
-      const [full] = await loadRegionalDetailOverlays([error.overlay.source]);
-      if (!full) throw error;
-      error.overlay.sampler = full.sampler;
+      await completeOverlay(error.overlay);
     }
   }
+}
+
+function completeOverlay(overlay) {
+  if (!overlay.sparse) return;
+  return overlay.loading ??= loadRegionalDetailOverlays([overlay.source]).then(([full]) => {
+    // Match the original loader's behavior if an optional overlay is offline.
+    overlay.sampler = full?.sampler;
+    overlay.sparse = false;
+  });
 }
 
 async function loadRegionalDetailOverlays(list, samples) {
@@ -3529,6 +3545,7 @@ async function loadRegionalDetailOverlays(list, samples) {
       const sampler = sparse ? scalarSampler(sparse, width, height)
         : createHeightSampler(texture.image, width, height);
       const result = {
+        sparse: !!sparse,
         source: region,
         id: String(region.id || `region-${i + 1}`),
         sampler,
@@ -3648,6 +3665,8 @@ function createCompositeHeightSampler(baseSampler, regionalOverlays) {
   }
 
   return {
+    needsDetail: () => overlays.some(overlay => overlay.sparse),
+    completeDetail: () => Promise.all(overlays.map(completeOverlay)),
     sample(u, v) {
       let value = baseSampler.sample(u, v);
       const lon = normalizeLon((u - 0.5) * 360);
@@ -3655,6 +3674,7 @@ function createCompositeHeightSampler(baseSampler, regionalOverlays) {
 
       for (let i = 0; i < overlays.length; i += 1) {
         const overlay = overlays[i];
+        if (!overlay.sampler) continue;
         const latSpan = overlay.latMax - overlay.latMin;
         if (latSpan <= 1e-6 || lat < overlay.latMin || lat > overlay.latMax) {
           continue;

@@ -1,5 +1,5 @@
-import { unpackTerrain } from "./terrain-pack.js?v=2027.20";
-import { unpackOutlines } from "./outline-format.js?v=2027.20";
+import { unpackTerrain } from "./terrain-pack.js?v=2027.21";
+import { unpackOutlines } from "./outline-format.js?v=2027.21";
 
 // A small independent module so the map can download while Three and the UI load.
 // The globe imports this same module. Only the matching device profile is requested.
@@ -217,7 +217,7 @@ async function fetchTerrain(width) {
 }
 export const terrain = fetchTerrain(profile.textureWidth);
 // Begin the calendar transfer without waiting for the renderer or city modules.
-import("./events.js?v=2027.20").then(({ fetchEvents }) => fetchEvents()).catch(() => {});
+import("./events.js?v=2027.21").then(({ fetchEvents }) => fetchEvents()).catch(() => {});
 const lines = (sources, timeoutMs = profile.geoTimeoutMs) => fetchJsonWithFallback(sources, { timeoutMs });
 export const outlines = Promise.all([
   lines(profile.countriesSources), lines(profile.riversSources), lines(profile.lakesSources),
