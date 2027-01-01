@@ -7,6 +7,8 @@
 //   - Parses known harvested place prices (`Free`, `€16`, `¥600`, `£12`) and estimates honest 5-tier place price levels
 //     (`Free`, `Casual · $`, `Moderate · $$`, `Upscale · $$$`, `Splurge · $$$$`) without inventing fake prices.
 
+import { addRates, money } from "./money.js?v=2028.03";
+
 export const DAILY_BUDGET_STEPS = [35, 45, 55, 65, 75, 90, 105, 120, 140, 165, 190, 220, 260, 300, 350, 425, 500, 600];
 export const NO_CEILING_USD = 600;
 
@@ -42,8 +44,8 @@ export function formatDailyBudget(usd, { short = false } = {}) {
   const n = Number(usd);
   if (!Number.isFinite(n) || n <= 0) return "";
   const tier = dailyBudgetTier(n);
-  if (n >= NO_CEILING_USD) return short ? "$600+/day (no ceiling)" : "$600+ / day · No ceiling";
-  return short ? `~$${Math.round(n)}/day (${tier.name.toLowerCase()})` : `~$${Math.round(n)} / day · ${tier.name}`;
+  if (n >= NO_CEILING_USD) return short ? `${money(NO_CEILING_USD)}+/day (no ceiling)` : `${money(NO_CEILING_USD)}+ / day · No ceiling`;
+  return short ? `~${money(n)}/day (${tier.name.toLowerCase()})` : `~${money(n)} / day · ${tier.name}`;
 }
 
 // Lazy browser loader (zero first-load requests)
@@ -55,6 +57,7 @@ export function loadCosts(url = "./data/costs.json") {
         if (!r.ok) throw new Error(`costs.json: ${r.status}`);
         return r.json();
       })
+      .then((doc) => { addRates(doc.fx); return doc; })
       .catch((err) => {
         cachedPromise = null;
         throw err;
@@ -111,7 +114,7 @@ export function budgetFit(dailyUsd, bands) {
     return {
       status: "stretches",
       short: "stretches far",
-      summary: `stretches far on ~$${b}/day`,
+      summary: `stretches far on ~${money(b)}/day`,
       mult: 1.07,
       estimateUsd: bands.mid,
     };
@@ -120,7 +123,7 @@ export function budgetFit(dailyUsd, bands) {
     return {
       status: "comfortable",
       short: "fits comfortably",
-      summary: `fits comfortably on ~$${b}/day`,
+      summary: `fits comfortably on ~${money(b)}/day`,
       mult: 1.05,
       estimateUsd: bands.mid,
     };
@@ -129,7 +132,7 @@ export function budgetFit(dailyUsd, bands) {
     return {
       status: "lean",
       short: "lean & local fit",
-      summary: `fits as a lean, local-food trip on ~$${b}/day`,
+      summary: `fits as a lean, local-food trip on ~${money(b)}/day`,
       mult: 1.0,
       estimateUsd: bands.lean,
     };
@@ -138,7 +141,7 @@ export function budgetFit(dailyUsd, bands) {
     return {
       status: "tight",
       short: "tight budget",
-      summary: `tight on ~$${b}/day (hostels, markets & free sights)`,
+      summary: `tight on ~${money(b)}/day (hostels, markets & free sights)`,
       mult: 0.94,
       estimateUsd: bands.lean,
     };
@@ -146,7 +149,7 @@ export function budgetFit(dailyUsd, bands) {
   return {
     status: "stretch",
     short: "above budget",
-    summary: `above ~$${b}/day typical costs`,
+    summary: `above ~${money(b)}/day typical costs`,
     mult: 0.89,
     estimateUsd: bands.lean,
   };
@@ -154,7 +157,7 @@ export function budgetFit(dailyUsd, bands) {
 
 export function formatCityCostLine(bands, dailyUsd = null) {
   if (!bands) return "";
-  const base = `Lean ~$${bands.lean} · Mid-range ~$${bands.mid} · Upscale ~$${bands.comfort} / day`;
+  const base = `Lean ~${money(bands.lean)} · Mid-range ~${money(bands.mid)} · Upscale ~${money(bands.comfort)} / day`;
   const fit = budgetFit(dailyUsd, bands);
   return fit ? `${base} — ${fit.summary}` : `${base} (lodging, food & local transit)`;
 }
@@ -169,6 +172,8 @@ const DEFAULT_UNITS_PER_USD = {
   CLP: 970, COP: 4350, PEN: 3.75, SEK: 10.7, NOK: 11.0, DKK: 6.8, PLN: 3.98,
   CZK: 23.4, HUF: 375, ISK: 138,
 };
+
+addRates(DEFAULT_UNITS_PER_USD);
 
 const FREE_WORD_RE = /^(?:free\b|free\s+(?:entry|admission|access)|gratis\b|no\s+(?:charge|fee)|donation)/i;
 

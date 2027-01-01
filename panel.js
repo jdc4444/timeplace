@@ -1,5 +1,5 @@
 import { sourceNote } from "./source-note.js?v=2027.84";
-import { language, locale } from "./app-language.js?v=2027.91";
+import { language, locale } from "./app-language.js?v=2028.03";
 import { eventSlot } from "./event-time.js?v=2027.25";
 import { canPreload } from "./city-preload.js?v=2027.99";
 // Event list rows and the single-event view. Everything is set as text, never

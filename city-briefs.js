@@ -2,9 +2,10 @@ import { sourceNote } from "./source-note.js?v=2027.84";
 // Practical city guide: currency & payment icons (black when accepted, greyed when not), daily cost,
 // getting around, plugs, driving side, languages, visa and real local dishes — shown once without repetition.
 import { height, units } from "./units.js?v=2027.84";
-import { el } from "./panel.js?v=2027.99";
-import { answer as meAnswer } from "./about-you.js?v=2027.94";
-import { budgetFit, cityCosts, loadCosts } from "./costs.js?v=2027.94";
+import { el } from "./panel.js?v=2028.03";
+import { answer as meAnswer } from "./about-you.js?v=2028.03";
+import { loadRates, money } from "./money.js?v=2028.03";
+import { budgetFit, cityCosts, loadCosts } from "./costs.js?v=2028.03";
 import { ICONS } from "./city-icons.js?v=2028.01";
 import { glance } from "./city-glance.js?v=2028.02";
 import { bestVisaFor, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
@@ -161,7 +162,7 @@ function dashboard(g, { costBands = null, dailyBudget = null } = {}) {
   // 2. Typical Daily Cost (World Bank ICP + Per Diem, with personal Me fit when set)
   if (costBands) {
     const fit = budgetFit(dailyBudget, costBands);
-    const val = el("span", "cg-cost-val", `~$${costBands.lean}–$${costBands.mid}`);
+    const val = el("span", "cg-cost-val", `~${money(costBands.lean)}–${money(costBands.mid)}`);
     const caption = fit ? `Per day · ${fit.short}` : "Per day (lean–mid)";
     tile(val, caption, "Typical daily cost");
   }
@@ -260,6 +261,7 @@ export async function fillCityBrief(slot, where, isCurrent = () => true, options
     passports.length ? loadPassports(passports).catch(() => []) : Promise.resolve([]),
     withMetro(),
     loadCosts().catch(() => null),
+    loadRates(),
   ]);
   const cc = String(brief?.cc ?? where?.cc ?? list?.countryByName?.[String(where?.country ?? "").trim()] ?? "").toUpperCase();
   const visa = cc && loadedPassports.length ? bestVisaFor(cc, loadedPassports) : null;

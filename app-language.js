@@ -88,6 +88,7 @@ const copy = {
   "End date": ["Fin","Fin","结束日期"],
   "Preferences": ["Preferencias","Préférences","偏好设置"],
   "Close": ["Cerrar","Fermer","关闭"],
+  "Currency": ["Moneda","Devise","货币"],
   "App language": ["Idioma de la aplicación","Langue de l’application","应用语言"],
   "Some content and search examples are in English.": ["Algunos contenidos y ejemplos de búsqueda están en inglés.","Certains contenus et exemples de recherche sont en anglais.","部分内容和搜索示例仍为英文。"],
   "Tell us how you like to travel. You can skip any question.": ["Cuéntanos cómo te gusta viajar. Puedes saltarte cualquier pregunta.","Comment aimez-vous voyager ? Vous pouvez passer chaque question.","告诉我们你的旅行偏好。任何问题都可以跳过。"],

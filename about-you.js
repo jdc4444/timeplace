@@ -1,7 +1,8 @@
 // What someone has said about themselves: the answers on the Me page and the events they keep.
 // It stays in this browser and is never sent anywhere. Home, temperatures, cities and places are kept
 // by the modes that use them (nicetime-mode.js, places-mode.js), so each has one home.
-import { NO_CEILING_USD, snapDailyBudget } from "./costs.js?v=2027.94";
+import { money } from "./money.js?v=2028.03";
+import { NO_CEILING_USD, snapDailyBudget } from "./costs.js?v=2028.03";
 
 const KEEP = "small-world.about-you";
 
@@ -456,7 +457,7 @@ export function inWords(a = {}, { between = "" } = {}) {
   const budget = Number.isFinite(a.dailyBudget)
     ? a.dailyBudget >= NO_CEILING_USD
       ? "On the ground, you travel without a fixed daily budget."
-      : `On the ground, you aim for around $${Math.round(a.dailyBudget)} a day.`
+      : `On the ground, you aim for around ${money(a.dailyBudget)} a day.`
     : "";
   return [does, travels, around, place, budget].filter(Boolean).join(" ");
 }

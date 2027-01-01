@@ -1,15 +1,16 @@
 import { refreshSources } from "./source-note.js?v=2027.84";
-import { t as tr, language, languages, setLanguage, locale } from "./app-language.js?v=2027.91";
+import { t as tr, language, languages, setLanguage, locale } from "./app-language.js?v=2028.03";
 // The Me page: a few questions that unfurl under each other, what they say together, and everything kept with ♡.
 // It opens over any mode like Sources does, and closing it leaves the mode, the place and the day as they were.
-import * as you from "./about-you.js?v=2027.94";
-import { DAILY_BUDGET_STEPS, dailyBudgetTier, formatDailyBudget } from "./costs.js?v=2027.94";
+import * as you from "./about-you.js?v=2028.03";
+import { DAILY_BUDGET_STEPS, dailyBudgetTier, formatDailyBudget, loadCosts } from "./costs.js?v=2028.03";
+import { currencies, currency, loadRates, money, setCurrency } from "./money.js?v=2028.03";
 import { cityField, NOT_PLACED } from "./city-field.js?v=2027.93";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
 import { city, cityFor } from "./nicetime.js?v=2027.93";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
-import { choices, heart } from "./nicetime-view.js?v=2027.99";
-import { el, openable } from "./panel.js?v=2027.99";
+import { choices, heart } from "./nicetime-view.js?v=2028.03";
+import { el, openable } from "./panel.js?v=2028.03";
 
 const listHeader = text => el("h3", "me-section", tr(text));
 const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.98", import.meta.url).href });
@@ -48,7 +49,7 @@ const button = (className, text, onPress) => { const b = el("button", className,
 
 // `weather` and `places` keep their own part of this page: see about() in nicetime-mode.js and kept() in places-mode.js.
 export async function createMe(panel, { weather, places, openCity, openPlace, openEvent, close }) {
-  await ready;
+  await Promise.all([ready, loadRates(), loadCosts().catch(() => null)]); // amounts are written in the chosen currency from the start
   let reached = null;      // how far the questions have unfurled: the id of the last one reached
   let open = null;        // the id of the question that is open
   let follow = [];        // follow-ups that an earlier answer, changed now, has just opened
@@ -82,6 +83,14 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       if (sources.open) refreshSources(credits);
       if (sources.open && sources.isConnected) sources.scrollIntoView({block:"start"});
     });
+  }
+  function currencyField(changed) {
+    const field = el("label", "me-language me-currency"), select = el("select");
+    for (const [code, name] of currencies()) select.append(Object.assign(el("option", "", `${name} (${code})`), { value: code }));
+    select.value = currency();
+    select.addEventListener("change", () => { setCurrency(select.value); changed(); });
+    field.append(el("span", "", tr("Currency")), select);
+    return field;
   }
   function languageField() {
     const field = el("label", "me-language"), select = el("select");
@@ -131,6 +140,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       languageField(),
       language() === "en" ? null : el("p","fi-note",tr("Some content and search examples are in English.")),
       listHeader("Units"), choices(tr("Units"), SYSTEMS.map(([id,name])=>[id,tr(name)]), (u) => units() === u, (u) => { setUnits(u); front(); }),
+      currencyField(() => { front(); panel.querySelector(".me-currency select").focus({ preventScroll: true }); }),
       ...saved(), kept(),
       credits ? sources : null);
     deal();
@@ -402,7 +412,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
         step: 1,
         value: startIdx >= 0 ? startIdx : 8,
       });
-      input.setAttribute("aria-label", "Typical daily budget on the ground in US dollars");
+      input.setAttribute("aria-label", "Typical daily budget on the ground");
       const clearBtn = button("fi-link me-clear-page", "Leave unanswered", () => {
         you.clearQuestion("dailyBudget");
         draw();
@@ -423,9 +433,11 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
         tell();
       });
       const ends = el("div", "nt-ends");
-      ends.append(el("span", "", "$35 / day"), el("span", "", "No ceiling"));
-      draw();
-      box.append(words, sub, input, ends, clearBtn);
+      const least = el("span");
+      const from = () => { least.textContent = `${money(DAILY_BUDGET_STEPS[0])} / day`; };
+      ends.append(least, el("span", "", "No ceiling"));
+      draw(); from();
+      box.append(words, sub, input, ends, currencyField(() => { draw(); from(); tell(); }), clearBtn);
     },
 
     energy(box, q, tell) {

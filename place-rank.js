@@ -9,7 +9,7 @@
 //   4. selectWhileYouAreHere(anchor, candidates, { me, limit }): selects complementary walkable discoveries
 //      around an open place rather than repeating the same category.
 
-import { estimatePlacePriceTier, NO_CEILING_USD } from "./costs.js?v=2027.94";
+import { estimatePlacePriceTier, NO_CEILING_USD } from "./costs.js?v=2028.03";
 
 const clamp = (low, high, v) => Math.max(low, Math.min(high, v));
 const tapWeight = (rank) => (rank < 0 ? 0 : 0.76 ** rank);

@@ -3,7 +3,7 @@
 // (metarankings + 37 open registers + Wikidata CC0 + 8 connoisseur domain shards) and surfaces
 // per-kind field-standard lists & honest coverage gaps from `data/place-lists-meta.json`.
 
-import { rankPlaceWorth } from "./place-rank.js?v=2027.96";
+import { rankPlaceWorth } from "./place-rank.js?v=2028.03";
 
 let acclaimedPromise = null;
 let listsMetaPromise = null;
