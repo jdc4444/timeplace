@@ -1,22 +1,20 @@
 import { sourceNote } from "./source-note.js?v=2027.84";
-// Good to know about a city: languages, getting around, paying, meals. Made from Wikivoyage, GeoNames and the IEC's list of plugs.
-// Each city's facts are fetched when it is opened. What is true of the whole country is shown as the country's.
+// Practical city guide: currency & payment icons (black when accepted, greyed when not), daily cost,
+// getting around, plugs, driving side, languages, visa and real local dishes — shown once without repetition.
 import { height, units } from "./units.js?v=2027.84";
 import { el } from "./panel.js?v=2027.93";
 import { answer as meAnswer } from "./about-you.js?v=2027.41";
-import { ICONS } from "./city-icons.js?v=2027.85";
-import { glance } from "./city-glance.js?v=2027.85";
-import { bestVisaFor, formatAdvisoryLine, formatVisaSummary, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
+import { budgetFit, cityCosts, loadCosts } from "./costs.js?v=2027.92";
+import { ICONS } from "./city-icons.js?v=2027.92";
+import { glance } from "./city-glance.js?v=2027.92";
+import { bestVisaFor, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
 
 const BASE = "./data/city-briefs/";
 const kept = new Map();
-let index = null, looks = null;
+let index = null, looks = null, metros = null;
 
 const load = (file) => fetch(BASE + file).then((r) => { if (!r.ok) throw new Error(`${file}: ${r.status}`); return r.json(); });
 const once = (file) => { if (!kept.has(file)) { const wait = load(file); kept.set(file, wait); wait.catch(() => kept.delete(file)); } return kept.get(file); };
-
-// The cities with a metro.
-let metros = null;
 const withMetro = () => (metros ??= fetch("./data/transit.json").then((r) => (r.ok ? r.json() : null)).then((d) => d?.metro ?? []).catch(() => []));
 
 export function resolveBriefFile(list, { cityIndex, country, cc } = {}) {
@@ -26,18 +24,23 @@ export function resolveBriefFile(list, { cityIndex, country, cc } = {}) {
 
 const address = (text) => { try { const u = new URL(text); return /^https?:$/.test(u.protocol) ? u : null; } catch { return null; } };
 const page = (field) => decodeURIComponent(address(field?.source)?.pathname.split("/").filter(Boolean).at(-1) ?? "").replaceAll("_", " ");
-// Said of the country: its own page, the list of countries, or the list of plugs.
-const ofCountry = (field, brief) => !brief.city || page(field).toLowerCase() === brief.country.toLowerCase() || /geonames\.org\/countries|iec\.ch/.test(field.source ?? "");
-const FIELDS = [["meals", "Meals"], ["transit", "Getting around"], ["taxi", "Taxis"], ["rideshare", "Ride apps"], ["payment", "Money"], ["language", "Languages"], ["setting", "Setting"], ["essentials", "Driving and plugs"]];
-const inUnits = (text) => text.replace(/\(([\d,]+) m\)/, (_, m) => `(${height(Number(m.replaceAll(",", "")))})`);
-const say = (field) => (field?.value === "Island" ? [] : Array.isArray(field?.items) ? field.items.filter((m) => m?.what).sort((a, b) => !a.hours - !b.hours).map((m) => `${[m.meal, m.hours && `(${m.hours})`].filter(Boolean).join(" ")}: ${m.what}`.replace(/^: /, "")) : typeof field?.value === "string" && field.value.trim() ? [inUnits(field.value.trim())] : []);
+const FIELD_KEYS = ["meals", "transit", "taxi", "rideshare", "payment", "language", "setting", "essentials"];
 
-function credit(fields, { visa = null, advisory = null } = {}) {
+function credit(fields, { visa = null, advisory = null, costBands = null } = {}) {
   const line = el("p", "cb-credit"), by = new Map();
   for (const f of fields) {
+    if (!f?.source) continue;
     const u = address(f.source), host = u?.hostname ?? "";
     const from = /wikivoyage/.test(host) ? "Wikivoyage" : /wikipedia/.test(host) ? "Wikipedia" : /geonames/.test(host) ? "GeoNames" : /iec\.ch/.test(host) ? "IEC World Plugs" : host;
     if (u) by.set(u.href, [from, /^Wiki/.test(from) ? `${from}: ${page(f)}` : from]);
+  }
+  if (costBands?.source) {
+    const u = address(costBands.source);
+    if (u) by.set(u.href, ["World Bank ICP", "World Bank ICP"]);
+    if (costBands.citySpecific && costBands.perDiemSource) {
+      const pu = address(costBands.perDiemSource);
+      if (pu) by.set(pu.href, ["State Dept Per Diem", "U.S. State Dept Per Diem"]);
+    }
   }
   if (visa?.wikiSource) {
     const u = address(visa.wikiSource);
@@ -47,7 +50,7 @@ function credit(fields, { visa = null, advisory = null } = {}) {
     const u = address(visa.p || visa.u);
     if (u && !/wikipedia|wikivoyage/.test(u.hostname)) by.set(u.href, ["Official visa source", u.hostname.replace(/^www\./, "")]);
   }
-  if (advisory?.u) {
+  if (advisory?.u && advisory.l >= 3) {
     const u = address(advisory.u);
     if (u) by.set(u.href, ["State Dept", "U.S. Dept. of State"]);
   }
@@ -58,12 +61,14 @@ function credit(fields, { visa = null, advisory = null } = {}) {
   const has = (x) => all.some(([, [from]]) => from.startsWith(x));
   if (has("Wiki")) line.append(". Text of Wikivoyage and Wikipedia under ", link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0"));
   if (has("GeoNames")) line.append(`${has("Wiki") ? ", " : ". "}GeoNames under `, link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0"));
+  if (has("World Bank")) line.append(`${has("Wiki") || has("GeoNames") ? ", " : ". "}World Bank ICP under `, link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0"));
   line.append(".");
   if (visa && visa.s !== "home") line.append(" Confirm entry rules with the embassy or airline before travel.");
   return sourceNote(line);
 }
 
-// The pins of each plug, in a 24-unit circle: r is a round pin, w and h a flat one, t its turn.
+// ── Vector Plug Pin Drawings & Monochrome Payment Method Marks (flat, zero background plates per AGENTS.md) ──
+
 const PINS = {
   A: [[8, 12, 1.6, 7], [16, 12, 1.6, 7]], B: [[8, 10, 1.6, 6], [16, 10, 1.6, 6], [12, 16.5, 1.7]], C: [[8, 12, 1.7], [16, 12, 1.7]],
   D: [[12, 7, 2], [8, 15, 1.6], [16, 15, 1.6]], E: [[8, 13, 1.7], [16, 13, 1.7], [12, 7.5, 1.3]], F: [[8, 12, 1.7], [16, 12, 1.7], [12, 3.6, 3, 1.8], [12, 20.4, 3, 1.8]],
@@ -78,6 +83,41 @@ function plug(letter) {
   return one;
 }
 
+const PAY_SVGS = {
+  visa: {
+    label: "Visa",
+    svg: `<svg viewBox="0 0 38 16" class="cg-pay-visa" aria-hidden="true"><text x="0" y="13.2" font-family="var(--type), sans-serif" font-size="12" font-weight="600" font-style="italic" letter-spacing="0.07em" fill="currentColor">VISA</text></svg>`,
+  },
+  mastercard: {
+    label: "Mastercard",
+    svg: `<svg viewBox="0 0 28 18" class="cg-pay-mc" aria-hidden="true"><circle cx="10" cy="9" r="6.8" fill="currentColor"/><circle cx="18" cy="9" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`,
+  },
+  applePay: {
+    label: "Apple Pay",
+    svg: `<svg viewBox="0 0 46 18" class="cg-pay-apple" aria-hidden="true"><path fill="currentColor" d="M8.9 5.3c.5-.6.9-1.5.8-2.3-.8 0-1.7.5-2.2 1.1-.5.5-.9 1.4-.8 2.2.9.1 1.7-.4 2.2-1zm.8 1.3c-1.2-.1-2.3.7-2.9.7-.6 0-1.5-.7-2.5-.6-1.3 0-2.5.8-3.1 1.9-1.3 2.3-.3 5.7.9 7.5.6.9 1.4 1.9 2.4 1.8.9 0 1.3-.6 2.5-.6s1.5.6 2.5.6c1.1 0 1.7-.9 2.3-1.8.7-1.1 1-2.1 1.1-2.2-.1 0-2-.8-2-3.1 0-1.9 1.6-2.8 1.7-2.9-.9-1.3-2.4-1.4-2.9-1.3z"/><text x="15.5" y="13.8" font-family="var(--type), sans-serif" font-size="11.5" font-weight="500" fill="currentColor">Pay</text></svg>`,
+  },
+  googlePay: {
+    label: "Google Pay",
+    svg: `<svg viewBox="0 0 47 18" class="cg-pay-gpay" aria-hidden="true"><path fill="currentColor" d="M7.2 8.3v2.1h3c-.1.8-.4 1.4-.9 1.8-.6.6-1.4.9-2.1.9-1.9 0-3.4-1.5-3.4-3.4s1.5-3.4 3.4-3.4c1 0 1.8.4 2.3.9l1.5-1.5C10 4.6 8.8 4 7.2 4 4.1 4 1.5 6.5 1.5 9.7s2.6 5.7 5.7 5.7c1.7 0 3-.5 4-1.6 1-1 1.3-2.5 1.3-3.7 0-.4 0-.7-.1-1.1H7.2z"/><text x="15.5" y="13.8" font-family="var(--type), sans-serif" font-size="11.5" font-weight="500" fill="currentColor">Pay</text></svg>`,
+  },
+};
+
+function paymentIconsRow(methods) {
+  const wrap = el("span", "cg-pay-strip");
+  for (const key of ["visa", "mastercard", "applePay", "googlePay"]) {
+    const spec = PAY_SVGS[key];
+    const on = Boolean(methods?.[key]);
+    const item = el("span", on ? "cg-pay is-on" : "cg-pay is-off");
+    const stateText = on ? `${spec.label}: accepted` : `${spec.label}: not widely accepted`;
+    item.title = stateText;
+    item.setAttribute("role", "img");
+    item.setAttribute("aria-label", stateText);
+    item.innerHTML = spec.svg;
+    wrap.append(item);
+  }
+  return wrap;
+}
+
 const WAY = { Metro: "subway", Tram: "tram", Train: "train", Bus: "bus", Ferry: "boat", "Cable car": "cable-car", "Tuk-tuk": "moped" };
 const MEAL = { Breakfast: "coffee", Morning: "coffee", Lunch: "bowl-food", Afternoon: "bowl-food", Dinner: "fork-knife", Late: "moon-stars" };
 function icons(...names) {
@@ -86,100 +126,145 @@ function icons(...names) {
   return box;
 }
 
-// An icon or a small drawing for each fact, with a word or two under it. Its name is for screen readers and tooltips.
-function dashboard(g) {
+function dashboard(g, { costBands = null, dailyBudget = null } = {}) {
   const grid = el("div", "cg-grid");
   const tile = (drawing, word, name, size = "") => {
-    const box = el("div", `cg-tile${size && ` is-${size}`}`), top = el("div", "cg-value");
+    const box = el("div", `cg-tile${size ? ` is-${size}` : ""}`), top = el("div", "cg-value");
     box.title = name;
     top.append(drawing);
     box.append(top, el("span", "cg-of", `${name}: `), el("div", "cg-name", word));
     grid.append(box);
+    return box;
   };
   const list = (items) => items.map((w, k) => (k ? w.toLowerCase() : w)).join(", ");
-  for (const m of g.meals) tile(icons(MEAL[m.meal] ?? "fork-knife"), `${m.meal} ${m.hours}`, "Meals");
+
+  // 1. Currency + Black / Greyed-Out Payment Icons (Visa, Mastercard, Apple Pay, Google Pay)
+  if (g.money) {
+    const topLine = el("span", "cg-money-top");
+    topLine.append(el("span", "cg-sign", g.money.sign), paymentIconsRow(g.money.methods));
+    const caption = [g.money.name, g.money.methods?.note].filter(Boolean).join(" · ");
+    tile(topLine, caption, "Payment", "wide");
+  }
+
+  // 2. Typical Daily Cost (World Bank ICP + Per Diem, with personal Me fit when set)
+  if (costBands) {
+    const fit = budgetFit(dailyBudget, costBands);
+    const val = el("span", "cg-cost-val", `~$${costBands.lean}–$${costBands.mid}`);
+    const caption = fit ? `Per day · ${fit.short}` : "Per day (lean–mid)";
+    tile(val, caption, "Typical daily cost");
+  }
+
+  // 3. Getting Around & Ride Apps
   if (g.ways.length) tile(icons(...g.ways.slice(0, 4).map((w) => WAY[w])), list(g.ways.slice(0, 4)), "Getting around", g.ways.length > 2 ? "wide" : "");
   if (g.apps.length) tile(icons("device-mobile"), g.apps.join(", "), "Ride apps");
-  if (g.money) tile(el("span", "cg-sign", g.money.sign), g.money.pay || g.money.name, "Money");
-  if (g.languages.length) tile(icons("translate"), g.languages.join(", "), "Language");
-  if (g.visa) tile(icons("identification-card"), g.visa.days ? `${g.visa.word}, ${g.visa.days}` : g.visa.word === "Needed" ? "Visa needed" : g.visa.word, "Visa");
-  if (g.care) {
-    const bar = el("span", "cg-bar");
-    bar.append(...[1, 2, 3, 4].map((n) => el("i", n <= g.care.level ? "on" : "")));
-    tile(bar, g.care.word, "Travel advisory");
-  }
+
+  // 4. Plugs & Unambiguous Driving Side
   if (g.plugs.length) {
     const row = el("span", "cg-plugs");
     row.append(...g.plugs.slice(0, 4).map(plug));
-    tile(row, [g.plugs.join(" "), g.volts && `${g.volts} V`].filter(Boolean).join(" · "), "Plugs", g.plugs.length > 2 ? "wide" : "");
+    const label = `${g.plugs.length > 1 ? "Plugs" : "Plug"} ${g.plugs.join(" ")}`;
+    tile(row, [label, g.volts && `${g.volts} V`].filter(Boolean).join(" · "), "Power plugs", g.plugs.length > 2 ? "wide" : "");
   }
-  if (g.side) tile(icons("steering-wheel"), g.side === "left" ? "On the left" : "On the right", "Driving");
-  if (g.meters) tile(icons("mountains"), height(g.meters), "Above the sea");
-  if (g.dish) tile(icons("cooking-pot"), g.dish, "To eat", g.dish.length > 16 ? "wide" : "");
+  if (g.side) {
+    tile(icons("steering-wheel"), g.side === "left" ? "Drives on the left" : "Drives on the right", "Driving");
+  }
+
+  // 5. Languages, Visa, Meal Windows & Meaningful Elevation
+  if (g.languages.length) tile(icons("translate"), g.languages.join(", "), "Languages");
+  if (g.visa) {
+    const visaText = g.visa.days ? `${g.visa.word}, ${g.visa.days}` : g.visa.word;
+    const t = tile(icons("identification-card"), visaText, "Visa");
+    const portalHref = address(g.visa.portal)?.href;
+    if (portalHref && g.visa.word !== "Home country" && g.visa.word !== "Visa-free") {
+      t.querySelector(".cg-name").append(" · ", Object.assign(el("a", "fi-link", "Official site"), { href: portalHref, target: "_blank", rel: "noopener noreferrer" }));
+    }
+  }
+  for (const m of g.meals) tile(icons(MEAL[m.meal] ?? "fork-knife"), `${m.meal} ${m.hours}`, "Meal hours");
+  if (g.meters) tile(icons("mountains"), `${height(g.meters)} elevation`, "Elevation");
+
+  // 6. Travel Advisory — ONLY Level 3 or Level 4 (never cryptic "Normal care")
+  if (g.warning) {
+    const t = tile(icons("warning"), g.warning.label, "Travel advisory", "wide");
+    const advHref = address(g.warning.url)?.href;
+    if (advHref) {
+      t.querySelector(".cg-name").append(" · ", Object.assign(el("a", "fi-link", "U.S. State Dept"), { href: advHref, target: "_blank", rel: "noopener noreferrer" }));
+    }
+  }
+
   return grid.children.length ? grid : null;
 }
 
-export function renderCityBrief(brief, { open = false, visa = null, advisory = null, metro = false, multiplePassports = false } = {}) {
-  const known = brief ? FIELDS.map(([key, label]) => ({ label, field: brief[key], lines: say(brief[key]) })).filter((x) => x.lines.length) : [];
-  if (!known.length && !visa && !advisory) return null;
-  const box = el("details", "cb-box");
-  box.open = open;
-  box.append(el("summary", "cb-title", "Good to know"));
-  const quick = dashboard(glance(brief, { visa, advisory, metro, half: units() === "standard" }));
-  const more = el("details", "cb-more");
-  more.append(el("summary", "fi-link", "More"));
+// Non-repetitive local prose below the icons: real signature dishes & only specific nuances not already shown in tiles.
+function practicalNotes(g) {
+  const wrap = el("div", "cb-notes");
+
+  if (g.foodItems.length) {
+    const row = el("div", "cb-row");
+    row.append(
+      el("div", "cb-label", "Local food"),
+      ...g.foodItems.map((it) => el("div", "cb-value", it.label ? `${it.label}: ${it.what}` : it.what))
+    );
+    wrap.append(row);
+  }
+
+  if (g.specificTips?.length) {
+    const row = el("div", "cb-row");
+    row.append(el("div", "cb-label", "Notes"), ...g.specificTips.slice(0, 2).map((t) => el("div", "cb-value", t)));
+    wrap.append(row);
+  }
+
+  return wrap.children.length ? wrap : null;
+}
+
+export function renderCityBrief(brief, { open = false, visa = null, advisory = null, metro = false, costBands = null, dailyBudget = null } = {}) {
+  const fields = brief ? FIELD_KEYS.map((k) => brief[k]).filter(Boolean) : [];
+  if (!fields.length && !visa && !advisory && !costBands) return null;
+
+  const g = glance(brief, { visa, advisory, metro, half: units() === "standard" });
+  const quick = dashboard(g, { costBands, dailyBudget });
+  const notes = practicalNotes(g);
+  if (!quick && !notes) return null;
+
+  // When open on a city page (`open: true`), render directly without any "Good to know" header.
+  // When tucked into a collapsed slot (`open: false`), use a clean disclosure without repeating data inside a second "More".
+  const box = open ? el("section", "cb-box") : el("details", "cb-box");
+  if (!open) {
+    box.append(el("summary", "cb-title", brief?.city ? `Practical guide · ${brief.city}` : "Practical guide"));
+  }
   if (quick) box.append(quick);
-  const own = known.filter((x) => !ofCountry(x.field, brief)), country = known.filter((x) => ofCountry(x.field, brief));
-  const extraCountryRows = [];
-  if (visa) {
-    const row = el("div", "cb-row");
-    const main = el("div", "cb-value", formatVisaSummary(visa, { multiplePassports }));
-    const portalHref = address(visa.p || visa.card?.p)?.href;
-    if (portalHref && visa.s !== "home" && visa.s !== "free_movement") {
-      main.append(" · ", Object.assign(el("a", "fi-link", "Official site"), { href: portalHref, target: "_blank", rel: "noopener noreferrer" }));
-    }
-    row.append(el("div", "cb-label", "Visa"), main, ...(visa.n ? [el("div", "cb-value", visa.n)] : []));
-    extraCountryRows.push(row);
-  }
-  if (advisory && Number.isInteger(advisory.l)) {
-    const row = el("div", "cb-row");
-    const val = el("div", "cb-value", formatAdvisoryLine(advisory));
-    const advHref = address(advisory.u)?.href;
-    if (advHref) val.append(" · ", Object.assign(el("a", "fi-link", "U.S. State Dept"), { href: advHref, target: "_blank", rel: "noopener noreferrer" }));
-    row.append(el("div", "cb-label", "Travel advisory"), val);
-    extraCountryRows.push(row);
-  }
-  for (const [name, rows, extras] of [[brief?.city, own, []], [brief?.country, country, extraCountryRows]]) {
-    if (!rows.length && !extras.length) continue;
-    more.append(el("div", "cb-of", name));
-    for (const r of extras) more.append(r);
-    for (const { label, lines } of rows) {
-      const row = el("div", "cb-row");
-      row.append(el("div", "cb-label", label), ...lines.map((text) => el("div", "cb-value", text)));
-      more.append(row);
-    }
-  }
-  box.append(more);
-  more.append(credit(known.map((x) => x.field), { visa, advisory }));
+  if (notes) box.append(notes);
+  box.append(credit(fields, { visa, advisory, costBands }));
   return box;
 }
 
 export async function fillCityBrief(slot, where, isCurrent = () => true, options = {}) {
-  looks ??= document.head.appendChild(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./city-briefs.css?v=2027.85", import.meta.url).href }));
+  looks ??= document.head.appendChild(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./city-briefs.css?v=2027.92", import.meta.url).href }));
   index ??= load("index.json").catch((error) => { index = null; throw error; });
   const list = await index;
   const file = resolveBriefFile(list, where);
   const passports = options.passports ?? meAnswer("passports") ?? [];
-  const [brief, advDoc, loadedPassports, metro] = await Promise.all([
+  const dailyBudget = options.dailyBudget !== undefined ? options.dailyBudget : (meAnswer("dailyBudget") ?? null);
+  const [brief, advDoc, loadedPassports, metro, costsDoc] = await Promise.all([
     file ? once(file) : Promise.resolve(null),
     loadAdvisories().catch(() => null),
     passports.length ? loadPassports(passports).catch(() => []) : Promise.resolve([]),
     withMetro(),
+    loadCosts().catch(() => null),
   ]);
   const cc = String(brief?.cc ?? where?.cc ?? list?.countryByName?.[String(where?.country ?? "").trim()] ?? "").toUpperCase();
   const visa = cc && loadedPassports.length ? bestVisaFor(cc, loadedPassports) : null;
   const advisory = cc && advDoc?.items?.[cc] ? advDoc.items[cc] : null;
-  const node = brief || visa || advisory ? renderCityBrief(brief || { country: where?.country || cc, cc }, { ...options, metro: metro.includes(where?.cityIndex), visa, advisory, multiplePassports: loadedPassports.length > 1 }) : null;
+  const costBands = costsDoc ? cityCosts(costsDoc, { cityIndex: where?.cityIndex, cc, country: brief?.country || where?.country }) : null;
+  const node = brief || visa || advisory || costBands
+    ? renderCityBrief(brief || { country: where?.country || cc, cc }, {
+        ...options,
+        metro: metro.includes(where?.cityIndex),
+        visa,
+        advisory,
+        costBands,
+        dailyBudget,
+      })
+    : null;
   if (!isCurrent()) return;
   slot.replaceChildren(...(node ? [node] : []));
   slot.hidden = !node;

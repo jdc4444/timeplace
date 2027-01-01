@@ -4,32 +4,44 @@ import {readViews,cameras,imported} from "./camera-transfer.js?v=2027.84";
 // The Me page: a few questions, one to a page, what they say together, and everything kept with ♡.
 // It opens over any mode like Sources does, and closing it leaves the mode, the place and the day as they were.
 import * as you from "./about-you.js?v=2027.41";
+import { DAILY_BUDGET_STEPS, dailyBudgetTier, formatDailyBudget } from "./costs.js?v=2027.92";
 import { cityField, NOT_PLACED } from "./city-field.js?v=2027.93";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
 import { choices, heart } from "./nicetime-view.js?v=2027.93";
 import { el, openable } from "./panel.js?v=2027.93";
 
 const listHeader = text => el("h3", "me-section", tr(text));
-const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.84", import.meta.url).href });
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.92", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
 document.head.append(looks);
 
 const COMMON = ["en", "zh", "es", "hi", "ar", "fr", "pt", "ru", "ja", "de", "ko", "it"];
 const OTHERS = "af am az be bg bn bs ca cs cy da el et eu fa fi ga gl gu he hr hu hy id is ka kk km kn lo lt lv mk ml mn mr ms mt my nb ne nl pa pl ro si sk sl so sq sr sv sw ta te th tl tr uk ur uz vi xh yo yue zu".split(" ");
 const COMMON_PASSPORTS = ["us", "gb", "in", "cn", "de", "fr", "ca", "au", "jp", "br", "kr", "mx"];
-// What an answer does today. Said on the page, so that nobody takes the trouble for an effect that isn't there.
-const DOES = { home: "Events opens with this city, and Near me in Weather starts here.",
+
+// What an answer does today.
+const DOES = {
+  home: "Events opens with this city, and Near me in Weather starts here.",
   passports: "City pages, Plan and Where should I go show whether you need a visa, what it costs and how long it takes.",
   temperature: "Every city in Weather is scored by this.",
   languages: "Ask the search bar where to go: countries that speak these come up a little sooner.",
-  getAround: "Ask the search bar where to go: Metro and Bus lift cities known to have them. The others are kept, but not used yet.",
-  sport: "Plan puts cities with good places for these first.",
-  nature: "Plan puts cities close to these first.",
-  interests: "Plan puts cities with these first: the places that have them, and the events.",
+  getThere: "Where should I go gently favors rail-, road- or ferry-reachable regions when you prefer overland travel over flying.",
+  getAround: "Ask the search bar where to go: Metro and Bus lift cities known to have them.",
+  vibe: "Ask the search bar where to go: Old World, Countryside, Seaside and Metropolis tilt city picks.",
+  interests: "Unlocks tailored follow-up tastes below and lifts matching events and places.",
+  nature: "Lifts matching landscapes—from fjords, waterfalls, reefs and volcanoes to botanical blossoms and dark skies.",
+  beach: "Lifts calm lagoons, wild coves, surf breaks, reef snorkeling, island ferries or harbor promenades.",
+  food: "Lifts street food, food halls, roasters, bakeries, seafood, wine bars or tea houses.",
+  art: "Highlights museums, galleries, sculpture gardens and collections matching these periods and forms.",
+  architecture: "Lifts cathedrals, temples, castles, Art Nouveau/Deco, Modernist, Brutalist or contemporary icons.",
+  history: "Lifts ancient ruins, medieval quarters, royal palaces, archaeology, maritime heritage or historic railways.",
+  music: "Lifts symphony halls, opera houses, jazz clubs, electronic rooms or outdoor music festivals.",
+  sport: "Lifts hiking trails, championship golf, ski slopes, surf breaks, diving, regattas, marathons or stadiums.",
+  wellness: "Lifts hot springs, onsen, hammams, saunas, tea gardens and spas.",
   caution: "U.S. Department of State travel advisories appear on city pages and in Plan. This sets what Where should I go leaves out unless you name the country.",
+  dailyBudget: "City pages show how far this stretches locally alongside typical daily ground costs.",
   energy: "Ask the search bar where to go: busy cities or quiet places come up sooner.",
-  vibe: "Ask the search bar where to go: Metropolis and Countryside count. The others are kept, but not used yet." };
-const LATER = "Kept for you. Not used yet.";
+};
 
 const button = (className, text, onPress) => { const b = el("button", className, tr(text)); b.type = "button"; b.addEventListener("click", onPress); return b; };
 
@@ -37,11 +49,13 @@ const button = (className, text, onPress) => { const b = el("button", className,
 export async function createMe(panel, { weather, places, openCity, openPlace, openEvent, close }) {
   await ready;
   let alone = false; // one question, opened from the front page
+  let queuedFollowUps = []; // newly unlocked sub-questions when editing `interests` from the front page
 
   const all = () => you.answers({ home: weather.home(), temperature: weather.temperature() });
   const has = (q, a = all()) => Array.isArray(a[q.id]) ? a[q.id].length > 0 : a[q.id] != null;
   const between = () => { const t = weather.temperature(); return t ? `between ${degrees(t.low)} and ${degrees(t.high)}`.replaceAll(" °", "\u00a0°") : ""; };
   const said = (q, a) => q.id === "home" ? a.home.name : q.id === "temperature" ? `${degrees(a.temperature.low)} to ${degrees(a.temperature.high)}`
+    : q.id === "dailyBudget" ? formatDailyBudget(a.dailyBudget)
     : q.id === "energy" ? you.energyName(a.energy) : q.id === "caution" ? you.nameOf("caution", a.caution) : a[q.id].map((v) => you.nameOf(q.id, v)).join(", ");
 
   function show(title, ...nodes) {
@@ -107,9 +121,14 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     if (credits) refreshSources(credits);
     if (credits) sources.firstChild.textContent = tr("Sources");
     privacyNote.textContent = storageMessage();
+    queuedFollowUps = [];
     const a = all(), questions = you.asked(), open = questions.filter((q) => !has(q, a)), words = you.inWords(a, { between: between() });
     const rows = questions.map((q) => {
-      const row = openable(el("div", "me-row"), () => { alone = true; question(q); });
+      const row = openable(el("div", q.under ? "me-row me-row-sub" : "me-row"), () => {
+        alone = true;
+        queuedFollowUps = [];
+        question(q, q.id === "interests" ? new Set(you.asked().filter((x) => x.under).map((x) => x.id)) : null);
+      });
       row.append(el("div", "fi-date", tr(q.ask)), el("div", has(q, a) ? "me-said" : "me-said me-none", has(q, a) ? said(q, a) : tr("Not answered")));
       return row;
     });
@@ -119,8 +138,8 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     const resumeAt = unfinished ? (questions[lastAnswered + 1] ?? open[0]) : null;
     show("Preferences",
       el("p", none ? "fi-note" : "me-words", none ? tr("Tell us how you like to travel. You can skip any question.") : words),
-      none ? button("me-go", "Start", () => { you.finish(false); alone = false; question(questions[0]); })
-        : unfinished ? button("me-go", "Continue", () => { alone = false; question(resumeAt); }) : null,
+      none ? button("me-go", "Start", () => { you.finish(false); alone = false; queuedFollowUps = []; question(questions[0]); })
+        : unfinished ? button("me-go", "Continue", () => { alone = false; queuedFollowUps = []; question(resumeAt); }) : null,
       languageField(),
       language() === "en" ? null : el("p","fi-note",tr("Some content and search examples are in English.")),
       listHeader("Units"), choices(tr("Units"), SYSTEMS.map(([id,name])=>[id,tr(name)]), (u) => units() === u, (u) => { setUnits(u); front(); }),
@@ -207,55 +226,95 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
 
   // ── One question ──
 
-  function question(q) {
+  function question(q, priorSubs = null) {
     const questions = you.asked(), k = questions.findIndex((x) => x.id === q.id), body = el("div", "me-body"), foot = el("div", "me-foot");
+    const pendingUnlocked = () =>
+      alone && priorSubs
+        ? you.asked().filter((x) => x.under && !priorSubs.has(x.id) && !has(x))
+        : [];
     const go = (step) => {
+      if (alone) {
+        if (step > 0 && priorSubs) {
+          queuedFollowUps = pendingUnlocked();
+        }
+        if (step > 0 && queuedFollowUps.length) {
+          const nextSub = queuedFollowUps.shift();
+          question(nextSub);
+          return;
+        }
+        front();
+        return;
+      }
       const now = you.asked(), next = now[now.findIndex((x) => x.id === q.id) + step];
-      if (!alone && step > 0 && !next) {
+      if (step > 0 && !next) {
         const a = all();
         if (now.some((x) => has(x, a))) you.finish(true);
       }
-      if (alone || !next) front();
+      if (!next) front();
       else question(next);
     };
     const slider = SHOWN[q.id]; // what a slider shows is an answer when it is left as it is
     const next = button("me-go", "", () => { if (slider && !has(q)) slider(); go(1); }), count = el("div", "fi-date");
-    // Choosing art adds a page about art, so the count follows the presses.
     const tell = () => {
+      if (alone) {
+        const more = priorSubs ? pendingUnlocked().length : queuedFollowUps.length;
+        next.textContent = tr(more > 0 ? "Next" : "Done");
+        count.textContent = q.under ? `Follow-up · ${you.nameOf("interests", q.under)}` : "";
+        return;
+      }
       const now = you.asked(), last = now.at(-1).id === q.id;
-      next.textContent = alone || (last && (slider || has(q))) ? "Done" : slider || has(q) ? "Next" : last ? "Finish" : "Skip";
-      count.textContent = alone ? "" : `${now.findIndex((x) => x.id === q.id) + 1} of ${now.length}`;
+      next.textContent = tr(last && (slider || has(q)) ? "Done" : slider || has(q) ? "Next" : last ? "Finish" : "Skip");
+      const subTag = q.under ? ` · ${you.nameOf("interests", q.under)}` : "";
+      count.textContent = `${now.findIndex((x) => x.id === q.id) + 1} of ${now.length}${subTag}`;
     };
     if (!alone) foot.append(button("fi-link me-back", k ? "Back" : "Overview", () => (k ? go(-1) : front())));
+    else foot.append(button("fi-link me-back", "Overview", () => front()));
     if (slider && !has(q)) foot.append(button("fi-link me-back", alone ? "Leave unanswered" : "Skip", () => go(1)));
     foot.append(next);
     (BODY[q.id] ?? pick)(body, q, tell);
     tell();
-    show(q.ask, count, body, foot, el("p", "fi-note", DOES[q.id] ?? LATER));
+    show(q.ask, count, body, foot, el("p", "fi-note", DOES[q.id] ?? ""));
   }
 
   // A dot for each answer. The number on it is the order it was pressed in.
   function dots(box, q, items, tell) {
+    const headRow = el("div", "me-dots-head");
+    const hint = el("p", "fi-date", "As many as you like, the most important first.");
+    const resetBtn = button("fi-link me-clear-page", "Reset", () => {
+      you.clearQuestion(q.id);
+      draw();
+      tell();
+    });
+    headRow.append(hint, resetBtn);
+
     const row = el("div", "me-dots");
     row.setAttribute("role", "group");
     row.setAttribute("aria-label", q.ask);
-    const draw = () => [...row.children].forEach((b, i) => {
-      const at = you.answer(q.id).indexOf(items[i][0]);
-      b.setAttribute("aria-pressed", String(at >= 0));
-      b.setAttribute("aria-label", at < 0 ? items[i][1] : `${items[i][1]}, number ${at + 1}`);
-      b.firstChild.textContent = at < 0 ? "" : at + 1;
-    });
+    const draw = () => {
+      const current = you.answer(q.id);
+      resetBtn.hidden = current.length === 0;
+      [...row.children].forEach((b, i) => {
+        const at = current.indexOf(items[i][0]);
+        b.setAttribute("aria-pressed", String(at >= 0));
+        b.setAttribute("aria-label", at < 0 ? items[i][1] : `${items[i][1]}, number ${at + 1}`);
+        b.firstChild.textContent = at < 0 ? "" : at + 1;
+      });
+    };
     for (const [value, name] of items) {
       const b = button("me-dot", "", () => { you.press(q.id, value); draw(); tell(); });
       b.append(el("i"), el("span", "", name));
       row.append(b);
     }
     draw();
-    box.append(el("p", "fi-date", "As many as you like, the most important first."), row);
+    box.append(headRow, row);
   }
   const pick = (box, q, tell) => dots(box, q, q.of, tell);
 
-  const SHOWN = { temperature: () => weather.setTemperature(weather.usual()), energy: () => you.setEnergy(you.answer("energy") ?? 50) };
+  const SHOWN = {
+    temperature: () => weather.setTemperature(weather.usual()),
+    dailyBudget: () => you.setDailyBudget(you.answer("dailyBudget") ?? 140),
+    energy: () => you.setEnergy(you.answer("energy") ?? 50),
+  };
 
   const BODY = {
     home(box, q, tell) {
@@ -297,7 +356,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     },
 
     caution(box, q, tell) {
-      const row = el("div", "me-dots");
+      const row = el("div", "me-dots me-dots-stack");
       row.setAttribute("role", "group");
       row.setAttribute("aria-label", q.ask);
       const draw = () => [...row.children].forEach((b, i) => {
@@ -306,7 +365,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
         b.firstChild.textContent = on ? "✓" : "";
       });
       for (const [value, name] of q.of) {
-        const b = button("me-dot", "", () => { you.setCaution(value); draw(); tell(); });
+        const b = button("me-dot me-dot-row", "", () => { you.setCaution(value); draw(); tell(); });
         b.append(el("i"), el("span", "", name));
         row.append(b);
       }
@@ -359,6 +418,44 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       };
       draw();
       box.append(words, track);
+    },
+
+    dailyBudget(box, q, tell) {
+      const current = you.answer("dailyBudget") ?? 140;
+      const startIdx = Math.max(0, DAILY_BUDGET_STEPS.indexOf(current));
+      const words = el("p", "me-words");
+      const sub = el("p", "fi-date");
+      const input = Object.assign(el("input", "nt-weight"), {
+        type: "range",
+        min: 0,
+        max: DAILY_BUDGET_STEPS.length - 1,
+        step: 1,
+        value: startIdx >= 0 ? startIdx : 8,
+      });
+      input.setAttribute("aria-label", "Typical daily budget on the ground in US dollars");
+      const clearBtn = button("fi-link me-clear-page", "Leave unanswered", () => {
+        you.clearQuestion("dailyBudget");
+        draw();
+        tell();
+      });
+      const draw = () => {
+        const usd = DAILY_BUDGET_STEPS[Number(input.value)] ?? 140;
+        const tier = dailyBudgetTier(usd);
+        words.textContent = formatDailyBudget(usd);
+        sub.textContent = `${tier?.note ?? ""} · Per person, excluding flights there.`;
+        input.setAttribute("aria-valuetext", words.textContent);
+        clearBtn.hidden = you.answer("dailyBudget") == null;
+      };
+      input.addEventListener("input", () => {
+        const usd = DAILY_BUDGET_STEPS[Number(input.value)] ?? 140;
+        you.setDailyBudget(usd);
+        draw();
+        tell();
+      });
+      const ends = el("div", "nt-ends");
+      ends.append(el("span", "", "$35 / day"), el("span", "", "No ceiling"));
+      draw();
+      box.append(words, sub, input, ends, clearBtn);
     },
 
     energy(box, q, tell) {

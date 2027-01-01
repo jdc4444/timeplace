@@ -28,6 +28,10 @@
   border-top: 1px solid rgba(36, 48, 64, 0.1);
   cursor: pointer;
 }
+.me-row-sub {
+  padding-left: 0.85rem;
+  border-left: 2px solid rgba(24, 34, 48, 0.14);
+}
 .me-row:hover .me-said { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .me-said { font: 500 14px/1.4 var(--type); font-variant-numeric: lining-nums; color: rgba(17, 24, 34, 0.94); }
 .me-none { font-weight: 400; color: rgba(24, 34, 48, 0.62); }
@@ -35,27 +39,58 @@
 .me-kept .nt-heart { margin: 0; }
 
 .me-body { margin-top: 1rem; }
+.me-dots-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.me-dots-head p { margin: 0; }
+.me-clear-page {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 400 12px/1.2 var(--type);
+  cursor: pointer;
+  white-space: nowrap;
+}
 .me-dots {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 1rem 0.4rem;
-  margin: 1rem 0 0.4rem;
+  gap: 1rem 0.45rem;
+  margin: 0.95rem 0 0.4rem;
+}
+.me-dots-stack {
+  grid-template-columns: 1fr;
+  gap: 0.65rem;
 }
 .me-dot {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.2rem 0;
+  padding: 0.2rem 0.15rem;
   border: 0;
   background: none;
-  font: 500 12px/1.25 var(--type);
+  font: 500 12px/1.28 var(--type);
   color: rgba(24, 34, 48, 0.78);
+  text-align: center;
+  text-wrap: balance;
   cursor: pointer;
+}
+.me-dot-row {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+  font-size: 13px;
+  text-align: left;
+  text-wrap: pretty;
 }
 .me-dot i {
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -64,6 +99,11 @@
   font-variant-numeric: lining-nums;
   color: #fff;
   transition: background 140ms ease;
+}
+.me-dot-row i {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
 }
 .me-dot:hover i { background: rgba(24, 34, 48, 0.24); }
 .me-dot[aria-pressed="true"] { color: #000; }
