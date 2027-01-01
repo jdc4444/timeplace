@@ -1,5 +1,5 @@
 import { venueContext } from "./place-events.js?v=2027.25";
-// What Nearest and Anywhere show beside the globe. Everything is set as text, never as HTML.
+// What Places shows beside the globe. Everything is set as text, never as HTML.
 import { showGoogle } from "./places-kit.js?v=2027.25";
 import { statusLabel, timeLine } from "./events.js?v=2027.25";
 import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.48";
@@ -35,9 +35,9 @@ const allWays = (km) => [["walk", 12], ["bike", 60], ["car", Infinity]].filter((
 
 // ── The front: a large line, and the kinds ──
 
-// "Nearest: Bangkok". The second word is a press away from being another one.
+// The place name in “Places near Bangkok” opens the location picker.
 export function bigTitle(word, name, onPress) {
-  const h = el("h2", "pl-hero", name ? `${word}: ` : word);
+  const h = el("h2", "pl-hero", name ? `${word} ` : word);
   fitted(h);
   if (name) h.append(onPress ? button("pl-where", name, onPress, `${name}. Choose another place`) : name);
   return h;
@@ -259,7 +259,7 @@ const CREDITS = { Overture: ["Overture Maps", "https://overturemaps.org"], OpenS
 const OUTDOORS = /beach|park|garden|peak|mountain|volcano|lake|river|waterfall|spring|cave|forest|island|natur|view|trail|square|plaza|camp|reserve|landscape|pier|bridge/;
 
 // `more` is what a lookup adds a moment later: photos, hours, summary. Null while it is on its way.
-export function placePage(p, { up, from, mode, eventDay, eventNow, events = [], onEvent, onNear, more, loading, at, of, onStep, onBack = true, onClose, onStreet, saved, onSave, weather, today }) {
+export function placePage(p, { up, from, eventDay, eventNow, events = [], onEvent, onNear, more, loading, at, of, onStep, onBack = true, onClose, onStreet, saved, onSave, weather, today }) {
   const view = el("article", "pl-page pl-tall");
   const full = { ...p, ...Object.fromEntries(Object.entries(more ?? {}).filter(([, v]) => v != null && v !== "")) };
   if (p.kind && p.kind !== "-") full.kind = p.kind; // a museum that is also a monument stays what it was opened as
@@ -275,7 +275,7 @@ export function placePage(p, { up, from, mode, eventDay, eventNow, events = [], 
   }
   view.append(bar);
   const kind = full.kind && full.kind !== "-" ? full.kind : "Place";
-  const heading = mode === "anywhere" ? "Places" : "Nearest";
+  const heading = "Places";
   view.append(fitted(el("h1", "pl-mast", heading + (kind === "Place" ? "" : ": " + kind))));
   const copy = el("section", "pl-copy");
   view.append(copy);
@@ -304,7 +304,7 @@ export function placePage(p, { up, from, mode, eventDay, eventNow, events = [], 
   const ways = el("div", "pl-ways"), spot = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
   ways.append(link("Directions", `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`),
     button("fi-link", "Google photos & reviews", () => showGoogle({ ...p, address: full.address })));
-  if (onNear) ways.append(button("fi-link", "Nearest", onNear));
+  if (onNear) ways.append(button("fi-link", "Nearby", onNear));
   if (onSave) ways.append(heart(p.name, saved, onSave));
   copy.append(ways, streetLink(p.type && !OUTDOORS.test(p.type) ? "Building" : "View", onStreet, p));
   if (full.photos?.length) copy.append(photos([...full.photos], p.name));

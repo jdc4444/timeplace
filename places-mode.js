@@ -1,5 +1,5 @@
-import { cityField, locationButton } from "./city-field.js?v=2027.53";
-// The Nearest and Anywhere modes: what is open, and what each press leads to.
+import { cityField, locationButton } from "./city-field.js?v=2027.55";
+// Places: what is open, and what each press leads to.
 // All map results come from open data. Places UI Kit runs separately, on demand.
 import { eventsAt } from "./place-events.js?v=2027.25";
 import { CHOSEN } from "./chosen.js?v=2027.25";
@@ -10,11 +10,11 @@ import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.48";
 import * as nicetime from "./nicetime.js?v=2027.48";
 import { choices } from "./nicetime-view.js?v=2027.49";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.48";
-import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.49";
+import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.55";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.48", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.55", import.meta.url).href;
 document.head.append(looks);
 
 // Travellers first; the catalog itself starts with car dealers.
@@ -35,7 +35,7 @@ export const asksForPlaces = (text) => /\S\s+(in|near|around)\s+\S/i.test(text);
 
 // A city, a search or a place can be kept or sent as an address; the browser's Back goes through them.
 // Which mode the address asks for, or null.
-export const addressed = () => ({ nearest: "nearest", place: "nearest", anywhere: "anywhere" })[/^#([a-z]+)/.exec(location.hash)?.[1]] ?? null;
+export const addressed = () => /^#(?:place|nearest|anywhere)(?:\/|$)/.test(location.hash) ? "places" : null;
 
 // ── Words to kinds ──
 
@@ -67,12 +67,13 @@ const loadProvinces = () => (provinces ??= fetch("./data/provinces.json").then((
 
 // ── The lookups ──
 
-async function ask(path, params) {
+async function ask(path, params, cache = "default") {
   const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== false).map(([k, v]) => [k, v === true ? "1" : String(v)]));
-  const resp = await reach(`/api/open/${path}?${q}`, { signal: AbortSignal.timeout(45000) });
+  const resp = await reach(`/api/open/${path}?${q}`, { cache, signal: AbortSignal.timeout(45000) });
   if (!resp.ok) throw new Error(`${path} didn't answer (${resp.status})`);
   return resp.json();
 }
+// Reload on retries. A cached partial response can otherwise outlive the lookup.
 // An answer marked partial is a quick one: some source was slow. It is asked once more when that one has had time.
 // With nothing in it yet it says nothing about the city, so it is never shown as "nothing found".
 const emptyYet = (answer) => Boolean(answer.partial && answer.places && !answer.places.length);
@@ -83,7 +84,7 @@ async function askTwice(path, params, show, still = () => true) {
   if (!first.partial) return;
   await pause(emptyYet(first) ? 4000 : 8000);
   if (!still()) return;
-  const second = await ask(path, params).catch(() => null);
+  const second = await ask(path, params, "reload").catch(() => null);
   if (!still()) return;
   if (second && !emptyYet(second)) show(second);
   else if (emptyYet(first)) throw new Error(`${path}: its sources are slow`);
@@ -93,7 +94,7 @@ async function askFully(path, params, enough) {
   const first = await ask(path, params);
   if (!first.partial || first.places.length >= enough) return first;
   await pause(4000);
-  const second = await ask(path, params).catch(() => first);
+  const second = await ask(path, params, "reload").catch(() => first);
   return second.places.length >= first.places.length ? second : first;
 }
 const spotAt = ({ lat, lng }) => ({ lat: Number(lat).toFixed(4), lng: Number(lng).toFixed(4) });
@@ -143,11 +144,20 @@ function cityOfClock() {
 }
 
 export function createPlacesMode(globe) {
+  // A landmark can share its name with the surrounding district. Reuse
+  // the same point as the camera when deciding where distances start.
+  let landmarks;
+  async function landmarkNamed(text, near) {
+    const key = simple(text);
+    if (!key) return null;
+    landmarks ??= fetch("./data/top-landmarks.json", { signal: AbortSignal.timeout(2500) })
+      .then(r => r.ok ? r.json() : []).catch(() => { landmarks = null; return []; });
+    return (await landmarks).find(p => simple(p.name) === key && (!near || nicetime.kmBetween(p, near) < 2));
+  }
   const kept = recall();
   const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(kept)); } catch { /* private browsing */ } };
   const details = new Map();   // place id → what its own lookup found
   const around = new Map();    // "lat,lng" → the best of every kind there
-  let mode = "nearest";
   let here = null;             // Nearest: where from
   let front = null;            // Nearest: the page with every kind, kept while its places come in
   let list = null;             // the list that is open: { title, places, from, back, again }
@@ -170,16 +180,21 @@ export function createPlacesMode(globe) {
   function openAddress() {
     if (at >= 0 && list?.address === location.hash) { backToList(); return true; } // Back, to the list just left
     const [what, ...parts] = location.hash.slice(1).split("/").map((s) => { try { return decodeURIComponent(s); } catch { return ""; } });
-    if (what === "anywhere") { if (parts[0]) globe.searchFor(parts[0]); else { globe.leaveSearch(); showKinds(); } return true; }
+    if (what === "anywhere") { if (parts[0]) searchWide(parts[0]); else showWorld(); return true; }
     const [lat, lng] = (parts[0] ?? "").split(",").map(Number);
     if (!parts[0] || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) return false;
     const c = cityOf(nicetime.cityFor({ lat, lng }));
-    if (what === "nearest") { showNear(!parts[1] || parts[1] === c.city ? { ...c, lat, lng } : { ...c, lat, lng, name: parts[1].slice(0, 80) }, { zoom: true, quiet: true }); return true; }
+    if (what === "nearest") {
+      const origin = { ...c, lat, lng };
+      if (parts[1] && parts[1] !== c.city) origin.name = parts[1].slice(0, 80);
+      showNear(origin, { zoom: true, quiet: true });
+      return true;
+    }
     const [, type, name, id = ""] = parts;
     if (what !== "place" || !name) return false;
     globe.leaveSearch();
     here = c;
-    list = { title: `Nearest: ${c.city}`, places: [{ id, name: name.slice(0, 160), type, kind: kindOf.get(type) ?? "", lat, lng, km: nicetime.kmBetween(c, { lat, lng }) }], from: c, again: toFront().go };
+    list = { title: `Places near ${c.city}`, places: [{ id, name: name.slice(0, 160), type, kind: kindOf.get(type) ?? "", lat, lng, km: nicetime.kmBetween(c, { lat, lng }) }], from: c, again: toFront().go };
     open(0);
     return true;
   }
@@ -205,6 +220,7 @@ export function createPlacesMode(globe) {
   }
 
   function remember(h) {
+    if (h.name === "you") return;
     const mini = { name: h.name, city: h.city, country: h.country, state: h.state, lat: h.lat, lng: h.lng };
     kept.recent = [mini, ...kept.recent.filter((r) => nameOf(r) !== nameOf(h) || r.country !== h.country)].slice(0, 8);
     keep();
@@ -216,7 +232,7 @@ export function createPlacesMode(globe) {
   // What is listed also stands in the 3D city.
   const pins = (places, but) => places.filter((p) => p !== but && nicetime.kmBetween(p, but ?? here) < 8).slice(0, 20)
     .map((p) => ({ id: p.id, kind: "place", name: p.name, subtitle: p.kind, city: p.city ?? here?.city, country: here?.country, lat: p.lat, lng: p.lng, coordPrecision: "building" }));
-  const inThe3dCity = (h, places) => streetLink("City", (host, full) => globe.openStreets({ ...h, name: nameOf(h), coordPrecision: "city", nearby: pins(places, h) }, host, full), h);
+  const inThe3dCity = (h, places) => streetLink("City", (host, full) => globe.openStreets({ ...h, name: nameOf(h), coordPrecision: h.name && h.name !== "you" && h.name !== h.city ? "building" : "city", nearby: pins(places, h) }, host, full), h);
 
   // ── Nearest: the best place of every kind around one point ──
 
@@ -225,18 +241,21 @@ export function createPlacesMode(globe) {
     at = -1;
     asked++;
     globe.leaveSearch();
+    shot.show(null);
+    const field = cityField(pickCity, nearMe, chooseLocation);
     const heading = listHeader("Lately");
     const rows = kept.recent.map((r) => past(textRow(nameOf(r), whereLine(r), () => showNear(r, { zoom: true })), nameOf(r), () => heading,
       () => { kept.recent = kept.recent.filter((o) => o !== r); }));
-    globe.showPage(...(here ? upTo({ name: `Nearest: ${nameOf(here)}`, go: () => showNear(here, { quiet: true }) }) : []), bigTitle("Nearest to where?"),
-      cityField(pickCity, nearMe),
+    globe.showPage(...(here ? upTo({ name: `Places near ${nameOf(here)}`, go: () => showNear(here, { quiet: true }) }) : []), bigTitle("Near where?"),
+      field, textRow("The whole world", "", showWorld),
       ...(rows.length ? [heading, ...rows] : []), ...savedRows());
+    field.querySelector("input").focus({ preventScroll: true });
     globe.spots([]);
   }
 
   function nearMe() {
     const mine = ++asked;
-    const no = () => { if (mine === asked) globe.showPage(bigTitle("Your location isn't available"), cityField(pickCity, nearMe)); };
+    const no = () => { if (mine === asked) globe.showPage(bigTitle("Your location isn't available"), cityField(pickCity, nearMe, chooseLocation)); };
     if (!navigator.geolocation) { no(); return; }
     globe.showPage(bigTitle("Finding where you are…"));
     navigator.geolocation.getCurrentPosition(({ coords }) => {
@@ -251,10 +270,10 @@ export function createPlacesMode(globe) {
     globe.leaveSearch();
     here = h;
     if (zoom) globe.zoomTo(h);
-    if (!quiet && h.name !== "you") globe.write(nameOf(h));
+    if (h.name !== "you") globe.write(nameOf(h));
     if (!quiet) remember(h); // where someone stands isn't written down
     const spot = spotAt(h), key = `${spot.lat},${spot.lng}`;
-    if (front?.key !== key || front.stale) front = { key, here: h, found: around.get(key) ?? (front?.key === key ? front.found : []), done: around.has(key) };
+    if (front?.key !== key || front.stale || nameOf(front.here) !== nameOf(h)) front = { key, here: h, found: around.get(key) ?? (front?.key === key ? front.found : []), done: around.has(key) };
     drawFront();
     if (front.done) return;
     const now = front, fill = (places, done) => {
@@ -268,7 +287,7 @@ export function createPlacesMode(globe) {
     try {
       await quick;
       let wide = await ask("near", { ...spot, wide: true });
-      if (wide.partial) { fill(wide.places, false); await pause(8000); wide = await ask("near", { ...spot, wide: true }).catch(() => wide); }
+      if (wide.partial) { fill(wide.places, false); await pause(8000); wide = await ask("near", { ...spot, wide: true }, "reload").catch(() => wide); }
       if (!wide.partial) around.set(key, wide.places);
       fill(wide.places, true);
       now.stale = wide.partial; // asked again next time
@@ -301,7 +320,7 @@ export function createPlacesMode(globe) {
     const wait = note(""), all = FRONT.reduce((n, g) => n + g.types.length, 0), page = el("article", "pl-front pl-tall"), bar = el("div", "pl-bar"), street = el("div", "pl-city-slot"), brief = goodToKnow(here, () => front === now);
     const me = locationButton(nearMe);
     bar.append(howFar(() => now.fill()), me);
-    page.append(bigTitle("Nearest", nameOf(here), askWhere), bar, street, brief, wait, ...groups, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
+    page.append(bigTitle("Places near", nameOf(here), askWhere), bar, street, brief, wait, ...groups, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
       const p = now.found.find((x) => x.type === t.type);
       if (p) open(list.places.indexOf(p)); else showKind(t.type, here, { back: toFront() });
     }, { tiny: true }), shot);
@@ -326,9 +345,9 @@ export function createPlacesMode(globe) {
   function frontList(now) {
     const by = new Map(now.found.map((p) => [p.type, p]));
     const those = (groups) => groups.flatMap((g) => g.types.map((t) => by.get(t.type)).filter(Boolean)), own = those(FRONT);
-    return { front: now, title: `Nearest: ${nameOf(now.here)}`, from: now.here, own: own.length, places: [...own, ...those(REST)], again: () => { front = now; here = now.here; drawFront(); } };
+    return { front: now, title: `Places near ${nameOf(now.here)}`, from: now.here, own: own.length, places: [...own, ...those(REST)], again: () => { front = now; here = now.here; drawFront(); } };
   }
-  const toFront = () => { const h = here; return { name: `Nearest: ${nameOf(h)}`, go: () => showNear(h, { quiet: true }) }; };
+  const toFront = () => { const h = here; return { name: `Places near ${nameOf(h)}`, go: () => showNear(h, { quiet: true }) }; };
 
   // Opens a place, and remembers how far down the list it was.
   function open(k) {
@@ -348,6 +367,7 @@ export function createPlacesMode(globe) {
 
   async function showKind(type, h, { back = null, zoom = false, limit = 20 } = {}) {
     const mine = ++asked, kind = kindOf.get(type) ?? type, again = () => showKind(type, h, { back, limit });
+    here = h;
     globe.setPlace(h);
     globe.spots([]);
     if (zoom) globe.zoomTo(h);
@@ -417,7 +437,7 @@ export function createPlacesMode(globe) {
       const more = known();
       const venue = { ...p, local: more?.local ?? p.local, names: more?.names ?? p.names };
       globe.showPage(placePage(p, {
-        mode, eventDay: schedule.day, eventNow, events: eventsAt(venue, schedule.events, schedule.day, eventNow), onEvent: globe.openEvent,
+        eventDay: schedule.day, eventNow, events: eventsAt(venue, schedule.events, schedule.day, eventNow), onEvent: globe.openEvent,
         onNear: () => globe.nearPlace({ ...globe.place(), name: p.name }),
         up: { name: list.title, go: backToList }, today, from: list.from && (list.from.name ?? `the middle of ${list.from.city}`), more, loading, weather,
         at: k - span(k)[0], of: span(k)[1] - span(k)[0], onStep: step, onBack: ahead > 0, onClose: backToList, saved: isSaved(p), onSave: () => toggle(p),
@@ -486,26 +506,33 @@ export function createPlacesMode(globe) {
     showPlace(from + ((at - from + by + n) % n));
   }
 
-  // ── Anywhere: a kind of place, in a city, a country or the world ──
+  // A wider search is another location in Places. Old #anywhere links still open it.
 
-  function showKinds() {
-    list = null;
-    at = -1;
+  function searchWide(text) {
+    globe.leaveSearch();
+    globe.write(text);
+    run(text);
+  }
+
+  function showWorld() {
     asked++;
+    list = here = null;
+    at = -1;
     shot.show(null);
+    globe.leaveSearch();
     address("anywhere");
-    const p = globe.place();
-    here = p && (p.name ? { ...p, name: undefined } : p);
-    globe.setPlace(here);
+    globe.setPlace(null);
     globe.spots([]);
-    const pick = (t) => { if (here) inPlace(t); else run(t.kind); };
-    const page = el("article", "pl-front pl-any"), lately = kept.asked.map((q) => past(openable(el("div", "pl-act", q), () => globe.searchFor(q)), q, () => bar,
+    globe.zoomOut();
+    const page = el("article", "pl-front pl-tall"), heading = listHeader("Lately");
+    const lately = kept.asked.map((q) => past(openable(el("div", "pl-act", q), () => searchWide(q)), q, () => heading,
       () => { kept.asked = kept.asked.filter((o) => o !== q); }));
-    const world = here && openable(el("div", "pl-act", "The whole world"), () => { globe.leaveSearch(); globe.setPlace(null); globe.zoomOut(); showKinds(); });
-    const row = (label, ...nodes) => { const d = el("div", "pl-bar"); d.append(el("span", "pl-label", label), ...nodes); return d; };
-    const bar = lately.length && row("Lately", ...lately);
-    page.append(row(here ? `In ${nameOf(here)}` : "In the whole world", ...(world ? [world] : [])), ...(here && Number.isFinite(here.lat) && Number.isFinite(here.lng) ? [inThe3dCity(here, []), goodToKnow(here, () => page.isConnected)] : []), ...(bar ? [bar] : []), ...savedRows(),
-      kindColumns(FRONT, pick), el("h3", "pl-group", "Every other kind"), kindColumns(REST, pick, { tiny: true }));
+    const bar = el("div", "pl-bar");
+    bar.append(locationButton(nearMe));
+    page.append(bigTitle("Places", "worldwide", askWhere), bar,
+      ...(lately.length ? [heading, ...lately] : []), ...savedRows(),
+      kindColumns(FRONT, (t) => searchWide(t.kind)), el("h3", "pl-group", "Every other kind"),
+      kindColumns(REST, (t) => searchWide(t.kind), { tiny: true }));
     globe.showPage(page);
   }
 
@@ -520,14 +547,6 @@ export function createPlacesMode(globe) {
     return slot;
   }
 
-  // A kind pressed while a city is open: the search line says what is shown.
-  function inPlace(t) {
-    const h = here;
-    globe.write(`${t.kind} in ${nameOf(h)}`);
-    address("anywhere", `${t.kind} in ${nameOf(h)}`);
-    showKind(t.type, h, { back: { name: `Places in ${nameOf(h)}`, go: () => { globe.leaveSearch(); here = h; globe.setPlace(h); showKinds(); } } });
-  }
-
   // Where the words after "in" are: a city, a country or a part of one, or any other spot on the map.
   async function findWhere(text) {
     const q = simple(text), cities = nicetime.findCities(text), exact = cities[0]?.exact ? cities[0].i : null, areas = nicetime.findAreas(text);
@@ -536,6 +555,8 @@ export function createPlacesMode(globe) {
     const part = (await loadProvinces()).find((r) => r.keys.includes(q));
     // New York is the city, Tuscany the region, and Québec too, since Montréal is its largest city
     if (part && part.cities[0] !== exact) return { area: { name: part.name, cities: part.cities } };
+    const landmark = await landmarkNamed(text, exact == null ? null : cityOf(exact));
+    if (landmark) return { city: landmark };
     if (exact != null) return { city: cityOf(exact) };
     const spot = await resolvePlace(text).catch(() => null);
     if (spot && Number.isFinite(Number(spot.lat)) && simple(spot.name ?? "").includes(q)) {
@@ -562,7 +583,7 @@ export function createPlacesMode(globe) {
     address("anywhere", text);
     kept.asked = [text, ...kept.asked.filter((q) => simple(q) !== simple(text))].slice(0, 6);
     keep();
-    const back = { name: "Places", go: () => { globe.leaveSearch(); showKinds(); } };
+    const back = { name: "Places", go: () => here ? showNear(here, { zoom: true }) : showWorld() };
     globe.showPage(...upTo(back), bigTitle("Looking…"));
     try {
       const spot = where ? await findWhere(where) : null;
@@ -570,7 +591,7 @@ export function createPlacesMode(globe) {
       if (where && !spot) { globe.showPage(...upTo(back), bigTitle(`No place called ${where}`)); return; }
       if (!where && !kind) { // only a city's name, or one place's
         const only = nicetime.findCities(what)[0];
-        if (only?.exact) { globe.setPlace(cityOf(only.i)); globe.zoomTo(cityOf(only.i)); showKinds(); return; }
+        if (only?.exact) { pickCity(only.i); return; }
       }
       if (spot?.city) {
         here = spot.city;
@@ -633,23 +654,22 @@ export function createPlacesMode(globe) {
     const cities = where ? [] : nicetime.findCities(text), rows = [];
     const areas = where ? [] : areasNamed(text);
     if (!parts.length) loadProvinces().then((list) => { parts = list; if (parts.length && mine === asked) suggest(text); });
-    if (mode === "nearest") {
-      const near = here ?? globe.place(), known = new Map((front?.found ?? []).map((p) => [p.type, p]));
-      if (near && kinds.length && !where) {
+    if (here && !where) {
+      const near = here, known = new Map((localFront()?.found ?? []).map((p) => [p.type, p]));
+      if (kinds.length) {
         const show = kinds.slice(0, 12).map((t) => ({ ...t, place: known.get(t.type) }));
         rows.push(listHeader(`Near ${nameOf(near)}`), ...show.map((t) => (t.place
-          ? bigKind(t, { how, onPoint: () => {}, onOpen: (p) => { globe.leaveSearch(); list = frontList(front); open(list.places.indexOf(p)); } })
-          : openable(el("div", "pl-kind", t.kind), () => { globe.leaveSearch(); showKind(t.type, near, { back: toFront() }); }))));
+          ? bigKind(t, { how, onPoint: () => {}, onOpen: (p) => { globe.leaveSearch(); globe.write(t.kind); list = frontList(front); open(list.places.indexOf(p)); } })
+          : openable(el("div", "pl-kind", t.kind), () => { globe.leaveSearch(); globe.write(t.kind); showKind(t.type, near, { back: toFront() }); }))));
       }
     } else {
       rows.push(el("i", "pl-front"));
-      const spot = where ? ` in ${where}` : "", some = [{ types: kinds.slice(0, 12) }], city = globe.place() && nameOf(globe.place());
+      const spot = where ? ` in ${where}` : "", some = [{ types: kinds.slice(0, 12) }];
       if (kinds.length) rows.push(listHeader(where ? `In ${where}` : "In the whole world"), kindColumns(some, (t) => globe.searchFor(`${t.kind}${spot}`)));
-      if (!where && kinds.length && city) rows.push(listHeader(`In ${city}`), kindColumns(some, (t) => globe.searchFor(`${t.kind} in ${city}`)));
-      if (!kinds.length && !cities.length) rows.push(note("Press Enter to look for it by name."));
       // A kind and a city, both complete: the answer comes by itself.
       if (where && kinds[0]?.exact && nicetime.findCities(where)[0]?.exact) pause(700).then(() => { if (mine === asked) run(text); });
     }
+    if (!kinds.length && !cities.length && !areas.length) rows.push(note("Press Enter to look for it by name."));
     if (areas.length) rows[kinds.length ? "push" : "unshift"](listHeader(areas.length > 1 ? "Countries and regions" : "Country or region"), ...areas.map((a) => textRow(a.name, a.country && a.country !== a.name ? a.country : "", () => pickArea(a))));
     const title = cities.length ? `${cities.length.toLocaleString("en-US")} ${cities.length === 1 ? "city" : "cities"}` : rows.length ? "" : "No city or kind of place by that name";
     globe.showRows(title, cities, ({ i }) => { const c = cityOf(i); return textRow(c.city, whereLine(c), () => pickCity(i)); }, rows);
@@ -674,61 +694,71 @@ export function createPlacesMode(globe) {
     here = null;
     globe.setPlace(null);
     globe.spots([]);
-    const cities = largest(area), nearest = mode === "nearest";
+    const cities = largest(area);
     globe.flyTo(nicetime.around(area.cities ?? cities));
-    globe.showPage(...upTo({ name: nearest ? "Somewhere else" : "Places", go: nearest ? askWhere : showKinds }), bigTitle(nearest ? `Nearest to where in ${area.name}?` : `Places in ${area.name}`),
-      ...cities.map((c) => textRow(c.city, whereLine(c), () => (nearest ? showNear(c, { zoom: true }) : (globe.setPlace(c), globe.write(c.city), globe.zoomTo(c), showKinds())))),
-      ...(nearest ? [] : [kindColumns(FRONT, (t) => globe.searchFor(`${t.kind} in ${area.name}`))]));
+    globe.showPage(...upTo({ name: "Somewhere else", go: askWhere }), bigTitle(`Places in ${area.name}`),
+      ...cities.map((c) => textRow(c.city, whereLine(c), () => showNear(c, { zoom: true }))),
+      kindColumns(FRONT, (t) => globe.searchFor(`${t.kind} in ${area.name}`)));
   }
 
-  function pickCity(i) {
-    const c = cityOf(i);
-    if (mode === "nearest") { showNear(c, { zoom: true }); return; }
-    globe.leaveSearch();
-    globe.setPlace(c);
-    globe.write(c.city);
-    globe.zoomTo(c);
-    showKinds();
+  async function pickCity(i) {
+    const mine = ++asked, city = cityOf(i);
+    const landmark = await landmarkNamed(city.city, city);
+    if (mine === asked) showNear(landmark ?? city, { zoom: true });
   }
 
   function start() {
     const p = globe.place();
-    if (mode === "anywhere") { showKinds(); return; }
-    // It starts at once: at the city that is open, the last one, or the one of the visitor's clock.
-    showNear(p ?? here ?? kept.recent[0] ?? cityOf(cityOfClock()), { zoom: true, quiet: !p });
+    const home = globe.home();
+    const origin = p ?? here ?? (home && cityOf(nicetime.cityFor(home))) ?? kept.recent[0] ?? cityOf(cityOfClock());
+    showNear(origin, { zoom: true, quiet: !p });
   }
 
-  // Enter in Nearest: a kind near here, a city, or any other spot with a name.
+  // Wider searches and shared links can change the origin before the next
+  // local list has arrived. A previous city's nearest result is never valid.
+  function localFront() {
+    if (!here || !front || nameOf(front.here) !== nameOf(here)) return null;
+    const spot = spotAt(here);
+    return front.key === `${spot.lat},${spot.lng}` ? front : null;
+  }
+
+  // Enter in Places: a kind near here, a city, or any other spot with a name.
   async function goNear(text) {
     const kind = matchKinds(text)[0], cities = nicetime.findCities(text), near = here ?? globe.place();
     if (near && kind?.exact) {
-      const p = front?.found.find((x) => x.type === kind.type);
+      const p = localFront()?.found.find((x) => x.type === kind.type);
       globe.leaveSearch();
+      globe.write(text);
       if (!p) { showKind(kind.type, near, { back: toFront() }); return; }
       list = frontList(front);
       open(list.places.indexOf(p));
       return;
     }
     if (cities[0]?.exact) { pickCity(cities[0].i); return; }
+    chooseLocation(text);
+  }
+
+  async function chooseLocation(text) {
     const mine = ++asked;
     globe.showPage(bigTitle(`Looking for ${text}…`));
     const spot = await findWhere(text);
     if (mine !== asked) return;
     if (spot?.city) showNear(spot.city, { zoom: true });
     else if (spot?.area) pickArea(spot.area);
-    else globe.showPage(...(near ? upTo(toFront()) : []), bigTitle(`No city, place or kind called ${text}`));
+    else globe.showPage(...upTo(here ? toFront() : { name: "Somewhere else", go: askWhere }), bigTitle(`No city, place or kind called ${text}`));
   }
 
   return {
-    start(next) { if (next !== mode) here = null; mode = next; list = null; at = -1; if (addressed() !== mode || !openAddress()) start(); },
+    start() { if (!addressed() || !openAddress()) start(); },
     find(text, final) {
-      const { where } = split(text);
-      if (final && mode === "nearest" && where) { globe.openAnywhere(text); return; }
-      if (final && mode === "nearest") { goNear(text); return; }
-      if (final && mode === "anywhere") run(text);
-      else suggest(text);
+      if (!final) suggest(text);
+      else if (split(text).where || !here) run(text);
+      else goNear(text);
     },
-    restart: start,
+    restart() {
+      if (!here && location.hash.startsWith("#anywhere")) showWorld();
+      else { start(); globe.leaveSearch(); }
+    },
     // The same page again, where it was: the units have changed.
     redraw() {
       const y = globe.scroll();
@@ -747,8 +777,7 @@ export function createPlacesMode(globe) {
     back() {
       if (at >= 0) backToList();
       else if (list?.back) list.back.go();
-      else if (mode === "nearest" && here) { askWhere(); globe.zoomOut(); }
-      else if (mode === "anywhere" && here) { globe.leaveSearch(); globe.setPlace(null); globe.zoomOut(); showKinds(); }
+      else { askWhere(); globe.zoomOut(); }
     },
     stop() { asked++; globe.spots([]); },
   };

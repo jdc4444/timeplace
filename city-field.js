@@ -12,14 +12,14 @@ export function locationButton(onLocate) {
   return button;
 }
 
-export function cityField(select, locate) {
+export function cityField(select, locate, findPlace) {
   const box = document.createElement("form");
   box.className = "city-field";
   const input = document.createElement("input");
   input.type = "search";
   input.autocomplete = "off";
   input.enterKeyHint = "search";
-  input.placeholder = "Search for a city";
+  input.placeholder = findPlace ? "Search for a city or landmark" : "Search for a city";
   input.setAttribute("aria-label", input.placeholder);
   const options = document.createElement("div");
   options.className = "city-options";
@@ -36,11 +36,18 @@ export function cityField(select, locate) {
       row.onclick = () => select(i);
       return row;
     }));
-    if (query && !hits.length) options.textContent = "No matching city";
+    if (findPlace && query && !hits[0]?.exact) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.textContent = `Search for “${query}”`;
+      row.onclick = () => findPlace(query);
+      options.append(row);
+    } else if (query && !hits.length) options.textContent = "No matching city";
   });
   box.addEventListener("submit", e => {
     e.preventDefault();
-    if (hits.length) select(hits[0].i);
+    if (findPlace && input.value.trim() && !hits[0]?.exact) findPlace(input.value.trim());
+    else if (hits.length) select(hits[0].i);
     else input.focus();
   });
   box.addEventListener("keydown", e => {

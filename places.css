@@ -1,4 +1,4 @@
-/* Nearest and Anywhere: large words on the left, the globe on the right.
+/* Places: large words on the left, the globe on the right.
    On a narrow screen the words stand over the globe, which fades. No glow on text, ever. */
 
 .in-places {
@@ -26,7 +26,7 @@
 }
 
 /* A name pointed at may reach over the globe's edge. */
-.in-nearest .festival-info:has(.pl-front) {
+.in-places .festival-info:has(.pl-front) {
   width: 57vw;
 }
 
@@ -59,25 +59,6 @@
   transform: none;
 }
 
-/* Anywhere is one large line to type in. */
-.in-anywhere .search-container {
-  width: min(50vw, 760px);
-  border-bottom: 2px solid var(--pl-ink);
-}
-
-.in-anywhere :is(.search-input, .search-placeholder, .search-cursor) {
-  font-size: clamp(22px, 2.1vw, 32px);
-  letter-spacing: -0.015em;
-}
-
-.in-anywhere .search-clear {
-  font-size: 1.6rem;
-}
-
-.in-anywhere .festival-info {
-  top: calc(var(--pl-above) + 5.2rem);
-}
-
 /* ── Large words ── */
 
 .pl-hero {
@@ -92,12 +73,6 @@
 .pl-list .pl-hero {
   font-size: clamp(28px, 3vw, 44px);
   letter-spacing: -0.035em;
-}
-
-.in-anywhere .pl-list .pl-hero {
-  margin-bottom: 0.4rem;
-  font-size: 19px;
-  letter-spacing: -0.01em;
 }
 
 .pl-where {
@@ -645,8 +620,7 @@
     mask-image: none;
   }
 
-  .in-places .search-container,
-  .in-anywhere .search-container {
+  .in-places .search-container {
     left: var(--pl-edge);
     right: var(--pl-edge);
     width: auto;
@@ -659,7 +633,6 @@
   /* beside the modes, not under them */
   @media (min-width: 641px) {
     .in-places .search-container,
-    .in-anywhere .search-container,
     .in-places:has(.pl-page) .search-container {
       width: 42vw;
     }
@@ -731,8 +704,7 @@
     --pl-edge: 16px;
   }
 
-  .in-places .festival-info,
-  .in-anywhere .festival-info {
+  .in-places .festival-info {
     top: calc(var(--pl-above) + 6.4rem);
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
