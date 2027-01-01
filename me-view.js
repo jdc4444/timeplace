@@ -1,0 +1,205 @@
+// The Me page: a few questions, one to a page, what they say together, and everything kept with ♡.
+// It opens over any mode like Sources does, and closing it leaves the mode, the place and the day as they were.
+import * as you from "./about-you.js?v=2027.40";
+import { cityField } from "./city-field.js?v=2027.37";
+import { choices, degrees, heart } from "./nicetime-view.js?v=2027.25";
+import { el, listHeader, openable } from "./panel.js?v=2027.25";
+
+const TITLE = "Me";
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.40", import.meta.url).href });
+const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
+document.head.append(looks);
+
+const COMMON = ["en", "zh", "es", "hi", "ar", "fr", "pt", "ru", "ja", "de", "ko", "it"];
+const OTHERS = "af am az be bg bn bs ca cs cy da el et eu fa fi ga gl gu he hr hu hy id is ka kk km kn lo lt lv mk ml mn mr ms mt my nb ne nl pa pl ro si sk sl so sq sr sv sw ta te th tl tr uk ur uz vi xh yo yue zu".split(" ");
+// What an answer does today. Said on the page, so that nobody takes the trouble for an effect that isn't there.
+const DOES = { home: "Events opens with this city, and Near me in Weather starts here.", temperature: "Every city in Weather is scored by this." };
+const LATER = "Kept for your recommendations. It changes nothing yet.";
+
+const button = (className, text, onPress) => { const b = el("button", className, text); b.type = "button"; b.addEventListener("click", onPress); return b; };
+
+// `weather` and `places` keep their own part of this page: see about() in nicetime-mode.js and kept() in places-mode.js.
+export async function createMe(panel, { weather, places, openCity, openPlace, openEvent, close }) {
+  await ready;
+  let alone = false; // one question, opened from the front page
+
+  const all = () => you.answers({ home: weather.home(), temperature: weather.temperature() });
+  const has = (q, a = all()) => Array.isArray(a[q.id]) ? a[q.id].length > 0 : a[q.id] != null;
+  const between = () => { const t = weather.temperature(); return t ? `between ${degrees(t.low)} and ${degrees(t.high)}` : ""; };
+  const said = (q, a) => q.id === "home" ? a.home.name : q.id === "temperature" ? `${degrees(a.temperature.low)} to ${degrees(a.temperature.high)}`
+    : q.id === "energy" ? you.energyName(a.energy) : a[q.id].map((v) => you.nameOf(q.id, v)).join(", ");
+
+  function show(title, ...nodes) {
+    const head = el("h2", "fi-name", title);
+    head.tabIndex = -1;
+    panel.replaceChildren(button("fi-link src-back", "Close", close), head, ...nodes.filter(Boolean));
+    panel.scrollTop = 0;
+    head.focus({ preventScroll: true });
+  }
+
+  // ── The front page ──
+
+  function front() {
+    const a = all(), questions = you.asked(), open = questions.filter((q) => !has(q, a)), words = you.inWords(a, { between: between() });
+    const rows = questions.map((q) => {
+      const row = openable(el("div", "me-row"), () => { alone = true; question(q); });
+      row.append(el("div", "fi-date", q.ask), el("div", has(q, a) ? "me-said" : "me-said me-none", has(q, a) ? said(q, a) : "Not answered"));
+      return row;
+    });
+    const none = open.length === questions.length;
+    show(TITLE,
+      el("p", none ? "fi-note" : "me-words", none ? "A few questions about how you like to travel. Skip any of them." : words),
+      open.length ? button("me-go", none ? "Start" : "Continue", () => { alone = false; question(open[0]); }) : null,
+      ...(none ? [] : [listHeader("Your answers"), ...rows]),
+      ...saved(),
+      listHeader("Temperatures in"), choices("Temperatures in", [["both", "°C and °F"], ["c", "°C"], ["f", "°F"]], (u) => weather.unit() === u, (u) => { weather.setUnit(u); front(); }),
+      el("p", "fi-note", "All of this stays in this browser."),
+      none ? null : forget());
+  }
+
+  // Two presses, because it can't be undone.
+  function forget() {
+    const b = button("fi-link me-forget", "Clear my answers", () => {
+      if (!b.dataset.sure) { b.dataset.sure = "yes"; b.textContent = "Clear them? Press again. What you saved stays."; return; }
+      you.clearAnswers();
+      weather.clear();
+      front();
+    });
+    return b;
+  }
+
+  // ── Saved ──
+
+  function saved() {
+    const row = (name, where, onOpen, onHeart) => {
+      const r = openable(el("div", "me-row me-kept"), onOpen), words = el("div");
+      words.append(el("div", "me-said", name), ...(where ? [el("div", "fi-date", where)] : []));
+      r.append(words, heart(name, true, onHeart));
+      return r;
+    };
+    const day = (iso) => new Date(`${iso.slice(0, 10)}T12:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const groups = [
+      ["Events", you.savedEvents().map((e) => row(e.name, [e.city, e.start && day(e.start)].filter(Boolean).join(" · "), () => openEvent(e), () => you.toggleEvent(e)))],
+      ["Cities and countries", weather.saved().map((s) => row(s.name, [s.state, s.kind === "city" ? s.country : s.region].filter((x) => x && x !== s.name).join(", "), () => openCity(s), () => weather.toggle(s)))],
+      ["Places", places.saved().map((p) => row(p.name, [p.type, p.city].filter(Boolean).join(" · "), () => openPlace(p), () => places.toggle(p)))],
+    ].filter(([, rows]) => rows.length);
+    if (!groups.length) return [listHeader("Saved"), el("p", "fi-note", "Press ♡ beside a city, a place or an event to keep it here.")];
+    return groups.flatMap(([name, rows]) => [listHeader(`Saved · ${name}`), ...rows]);
+  }
+
+  // ── One question ──
+
+  function question(q) {
+    const questions = you.asked(), k = questions.findIndex((x) => x.id === q.id), body = el("div", "me-body"), foot = el("div", "me-foot");
+    const go = (step) => { const next = you.asked()[you.asked().findIndex((x) => x.id === q.id) + step]; if (alone || !next) front(); else question(next); };
+    const next = button("me-go", "", () => go(1)), count = el("div", "fi-date");
+    // Choosing art adds a page about art, so the count follows the presses.
+    const tell = () => {
+      const now = you.asked(), last = now.at(-1).id === q.id;
+      next.textContent = alone || (last && has(q)) ? "Done" : has(q) ? "Next" : last ? "Finish" : "Skip";
+      count.textContent = alone ? "" : `${now.findIndex((x) => x.id === q.id) + 1} of ${now.length}`;
+    };
+    if (!alone) foot.append(button("fi-link me-back", k ? "Back" : "Overview", () => (k ? go(-1) : front())));
+    foot.append(next);
+    (BODY[q.id] ?? pick)(body, q, tell);
+    tell();
+    show(q.ask, count, body, foot, el("p", "fi-note", DOES[q.id] ?? LATER));
+  }
+
+  // A dot for each answer. The number on it is the order it was pressed in.
+  function dots(box, q, items, tell) {
+    const row = el("div", "me-dots");
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", q.ask);
+    const draw = () => [...row.children].forEach((b, i) => {
+      const at = you.answer(q.id).indexOf(items[i][0]);
+      b.setAttribute("aria-pressed", String(at >= 0));
+      b.setAttribute("aria-label", at < 0 ? items[i][1] : `${items[i][1]}, number ${at + 1}`);
+      b.firstChild.textContent = at < 0 ? "" : at + 1;
+    });
+    for (const [value, name] of items) {
+      const b = button("me-dot", "", () => { you.press(q.id, value); draw(); tell(); });
+      b.append(el("i"), el("span", "", name));
+      row.append(b);
+    }
+    draw();
+    box.append(el("p", "fi-date", "As many as you like, the most important first."), row);
+  }
+  const pick = (box, q, tell) => dots(box, q, q.of, tell);
+
+  const BODY = {
+    home(box, q, tell) {
+      const home = weather.home(), message = el("p", "fi-note");
+      message.setAttribute("role", "status");
+      if (home) {
+        const now = el("div", "me-home");
+        now.append(el("span", "me-said", home.name), el("span", "fi-date", home.country), button("fi-link", "Remove", () => { weather.setHome(null); question(q); }));
+        box.append(now);
+      }
+      box.append(cityField((i) => { weather.setHome(i); question(q); }, () => {
+        message.textContent = "Finding your location…";
+        weather.locate(() => { if (box.isConnected) question(q); }, () => { message.textContent = "Location unavailable. Try a city instead."; });
+      }), message);
+    },
+
+    languages(box, q, tell) {
+      const known = [...new Set([...COMMON, ...you.answer("languages")])];
+      dots(box, q, known.map((c) => [c, you.languageName(c)]), tell);
+      const more = el("input", "me-more"), found = el("div", "city-options");
+      Object.assign(more, { type: "search", placeholder: "Another language", autocomplete: "off" });
+      more.setAttribute("aria-label", more.placeholder);
+      const add = (c) => { if (!you.answer("languages").includes(c)) you.press("languages", c); question(q); };
+      let hits = [];
+      more.addEventListener("input", () => {
+        const text = more.value.trim().toLowerCase();
+        hits = text ? [...COMMON, ...OTHERS].filter((c) => you.languageName(c).toLowerCase().includes(text)).slice(0, 5) : [];
+        found.replaceChildren(...hits.map((c) => button("", you.languageName(c), () => add(c))));
+        if (text && !hits.length) found.textContent = "Not in the list";
+      });
+      more.addEventListener("keydown", (e) => { if (e.key === "Enter" && hits.length) { e.preventDefault(); add(hits[0]); } });
+      const field = el("div", "city-field");
+      field.append(more, found);
+      box.append(field);
+    },
+
+    temperature(box, q, tell) {
+      const track = el("div", "nt-profile"), line = el("div", "nt-profile-track"), words = el("p", "me-words");
+      track.append(line);
+      const now = weather.temperature() ?? weather.usual();
+      const inputs = [["Nice from", now.low], ["Nice up to", now.high]].map(([name, value], k) => {
+        const input = Object.assign(el("input"), { type: "range", min: 30, max: 110, step: 1, value });
+        input.style.setProperty("--thumb", "#c98f00");
+        input.setAttribute("aria-label", name);
+        input.addEventListener("input", () => {
+          const other = Number(inputs[1 - k].value);
+          input.value = k ? Math.max(other + 1, input.value) : Math.min(other - 1, input.value);
+          weather.setTemperature({ low: Number(inputs[0].value), high: Number(inputs[1].value) });
+          draw(); tell();
+        });
+        track.append(input);
+        return input;
+      });
+      const draw = () => {
+        const [low, high] = inputs.map((i) => Number(i.value)), at = (f) => `${((f - 30) / 80) * 100}%`;
+        line.style.background = `linear-gradient(90deg, #0a84ff ${at(low - 10)}, #ffba00 ${at(low)}, #ffba00 ${at(high)}, #ff3b30 ${at(high + 10)})`;
+        inputs.forEach((i) => i.setAttribute("aria-valuetext", degrees(Number(i.value))));
+        words.textContent = `${degrees(low)} to ${degrees(high)}${weather.temperature() ? "" : ", the usual"}`;
+      };
+      draw();
+      box.append(words, track);
+    },
+
+    energy(box, q, tell) {
+      const words = el("p", "me-words"), input = Object.assign(el("input", "nt-weight"), { type: "range", min: 0, max: 100, step: 1, value: you.answer("energy") ?? 50 });
+      input.setAttribute("aria-label", "From sleepy to bustling");
+      const draw = () => { const n = you.answer("energy"); words.textContent = n == null ? "Move the slider" : you.energyName(n); input.setAttribute("aria-valuetext", words.textContent); };
+      input.addEventListener("input", () => { you.setEnergy(Number(input.value)); draw(); tell(); });
+      const ends = el("div", "nt-ends");
+      ends.append(el("span", "", "Sleepy"), el("span", "", "Bustling"));
+      draw();
+      box.append(words, input, ends);
+    },
+  };
+
+  return { front };
+}

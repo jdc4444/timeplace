@@ -303,7 +303,43 @@ export function createNicetimeMode(globe) {
     else { const inside = list?.country || list?.region; showList(list ?? { level: globe.onPhone() ? null : "regions" }, { fly: inside }); if (!inside) globe.zoomOut(); }
   }
 
+  // The Me page reads and changes what is kept here. `usual` is what counts for someone who never said.
+  const STEPS = ["cold", "night", "day", "hot"];
+  const about = {
+    home: () => state.home && { ...state.home },
+    setHome(i) { if (i == null) { state.home = null; keep(); } else setHome(i); },
+    locate,
+    usual: () => ({ low: nicetime.STANDARD.night, high: nicetime.STANDARD.day }),
+    temperature: () => (STEPS.every((k) => state.prefs[k] === nicetime.STANDARD[k]) ? null : { low: state.prefs.night, high: state.prefs.day }),
+    // Too cold and too hot move along, as far away as they were.
+    setTemperature({ low, high }) {
+      const { cold, night, day, hot } = state.prefs;
+      Object.assign(state.prefs, { cold: Math.max(30, Math.min(low - 1, low - (night - cold))), night: low, day: high, hot: Math.min(110, Math.max(high + 1, high + (hot - day))) });
+      nicetime.setPrefs({ ...state.prefs });
+      keep();
+    },
+    clear() { state.home = null; for (const k of STEPS) state.prefs[k] = nicetime.STANDARD[k]; nicetime.setPrefs({ ...state.prefs }); keep(); },
+    unit: () => state.unit,
+    setUnit(u) { state.unit = u; setUnit(u); keep(); },
+    saved: () => state.saved,
+    toggle,
+  };
+  function redraw() {
+    const scroll = globe.scroll();
+    if (view === "city") showCity(open, { zoom: false });
+    else if (view === "around") showAround();
+    else if (view === "saved") showSaved();
+    else if (view === "prefs") { const u = under; showPrefs(); under = u; }
+    else if (globe.searching()) globe.searchAgain();
+    else { showList(list); return; }
+    globe.scroll(scroll);
+  }
+
+  setUnit(state.unit);
+  nicetime.setPrefs({ ...state.prefs });
   return {
+    about, redraw,
+    openSaved(s) { if (s.kind === "city") showCity(nicetime.cityFor({ ...s, city: s.name })); else showList(whereOf(s), { fly: true }); },
     start() {
       setUnit(state.unit);
       nicetime.setPrefs({ ...state.prefs });
@@ -316,15 +352,7 @@ export function createNicetimeMode(globe) {
     },
     // The day moved: only a new month changes anything here.
     turn() {
-      if (!nicetime.setMonth(month())) return;
-      const scroll = globe.scroll();
-      if (view === "city") showCity(open, { zoom: false });
-      else if (view === "around") showAround();
-      else if (view === "saved") showSaved();
-      else if (view === "prefs") { const u = under; showPrefs(); under = u; }
-      else if (globe.searching()) globe.searchAgain();
-      else { showList(list); return; }
-      globe.scroll(scroll);
+      if (nicetime.setMonth(month())) redraw();
     },
     pressed(level) {
       if (level === "around") { if (view === "around") { showList({ level: null }); globe.zoomOut(); } else showAround(); return; }

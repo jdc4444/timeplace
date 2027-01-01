@@ -23,11 +23,12 @@ import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tem
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.25";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.25";
 import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.40";
-import { setupSources } from "./sources.js?v=2027.40";
+import { setupSheet, setupSources } from "./sources.js?v=2027.40";
+import { isSavedEvent, toggleEvent } from "./about-you.js?v=2027.40";
 import { createCountries, paintBorders } from "./countries.js?v=2027.25";
 import * as nicetime from "./nicetime.js?v=2027.25";
 import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.40";
-import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.40";
+import { degrees as niceDegrees, heart } from "./nicetime-view.js?v=2027.40";
 import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.40";
 import {
   besideParent,
@@ -1572,6 +1573,39 @@ function setupFestivalFireworks({
     spots.start(which);
   }
 
+  // ── Me ──
+  // Its own files and the city list come the first time it is opened.
+  const mePanel = document.querySelector("#me-panel");
+  let me = null, before = "";
+  const aboutNow = () => nice ? JSON.stringify([nice.about.home(), nice.about.temperature(), nice.about.unit(), nice.about.saved()]) : "";
+  const showMe = setupSheet(document.querySelector("#me"), mePanel, {
+    async onShow() {
+      try {
+        if (!me) {
+          mePanel.textContent = "Loading…";
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.40"), nicetime.loadNicetime()]);
+          nicetime.createCities(globeGroup);
+          nicetime.showCities(mode === "nicetime" || mode === "nearest", { plain: mode === "nearest" });
+          nice ??= createNicetimeMode(forNicetime);
+          spots ??= createPlacesMode(forSpots);
+          const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
+          me ??= await createMe(mePanel, {
+            weather: nice.about, places: spots.kept, close: () => showMe(false),
+            openCity: from(async (s) => { await setMode("nicetime"); if (mode === "nicetime") nice.openSaved(s); }),
+            openPlace: from((p) => { leaveSearch(); spots.openSaved(p); openAddressed(); }),
+            openEvent: from((kept) => { const e = (getFestivals() || []).find((x) => x.id === kept.id); if (e) forSpots.openEvent(e, {}); else setStatus(`${kept.name} is no longer listed`, "warn"); }),
+          });
+        }
+        before = aboutNow();
+        if (!mePanel.hidden) me.front();
+      } catch (error) {
+        console.error("Me unavailable", error);
+        mePanel.textContent = "This page couldn't be loaded. Check the connection and try again.";
+      }
+    },
+    onHide() { if (me && mode === "nicetime" && aboutNow() !== before) nice.redraw(); },
+  });
+
   // An address that names a city, a search or a place opens there, and Back goes through them.
   const openAddressed = () => { const next = addressed(); if (next && next === mode) spots.start(next); else if (next) setMode(next); };
   window.addEventListener("popstate", () => {
@@ -2377,6 +2411,7 @@ function setupFestivalFireworks({
     const options = {
       context,
       tags: tagsFor(festival),
+      heart: heart(festival.name, isSavedEvent(festival), () => toggleEvent(festival)),
       parent: everything.find((e) => e.id === festival.parentId),
       programme: everything.filter((e) => e.parentId === festival.id)
         .sort((a, b) => `${a.start}${a.time || ""}`.localeCompare(`${b.start}${b.time || ""}`)),

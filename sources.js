@@ -24,14 +24,31 @@ const LIST = [
   ["Type", [["Raleway", "https://fonts.google.com/specimen/Raleway", ", SIL Open Font License"]]],
 ];
 
-export function setupSources(button, panel) {
+// A page that its button opens over any mode. Only one is open at a time.
+const sheets = [];
+export function setupSheet(button, panel, { onShow, onHide } = {}) {
   const root = panel.closest(".viewport");
-  const show = (on) => {
+  const show = (on, { focus = true } = {}) => {
+    if (on === !panel.hidden) return;
+    if (on) for (const other of sheets) if (other !== show) other(false, { focus: false });
     panel.hidden = !on;
     root.classList.toggle("sources-open", on);
     button.setAttribute("aria-expanded", String(on));
-    (on ? panel.querySelector("button") : button).focus({ preventScroll: true });
+    if (focus) (on ? panel.querySelector("button") : button)?.focus({ preventScroll: true });
+    (on ? onShow : onHide)?.();
   };
+  sheets.push(show);
+  button.addEventListener("click", () => show(panel.hidden));
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || panel.hidden) return;
+    e.preventDefault(); e.stopImmediatePropagation(); show(false);
+  }, true);
+  root.querySelector("#modes")?.addEventListener("click", () => show(false));
+  return show;
+}
+
+export function setupSources(button, panel) {
+  const show = setupSheet(button, panel);
   const back = el("button", "fi-link src-back", "Close");
   back.type = "button";
   back.addEventListener("click", () => show(false));
@@ -44,10 +61,4 @@ export function setupSources(button, panel) {
     }
     panel.append(el("div", "src-what", what), line);
   }
-  button.addEventListener("click", () => show(panel.hidden));
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || panel.hidden) return;
-    e.preventDefault(); e.stopImmediatePropagation(); show(false);
-  }, true);
-  root.querySelector("#modes")?.addEventListener("click", () => { if (!panel.hidden) show(false); });
 }

@@ -726,6 +726,8 @@ export function createPlacesMode(globe) {
       else suggest(text);
     },
     restart: start,
+    kept: { saved: () => kept.saved, toggle }, // for the Me page
+    openSaved(p) { address("place", `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, p.type || "-", p.name, p.id || ""); },
     pickedCity: pickCity,
     pickedPlace(p) { const k = list?.places.findIndex((x) => x.lat === p.lat && x.lng === p.lng && x.name === p.name) ?? -1; open(k); },
     places: () => (list?.from ? [] : list?.places ?? []),

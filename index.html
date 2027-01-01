@@ -161,7 +161,12 @@
 
       <div id="hint" class="hint" hidden></div>
 
-      <button type="button" id="sources" class="sources" aria-expanded="false" aria-controls="sources-panel">Sources</button>
+      <section id="me-panel" class="sources-panel me-panel" aria-label="Me" hidden></section>
+
+      <div class="corner">
+        <button type="button" id="me" class="sources" aria-expanded="false" aria-controls="me-panel">Me</button>
+        <button type="button" id="sources" class="sources" aria-expanded="false" aria-controls="sources-panel">Sources</button>
+      </div>
 
       <div id="zoom" class="zoom" role="group" aria-label="Zoom">
         <button type="button" data-by="0.82" aria-label="Closer">+</button>
