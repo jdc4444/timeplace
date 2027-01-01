@@ -799,7 +799,21 @@ async function boot() {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enablePan = false;
   controls.enableDamping = true;
-  controls.dampingFactor = 0.055;
+  controls.frameDamping = true;
+  controls.dampingFactor = 0.14;
+  let spin = 0, interacting = false;
+  const motion = { id: 0, step: null };
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  function takeControl() {
+    if (_zoomAnimating) {
+      ++motion.id;
+      motion.step = null;
+      _zoomAnimating = false;
+      controls.clearDamping();
+    }
+    controls.manualZoom = true;
+    freezeAutoSpinUntil = performance.now() + 2300;
+  }
   controls.rotateSpeed = 0.5;
   controls.zoomSpeed = 0.62;
   controls.minDistance = 3;
@@ -844,7 +858,11 @@ async function boot() {
 
   controls.manualZoom = false;
   controls.addEventListener("start", () => {
-    controls.manualZoom = true;
+    interacting = true;
+    takeControl();
+  });
+  controls.addEventListener("end", () => {
+    interacting = false;
     freezeAutoSpinUntil = performance.now() + 2300;
   });
 
@@ -858,7 +876,7 @@ async function boot() {
     const diameter = 0.94 * Math.min(width,height);
     const fit = RADIUS / Math.sin(Math.atan(diameter / height * Math.tan(camera.fov * Math.PI / 360)));
     controls.maxDistance = phone ? fit : 8;
-    if (overview) camera.position.setLength(phone ? fit : 6);
+    if (overview && !landing && !_zoomAnimating && !controls.manualZoom && !drewGlobe) camera.position.setLength(phone ? fit : 6);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     positionThumbs();
@@ -883,7 +901,7 @@ async function boot() {
   }
   function moveGlobe(dt) {
     if (drop === dropTo && aside === asideTo && (camera.view?.enabled ?? false) === (drop !== 0 || aside !== 0)) return;
-    const nearer = (now, to) => (Math.abs(to - now) < 0.5 ? to : now + (to - now) * Math.min(1, dt * 7));
+    const nearer = (now, to) => (dt >= 1 || reduceMotion.matches || Math.abs(to - now) < 0.05 ? to : now + (to - now) * -Math.expm1(-8 * dt));
     drop = nearer(drop, dropTo);
     aside = nearer(aside, asideTo);
     if (!drop && !aside) { camera.clearViewOffset(); return; }
@@ -1067,6 +1085,7 @@ async function boot() {
 
     // ── Festival Fireworks Integration ──
     const listings = setupFestivalFireworks({
+      motion, takeControl, reduceMotion,
       globeGroup,
       heightSampler,
       landMaskData,
@@ -1152,8 +1171,13 @@ async function boot() {
   previous = performance.now();
   render = (now) => {
     if (graphicsUnavailable) return;
-    const dt = Math.min(0.05, (now - previous) * 0.001);
+    const dt = Math.max(0, Math.min(0.05, (now - previous) * 0.001));
     previous = now;
+    // The camera, labels, lights and terrain use the same pose, even during a handoff.
+    const priorDistance = camera.position.length();
+    const advance = motion.step;
+    motion.step = null;
+    advance?.(now);
     const waitingForPlace = destination && !drewGlobe && (!openingReady ||
       (!announceFirstFrame && viewportEl.querySelector(".pl-page .sw-preview:not(.as-preview)")));
     // nobody sees the globe under a picture that covers it
@@ -1164,14 +1188,17 @@ async function boot() {
       return;
     }
 
-    if (now > freezeAutoSpinUntil) {
-      globeGroup.rotation.y += dt * AUTO_SPIN_SPEED;
-    }
+    if (!_zoomAnimating && !landing) controls.update(dt);
+    const idle = !landing && !_zoomAnimating && !interacting && !reduceMotion.matches && now > freezeAutoSpinUntil;
+    spin = idle ? spin + (AUTO_SPIN_SPEED - spin) * -Math.expm1(-3 * dt) : 0;
+    globeGroup.rotation.y += dt * spin;
 
     // A mobile panel has its own small canvas. An automatic fly-to may
     // rotate it, but must not enlarge the sphere past the canvas edges.
-    if (!landing && !controls.manualZoom && mobileScreen.matches && Math.abs(camera.position.length() - controls.maxDistance) > .001) {
-      camera.position.setLength(controls.maxDistance);
+    if (!landing && !controls.manualZoom && mobileScreen.matches) {
+      const gap = priorDistance - controls.maxDistance;
+      const immediate = !drewGlobe || reduceMotion.matches || Math.abs(gap) < .001;
+      camera.position.setLength(controls.maxDistance + (immediate ? 0 : gap * Math.exp(-12 * dt)));
     }
     moveGlobe(!drewGlobe ? 1 : dt);
     const showMarks = !landing && camera.position.length() >= controls.minDistance - 0.02;
@@ -1181,7 +1208,6 @@ async function boot() {
     const points = getFireworksPoints();
     if (points) points.visible = fireworksEnabled && showMarks;
 
-    if (!_zoomAnimating && !landing) controls.update();
     if (needsEnvironment) {
       needsEnvironment = false;
       scene.environment ??= createStudioEnvironmentSafe(renderer);
@@ -1456,6 +1482,7 @@ function setupThermalLayer(globeMaterial, landMaskData, landMaskWidth, landMaskH
 // ── Festival Fireworks ──
 
 function setupFestivalFireworks({
+  motion, takeControl, reduceMotion,
   globeGroup,
   heightSampler,
   landMaskData,
@@ -1993,7 +2020,7 @@ function setupFestivalFireworks({
     if (onPhone() && !landing) {
       document.querySelector(".viewport").classList.remove("is-close");
       preDetailZoom = null;
-      ++zoomAnimId;
+      ++motion.id;
       _zoomAnimating = false;
     }
     if (mode === "nicetime") nice.stop();
@@ -2414,10 +2441,18 @@ function setupFestivalFireworks({
       // Nearly same direction — just lerp
       dir.lerpVectors(startDir, targetDir, t);
     } else {
-      const sinO = Math.sin(omega);
-      const a = Math.sin((1 - t) * omega) / sinO;
-      const b = Math.sin(t * omega) / sinO;
-      dir.copy(startDir).multiplyScalar(a).addScaledVector(targetDir, b);
+      // An antipodal pair has no unique arc. Choose a horizontal way round,
+      // avoiding division by zero or a roll through the pole.
+      if (Math.PI - omega < 0.001) {
+        const across = new THREE.Vector3(startDir.z, 0, -startDir.x).normalize();
+        dir.copy(startDir).multiplyScalar(Math.cos(t * Math.PI)).addScaledVector(across, Math.sin(t * Math.PI));
+        dir.addScaledVector(startDir, t).addScaledVector(targetDir, t);
+      } else {
+        const sinO = Math.sin(omega);
+        const a = Math.sin((1 - t) * omega) / sinO;
+        const b = Math.sin(t * omega) / sinO;
+        dir.copy(startDir).multiplyScalar(a).addScaledVector(targetDir, b);
+      }
     }
     dir.normalize();
     // Lerp distance
@@ -2431,8 +2466,8 @@ function setupFestivalFireworks({
   }
 
   function rotateToResults(results) {
-    if (results.length === 0) return;
-    const id = ++zoomAnimId;
+    if (landing || !results.length) return;
+    const id = ++motion.id;
     _zoomAnimating = true;
     const n = Math.min(results.length, 20);
     let sumLng = 0, sumLat = 0;
@@ -2455,76 +2490,82 @@ function setupFestivalFireworks({
     const startRotY = globeGroup.rotation.y;
     const startRotX = globeGroup.rotation.x;
     const startCamPos = camera.position.clone();
-    const duration = 1400;
-    const startTime = performance.now();
+    const duration = 1100;
+    const progress = flightProgress(duration);
     let deltaY = targetRotY - startRotY;
     deltaY = ((deltaY + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
     const deltaX = targetRotX - startRotX;
     freezeAutoSpinUntil = performance.now() + duration + 2000;
     function step(now) {
-      if (id !== zoomAnimId) return;
-      const t = Math.min(1, (now - startTime) / duration);
-      const eased = easeInOutCubic(t);
+      if (id !== motion.id) return;
+      const t = progress(now);
+      const eased = smoothFlight(t);
       globeGroup.rotation.y = startRotY + deltaY * eased;
       globeGroup.rotation.x = startRotX + deltaX * eased;
       camera.position.copy(swingCamera(startCamPos, targetCamPos, eased, 0.06));
       camera.lookAt(0, 0, 0);
       if (t < 1) {
-        requestAnimationFrame(step);
+        motion.step = step;
       } else {
         _zoomAnimating = false;
         controls.clearDamping();
       }
     }
-    requestAnimationFrame(step);
+    motion.step = step;
   }
 
   // ── Detail-view zoom ──
   let preDetailZoom = null; // saved camera distance before zoom-in
   let preDetailTilt = null; // saved globe rotation.x before zoom-in
-  let zoomAnimId = 0;       // cancellation token for zoom animation
 
-  // Easing: gentle start, long gentle deceleration — smooth cinematic feel
-  function easeInOutCubic(t) {
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+  // Start at the last displayed pose. Bound a missed frame so a texture upload
+  // or a background tab cannot jump across half a flight.
+  function flightProgress(duration) {
+    let last = performance.now(), elapsed = 0;
+    return now => {
+      elapsed += Math.max(0, Math.min(50, now - last));
+      last = now;
+      return reduceMotion.matches ? 1 : Math.min(1, elapsed / duration);
+    };
   }
-  // Easing: gentle start, gentle end — smooth departure
-  function easeInOutQuart(t) {
-    return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+  function smoothFlight(t) {
+    return t * t * t * (10 + t * (6 * t - 15));
   }
-
-  function easeOutQuint(t) { return 1 - Math.pow(1 - t, 5); }
-
   // Smoothly reset globe tilt and camera to equatorial plane
   function straightenGlobe(duration = 1200) {
+    if (landing || _zoomAnimating) return;
     const cameraPolar = Math.atan2(camera.position.y,
       Math.sqrt(camera.position.x * camera.position.x + camera.position.z * camera.position.z));
     if (Math.abs(globeGroup.rotation.x) < 0.01 && Math.abs(cameraPolar) < 0.01) return;
     const startRotX = globeGroup.rotation.x;
+    const id = ++motion.id;
+    _zoomAnimating = true;
     const startDir = camera.position.clone().normalize();
     const dist = camera.position.length();
     const flatDir = new THREE.Vector3(startDir.x, 0, startDir.z);
     const flatLen = flatDir.length();
     const targetDir = flatLen > 0.01 ? flatDir.normalize() : new THREE.Vector3(0, 0, 1);
-    const startTime = performance.now();
+    const progress = flightProgress(duration);
     freezeAutoSpinUntil = performance.now() + duration + 1000;
     function step(now) {
-      if (landing || _zoomAnimating) return;
-      const t = Math.min(1, (now - startTime) / duration);
-      const e = easeOutQuint(t);
+      if (id !== motion.id) return;
+      const t = progress(now);
+      const e = smoothFlight(t);
       globeGroup.rotation.x = startRotX * (1 - e);
       const dir = new THREE.Vector3().lerpVectors(startDir, targetDir, e).normalize();
       camera.position.copy(dir.multiplyScalar(dist));
       camera.lookAt(0, 0, 0);
-      if (t < 1) requestAnimationFrame(step);
+      if (t < 1) motion.step = step;
+      else { _zoomAnimating = false; controls.clearDamping(); }
     }
-    requestAnimationFrame(step);
+    motion.step = step;
   }
 
   function zoomToFestival(festival, { dist = null } = {}) {
     document.querySelector(".viewport").classList.add("is-close");
-    if (festival.lat == null || festival.lng == null) return;
-    const id = ++zoomAnimId;
+    if (landing || festival.lat == null || festival.lng == null) return;
+    const id = ++motion.id;
     _zoomAnimating = true;
 
     // Save current distance so we can restore on exit
@@ -2549,14 +2590,14 @@ function setupFestivalFireworks({
     // Scale duration by travel distance — nearby points animate faster
     const angularDist = Math.sqrt(deltaY * deltaY + deltaX * deltaX);
     const duration = Math.round(800 + Math.min(1, angularDist / 2.5) * 1000);
-    const startTime = performance.now();
+    const progress = flightProgress(duration);
 
     freezeAutoSpinUntil = performance.now() + duration + 4000;
 
     function step(now) {
-      if (id !== zoomAnimId) return;
-      const t = Math.min(1, (now - startTime) / duration);
-      const e = easeInOutCubic(t);
+      if (id !== motion.id) return;
+      const t = progress(now);
+      const e = smoothFlight(t);
 
       // Swing camera along gentle arc to canonical equatorial position
       camera.position.copy(swingCamera(startCamPos, targetCamPos, e, 0.08));
@@ -2567,17 +2608,17 @@ function setupFestivalFireworks({
       globeGroup.rotation.x = startRotX + deltaX * e;
 
       if (t < 1) {
-        requestAnimationFrame(step);
+        motion.step = step;
       } else {
         _zoomAnimating = false;
         controls.clearDamping();
       }
     }
-    requestAnimationFrame(step);
+    motion.step = step;
   }
 
   function flyDown({ lat, lng }, reduced, landed) {
-    const id = ++zoomAnimId;
+    const id = ++motion.id;
     const from = camera.position.clone(), x = globeGroup.rotation.x, y = globeGroup.rotation.y;
     const { targetRotY, targetRotX, targetCamPos } = canonicalTarget(lat, lng, 1, { elevation: 0 });
     const turn = ((targetRotY - y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
@@ -2588,7 +2629,7 @@ function setupFestivalFireworks({
     let last = performance.now(), elapsed = 0, entry, handoff, finish, fail;
     const done = new Promise((resolve, reject) => { finish = resolve; fail = reject; });
     function step(now) {
-      if (id !== zoomAnimId || !landing) { finish(false); return; }
+      if (id !== motion.id || !landing) { finish(false); return; }
       // Keep the same scale match and camera path. Drive them from wall
       // time so a slow frame during a tile upload doesn't extend the trip.
       elapsed += Math.max(0, Math.min(160, now - last)) * (handoff && !handoff.detail ? 4 : 6.5);
@@ -2623,9 +2664,9 @@ function setupFestivalFireworks({
           return;
         }
       }
-      requestAnimationFrame(step);
+      motion.step = step;
     }
-    requestAnimationFrame(step);
+    motion.step = step;
     return {
       reduced, altitude: scale() * ENTRY_HEIGHT,
       join(fov, draw, skip = reduced) { handoff = { fov, draw, skip }; return done; },
@@ -2639,18 +2680,18 @@ function setupFestivalFireworks({
 
   // Back up to exactly where the globe was.
   function flyUp(to, reduced) {
-    const id = ++zoomAnimId, start = performance.now(), from = camera.position.clone(), x = globeGroup.rotation.x, y = globeGroup.rotation.y;
+    const id = ++motion.id, start = performance.now(), from = camera.position.clone(), x = globeGroup.rotation.x, y = globeGroup.rotation.y;
     const turn = ((to.y - y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
     _zoomAnimating = true;
     freezeAutoSpinUntil = start + 5000;
     (function step(now) {
-      if (id !== zoomAnimId) return;
-      const t = reduced ? 1 : Math.min(1, Math.max(0, now - start) / 420), e = easeInOutCubic(t);
+      if (id !== motion.id) return;
+      const t = reduced ? 1 : Math.min(1, Math.max(0, now - start) / 420), e = smoothFlight(t);
       camera.position.copy(swingCamera(from, to.camera, e, 0));
       camera.lookAt(0, 0, 0);
       globeGroup.rotation.y = y + turn * e;
       globeGroup.rotation.x = x + (to.x - x) * e;
-      if (t < 1) requestAnimationFrame(step);
+      if (t < 1) motion.step = step;
       else { _zoomAnimating = false; controls.clearDamping(); }
     })(start);
   }
@@ -2658,6 +2699,7 @@ function setupFestivalFireworks({
   const defaultCameraDist = () => window.matchMedia("(max-width: 640px)").matches ? controls.maxDistance : 6.0;
 
   function zoomOutFromDetail() {
+    if (landing) return;
     document.querySelector(".viewport").classList.remove("is-close");
     // Determine target distance: saved pre-detail zoom, or default if user manually zoomed in
     const startDist = camera.position.length();
@@ -2670,13 +2712,13 @@ function setupFestivalFireworks({
     } else {
       return; // already at or beyond default distance — nothing to do
     }
-    const id = ++zoomAnimId;
+    const id = ++motion.id;
     _zoomAnimating = true;
 
     const startRotX = globeGroup.rotation.x;
     const targetRotX = 0; // Always reset tilt on zoom out
     const duration = 1600;
-    const startTime = performance.now();
+    const progress = flightProgress(duration);
 
     const startCamPos = camera.position.clone();
     // Camera slightly above equator (northern bias), unless coming from southern hemisphere
@@ -2688,10 +2730,10 @@ function setupFestivalFireworks({
     preDetailTilt = null;
 
     function step(now) {
-      if (id !== zoomAnimId) return;
-      const t = Math.min(1, (now - startTime) / duration);
+      if (id !== motion.id) return;
+      const t = progress(now);
       // Smooth departure — gentle in and out
-      const e = easeInOutCubic(t);
+      const e = smoothFlight(t);
 
       camera.position.copy(swingCamera(startCamPos, targetCamPos, e, 0.06));
       camera.lookAt(0, 0, 0);
@@ -2699,13 +2741,13 @@ function setupFestivalFireworks({
       globeGroup.rotation.x = startRotX + (targetRotX - startRotX) * e;
 
       if (t < 1) {
-        requestAnimationFrame(step);
+        motion.step = step;
       } else {
         _zoomAnimating = false;
         controls.clearDamping();
       }
     }
-    requestAnimationFrame(step);
+    motion.step = step;
   }
 
   let shownEvent = null; // drawn again when the units change
@@ -2879,19 +2921,10 @@ function setupFestivalFireworks({
     if (e.key === "-" || e.key === "_") zoomBy(1.22);
   });
   function zoomBy(by) {
-    controls.manualZoom = true;
-    const start = camera.position.length(), end = Math.max(controls.minDistance, Math.min(controls.maxDistance, start * by));
-    const id = ++zoomAnimId, from = performance.now();
-    _zoomAnimating = false;
+    if (landing || !controls.enabled) return;
+    takeControl();
     preDetailZoom = null;
-    freezeAutoSpinUntil = from + 4000;
-    const step = (now) => {
-      if (id !== zoomAnimId) return;
-      const k = Math.min(1, (now - from) / 260);
-      camera.position.setLength(start + (end - start) * easeInOutCubic(k));
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+    controls.zoomBy(by);
   }
 
   // Escape steps back, one thing at a time. The arrows go from place to place.

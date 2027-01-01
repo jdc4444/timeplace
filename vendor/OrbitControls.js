@@ -70,6 +70,9 @@ class OrbitControls extends EventDispatcher {
 		// If damping is enabled, you must call controls.update() in your animation loop
 		this.enableDamping = false;
 		this.dampingFactor = 0.05;
+		// Opt in when the renderer calls update(seconds) once per frame.
+		this.frameDamping = false;
+		this.zoomBy = factor => { scale *= factor; };
 
 		// This option actually enables dollying in and out; left as "zoom" for backwards compatibility.
 		// Set to false to disable zooming
@@ -171,6 +174,9 @@ class OrbitControls extends EventDispatcher {
 		// Clear residual damping momentum (call after suppressing update during animations)
 		this.clearDamping = function () {
 			sphericalDelta.set( 0, 0, 0 );
+			scale = 1;
+			zoomTarget = null;
+			zoomVelocity = 0;
 		};
 
 		// this method is exposed, but perhaps it would be better if we can make it private...
@@ -190,6 +196,12 @@ class OrbitControls extends EventDispatcher {
 
 			return function update( deltaTime = null ) {
 
+				// Input handlers accumulate deltas. Never advance inertia per DOM event.
+				if ( scope.frameDamping && deltaTime === null ) return;
+				const damping = scope.frameDamping
+					? 1 - Math.pow( 1 - scope.dampingFactor, deltaTime * 60 )
+					: scope.dampingFactor;
+
 				const position = scope.object.position;
 
 				offset.copy( position ).sub( scope.target );
@@ -208,8 +220,8 @@ class OrbitControls extends EventDispatcher {
 
 				if ( scope.enableDamping ) {
 
-					spherical.theta += sphericalDelta.theta * scope.dampingFactor;
-					spherical.phi += sphericalDelta.phi * scope.dampingFactor;
+					spherical.theta += sphericalDelta.theta * damping;
+					spherical.phi += sphericalDelta.phi * damping;
 
 				} else {
 
@@ -253,7 +265,7 @@ class OrbitControls extends EventDispatcher {
 
 				if ( scope.enableDamping === true ) {
 
-					scope.target.addScaledVector( panOffset, scope.dampingFactor );
+					scope.target.addScaledVector( panOffset, damping );
 
 				} else {
 
@@ -274,7 +286,34 @@ class OrbitControls extends EventDispatcher {
 
 				} else {
 
-					spherical.radius = clampDistance( spherical.radius * scale );
+					if ( scope.frameDamping && ( scale !== 1 || zoomTarget !== null ) ) {
+
+						zoomTarget = clampDistance( ( zoomTarget ?? spherical.radius ) * scale );
+						// Critically damped spring in log distance. A repeated wheel or key
+						// input moves the goal without resetting velocity or overshooting.
+						const gap = Math.log( spherical.radius / zoomTarget );
+						const rate = 24, decay = Math.exp( - rate * deltaTime );
+						if ( zoomVelocity * gap > 0 ) zoomVelocity = 0;
+						const shift = ( zoomVelocity + rate * gap ) * deltaTime;
+						const next = ( gap + shift ) * decay;
+						if ( Math.abs( next ) < 0.0001 || gap * next <= 0 ) {
+
+							spherical.radius = zoomTarget;
+							zoomTarget = null;
+							zoomVelocity = 0;
+
+						} else {
+
+							spherical.radius = zoomTarget * Math.exp( next );
+							zoomVelocity = ( zoomVelocity - rate * shift ) * decay;
+
+						}
+
+					} else {
+
+						spherical.radius = clampDistance( spherical.radius * scale );
+
+					}
 
 				}
 
@@ -289,10 +328,10 @@ class OrbitControls extends EventDispatcher {
 
 				if ( scope.enableDamping === true ) {
 
-					sphericalDelta.theta *= ( 1 - scope.dampingFactor );
-					sphericalDelta.phi *= ( 1 - scope.dampingFactor );
+					sphericalDelta.theta *= ( 1 - damping );
+					sphericalDelta.phi *= ( 1 - damping );
 
-					panOffset.multiplyScalar( 1 - scope.dampingFactor );
+					panOffset.multiplyScalar( 1 - damping );
 
 				} else {
 
@@ -466,7 +505,7 @@ class OrbitControls extends EventDispatcher {
 		const spherical = new Spherical();
 		const sphericalDelta = new Spherical();
 
-		let scale = 1;
+		let scale = 1, zoomTarget = null, zoomVelocity = 0;
 		const panOffset = new Vector3();
 
 		const rotateStart = new Vector2();
