@@ -50,7 +50,7 @@
   .viewport:not(.in-places,.is-landing):has(#festival-info[style*="display: none"]) #stage {
     top:calc(var(--start) + 134px);bottom:calc(132px + max(6px,env(safe-area-inset-bottom)));height:auto
   }
-  .viewport.in-places:not(.is-landing):has(#festival-info:not([style*="display: none"])):not(:has(.as-preview)) #stage {visibility:hidden}
+  .viewport.in-places:not(.is-landing):has(#festival-info:not([style*="display: none"])) #stage {visibility:hidden}
   .viewport:not(.in-places,.map-full):has(#festival-info .sw-preview) #festival-info {
     max-height:calc(100dvh - var(--content) - var(--foot) - 8px)
   }
@@ -68,14 +68,14 @@
     radial-gradient(72rem 52rem at 82% 10%, rgba(226,234,247,.26), transparent 68%),
     linear-gradient(180deg,var(--bg-top),var(--bg-mid) 58%,var(--bg-bot));
 }
-.opening, main.viewport, main.viewport.in-places:has(.pl-page, > .is-result-map, .pl-page .sw-preview:not(.as-preview)),
+.opening, main.viewport, main.viewport.in-places:has(.pl-page, > .is-result-map, .pl-page .sw-preview),
 .viewport.map-full:is(.in-places,:not(.in-places)) #festival-info {background:var(--home-sky)}
 .viewport .sw-city-exit {background-color:var(--bg-top)}
 main.viewport.in-places:has(.pl-page) {
   --pl-ink:#172331;--pl-soft:#394554;--pl-line:rgba(24,34,48,.22);
 }
 .viewport .corner:has(#me) {left:auto}
-main.viewport.in-places:has(> .is-result-map:not(.map-ready), .pl-page .sw-preview.requested:not(.ready,.as-preview))::before {background:transparent}
+main.viewport.in-places:has(> .is-result-map:not(.map-ready), .pl-page .sw-preview.requested:not(.ready))::before {background:transparent}
 @media(min-width:901px){
   .viewport.in-places:has(> .is-result-map.map-ready) .pl-peek figcaption {background:var(--bg-top)}
 }

@@ -151,6 +151,11 @@
 .viewport.map-full #festival-info :is(.fi-detail, .fi-top-list, .pl-page) { width: 100%; max-width: none; }
 .viewport.map-full #festival-info { right: 16px; left: auto; max-height: calc(100dvh - 76px); }
 .viewport.map-full .sw-city-exit { right: auto; left: 16px; }
+/* Where the icon that opened it was, and drawn the same */
+@media (max-width: 640px) {
+  .viewport.map-full.in-places .sw-city-exit { right: 6px; left: auto; background-color: transparent; background-size: 24px; }
+  .viewport.map-full.in-places :is(.on-dark, .is-detailed) > .sw-city-exit { filter: brightness(0) invert(1); }
+}
 
 @media (max-width: 760px) {
   .viewport.map-full > #local-city-stage { right: 0; bottom: 46dvh; }

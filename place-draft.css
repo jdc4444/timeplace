@@ -78,7 +78,6 @@
 .has-two .pd-text { font-size: 16px; }
 
 /* The button over it goes back to the photos; the globe would be a third thing to choose */
-.is-new.has-photos .sw-map-toggle { display: none; }
 
 /* ── The photo and the reviews: one frame, always in the same place ── */
 

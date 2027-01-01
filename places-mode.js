@@ -12,14 +12,14 @@ import * as nicetime from "./nicetime.js?v=2027.84";
 import { choices } from "./nicetime-view.js?v=2027.91";
 import { distance, height, units } from "./units.js?v=2027.84";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.91";
-import * as venuePage from "./place-draft.js?v=2027.91";
+import * as venuePage from "./place-draft.js?v=2027.92";
 import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.91";
 
 let redraw = () => {};
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.84", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.92", import.meta.url).href;
 document.head.append(looks);
 venuePage.dress();
 // The page before stays one press away for the owner, where the address says ?draft=place.

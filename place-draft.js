@@ -17,7 +17,7 @@ import { reviewed, reviewsOf, without } from "./reviews.js?v=2027.91";
 export function dress() {
   const looks = document.createElement("link");
   looks.rel = "stylesheet";
-  looks.href = new URL("./place-draft.css?v=2027.87", import.meta.url).href;
+  looks.href = new URL("./place-draft.css?v=2027.92", import.meta.url).href;
   document.head.append(looks);
 }
 
