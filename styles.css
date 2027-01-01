@@ -1433,10 +1433,6 @@ input {
 }
 .corner > * { pointer-events: auto; }
 
-/* Who measured the rain on Weather's globe */
-.rain-credit { position: absolute; left: clamp(20px, 3vw, 40px); bottom: calc(clamp(14px, 3vh, 30px) + 72px); z-index: 6; padding: .35rem 0; font: 400 var(--small)/1.2 var(--type); color: #182230; }
-.rain-credit a { color: inherit; text-decoration: none; }
-.rain-credit a:hover { text-decoration: underline; }
 
 .sources {
   padding: 0.35rem 0;
@@ -1604,7 +1600,6 @@ input {
   .in-nicetime .corner {
     bottom: calc(68px + env(safe-area-inset-bottom, 0px)); /* above the months */
   }
-  .rain-credit { left: 16px; bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
 
   /* The results column follows the same safe area as search and the mode tabs. */
   .viewport {

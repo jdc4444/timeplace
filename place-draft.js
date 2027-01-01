@@ -8,10 +8,10 @@ import { venueContext } from "./place-events.js?v=2027.84";
 import { statusLabel, timeLine } from "./events.js?v=2027.84";
 import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2028.07";
 import { distance } from "./units.js?v=2027.84";
-import { heart } from "./nicetime-view.js?v=2028.07";
-import { allWays, button, creditsOf, fitted, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2028.07";
+import { heart } from "./nicetime-view.js?v=2028.08";
+import { allWays, button, creditsOf, fitted, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2028.08";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
-import { reviewed, reviewsOf, without } from "./reviews.js?v=2028.07";
+import { reviewed, reviewsOf, without } from "./reviews.js?v=2028.08";
 
 // Called once places.css is in, because this one comes after it.
 export function dress() {

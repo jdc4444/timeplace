@@ -369,7 +369,7 @@ export function prefsView(state, { onChange, onReset, onClose }) {
   reset.addEventListener("click", () => { onReset(); labels(); });
   view.append(reset);
 
-  view.append(heading("Globe"), choices("Globe", [[false, "Solid"], [true, "Wireframe"]], (k) => state.wire === k, (k) => { state.wire = k; onChange("globe"); }));
+  view.append(heading("Globe"), choices("Globe", [[false, "Wireframe"], [true, "Solid"]], (k) => state.solid === k, (k) => { state.solid = k; onChange("globe"); }));
   view.append(heading("Which cities"), choices("Which cities", [[false, "Large ones"], [true, "Small places too"]], (k) => state.every === k, (k) => { state.every = k; onChange("globe"); }),
     el("div", "fi-date", "Large means over 200,000 people, or 100,000 in the United States. A country's largest city always counts."));
   view.append(heading("On the globe"), choices("On the globe", [["lines", "Borders"], ["fill", "Country colour"], ["dots", "Cities"], ["alone", "Only the open country"]], (k) => state[k], (k) => { state[k] = !state[k]; onChange("globe"); }));

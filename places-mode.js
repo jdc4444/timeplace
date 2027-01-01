@@ -13,11 +13,11 @@ import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
 import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.93";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { choices } from "./nicetime-view.js?v=2028.07";
+import { choices } from "./nicetime-view.js?v=2028.08";
 import { distance, height, units } from "./units.js?v=2027.84";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.07";
-import * as venuePage from "./place-draft.js?v=2028.07";
-import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, placePage, placeRow, titleLine } from "./places-view.js?v=2028.07";
+import * as venuePage from "./place-draft.js?v=2028.08";
+import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, placePage, placeRow, titleLine } from "./places-view.js?v=2028.08";
 
 let redraw = () => {};
 

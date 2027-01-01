@@ -5,9 +5,9 @@ import { buildPlan, estimateTravel, formatDuration, checkTrip, respectsDates, co
 import { daysInWords, readQuestion, readWish, stays } from "./go.js?v=2027.93";
 import * as kept from "./trips.js?v=2027.84";
 import { kindOf } from "./place-kinds.js?v=2027.93";
-import { createGo, inWords } from "./go-view.js?v=2028.07";
+import { createGo, inWords } from "./go-view.js?v=2028.08";
 import { cityField } from "./city-field.js?v=2028.04";
-import { choices, scoreBar } from "./nicetime-view.js?v=2028.07";
+import { choices, scoreBar } from "./nicetime-view.js?v=2028.08";
 import { degrees, distance, units } from "./units.js?v=2027.84";
 import { el, listHeader, note, openable } from "./panel.js?v=2028.07";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";

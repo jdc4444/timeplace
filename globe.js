@@ -28,19 +28,19 @@ import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?
 import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.07";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.84";
 import { tileRelief } from "./relief-tiles.js?v=2027.93";
-import { breaths, createClouds } from "./clouds.js?v=2027.93";
-import { setupSheet, setupSources } from "./sources.js?v=2028.07";
+import { breaths, createClouds } from "./clouds.js?v=2028.08";
+import { setupSheet, setupSources } from "./sources.js?v=2028.08";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2028.03";
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2028.04";
 import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.93";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2027.93";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.07";
-import { heart } from "./nicetime-view.js?v=2028.07";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.08";
+import { heart } from "./nicetime-view.js?v=2028.08";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.07";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.08";
 import {
   besideParent,
   parentEvent,
@@ -588,18 +588,12 @@ let seasonalDay = null; // calendar day → frame in the seasonal reference
 let manifest = null;    // where the temperatures come from, or null when it can't be read
 let forecast = null;    // 15-day forecast, or null when missing or out of date
 let wireframe = () => {}; // takes the land and sea away, once the globe is built
-let clouds = null, rain = null, solid = true; // the clouds and rain of the day, over Weather's solid globe
+let clouds = null; // the clouds of the day, over Weather's globe
 let readyModes = null; // the cities of Weather, Places and Plan, made ready while nothing is pressed
-const rainFrom = { now: null };
 let skyEarly = false; // once the page is up, they are fetched ahead of Weather
 const showClouds = () => {
-  const on = mode === "nicetime" && solid && !rangeActive, day = isoDay(thermalDay);
+  const on = mode === "nicetime" && !rangeActive, day = isoDay(thermalDay);
   clouds?.(on, day, skyEarly);
-  rain?.(on, day, skyEarly);
-  // Who measured the rain, beside it while it shows: RainViewer asks for that
-  const credit = document.getElementById("rain-credit"), from = rainFrom.now, live = day === isoDay(today());
-  credit.hidden = !(on && from && day <= isoDay(today()));
-  credit.querySelector(".is-radar").hidden = !(live && from?.radar);
 };
 let landColors = null;  // countries in Nicetime's colours, shown in place of temperatures
 
@@ -1051,8 +1045,6 @@ async function boot() {
       nicetime.far.value = on ? 0.16 : 1;
       globe.visible = sheenShell.visible = !on;
       if (tinted) tinted.visible = false;
-      solid = !on;
-      showClouds();
       if (!on || !fill) return;
       tinted ??= globeGroup.add(new THREE.Mesh(new THREE.SphereGeometry(RADIUS, 128, 64), countries.land(countries.fill(fill)))).children.at(-1);
       tinted.renderOrder = -1;
@@ -1060,11 +1052,6 @@ async function boot() {
     };
     const prepareSky = (mesh, texture) => { renderer.initTexture(texture); renderer.compileAsync(mesh, camera, scene); };
     clouds = createClouds(THREE, globeGroup, RADIUS * 1.012, () => isoDay(today()), prepareSky);
-    // Rain belongs to the 3D views. On the globe it shows only where the address says ?rain, to try its look.
-    if (new URLSearchParams(location.search).has("rain")) import("./rain.js?v=2027.93").then(({ createRain }) => {
-      rain = createRain(THREE, globeGroup, RADIUS * 1.0135, () => isoDay(today()), (from) => { rainFrom.now = from; showClouds(); }, prepareSky);
-      showClouds();
-    });
     setInterval(showClouds, 600000);
     const ahead = () => {
       if (document.hidden || document.querySelector(".viewport").classList.contains("is-loading")) return setTimeout(ahead, 400);
@@ -1592,7 +1579,7 @@ function setupFestivalFireworks({
       const warmTabs = () => {
         if (document.hidden || mode !== "events") return;
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
-          import("./plan-mode.js?v=2028.07"), import("./trip-line.js?v=2027.48")]);
+          import("./plan-mode.js?v=2028.08"), import("./trip-line.js?v=2027.48")]);
       };
       if (window.requestIdleCallback) window.requestIdleCallback(warmTabs, { timeout: 1500 });
       else setTimeout(warmTabs, 600);
@@ -1789,7 +1776,7 @@ function setupFestivalFireworks({
     if (!plan) {
       showRows("", [], () => null, [note("Loading…")]);
       try {
-        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.07"), import("./trip-line.js?v=2027.48")]);
+        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.08"), import("./trip-line.js?v=2027.48")]);
         tripLine ??= createTripLine(globeGroup);
         plan ??= await createPlanMode(forPlan);
       } catch (error) {
@@ -1929,7 +1916,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.07"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.08"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };

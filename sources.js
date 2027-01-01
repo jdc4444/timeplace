@@ -8,7 +8,7 @@ const LIST = [
     ["Open-Meteo", "https://open-meteo.com", " (CC BY 4.0), averaged and blended here"],
   ]],
   ["Sun and rain", [["NASA POWER", "https://power.larc.nasa.gov", " and ERA5, 2006–2025. Hours of sun matched to station averages from "], ["Deutscher Wetterdienst", "https://opendata.dwd.de/climate_environment/CDC/", " (CC BY 4.0)"]]],
-  ["Clouds on the globe", [["EUMETSAT", "https://view.eumetsat.int", ", contains modified EUMETSAT data 2027, a new picture every three hours"]]],
+  ["Clouds on the globe", [["EUMETSAT", "https://view.eumetsat.int", ", contains modified EUMETSAT data 2027, a new picture every three hours. Combed along the wind of "], ["NOAA GFS", "https://www.nco.ncep.noaa.gov/pmb/products/gfs/", ", by way of "], ["PacIOOS", "https://www.pacioos.hawaii.edu", ""]]],
   ["Air in 3D cities", [["Open-Meteo", "https://open-meteo.com", " and "], ["Copernicus Atmosphere Monitoring Service", "https://atmosphere.copernicus.eu", " (CC BY 4.0)"]]],
   ["Exchange rates", [["European Central Bank", "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/", ", daily, by way of "], ["Frankfurter", "https://frankfurter.dev", ""]]],
   ["Events", [["", "", "Each event links to the pages its dates and details come from"]]],
