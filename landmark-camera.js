@@ -59,7 +59,7 @@ export const landmarkShots = new Map(Object.entries({
   "Space Needle": [37, .16, 455],
   "Arc de Triomphe": [296, .17, 237],
   "Pantheon": [184, .39, 191],
-  "Alhambra": [143, .39, 1110],
+  "Alhambra": [143, .39, 1110, 0],
   "Blue Mosque": [205, .27, 437],
   "Westminster Abbey": [132, .37, 329],
   "Lincoln Memorial": [270, .12, 326],
@@ -279,8 +279,9 @@ export function framing(sel) {
     else if (h >= 30) shot = [facing, .33, Math.max(225, h * 3.1)];
     else shot = [facing, .68, sel.coordPrecision === "site" ? 420 : 235];
   }
-  const [facing, rise, distance] = shot;
-  return { at: [landmark?.lat ?? lat, landmark?.lng ?? lng], facing, rise, distance };
+  // On a hill a shot may say how far above the ground it aims.
+  const [facing, rise, distance, height] = shot;
+  return { at: [landmark?.lat ?? lat, landmark?.lng ?? lng], facing, rise, distance, ...(height != null && { height }) };
 }
 
 export function regionalFraming(pose, height = 1100) {

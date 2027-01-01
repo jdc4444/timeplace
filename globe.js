@@ -1,9 +1,9 @@
 import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.25";
 import { coversLand } from "./terrain-pack.js?v=2027.25";
 import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.25";
-import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.40";
+import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.47";
 import { eventSlot } from "./event-time.js?v=2027.25";
-import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2027.40";
+import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2027.47";
 import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.25";
 import * as THREE from "./vendor/three.module.js";
 import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.25";
@@ -22,14 +22,14 @@ import {
 import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.25";
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.25";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.25";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.41";
-import { setupSheet, setupSources } from "./sources.js?v=2027.41";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.47";
+import { setupSheet, setupSources } from "./sources.js?v=2027.47";
 import { isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
 import { createCountries, paintBorders } from "./countries.js?v=2027.25";
 import * as nicetime from "./nicetime.js?v=2027.25";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.41";
-import { degrees as niceDegrees, heart } from "./nicetime-view.js?v=2027.41";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.41";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.47";
+import { degrees as niceDegrees, heart } from "./nicetime-view.js?v=2027.47";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.47";
 import {
   besideParent,
   parentEvent,
@@ -617,7 +617,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async (at, selected) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.43");
+  const city = await import("./local-city.js?v=2027.47");
   if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected);
 });
 
@@ -1609,7 +1609,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.41"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.47"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -1633,7 +1633,7 @@ function setupFestivalFireworks({
   // An address that names a city, a search or a place opens there, and Back goes through them.
   const openAddressed = () => { const next = addressed(); if (next && next === mode) spots.start(next); else if (next) return setMode(next); };
   window.addEventListener("popstate", () => {
-    if (streets?.isFullCityOpen() || landing) return;
+    if (landing) return;
     if (addressed()) openAddressed();
     else if (mode === "nearest" || mode === "anywhere") setMode("events");
   });
@@ -1804,18 +1804,15 @@ function setupFestivalFireworks({
 
   async function openStreets(sel, host, full = false) {
     if (host) {
-      streets ??= await import("./local-city.js?v=2027.43");
+      streets ??= await import("./local-city.js?v=2027.47");
       if (landing || !host.isConnected) return;
       return streets.browseCity(host, full, {
         date: isoDay(thermalDay), ...sel, name: sel.name || sel.city,
-        onOpenPlace: ({ lat, lng, name }) => {
-          streets.closeLocalCity();
-          openVenue(lat, lng, name);
-        },
-        onOpenNearest: ({ lat, lng, name }) => {
-          streets.closeLocalCity();
-          nearPlace({ city: sel.city, country: sel.country, lat, lng,
-            ...(sel.coordPrecision !== "city" && { name }) });
+        // The page that opens takes the map along
+        onOpenPlace: ({ lat, lng, name }) => openVenue(lat, lng, name),
+        onOpenEvent: (id) => {
+          const event = getFestivals()?.find((f) => f.id === id);
+          if (event) forSpots.openEvent(event);
         },
       });
     }
@@ -1843,7 +1840,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.43");
+      streets ??= await import("./local-city.js?v=2027.47");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,
@@ -2589,7 +2586,7 @@ function setupFestivalFireworks({
 
   // Escape steps back, one thing at a time. The arrows go from place to place.
   document.addEventListener("keydown", (e) => {
-    if (e.defaultPrevented || streets?.isFullCityOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.closest?.("#custom-slider")) return;
+    if (e.defaultPrevented || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.closest?.("#custom-slider")) return;
     const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key], inSpots = mode === "nearest" || mode === "anywhere";
     if (by && inSpots) { spots?.step(by); return; }
     if (e.key !== "Escape") return;

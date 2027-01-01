@@ -8,9 +8,9 @@ import { lookups } from "./lookups.js?v=2027.25";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.25";
 import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.25";
 import * as nicetime from "./nicetime.js?v=2027.25";
-import { choices } from "./nicetime-view.js?v=2027.41";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.41";
-import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.41";
+import { choices } from "./nicetime-view.js?v=2027.47";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.47";
+import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.47";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";

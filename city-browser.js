@@ -1,4 +1,4 @@
-import { canPreload } from "./city-preload.js?v=2027.40";
+import { canPreload } from "./city-preload.js?v=2027.47";
 
 export function connectBrowser(host, at, open) {
   const title = at.venue || at.building || at.name || at.city || "this place";
@@ -24,6 +24,8 @@ export function connectBrowser(host, at, open) {
   // is below the fold. Only inline previews wait for the button itself.
   // Photos and weather may replace the article before the first frame.
   // The results scroller survives those redraws, just like the viewer.
+  // In full screen the map is already there and only moves on to this page.
+  if (document.querySelector(".viewport.map-full")) { host.stopObserving = () => {}; start(true); return; }
   const observed = host.closest(".in-places #festival-info") || host;
   const observer = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting || document.hidden || !host.isConnected) return;

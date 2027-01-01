@@ -2,8 +2,8 @@
 // It opens over any mode like Sources does, and closing it leaves the mode, the place and the day as they were.
 import * as you from "./about-you.js?v=2027.41";
 import { cityField } from "./city-field.js?v=2027.37";
-import { choices, degrees, heart } from "./nicetime-view.js?v=2027.41";
-import { el, listHeader, openable } from "./panel.js?v=2027.41";
+import { choices, degrees, heart } from "./nicetime-view.js?v=2027.47";
+import { el, listHeader, openable } from "./panel.js?v=2027.47";
 
 const TITLE = "Me";
 const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.41", import.meta.url).href });
