@@ -1,5 +1,5 @@
 // What Nicetime shows beside the globe. Everything is set as text, never as HTML.
-import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2027.47";
+import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2027.48";
 
 // ── Figures ──
 
@@ -26,7 +26,7 @@ const TEMPS = [[32, [100, 116, 139]], [50, [10, 132, 255]], [64, [255, 186, 0]],
 const tempColor = (f) => TEMPS.reduce((best, [t, c]) => (f >= t ? c : best), TEMPS[0][1]);
 const sunColor = (n) => (n >= 20 ? [255, 159, 10] : n >= 12 ? [255, 186, 0] : [10, 132, 255]);
 
-function scoreBar(p) {
+export function scoreBar(p) {
   const bar = el("span", "nt-bar");
   bar.setAttribute("role", "img");
   bar.setAttribute("aria-label", `Niceness ${Math.round(p.score)} of 100`);
@@ -104,7 +104,7 @@ export function choices(label, items, isOn, onPick) {
 
 // ── The top of a city, country or region ──
 
-export function pageHead(p, { name, up, month, saved, onSave, onClose, onStreet }) {
+export function pageHead(p, { name, up, month, saved, onSave, onClose, onStreet, plan }) {
   const view = document.createDocumentFragment();
   if (up) view.append(openable(el("div", "fi-link nt-up", up.name), up.go));
   const title = el("div", "nt-top");
@@ -114,6 +114,7 @@ export function pageHead(p, { name, up, month, saved, onSave, onClose, onStreet 
   const now = el("div", "nt-top nt-now");
   now.append(el("div", "fi-date", monthName(month)), scoreBar(p));
   view.append(title, now, figures(p), el("div", "fi-date", more(p)));
+  if (plan) view.append(plan);
   if (onStreet) view.append(streetLink("City", onStreet, p));
   return view;
 }

@@ -1,9 +1,9 @@
-import { cityField } from "./city-field.js?v=2027.37";
+import { cityField } from "./city-field.js?v=2027.48";
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
-import * as nicetime from "./nicetime.js?v=2027.25";
-import { areaRow, charts, choices, niceRow, pageHead, prefsView, setUnit, yearBars, yearTable } from "./nicetime-view.js?v=2027.47";
-import { anticipateMap, listHeader, monthName, note, openable, textRow } from "./panel.js?v=2027.47";
+import * as nicetime from "./nicetime.js?v=2027.48";
+import { areaRow, charts, choices, niceRow, pageHead, prefsView, setUnit, yearBars, yearTable } from "./nicetime-view.js?v=2027.48";
+import { anticipateMap, listHeader, monthName, note, openable, textRow } from "./panel.js?v=2027.48";
 
 const KEEP = "small-world.nicetime";
 const FRESH = { unit: "both", prefs: { ...nicetime.STANDARD }, lines: true, fill: false, dots: true, wire: false, alone: false, every: false, saved: [], home: null };
@@ -162,12 +162,14 @@ export function createNicetimeMode(globe) {
     press();
     const parent = p.state ? { name: `${p.state}, ${p.country}`, go: () => showList({ level: "cities", region: p.region, country: p.country, state: p.state }, { fly: true }) }
       : { name: p.country, go: () => showList({ level: "cities", region: p.region, country: p.country }, { fly: true }) };
-    const box = document.createElement("div");
+    const box = document.createElement("div"), brief = document.createElement("div");
+    brief.hidden = true;
     const near = nicetime.niceAround(p, 5).cities;
     globe.showPage(
-      pageHead(p, { name: p.city, up: parent, month: month(), saved: isSaved(key), onSave: () => toggle(key), onClose: back, onStreet: (host, full) => globe.openStreets({ ...globe.place(), coordPrecision: "city" }, host, full) }),
-      yearBars(year, month(), globe.goToMonth), yearTable(year, month(), globe.goToMonth), box,
+      pageHead(p, { name: p.city, up: parent, month: month(), saved: isSaved(key), onSave: () => toggle(key), onClose: back, plan: globe.planLink?.({ name: p.city, country: p.country, lat: p.lat, lng: p.lng }), onStreet: (host, full) => globe.openStreets({ ...globe.place(), coordPrecision: "city" }, host, full) }),
+      yearBars(year, month(), globe.goToMonth), yearTable(year, month(), globe.goToMonth), box, brief,
       listHeader(near.length ? `Really nice in ${monthName(month())}, nearest first` : `No really nice city in ${monthName(month())}`), ...near.map((c) => cityRow(c)));
+    import("./city-briefs.js?v=2027.48").then((m) => m.fillCityBrief(brief, { cityIndex: i, country: p.country }, () => mine === asked, { open: true })).catch((error) => console.warn("No facts about this city", error));
     drawCharts(i, box, year, mine);
     paint(near.map((c) => c.i));
     globe.tintMonths(year);

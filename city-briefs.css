@@ -1,0 +1,10 @@
+/* Good to know: short facts about a city, and about its country. */
+.cb-box { margin: 1.2rem 0; pointer-events: auto; }
+.cb-title { font: 500 15px/1.4 var(--type); color: rgba(17, 24, 34, 0.94); cursor: pointer; }
+.cb-of { margin: 0.8rem 0 0.35rem; font: 600 11px/1.4 var(--type); letter-spacing: 0.16em; text-transform: uppercase; color: rgba(24, 34, 48, 0.68); }
+.cb-row { margin-bottom: 0.55rem; }
+.cb-label { font: 400 13px/1.4 var(--type); color: rgba(24, 34, 48, 0.66); }
+.cb-value { font: 500 14px/1.45 var(--type); font-variant-numeric: lining-nums; color: rgba(17, 24, 34, 0.9); overflow-wrap: anywhere; }
+.cb-credit { margin: 0.7rem 0 0; font: 400 12px/1.5 var(--type); font-variant-numeric: lining-nums; color: rgba(24, 34, 48, 0.68); }
+.cb-credit .fi-link { font-size: inherit; }
+.cb-box :focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }

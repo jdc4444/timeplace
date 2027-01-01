@@ -91,7 +91,8 @@ input {
   top: clamp(20px, 4vh, 50px);
   left: clamp(20px, 3vw, 40px);
   z-index: 7;
-  width: min(420px, 42vw);
+  width: max(42vw, min(600px, 100vw - 470px)); /* a whole question fits */
+  max-width: 600px;
   margin-top: -0.4rem; /* its first line stands on that of the modes */
 }
 
@@ -518,7 +519,7 @@ input {
   right: clamp(20px, 3vw, 40px);
   z-index: 7;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: 73fr 85fr 73fr 79fr 30fr; /* as wide as the words, so the spaces are even */
   width: 340px;
 }
 
@@ -568,6 +569,9 @@ input {
   text-decoration-thickness: 1px;
   text-underline-offset: 5px;
 }
+
+.plan-add { padding: 0.15rem 0; border: 0; background: none; font: 400 13px/1.4 var(--type); cursor: pointer; pointer-events: auto; }
+.plan-add:focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
 
 /* A choice inside a page */
 .cat-toggle {

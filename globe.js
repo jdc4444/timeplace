@@ -22,14 +22,16 @@ import {
 import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.25";
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.25";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.25";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.47";
-import { setupSheet, setupSources } from "./sources.js?v=2027.47";
-import { isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
-import { createCountries, paintBorders } from "./countries.js?v=2027.25";
-import * as nicetime from "./nicetime.js?v=2027.25";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.47";
-import { degrees as niceDegrees, heart } from "./nicetime-view.js?v=2027.47";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.47";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2027.48";
+import { setupSheet, setupSources } from "./sources.js?v=2027.48";
+import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
+import * as trips from "./trips.js?v=2027.48";
+import { asksWhere, readQuestion } from "./go.js?v=2027.48";
+import { createCountries, paintBorders } from "./countries.js?v=2027.48";
+import * as nicetime from "./nicetime.js?v=2027.48";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.48";
+import { degrees as niceDegrees, heart } from "./nicetime-view.js?v=2027.48";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.48";
 import {
   besideParent,
   parentEvent,
@@ -1263,7 +1265,8 @@ function setupThermalLayer(globeMaterial, landMaskData, landMaskWidth, landMaskH
     updateDayLabel(thermalDay);
     if (thermalEnabled && _applyThermalDay) _applyThermalDay(thermalDay);
     if (searchActive && _showSearchResults) {
-      if (currentSearchQuery?._day != null) {
+      if (currentSearchQuery?._go) go?.days(...(rangeActive ? [rangeStartIdx, rangeEndIdx] : [thermalDay, thermalDay]));
+      else if (currentSearchQuery?._day != null) {
         currentSearchQuery._day = rangeActive ? null : thermalDay;
         currentSearchQuery._context = { day: currentSearchQuery._day };
       }
@@ -1426,7 +1429,8 @@ function setupFestivalFireworks({
       const run = typedEarly;
       typedEarly = null;
       run();
-    } else if (location.hash) await openAddressed();
+    } else if (askedAddress()) _searchFor(askedAddress());
+    else if (location.hash) await openAddressed();
     else welcome();
   })();
 
@@ -1574,7 +1578,7 @@ function setupFestivalFireworks({
     flyTo({ lat, lng, reach }) { // far enough to see the whole of it
       zoomToFestival({ lat, lng }, { dist: Math.max(3.4, Math.min(5.6, RADIUS * Math.cos(reach) + (RADIUS * Math.sin(reach)) / 0.19)) });
     },
-    openStreets,
+    openStreets, planLink,
     paint({ borders, fill, wire = false }) {
       wireframe(wire, fill);
       wireButton.setAttribute("aria-pressed", String(wire));
@@ -1586,6 +1590,86 @@ function setupFestivalFireworks({
     tintMonths(year) {
       const track = document.querySelector(".slider-track");
       track.style.background = year ? `linear-gradient(90deg, ${year.map((y, m) => `rgb(${y.color.join()}) ${((m + 0.5) / 12) * 100}%`).join()})` : "";
+    },
+  };
+
+  // ── Plan ──
+
+  let plan = null, tripLine = null;
+  async function startPlan() {
+    if (!plan) {
+      showRows("", [], () => null, [note("Loading…")]);
+      try {
+        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.48"), import("./trip-line.js?v=2027.48")]);
+        tripLine ??= createTripLine(globeGroup);
+        plan ??= await createPlanMode(forPlan);
+      } catch (error) {
+        console.error("Plan unavailable", error);
+        if (mode === "plan") showRows("", [], () => null, [note("This page couldn't be loaded. Check the connection and try again.")]);
+        return;
+      }
+    }
+    if (mode === "plan") plan.start();
+  }
+  const forPlan = {
+    events: () => getFestivals() || [], isOpen: () => mode === "plan",
+    home() { const h = nice?.about.home(); return h ? { name: h.city, country: h.country, lat: h.lat, lng: h.lng } : null; },
+    show: (nodes) => { if (mode === "plan") showRows("", [], () => null, nodes); },
+    scroll: forNicetime.scroll, day: (day) => _slideTo?.(day),
+    turnTo: (places) => (places.length === 1 ? zoomToFestival(places[0], { dist: 4.6 }) : rotateToResults(places)),
+    route(stops, legs) {
+      if (mode !== "plan") return;
+      tripLine.set(legs);
+      setLabelPlaces(stops.map((s) => ({ ...s, city: s.name })), { dots: stops.length > 0 });
+      updateLabels();
+    },
+    clearSearch: () => { _leaveSearch(); plan.redraw(); },
+    openEvent: async (e, day) => { await setMode("events"); if (mode === "events") showFestivalInfo(e, { zoom: true, context: { day } }); },
+    async openCity(s) { await setMode("nicetime"); if (mode === "nicetime") nice.openSaved({ kind: "city", name: s.name, country: s.country, lat: s.lat, lng: s.lng }); },
+    locate: (then) => nice.about.locate(() => then(nicetime.cityFor(nice.about.home())), () => setStatus("Your location isn't available. Type a city instead.", "warn")),
+    async ask(near) { await setMode("events"); if (mode === "events") _searchFor(near ? `where should I go near ${near.name}` : "where should I go"); },
+  };
+  // "Add to plan", wherever a city or an event is shown. Once it is in, the same link opens the plan.
+  function planLink(where, stay = () => ({})) {
+    const b = el("button", "fi-link plan-add");
+    const say = () => { const on = trips.isPlanned(where); b.textContent = on ? "In your plan" : "Add to plan"; b.setAttribute("aria-label", on ? `${where.name} is in your plan. Open it` : `Add ${where.name} to your plan`); };
+    b.type = "button";
+    b.addEventListener("click", (e) => { e.stopPropagation(); if (trips.isPlanned(where)) setMode("plan"); else { trips.add(where, stay()); say(); } });
+    b.addEventListener("keydown", (e) => e.stopPropagation());
+    say();
+    return b;
+  }
+  // The days an event asks for: all of it when it is short, its best days or the coming ones when it is long.
+  function daysThere(e) {
+    const first = Math.max(dayIndex(e.start), Math.min(LAST, localDay(e.zone, new Date())), 0), last = Math.min(LAST, dayIndex(e.end || e.start));
+    if (last < first) return {};
+    const peak = (e.peaks ?? []).map(dayIndex).find((d) => d >= first), from = last - first > 4 && peak != null ? Math.max(first, peak - 1) : first;
+    return { from: isoDay(from), to: isoDay(Math.min(LAST, Math.max(from + 1, Math.min(last, from + 4)))) };
+  }
+
+  // Everything "Where should I go?" may ask of the globe and the panel.
+  let go = null;
+  const forGo = {
+    events: () => (getFestivals() || []).filter(passesCategoryFilter),
+    home() { const h = nice?.about.home(); return h ? { name: h.city, country: h.country, lat: h.lat, lng: h.lng } : null; },
+    me: () => aboutYou({ home: nice?.about.home() ?? null, temperature: nice?.about.temperature() ?? null }),
+    ask: (text) => _searchFor(text),
+    write(text) { _writeSearch(text); addressAsked(text); },
+    locate: (then) => nice.about.locate(() => { const h = nice.about.home(); then(nicetime.cityFor(h)); }, () => setStatus("Your location isn't available. Type a city instead.", "warn")),
+    planLink,
+    show: (nodes) => showRows("", [], () => null, nodes),
+    scroll: forNicetime.scroll,
+    pins(events) {
+      searchResults = events;
+      setFireworksSearchResults(events);
+      updateLabels();
+    },
+    turnTo: (places) => rotateToResults(places),
+    openEvent: (e, day) => showFestivalInfo(e, { zoom: true, context: { day } }),
+    async openCity(where) {
+      history.pushState(null, "", location.pathname + location.search); // Back returns to the answer
+      await setMode("nicetime");
+      if (mode === "nicetime") nice.openSaved({ kind: "city", name: where.city, country: where.country, lat: where.lat, lng: where.lng });
     },
   };
 
@@ -1609,7 +1693,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.47"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.48"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -1634,9 +1718,17 @@ function setupFestivalFireworks({
   const openAddressed = () => { const next = addressed(); if (next && next === mode) spots.start(next); else if (next) return setMode(next); };
   window.addEventListener("popstate", () => {
     if (landing) return;
-    if (addressed()) openAddressed();
-    else if (mode === "nearest" || mode === "anywhere") setMode("events");
+    if (askedAddress()) { const asked = askedAddress(); setMode("events"); _searchFor(asked); }
+    else if (addressed()) openAddressed();
+    else if (["nearest", "anywhere", "plan"].includes(mode)) setMode("events");
   });
+
+  // "Where should I go?" has an address too: #go/ and the question.
+  const askedAddress = () => { try { return location.hash.startsWith("#go/") ? decodeURIComponent(location.hash.slice(4)) : ""; } catch { return ""; } };
+  const addressAsked = (text) => {
+    if (!text && !location.hash.startsWith("#go/")) return;
+    history.replaceState(null, "", location.pathname + location.search + (text ? `#go/${encodeURIComponent(text)}` : ""));
+  };
 
   const START = {
     events() {
@@ -1648,6 +1740,7 @@ function setupFestivalFireworks({
       markMonth();
       nice.start();
     },
+    plan: () => startPlan(),
     nearest: () => startSpots("nearest"),
     anywhere: () => startSpots("anywhere"),
   };
@@ -1700,7 +1793,7 @@ function setupFestivalFireworks({
         ?? (cities?.length === 1 ? exactCity(cities[0]) : null);
       place = target;
     }
-    const label = query || (keepSearch && target?.city) || "";
+    const label = next === "plan" && !pending ? "" : query || (keepSearch && target?.city) || "";
     drawFor(next);
     START[next]();
     if (label) {
@@ -1722,12 +1815,13 @@ function setupFestivalFireworks({
   function drawFor(next) {
     if (mode === "nicetime") nice.stop();
     if (mode === "nearest" || mode === "anywhere") spots.stop();
+    if (mode === "plan") { plan?.stop(); tripLine?.clear(); }
     mode = next;
     const events = mode === "events";
     fireworksEnabled = events;
     thermalEnabled = mode !== "nicetime";
     getFireworksPoints().visible = events;
-    if (location.hash && (events || mode === "nicetime")) history.pushState(null, "", location.pathname + location.search);
+    if (location.hash && !askedAddress() && (events || mode === "nicetime" || mode === "plan")) history.pushState(null, "", location.pathname + location.search);
     nicetime.showCities(mode === "nicetime" || mode === "nearest", { plain: mode === "nearest" });
     nicetime.mark(null);
     document.getElementById("event-filters").hidden = !events;
@@ -1735,10 +1829,10 @@ function setupFestivalFireworks({
     hideHint();
     document.querySelector(".viewport").classList.toggle("no-filters", !events && mode !== "nicetime");
     document.querySelector(".viewport").classList.toggle("in-events", events);
-    for (const [name, on] of [["in-places", !events && mode !== "nicetime"], ["in-nearest", mode === "nearest"], ["in-anywhere", mode === "anywhere"]]) document.querySelector(".viewport").classList.toggle(name, on);
+    for (const [name, on] of [["in-places", mode === "nearest" || mode === "anywhere"], ["in-plan", mode === "plan"], ["in-nearest", mode === "nearest"], ["in-anywhere", mode === "anywhere"]]) document.querySelector(".viewport").classList.toggle(name, on);
     document.querySelector(".viewport").classList.toggle("in-nicetime", mode === "nicetime");
     topListActive = false;
-    setLabelPlaces(events ? null : mode === "anywhere" ? [] : nicetime.bigCities());
+    setLabelPlaces(events ? null : mode === "anywhere" || mode === "plan" ? [] : nicetime.bigCities());
     updateLabels();
     if (_applyThermalDay) _applyThermalDay(thermalDay);
     updateWeatherLabel(thermalDay);
@@ -2438,6 +2532,7 @@ function setupFestivalFireworks({
         .sort((a, b) => `${a.start}${a.time || ""}`.localeCompare(`${b.start}${b.time || ""}`)),
       related: everything.filter((e) => (e.relatedId && e.relatedId === festival.id) || (festival.relatedId && festival.relatedId === e.id)),
       onOpen: (e) => showFestivalInfo(e, { zoom, context: {} }),
+      plan: planLink({ name: festival.city, country: festival.country, lat: festival.lat, lng: festival.lng }, () => ({ ...daysThere(festival), event: festival.id })),
       onClose: closeFestivalInfo,
       onVenue: venue && ["site", "building", "entrance"].includes(festival.coordPrecision)
         ? () => openVenue(festival.lat, festival.lng, venue) : null,
@@ -2496,6 +2591,11 @@ function setupFestivalFireworks({
     if (mode === "nicetime") {
       const i = nicetime.pickCity(raycaster, globeGroup, camera, rect.height);
       if (i != null || !searchActive) nice.picked(i, i == null ? countryUnder() : null);
+      return;
+    }
+    if (mode === "plan") {
+      const p = plan && nicetime.pickPlace(plan.places(), raycaster, globeGroup, camera, rect.height);
+      if (p) forPlan.openCity(p);
       return;
     }
     if (mode !== "events") {
@@ -2694,7 +2794,7 @@ function setupFestivalFireworks({
       }
 
       // Auto-capitalize + spell-correct (debounced, preserves cursor). It only knows event words.
-      if (wanted === "events") capitalizeTimer = setTimeout(() => {
+      if (wanted === "events" && !/^(?:where|which|what|best|nicest|somewhere|someplace|most|warmest|sunniest|hottest|take|send)\b/i.test(val)) capitalizeTimer = setTimeout(() => {
         const cursorPos = input.selectionStart;
         const oldLen = input.value.length;
         const capitalized = autoCapitalize(input.value);
@@ -2740,6 +2840,7 @@ function setupFestivalFireworks({
     // The other modes look for cities and kinds of places. The day stays where it is.
     function searchPlaces(query, final) {
       searchActive = true;
+      if (mode === "plan") { if (plan?.find(query, final)) { _leaveSearch(); plan.redraw(); } return; }
       if (mode === "nicetime") {
         const city = final && nicetime.findCities(query)[0];
         if (city?.exact) { nice.picked(city.i); return; }
@@ -2781,6 +2882,7 @@ function setupFestivalFireworks({
       input.value = "";
       clearBtn.style.display = "none";
       input.dispatchEvent(new Event("blur"));
+      addressAsked("");
       if (!searchActive) return;
       searchActive = false;
       searchResults = [];
@@ -2789,12 +2891,47 @@ function setupFestivalFireworks({
       setFireworksSearchResults(null);
     };
 
-    function executeSearch(query, final = false) {
+    // "Where should I go in mid December near Hong Kong?" The cities come with the first such question.
+    async function askGo(query, final) {
+      const mine = currentSearchQuery = { _go: true };
+      searchActive = true;
+      place = null;
+      if (!nicetime.isLoaded() || !go) {
+        showList("Loading cities…", []);
+        try {
+          const [{ createGo }] = await Promise.all([import("./go-view.js?v=2027.48"), nicetime.loadNicetime()]);
+          nice ??= createNicetimeMode(forNicetime); // it knows home and what feels right
+          go ??= await createGo(forGo);
+        } catch (error) {
+          console.error("Where to go unavailable", error);
+          if (currentSearchQuery === mine) showList("The city list couldn't be loaded. Check the connection and try again.", []);
+          return;
+        }
+        if (currentSearchQuery !== mine) return;
+      }
+      const question = readQuestion(query, { home: forGo.home() });
+      if (!question) { executeSearch(query, final, true); return; }
+      enabledCategories.clear();
+      document.querySelectorAll("#event-filters .cat-toggle").forEach((b) => b.classList.remove("is-on"));
+      deactivateRange();
+      animateSliderTo(question.from);
+      if (question.to > question.from) activateRange(question.from, question.to);
+      addressAsked(query);
+      await go.open(question);
+    }
+
+    function executeSearch(query, final = false, ordinary = false) {
       if (wanted !== mode || (mode === "events" && !getFestivals())) {
         typedEarly = () => { const now = input.value.trim(); if (final) input.blur(); if (now) executeSearch(now, final && now.toLowerCase() === query.toLowerCase()); };
         return;
       }
-      if (mode !== "events") { searchPlaces(query, final); return; }
+      if (mode !== "events") {
+        if (!asksWhere(query) || !readQuestion(query)) { searchPlaces(query, final); return; }
+        const typing = !final && document.activeElement === input; // the answer is in Events, whatever mode it was asked in
+        setMode("events", { keepSearch: true });
+        if (typing) input.focus();
+        return;
+      }
       near = null;
       const festivals = getFestivals();
       if (!festivals) return;
@@ -2818,6 +2955,8 @@ function setupFestivalFireworks({
         }
       }
 
+      if (!ordinary && asksWhere(query)) { askGo(query, final); return; }
+      addressAsked("");
       const parsed = parseSearchQuery(query);
       currentSearchQuery = parsed;
 
@@ -3056,6 +3195,7 @@ function setupFestivalFireworks({
     _showSearchResults = () => {
       if (mode !== "events") return; // the other lists don't follow the day, see _onDay
       if (!searchActive || !currentSearchQuery) return;
+      if (currentSearchQuery._go) { go?.again(); return; }
       const parsed = currentSearchQuery;
       const festivals = getFestivals();
       if (!festivals) return;
@@ -3106,6 +3246,7 @@ function setupFestivalFireworks({
         if (!searchActive) return;
         searchActive = false;
         if (mode === "nicetime") nice.back();
+        else if (mode === "plan") plan?.redraw();
         else spots.restart();
         // Nearest can keep showing its surroundings, but an explicit clear
         // must not refill the box with that city on the next tab.
@@ -3113,6 +3254,7 @@ function setupFestivalFireworks({
         return;
       }
       zoomOutFromDetail();
+      addressAsked("");
       searchActive = false;
       searchResults = [];
       currentSearchQuery = null;

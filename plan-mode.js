@@ -1,0 +1,229 @@
+// Plan: a trip of several stops, with the days in each, the weather and events of those days and the way between.
+// The travel times are in plan.js, what is kept is in trips.js, and the globe comes in as `globe`.
+import { buildPlan, estimateTravel, formatDuration } from "./plan.js?v=2027.48";
+import { daysInWords, stays } from "./go.js?v=2027.48";
+import * as kept from "./trips.js?v=2027.48";
+import { cityField } from "./city-field.js?v=2027.48";
+import { choices, degrees, distance, scoreBar } from "./nicetime-view.js?v=2027.48";
+import { el, listHeader, note, openable } from "./panel.js?v=2027.48";
+import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
+import { inferAccess } from "./events.js?v=2027.25";
+import * as nicetime from "./nicetime.js?v=2027.48";
+
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./plan.css?v=2027.48", import.meta.url).href });
+const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
+document.head.append(looks);
+
+const press = (className, text, onPress, label) => { const b = el("button", className, text); b.type = "button"; if (label) b.setAttribute("aria-label", label); b.addEventListener("click", onPress); return b; };
+const WAY = { train: "Train", ferry: "Ferry", overland: "By road or rail", flight: "Flight", "flight-1stop": "Flight with one stop" };
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+export async function createPlanMode(globe) {
+  await ready;
+  const forecasts = new Map(), opened = new Set(); // city → its fifteen days; stops whose events are all shown
+  let dates = null, finding = false, turn = 0;
+  const today = () => Math.max(0, Math.min(LAST, civilDay(new Date())));
+  const placeName = (i) => { const c = nicetime.city(i); return { name: c.city, country: c.country, lat: c.lat, lng: c.lng }; };
+  const cities = new Map(), cityOf = (s) => { const key = `${s.name}|${s.lat}|${s.lng}`; if (!cities.has(key)) cities.set(key, nicetime.cityFor({ ...s, city: s.name })); return cities.get(key); };
+  const change = (fn) => { const t = kept.trip(), was = t.start; fn(t); kept.keep(); dates = null; draw(); if (t.start && t.start !== was) globe.day(dayIndex(t.start)); };
+
+  const events = () => globe.events().filter((e) => !["accreditation", "permit"].includes(inferAccess(e)));
+  const nights = (t) => t.stops.reduce((n, s) => n + s.nights, 0);
+
+  // The whole trip worked out: each stop with its days, weather and events, and each leg of the way.
+  function work(t) {
+    let day = t.start ? dayIndex(t.start) : null;
+    const stops = t.stops.map((s) => { const from = day, to = day == null ? null : day + s.nights; day = to; return { ...s, i: cityOf(s), a: from, b: to, from: from != null && from <= LAST ? isoDay(from) : undefined, to: to != null && from <= LAST ? isoDay(Math.min(LAST, to)) : undefined }; });
+    const plan = buildPlan(stops, { events: t.start ? events() : [], prefs: nicetime.prefsNow(), usualFor: (s, m) => nicetime.usual(s.i, m),
+      forecastFor: (s) => { const f = forecasts.get(s.i); return f ? { ...f, dates: f.dates.map((d) => isoDay(civilDay(d))) } : null; } });
+    const way = [t.origin, ...t.stops, t.back && t.stops.length ? t.origin : null].filter(Boolean);
+    const legs = way.slice(1).map((to, k) => ({ from: way[k], to, ...estimateTravel(way[k], to) }));
+    return { stops: plan.stops, legs, end: day, km: legs.reduce((n, l) => n + l.km, 0) };
+  }
+
+  // ── A shorter way round, and better days ──
+
+  const length = (t, order) => { const way = [t.origin, ...order, t.back ? t.origin : null].filter(Boolean); return way.slice(1).reduce((n, p, k) => n + time(way[k], p), 0); };
+  const time = (a, b) => { const leg = estimateTravel(a, b); return leg.minutes + leg.km / 1e4; }; // the distance only decides between equals
+  // Without a place to leave from, the first stop stays first. Every order is tried up to eight stops, and beyond that turning parts round.
+  function shorter(t) {
+    if (t.stops.length < 3) return null;
+    const first = t.origin ? [] : [t.stops[0]], rest = t.origin ? t.stops : t.stops.slice(1);
+    let best = t.stops, least = length(t, t.stops);
+    if (rest.length <= 8) {
+      const gap = new Map(), key = (a, b) => t.stops.indexOf(a) * 100 + t.stops.indexOf(b), km = (a, b) => { const k = key(a, b); if (!gap.has(k)) gap.set(k, time(a ?? t.origin, b ?? t.origin)); return gap.get(k); };
+      const go = (order, left, sum) => {
+        if (sum >= least) return;
+        if (!left.length) { const all = sum + (t.back && t.origin ? km(order.at(-1), t.origin) : 0); if (all < least - 10) { least = all; best = [...first, ...order]; } return; }
+        for (const s of left) { const prev = order.at(-1) ?? first[0] ?? t.origin; go([...order, s], left.filter((x) => x !== s), sum + km(prev, s)); }
+      };
+      go([], rest, 0);
+    } else for (let better = true; better;) {
+      better = false;
+      for (let a = first.length; a < best.length - 1; a++) for (let b = a + 1; b < best.length; b++) {
+        const other = [...best.slice(0, a), ...best.slice(a, b + 1).reverse(), ...best.slice(b + 1)], km = length(t, other);
+        if (km < least - 10) { best = other; least = km; better = true; }
+      }
+    }
+    const saves = length(t, t.stops) - least;
+    return saves >= 30 ? { order: best, saves: Math.round(saves / 15) * 15 } : null;
+  }
+
+  // Every day the trip could start, each stop judged as "Where should I go" does. Three that are at least two weeks apart.
+  function bestDates(t) {
+    const all = events(), good = t.stops.map((s) => stays(s, all)), held = t.stops.map((s) => s.event && all.find((e) => e.id === s.event));
+    const scored = [];
+    for (let start = today(); start + nights(t) <= LAST; start++) {
+      let day = start, sum = 0, fits = true;
+      t.stops.forEach((s, k) => {
+        const to = day + s.nights, e = held[k];
+        if (e && (dayIndex(e.end || e.start) < day || dayIndex(e.start) > to)) fits = false;
+        sum += good[k](day, to);
+        day = to;
+      });
+      scored.push({ start, fits, score: sum / t.stops.length });
+    }
+    const able = scored.some((x) => x.fits) ? scored.filter((x) => x.fits) : scored, three = [];
+    for (const x of able.sort((a, b) => b.score - a.score || a.start - b.start)) { if (three.length === 3) break; if (three.every((y) => Math.abs(x.start - y.start) >= 14)) three.push(x); }
+    return three;
+  }
+
+  // ── The page ──
+
+  function legLine(leg) {
+    const line = el("div", "plan-leg", `${WAY[leg.mode]}, about ${formatDuration(leg.minutes).replace("~", "")} · ${distance(leg.km)}`);
+    return line;
+  }
+
+  function stopView(s, k, t) {
+    const box = el("section", "plan-stop"), top = el("div", "nt-top"), name = openable(el("div", "fi-name", s.name), () => globe.openCity(s));
+    name.setAttribute("aria-label", `${s.name}. Open its weather`);
+    top.append(name);
+    if (s.weather) top.append(scoreBar({ score: s.weather.score, color: s.weather.color }));
+    box.append(top);
+    const stay = el("div", "plan-stay"), nightsNow = el("span", "", count(s.nights, "night", "nights"));
+    const more = (n) => () => change((trip) => { trip.stops[k].nights = Math.max(0, Math.min(90, trip.stops[k].nights + n)); });
+    stay.append(press("plan-step", "−", more(-1), `One night less in ${s.name}`), nightsNow, press("plan-step", "+", more(1), `One night more in ${s.name}`));
+    const when = [s.a != null && s.a <= LAST && daysInWords(s.a, Math.min(LAST, s.b)), s.weather && `${s.weather.source === "forecast" ? "Forecast" : "Usually"} ${degrees(s.weather.day)}`].filter(Boolean).join(" · ");
+    box.append(el("div", "fi-location", when || s.country), stay);
+    if (s.a != null && s.b > LAST) box.append(el("div", "fi-status", "Partly after 2027, where the calendar ends"));
+
+    const held = s.event && globe.events().find((e) => e.id === s.event);
+    if (held && s.a != null && (dayIndex(held.end || held.start) < s.a || dayIndex(held.start) > s.b)) {
+      const line = el("div", "fi-status", `${held.name} is ${daysInWords(Math.max(0, dayIndex(held.start)), Math.min(LAST, dayIndex(held.end || held.start)))}. `);
+      const start = dayIndex(held.start) - t.stops.slice(0, k).reduce((n, x) => n + x.nights, 0);
+      if (start >= today()) line.append(press("fi-link plan-press", "Move the trip", () => change((trip) => { trip.start = isoDay(start); })));
+      box.append(line);
+    }
+    const list = held ? [...s.events.filter((x) => x.event === held), ...s.events.filter((x) => x.event !== held)] : s.events, key = `${s.name}${s.lat}`, all = opened.has(key);
+    for (const { event, bestDay } of list.slice(0, all ? undefined : 3)) {
+      const row = openable(el("div", "plan-event"), () => globe.openEvent(event, dayIndex(bestDay)));
+      const a = Math.max(s.a, dayIndex(event.start)), b = Math.min(s.b, dayIndex(event.end || event.start));
+      row.append(el("span", "plan-event-name", event.name), el("span", "fi-date", a <= s.a && b >= s.b ? "All those days" : daysInWords(a, b)));
+      box.append(row);
+    }
+    if (!all && list.length > 3) box.append(press("fi-link plan-press", `${list.length - 3} more`, () => { opened.add(key); draw(); }));
+
+    const tools = el("div", "plan-tools");
+    const swap = (to) => () => change((trip) => { const [x] = trip.stops.splice(k, 1); trip.stops.splice(to, 0, x); });
+    if (k) tools.append(press("plan-tool", "Earlier", swap(k - 1), `${s.name} earlier in the trip`));
+    if (k < t.stops.length - 1) tools.append(press("plan-tool", "Later", swap(k + 1), `${s.name} later in the trip`));
+    tools.append(press("plan-tool", "Remove", () => change((trip) => trip.stops.splice(k, 1)), `Remove ${s.name}`));
+    box.append(tools);
+    return box;
+  }
+
+  function startView(t) {
+    const box = el("div", "plan-start"), label = el("label", "", "Starts "), input = Object.assign(el("input"), { type: "date", min: isoDay(today()), max: isoDay(LAST), value: t.start ?? "" });
+    input.addEventListener("change", () => change((trip) => { trip.start = input.value >= input.min && input.value <= input.max ? input.value : null; }));
+    label.append(input);
+    box.append(label, press("fi-link plan-press", finding ? "Looking…" : "Find the best dates", () => {
+      if (finding) return;
+      finding = true;
+      draw();
+      setTimeout(() => { finding = false; dates = bestDates(kept.trip()); draw(); }, 30); // "Looking…" shows first
+    }));
+    return box;
+  }
+
+  function draw() {
+    const mine = ++turn, t = kept.trip(), scroll = globe.scroll();
+    const plan = work(t), page = [], all = kept.trips();
+    page.push(el("h2", "fi-name plan-name", kept.nameOf(t)));
+    if (t.stops.length) {
+      const end = plan.end == null ? null : Math.min(LAST, plan.end);
+      page.push(el("div", "fi-location", [end != null && daysInWords(dayIndex(t.start), end), count(nights(t), "night", "nights"), plan.km > 0 && distance(plan.km)].filter(Boolean).join(" · ")), startView(t));
+      if (dates) {
+        page.push(el("div", "plan-hint", dates.length ? "For the weather and what is on, all stops together:" : "The trip is longer than what is left of 2027."));
+        if (dates.length) page.push(choices("Best dates", dates.map((d) => [d.start, daysInWords(d.start, d.start + nights(t))]), (d) => t.start === isoDay(d), (d) => { const found = dates; change((trip) => { trip.start = isoDay(d); }); dates = found; draw(); }));
+      }
+      const order = shorter(t);
+      if (order) page.push(press("fi-link plan-press plan-order", `Another order saves about ${formatDuration(order.saves).replace("~", "")}`, () => change((trip) => { trip.stops = order.order; })));
+    } else page.push(note("Add the places you want to go. You see the weather and what is on for your days, and how long the way is."));
+
+    // Where it leaves from
+    const from = el("div", "plan-from");
+    if (t.origin) {
+      from.append(`From ${t.origin.name}`, press("plan-tool", "Change", () => { from.replaceChildren(cityField((i) => change((trip) => { trip.origin = placeName(i); }), locate((i) => change((trip) => { trip.origin = placeName(i); })))); from.querySelector("input").focus(); }), press("plan-tool", "Remove", () => change((trip) => { trip.origin = null; }), "Leave from nowhere in particular"));
+    } else if (t.stops.length) {
+      const home = globe.home();
+      if (home) from.append(press("fi-link plan-press", `Start from ${home.name}`, () => change((trip) => { trip.origin = home; })), " ");
+      from.append(press("fi-link plan-press", home ? "or another city" : "Add where you start from", () => { from.replaceChildren(cityField((i) => change((trip) => { trip.origin = placeName(i); }), locate((i) => change((trip) => { trip.origin = placeName(i); })))); from.querySelector("input").focus(); }));
+    }
+    page.push(from);
+
+    let leg = 0;
+    plan.stops.forEach((s, k) => {
+      if (k || t.origin) page.push(legLine(plan.legs[leg++]));
+      page.push(stopView(s, k, t));
+    });
+    if (t.origin && t.stops.length) {
+      if (t.back) page.push(legLine(plan.legs[leg]));
+      const home = el("div", "plan-from", t.back ? `Back in ${t.origin.name}` : "Ends there");
+      home.append(press("plan-tool", t.back ? "One way" : "Go back", () => change((trip) => { trip.back = !trip.back; })));
+      page.push(home);
+    }
+    page.push(listHeader(t.stops.length ? "Add a stop" : "First stop"), cityField((i) => add(i), locate((i) => add(i))));
+    page.push(press("fi-link plan-press", "Or ask where to go", () => globe.ask(t.stops.at(-1))));
+    if (plan.legs.length) page.push(note("Travel times are estimates, without a timetable and without the way to the station or airport."));
+    if (t.stops.length) {
+      let sure = false;
+      const gone = press("plan-tool plan-forget", "Delete this trip", () => { if (!sure) { sure = true; gone.textContent = "Press again to delete it"; return; } kept.forget(); dates = null; draw(); fly(); });
+      page.push(gone);
+    }
+    const go = (fn) => () => { fn(); dates = null; globe.scroll(0); draw(); fly(); }, others = all.map((x, k) => [x, k]).filter(([x, k]) => k !== kept.at() && x.stops.length);
+    if (others.length) page.push(listHeader("Other trips"), ...others.map(([x, k]) => press("fi-link plan-press plan-order", kept.nameOf(x), go(() => kept.choose(k)))));
+    if (t.stops.length) page.push(press("fi-link plan-press plan-order", "New trip", go(kept.begin)));
+    globe.show(page);
+    globe.scroll(scroll);
+    globe.route([...(t.origin ? [t.origin] : []), ...t.stops], plan.legs.map((l) => ({ from: l.from, to: l.to, air: l.arc === "air" })));
+
+    // The coming days by forecast, as soon as it is here
+    const soon = plan.stops.filter((s) => s.a != null && s.a - civilDay(new Date()) < 15 && !forecasts.has(s.i));
+    for (const s of soon) {
+      forecasts.set(s.i, null);
+      nicetime.loadForecastFor(nicetime.city(s.i)).then((f) => { forecasts.set(s.i, f); if (mine === turn && globe.isOpen()) draw(); }, () => {});
+    }
+  }
+  const locate = (then) => () => globe.locate(then);
+  function add(i) { kept.add(placeName(i)); dates = null; draw(); fly(); }
+  function fly() { const t = kept.trip(); if (t.stops.length) globe.turnTo(t.stops); }
+
+  return {
+    start() { draw(); fly(); const t = kept.trip(); if (t.start) globe.day(dayIndex(t.start)); },
+    stop() { turn++; },
+    redraw: draw,
+    places: () => kept.trip().stops,
+    // A city typed in the search bar: Enter adds it, and until then the list shows what it could be.
+    find(text, final) {
+      const hits = nicetime.findCities(text);
+      if (final && hits.length) { add(hits[0].i); return true; }
+      globe.show([listHeader(hits.length ? "Add to the trip" : "No such city"), ...hits.slice(0, 12).map(({ i }) => {
+        const c = nicetime.city(i), row = openable(el("div", "fi-top-entry"), () => { add(i); globe.clearSearch(); });
+        row.append(el("div", "fi-name", c.city), el("div", "fi-location", [c.state, c.country].filter(Boolean).join(", ")));
+        return row;
+      })]);
+      return false;
+    },
+  };
+}

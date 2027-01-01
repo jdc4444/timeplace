@@ -115,6 +115,7 @@ export function dayScore({ max, min, ...rest }) {
   return { score, color: nicenessColor(score, day) };
 }
 
+export const prefsNow = () => prefs;
 export function setPrefs(next) {
   prefs = Object.keys(STANDARD).every((k) => next[k] === STANDARD[k]) ? STANDARD : next;
   if (data && month >= 0) paint();
@@ -159,6 +160,10 @@ function describe(i, m) {
   const score = niceness(w);
   return { ...w, score, light: dayLength(data.lat[i], m), color: nicenessColor(score, w.day, w.wet) };
 }
+
+// The cities large enough to be ranked, and a city's country by its two-letter code.
+export const rankedCities = () => data.ranked.reduce((list, on, i) => { if (on) list.push(i); return list; }, []);
+export const codeOf = (i) => data.countries[data.country[i]][2];
 
 export const cityMonth = (i, m = month) => ({ ...city(i), ...describe(i, m) });
 export const cityYear = (i) => Array.from({ length: 12 }, (_, m) => describe(i, m));
@@ -320,6 +325,17 @@ export function cityFor(place) {
     if (want && km < namedKm && plainNames[i] === want) { named = i; namedKm = km; }
   }
   return named >= 0 ? named : home;
+}
+
+// The closest city, whatever its size: for the weather of a small place that isn't in the list itself.
+export function closestCity(place) {
+  let best = 0, least = Infinity;
+  for (let i = 0; i < data.n; i++) {
+    if (Math.abs(data.lat[i] - place.lat) * 111 > least) continue;
+    const km = kmBetween(place, { lat: data.lat[i], lng: data.lng[i] });
+    if (km < least) { best = i; least = km; }
+  }
+  return best;
 }
 
 export function bigCities() {

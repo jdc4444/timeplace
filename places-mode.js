@@ -1,4 +1,4 @@
-import { cityField, locationButton } from "./city-field.js?v=2027.37";
+import { cityField, locationButton } from "./city-field.js?v=2027.48";
 // The Nearest and Anywhere modes: what is open, and what each press leads to.
 // All map results come from open data. Places UI Kit runs separately, on demand.
 import { eventsAt } from "./place-events.js?v=2027.25";
@@ -6,11 +6,11 @@ import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
 import { lookups } from "./lookups.js?v=2027.25";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.25";
-import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.25";
-import * as nicetime from "./nicetime.js?v=2027.25";
-import { choices } from "./nicetime-view.js?v=2027.47";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.47";
-import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.47";
+import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.48";
+import * as nicetime from "./nicetime.js?v=2027.48";
+import { choices } from "./nicetime-view.js?v=2027.48";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.48";
+import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.48";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
@@ -304,10 +304,10 @@ export function createPlacesMode(globe) {
       }));
       return box;
     });
-    const wait = note(""), all = FRONT.reduce((n, g) => n + g.types.length, 0), page = el("article", "pl-front pl-tall"), bar = el("div", "pl-bar"), street = el("div", "pl-city-slot");
+    const wait = note(""), all = FRONT.reduce((n, g) => n + g.types.length, 0), page = el("article", "pl-front pl-tall"), bar = el("div", "pl-bar"), street = el("div", "pl-city-slot"), brief = goodToKnow(here, () => front === now);
     const me = locationButton(nearMe);
     bar.append(howFar(() => now.fill()), me);
-    page.append(bigTitle("Nearest", nameOf(here), askWhere), bar, street, wait, ...groups, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
+    page.append(bigTitle("Nearest", nameOf(here), askWhere), bar, street, brief, wait, ...groups, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
       const p = now.found.find((x) => x.type === t.type);
       if (p) open(list.places.indexOf(p)); else showKind(t.type, here, { back: toFront() });
     }, { tiny: true }), shot);
@@ -512,9 +512,20 @@ export function createPlacesMode(globe) {
     const world = here && openable(el("div", "pl-act", "The whole world"), () => { globe.leaveSearch(); globe.setPlace(null); globe.zoomOut(); showKinds(); });
     const row = (label, ...nodes) => { const d = el("div", "pl-bar"); d.append(el("span", "pl-label", label), ...nodes); return d; };
     const bar = lately.length && row("Lately", ...lately);
-    page.append(row(here ? `In ${nameOf(here)}` : "In the whole world", ...(world ? [world] : [])), ...(here && Number.isFinite(here.lat) && Number.isFinite(here.lng) ? [inThe3dCity(here, [])] : []), ...(bar ? [bar] : []), ...savedRows(),
+    page.append(row(here ? `In ${nameOf(here)}` : "In the whole world", ...(world ? [world] : [])), ...(here && Number.isFinite(here.lat) && Number.isFinite(here.lng) ? [inThe3dCity(here, []), goodToKnow(here, () => page.isConnected)] : []), ...(bar ? [bar] : []), ...savedRows(),
       kindColumns(FRONT, pick), el("h3", "pl-group", "Every other kind"), kindColumns(REST, pick, { tiny: true }));
     globe.showPage(page);
+  }
+
+  // What is good to know about the city, closed until it is pressed.
+  function goodToKnow(at, isCurrent) {
+    const slot = el("div");
+    slot.hidden = true;
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.48").then((m) => {
+      const i = nicetime.cityFor(at);
+      return m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
+    }).catch((error) => console.warn("No facts about this city", error));
+    return slot;
   }
 
   // A kind pressed while a city is open: the search line says what is shown.
