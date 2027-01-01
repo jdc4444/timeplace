@@ -40,7 +40,7 @@ import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.08";
 import { heart } from "./nicetime-view.js?v=2028.08";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.08";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.10";
 import {
   besideParent,
   parentEvent,

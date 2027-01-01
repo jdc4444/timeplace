@@ -7,6 +7,7 @@ import * as you from "./about-you.js?v=2028.03";
 import { listsForKind, matchAcclaimedClient, mergeAcclaimedNear, searchAcclaimedWorldwide } from "./acclaimed-client.js?v=2028.03";
 import { cityCosts, loadCosts } from "./costs.js?v=2028.03";
 import { hasPersonalPlacesPrefs, orderGroupsForMe, personalPlaceMultiplier, rankPlaceWorth } from "./place-rank.js?v=2028.03";
+import { weighByGoogle } from "./city-ratings.js?v=2028.10";
 import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
 import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
@@ -540,6 +541,8 @@ export function createPlacesMode(globe) {
       await askTwice("kind", { ...spotAt(h), type, limit }, async ({ places, partial }) => {
         const merged = await mergeAcclaimedNear(places, h, { type, subkind, limit });
         if (!still()) return;
+        await weighByGoogle(merged, h, type); // live Google ratings nudge the order, where the owner has turned them on
+        if (!still()) return;
         const ordered = rankForViewer(merged, h);
         const standards = await metaPromise;
         if (!still()) return;
@@ -549,6 +552,7 @@ export function createPlacesMode(globe) {
     } catch (error) {
       console.warn("Kind:", error.message);
       const fallback = await mergeAcclaimedNear([], h, { type, subkind, limit });
+      await weighByGoogle(fallback, h, type);
       const standards = await metaPromise;
       if (mine === asked) {
         if (fallback.length) {
