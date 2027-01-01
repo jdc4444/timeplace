@@ -7,17 +7,17 @@
 //   map styles (Light/Dark/Streets/Satellite), Zoom/Tilt/Bearing sliders, 3D Buildings & Pins toggles,
 //   saved per-place cameras, click-any-building OSM/Wikipedia inspector, and nearby event/place skyline pins.
 
-import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.22";
-import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, regionalFraming, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.22";
-import { articleFor, localizedArticle } from "./city-article.js?v=2027.22";
-import { dayIndex } from "./calendar.js?v=2027.22";
-import { dayRankScore } from "./event-rank.js?v=2027.22";
-import { fetchEvents, COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js?v=2027.22";
-import { fetchFromLookups, lookups } from "./lookups.js?v=2027.22";
-import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.22";
-import { queryNearest, resolvePlace } from "./places-client.js?v=2027.22";
-import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.22";
-import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.22";
+import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.23";
+import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, regionalFraming, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.23";
+import { articleFor, localizedArticle } from "./city-article.js?v=2027.23";
+import { dayIndex } from "./calendar.js?v=2027.23";
+import { dayRankScore } from "./event-rank.js?v=2027.23";
+import { fetchEvents, COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js?v=2027.23";
+import { fetchFromLookups, lookups } from "./lookups.js?v=2027.23";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.23";
+import { queryNearest, resolvePlace } from "./places-client.js?v=2027.23";
+import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.23";
+import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.23";
 
 const ARCGIS_CSS_URL = "https://js.arcgis.com/4.34/esri/themes/light/main.css";
 const ARCGIS_BASE = "https://js.arcgis.com/4.34/@arcgis/core";
@@ -151,7 +151,7 @@ function ensureStylesheets(withArc = false) {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2027.22";
+    link.href = "./local-city.css?v=2027.23";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }
@@ -433,6 +433,7 @@ async function openWikipediaArticle(rawTitle, { metaText = "", initialState = "p
   const requested = wikiLanguageEl.value;
   let cleanTitle = /^[a-z]{2,3}:/i.test(rawTitle) ? "Wikipedia" : rawTitle;
   const myLock = ++wikiRequestLock;
+  if (browserView && !browserView.full) placeViewer(true);
   currentWikiTitle = cleanTitle;
   wikiTitleEl.textContent = cleanTitle;
   wikiMetaEl.textContent = metaText || "Wikipedia";
@@ -868,7 +869,7 @@ function buildDom(hostContainer = document.body) {
   });
   const backBtn = el("button", "sw-city-back", "← Globe");
   backBtn.type = "button";
-  backBtn.addEventListener("click", () => closeLocalCity());
+  backBtn.addEventListener("click", returnFromCity);
   headerRow.append(backBtn, detailsBtn);
 
   titleEl = el("h2", "sw-city-title", "");
@@ -1203,7 +1204,7 @@ function buildDom(hostContainer = document.body) {
   document.addEventListener("click", () => closePopovers());
 
   document.addEventListener("keydown", (e) => {
-    if (!isLocalCityOpen()) return;
+    if (!isFullCityOpen()) return;
     if (e.key === "Escape") {
       if (isTypingInTextField(document.activeElement)) {
         document.activeElement.blur();
@@ -1225,7 +1226,7 @@ function buildDom(hostContainer = document.body) {
         return;
       }
       e.stopPropagation();
-      closeLocalCity();
+      returnFromCity();
       return;
     }
 
@@ -2038,6 +2039,81 @@ export function isLocalCityOpen() {
   return Boolean(overlayEl && !overlayEl.hidden);
 }
 
+// One live viewer. Moving its container keeps the WebGL context, camera,
+// loaded buildings, current light and map style when the user expands it.
+let browserView = null;
+export function isFullCityOpen() {
+  return isLocalCityOpen() && (!browserView || browserView.full);
+}
+
+function placeViewer(full) {
+  const entry = browserView;
+  if (!entry) return;
+  entry.full = full;
+  const { host } = entry;
+  const target = full ? document.body : host;
+  // An early expansion should also have the opening image, even when the
+  // renderer or regional tiles are still on their way.
+  overlayEl.querySelector(".sw-expanded-poster")?.remove();
+  if (full && !entry.ready) {
+    const poster = el("div", "sw-expanded-poster");
+    poster.append(host.querySelector("img").cloneNode(), host.querySelector(".sw-preview-credit").cloneNode(true));
+    overlayEl.append(poster);
+  }
+  overlayEl.classList.toggle("is-embedded", !full);
+  overlayEl.classList.toggle("is-expanded", full);
+  if (overlayEl.parentElement !== target) target.append(overlayEl);
+  const back = overlayEl.querySelector(".sw-city-header-row .sw-city-back");
+  back.textContent = full ? "↙ Minimize" : "← Globe";
+  if (full) back.focus({ preventScroll: true });
+  if (entry.ready) host.classList.add("ready");
+}
+
+function browserReady(token) {
+  const entry = browserView;
+  if (!entry || token !== requestToken) return;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (entry !== browserView || token !== requestToken) return;
+    entry.ready = true;
+    overlayEl.querySelector(".sw-expanded-poster")?.remove();
+    entry.host.classList.add("ready");
+  }));
+}
+
+function returnFromCity() {
+  const host = browserView?.host;
+  if (!host?.isConnected) return closeLocalCity();
+  closePopovers();
+  placeViewer(false);
+  host.querySelector(".fi-street")?.focus({ preventScroll: true });
+}
+
+export async function browseCity(host, full, selection) {
+  const key = [selection.lat, selection.lng, selection.name, selection.date].join("|");
+  if (browserView?.key === key) {
+    browserView.host = host;
+    if (currentSelection && selection.nearby) currentSelection.nearby = selection.nearby;
+    host.release = () => { if (browserView?.host === host) closeLocalCity(); };
+    placeViewer(full || browserView.full);
+    return;
+  }
+  if (browserView) closeLocalCity();
+  if (isLocalCityOpen()) return;
+  buildDom(document.body);
+  const entry = browserView = { host, key, ready: false, full };
+  host.release = () => { if (browserView?.host === host) closeLocalCity(); };
+  placeViewer(full);
+  try {
+    await openLocalCity({ ...selection, autoPeekWiki: false });
+  } catch (error) {
+    if (entry !== browserView) return;
+    const current = entry.host;
+    closeLocalCity();
+    current.retry?.();
+    console.warn("City preview unavailable", error.message);
+  }
+}
+
 export async function setLocalCityDate({ date, time, zone, weather } = {}) {
   if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) currentDateIso = date;
   const parsedHr = parseHourString(time);
@@ -2105,10 +2181,30 @@ async function arrive(camera, { lat, lng, flight }, token) {
     if (!arrived || !current()) return;
   }
 
-  await view.goTo(camera, flight?.reduced ? { animate: false } : {
+  const immediate = flight?.reduced || (!flight && browserView && !browserView.ready);
+  await view.goTo(camera, immediate ? { animate: false } : {
     duration: flight ? 360 : 320,
     easing: flight ? "out-cubic" : "in-out-cubic",
   }).catch(err => { if (err?.name !== "AbortError") throw err; });
+  if (current() && !flight && browserView && !browserView.ready) {
+    // SceneView.when() can precede the first terrain tile by seconds. Keep
+    // the poster over the view through the initial basemap update.
+    const started = performance.now();
+    let stable = 0;
+    while (current()) {
+      await new Promise(requestAnimationFrame);
+      if (!current()) return;
+      if (view.fatalError) throw new Error("Regional renderer unavailable");
+      const elapsed = performance.now() - started;
+      if (view.suspended || !view.width || !view.height) {
+        if (elapsed > 12000) throw new Error("Regional view did not start");
+        continue;
+      }
+      stable = view.updating ? 0 : stable + 1;
+      if (stable >= 3 && elapsed >= 250 || elapsed >= 5000) break;
+    }
+    if (current()) browserReady(token);
+  }
   if (!current() || !flight) return;
   if (flight.reduced) await flight.join(view.camera.fov, () => {}, true);
   if (!current()) return;
@@ -2198,6 +2294,7 @@ async function openDetailedCity(place, selection, token) {
   }
   sceneContainerEl.hidden = true;
   overlayEl.classList.add("is-detailed");
+  browserReady(token);
   viewBtnEl.parentElement.hidden = !detailed.getCamera || !detailed.setCamera;
   loadingEl.hidden = true;
   applyEnvironment();
@@ -2416,6 +2513,14 @@ export async function openLocalCity(selection = {}) {
 
 export function closeLocalCity() {
   requestToken++;
+  if (browserView) {
+    browserView = null;
+    overlayEl.hidden = true;
+    overlayEl.querySelector(".sw-expanded-poster")?.remove();
+    overlayEl.classList.remove("is-embedded", "is-expanded");
+    overlayEl.querySelector(".sw-city-header-row .sw-city-back").textContent = "← Globe";
+    document.body.append(overlayEl);
+  }
   onOpenPlaceCallback = null;
   closePopovers();
   setWikiSheetState("collapsed");

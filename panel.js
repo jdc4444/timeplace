@@ -1,9 +1,9 @@
-import { eventSlot } from "./event-time.js?v=2027.22";
+import { eventSlot } from "./event-time.js?v=2027.23";
 // Event list rows and the single-event view. Everything is set as text, never
 // as HTML, because names and descriptions come from outside sources.
-import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.22";
-import { rarityBadge } from "./event-rank.js?v=2027.22";
-import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, showLine, timeLine } from "./events.js?v=2027.22";
+import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.23";
+import { rarityBadge } from "./event-rank.js?v=2027.23";
+import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, showLine, timeLine } from "./events.js?v=2027.23";
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -68,11 +68,31 @@ export function eventRow(e, { context, tags, onOpen }) {
 }
 
 // The way into the 3D city, from an event, a city or a place.
-export function streetLink(what, onStreet) {
-  const link = el("button", "fi-link fi-street", `3D ${what}`);
-  link.type = "button";
-  link.addEventListener("click", onStreet);
-  return link;
+export function streetLink(what, onStreet, place) {
+  const host = el("sw-city-browser", "sw-preview");
+  const image = el("img", "sw-preview-map");
+  image.alt = "";
+  const credit = el("div", "sw-preview-credit");
+  for (const [name, url] of [["OpenFreeMap", "https://openfreemap.org/"], ["© OpenMapTiles", "https://openmaptiles.org/"], ["© OpenStreetMap", "https://www.openstreetmap.org/copyright"], ["Terrain", "./data/city-posters/credits.txt"]]) {
+    const link = el("a", "", name);
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    credit.append(link);
+  }
+  const button = el("button", "fi-street");
+  button.type = "button";
+  const play = el("button", "sw-preview-play", "Start 3D");
+  play.type = "button";
+  play.hidden = true;
+  host.append(image, credit, el("span", "sw-preview-kind", "3D"), play, button);
+  if (globalThis.customElements) {
+    button.onclick = () => onStreet();
+    import("./city-browser.js?v=2027.23").then(({ connectBrowser }) => {
+      if (host.isConnected) connectBrowser(host, { ...place, ...(what === "City" ? {coordPrecision:"city"} : {}) }, onStreet);
+    }).catch(() => { button.textContent = "↗"; });
+  }
+  return host;
 }
 
 const STAGES = ["venue_stage", "fan_zone", "public_viewing"];
@@ -135,7 +155,7 @@ export function eventView(e, { context, tags, weather, parent, programme, relate
   if (e.checked) status.append(` · checked ${dateLine({ start: e.checked })}`);
   view.append(status);
   if (weather) view.append(el("div", "fi-weather", weather));
-  view.append(streetLink(["building", "entrance"].includes(e.coordPrecision) ? "Building" : e.coordPrecision && e.coordPrecision !== "city" ? "Site" : "City", onStreet));
+  view.append(streetLink(["building", "entrance"].includes(e.coordPrecision) ? "Building" : e.coordPrecision && e.coordPrecision !== "city" ? "Site" : "City", onStreet, e));
 
   if (tags.length) view.append(tagRow(tags));
   if (e.desc) view.append(el("p", "fi-desc", e.desc));

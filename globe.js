@@ -1,12 +1,12 @@
-import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.22";
-import { coversLand } from "./terrain-pack.js?v=2027.22";
-import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.22";
-import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.22";
-import { eventSlot } from "./event-time.js?v=2027.22";
-import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2027.22";
-import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.22";
+import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.23";
+import { coversLand } from "./terrain-pack.js?v=2027.23";
+import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.23";
+import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.23";
+import { eventSlot } from "./event-time.js?v=2027.23";
+import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2027.23";
+import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.23";
 import * as THREE from "./vendor/three.module.js";
-import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.22";
+import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.23";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import {
   createForecastTexture,
@@ -18,17 +18,17 @@ import {
   setAtlasDay,
   setLandMask,
   startAtlasBuild,
-} from "./thermal-layer.js?v=2027.22";
-import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.22";
-import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.22";
-import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.22";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.22";
-import { setupSources } from "./sources.js?v=2027.22";
-import { createCountries, paintBorders } from "./countries.js?v=2027.22";
-import * as nicetime from "./nicetime.js?v=2027.22";
-import { createNicetimeMode } from "./nicetime-mode.js?v=2027.22";
-import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.22";
-import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.22";
+} from "./thermal-layer.js?v=2027.23";
+import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.23";
+import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.23";
+import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.23";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.23";
+import { setupSources } from "./sources.js?v=2027.23";
+import { createCountries, paintBorders } from "./countries.js?v=2027.23";
+import * as nicetime from "./nicetime.js?v=2027.23";
+import { createNicetimeMode } from "./nicetime-mode.js?v=2027.23";
+import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.23";
+import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.23";
 import {
   besideParent,
   parentEvent,
@@ -46,15 +46,15 @@ import {
   setVisibilityFilter,
   setSearchResults as setFireworksSearchResults,
   setMaxParticles,
-} from "./festival-fireworks.js?v=2027.22";
+} from "./festival-fireworks.js?v=2027.23";
 import {
   createLabelSystem,
   updateLabels,
   setLabelPlaces,
   setLabelTerrainExag,
   updateLabelVisibility,
-} from "./festival-labels.js?v=2027.22";
-import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.22";
+} from "./festival-labels.js?v=2027.23";
+import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.23";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
@@ -616,7 +616,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async (at, selected) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.22");
+  const city = await import("./local-city.js?v=2027.23");
   if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected);
 });
 
@@ -1038,7 +1038,7 @@ async function boot() {
     if (graphicsUnavailable) return;
     const dt = Math.min(0.05, (now - previous) * 0.001);
     previous = now;
-    if (streets?.isLocalCityOpen() && !landing) { // it covers the globe, which waits as it was
+    if (streets?.isFullCityOpen() && !landing) { // it covers the globe, which waits as it was
       renderFrameId = requestAnimationFrame(render);
       return;
     }
@@ -1500,7 +1500,7 @@ function setupFestivalFireworks({
     flyTo({ lat, lng, reach }) { // far enough to see the whole of it
       zoomToFestival({ lat, lng }, { dist: Math.max(3.4, Math.min(5.6, RADIUS * Math.cos(reach) + (RADIUS * Math.sin(reach)) / 0.19)) });
     },
-    openStreets: (sel) => openStreets(sel),
+    openStreets,
     paint({ borders, fill, wire = false }) {
       wireframe(wire, fill);
       wireButton.setAttribute("aria-pressed", String(wire));
@@ -1528,7 +1528,7 @@ function setupFestivalFireworks({
   // An address that names a city, a search or a place opens there, and Back goes through them.
   const openAddressed = () => { const next = addressed(); if (next && next === mode) spots.start(next); else if (next) setMode(next); };
   window.addEventListener("popstate", () => {
-    if (streets?.isLocalCityOpen() || landing) return;
+    if (streets?.isFullCityOpen() || landing) return;
     if (addressed()) openAddressed();
     else if (mode === "nearest" || mode === "anywhere") setMode("events");
   });
@@ -1649,7 +1649,7 @@ function setupFestivalFireworks({
     searchFor: (query) => _searchFor(query),
     write: (text) => _writeSearch(text),
     openAnywhere: askAnywhere,
-    openStreets: (sel) => openStreets(sel),
+    openStreets,
     // Their names on the globe, when they are far enough apart to have any.
     spots(list) { setLabelPlaces(list.length ? list.map((p) => ({ ...p, city: p.name })) : mode === "anywhere" ? [] : nicetime.bigCities(), { dots: list.length > 0 }); updateLabels(); },
     weatherAt(p) {
@@ -1667,7 +1667,23 @@ function setupFestivalFireworks({
   document.addEventListener("pointerover", warmCity);
   document.addEventListener("focusin", warmCity);
 
-  async function openStreets(sel) {
+  async function openStreets(sel, host, full = false) {
+    if (host) {
+      streets ??= await import("./local-city.js?v=2027.23");
+      if (landing || !host.isConnected) return;
+      return streets.browseCity(host, full, {
+        date: isoDay(thermalDay), ...sel, name: sel.name || sel.city,
+        onOpenPlace: ({ lat, lng, name }) => {
+          streets.closeLocalCity();
+          openVenue(lat, lng, name);
+        },
+        onOpenNearest: ({ lat, lng, name }) => {
+          streets.closeLocalCity();
+          nearPlace({ city: sel.city, country: sel.country, lat, lng,
+            ...(sel.coordPrecision !== "city" && { name }) });
+        },
+      });
+    }
     if (landing || streets?.isLocalCityOpen()) return;
     const page = document.querySelector(".viewport");
     const from = { camera: camera.position.clone(), x: globeGroup.rotation.x, y: globeGroup.rotation.y };
@@ -1692,7 +1708,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.22");
+      streets ??= await import("./local-city.js?v=2027.23");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,
@@ -2282,7 +2298,7 @@ function setupFestivalFireworks({
       onClose: closeFestivalInfo,
       onVenue: venue && ["site", "building", "entrance"].includes(festival.coordPrecision)
         ? () => openVenue(festival.lat, festival.lng, venue) : null,
-      onStreet: () => openStreets({ ...festival, date: isoDay(weatherDay(festival, selectedDay)) }),
+      onStreet: (host, full) => openStreets({ ...festival, date: isoDay(weatherDay(festival, selectedDay)) }, host, full),
     };
     festivalDetailEl.replaceChildren(eventView(festival, options));
     festivalDetailEl.style.display = "";
@@ -2421,7 +2437,7 @@ function setupFestivalFireworks({
 
   // Escape steps back, one thing at a time. The arrows go from place to place.
   document.addEventListener("keydown", (e) => {
-    if (e.defaultPrevented || streets?.isLocalCityOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.closest?.("#custom-slider")) return;
+    if (e.defaultPrevented || streets?.isFullCityOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.closest?.("#custom-slider")) return;
     const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key], inSpots = mode === "nearest" || mode === "anywhere";
     if (by && inSpots) { spots?.step(by); return; }
     if (e.key !== "Escape") return;

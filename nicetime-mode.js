@@ -1,8 +1,8 @@
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
-import * as nicetime from "./nicetime.js?v=2027.22";
-import { areaRow, charts, choices, niceRow, pageHead, prefsView, setUnit, yearBars, yearTable } from "./nicetime-view.js?v=2027.22";
-import { listHeader, monthName, note, openable, textRow } from "./panel.js?v=2027.22";
+import * as nicetime from "./nicetime.js?v=2027.23";
+import { areaRow, charts, choices, niceRow, pageHead, prefsView, setUnit, yearBars, yearTable } from "./nicetime-view.js?v=2027.23";
+import { listHeader, monthName, note, openable, textRow } from "./panel.js?v=2027.23";
 
 const KEEP = "small-world.nicetime";
 const FRESH = { unit: "both", prefs: { ...nicetime.STANDARD }, lines: true, fill: false, dots: true, wire: false, alone: false, every: false, saved: [], home: null };
@@ -162,7 +162,7 @@ export function createNicetimeMode(globe) {
     const box = document.createElement("div");
     const near = nicetime.niceAround(p, 5).cities;
     globe.showPage(
-      pageHead(p, { name: p.city, up: parent, month: month(), saved: isSaved(key), onSave: () => toggle(key), onClose: back, onStreet: () => globe.openStreets({ ...globe.place(), coordPrecision: "city" }) }),
+      pageHead(p, { name: p.city, up: parent, month: month(), saved: isSaved(key), onSave: () => toggle(key), onClose: back, onStreet: (host, full) => globe.openStreets({ ...globe.place(), coordPrecision: "city" }, host, full) }),
       yearBars(year, month(), globe.goToMonth), yearTable(year, month(), globe.goToMonth), box,
       listHeader(near.length ? `Really nice in ${monthName(month())}, nearest first` : `No really nice city in ${monthName(month())}`), ...near.map((c) => cityRow(c)));
     drawCharts(i, box, year, mine);

@@ -1,9 +1,9 @@
-import { venueContext } from "./place-events.js?v=2027.22";
+import { venueContext } from "./place-events.js?v=2027.23";
 // What Nearest and Anywhere show beside the globe. Everything is set as text, never as HTML.
-import { showGoogle } from "./places-kit.js?v=2027.22";
-import { statusLabel, timeLine } from "./events.js?v=2027.22";
-import { dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.22";
-import { distance, heart } from "./nicetime-view.js?v=2027.22";
+import { showGoogle } from "./places-kit.js?v=2027.23";
+import { statusLabel, timeLine } from "./events.js?v=2027.23";
+import { dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.23";
+import { distance, heart } from "./nicetime-view.js?v=2027.23";
 
 const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);
@@ -304,11 +304,11 @@ export function placePage(p, { up, from, mode, eventDay, eventNow, events = [], 
   copy.append(facts);
 
   const ways = el("div", "pl-ways"), spot = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
-  ways.append(streetLink(p.type && !OUTDOORS.test(p.type) ? "Building" : "View", onStreet), link("Directions", `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`),
+  ways.append(link("Directions", `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`),
     button("fi-link", "Google photos & reviews", () => showGoogle({ ...p, address: full.address })));
   if (onNear) ways.append(button("fi-link", "Nearby", onNear));
   if (onSave) ways.append(heart(p.name, saved, onSave));
-  copy.append(ways);
+  copy.append(ways, streetLink(p.type && !OUTDOORS.test(p.type) ? "Building" : "View", onStreet, p));
   if (full.photos?.length) copy.append(photos([...full.photos], p.name));
   if (events.length) {
     const programme = el("section", "pl-events");

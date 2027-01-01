@@ -1,5 +1,5 @@
 // What Nicetime shows beside the globe. Everything is set as text, never as HTML.
-import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2027.22";
+import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2027.23";
 
 // ── Figures ──
 
@@ -114,7 +114,7 @@ export function pageHead(p, { name, up, month, saved, onSave, onClose, onStreet 
   const now = el("div", "nt-top nt-now");
   now.append(el("div", "fi-date", monthName(month)), scoreBar(p));
   view.append(title, now, figures(p), el("div", "fi-date", more(p)));
-  if (onStreet) view.append(streetLink("City", onStreet));
+  if (onStreet) view.append(streetLink("City", onStreet, p));
   return view;
 }
 

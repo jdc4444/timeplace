@@ -1,19 +1,19 @@
 // The Nearest and Anywhere modes: what is open, and what each press leads to.
 // All map results come from open data. Places UI Kit runs separately, on demand.
-import { eventsAt } from "./place-events.js?v=2027.22";
-import { CHOSEN } from "./chosen.js?v=2027.22";
-import { KINDS } from "./kinds.js?v=2027.22";
-import { lookups } from "./lookups.js?v=2027.22";
-import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.22";
-import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.22";
-import * as nicetime from "./nicetime.js?v=2027.22";
-import { choices } from "./nicetime-view.js?v=2027.22";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.22";
-import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.22";
+import { eventsAt } from "./place-events.js?v=2027.23";
+import { CHOSEN } from "./chosen.js?v=2027.23";
+import { KINDS } from "./kinds.js?v=2027.23";
+import { lookups } from "./lookups.js?v=2027.23";
+import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.23";
+import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.23";
+import * as nicetime from "./nicetime.js?v=2027.23";
+import { choices } from "./nicetime-view.js?v=2027.23";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.23";
+import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.23";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.22", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.23", import.meta.url).href;
 document.head.append(looks);
 
 // Travellers first; the catalog itself starts with car dealers.
@@ -200,7 +200,7 @@ export function createPlacesMode(globe) {
   // What is listed also stands in the 3D city.
   const pins = (places, but) => places.filter((p) => p !== but && nicetime.kmBetween(p, but ?? here) < 8).slice(0, 20)
     .map((p) => ({ id: p.id, kind: "place", name: p.name, subtitle: p.kind, city: p.city ?? here?.city, country: here?.country, lat: p.lat, lng: p.lng, coordPrecision: "building" }));
-  const inThe3dCity = (h, places) => streetLink("City", () => globe.openStreets({ ...h, name: nameOf(h), coordPrecision: "city", nearby: pins(places, h) }));
+  const inThe3dCity = (h, places) => streetLink("City", (host, full) => globe.openStreets({ ...h, name: nameOf(h), coordPrecision: "city", nearby: pins(places, h) }, host, full), h);
 
   // ── Nearest: the best place of every kind around one point ──
 
@@ -280,10 +280,10 @@ export function createPlacesMode(globe) {
       }));
       return box;
     });
-    const wait = note(""), all = FRONT.reduce((n, g) => n + g.types.length, 0), page = el("article", "pl-front pl-tall"), bar = el("div", "pl-bar"), street = el("span");
+    const wait = note(""), all = FRONT.reduce((n, g) => n + g.types.length, 0), page = el("article", "pl-front pl-tall"), bar = el("div", "pl-bar"), street = el("div", "pl-city-slot");
     const me = openable(el("div", "pl-act", "Where I am"), nearMe);
-    bar.append(howFar(() => now.fill()), me, street);
-    page.append(bigTitle("Nearest", nameOf(here), askWhere), bar, wait, ...groups, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
+    bar.append(howFar(() => now.fill()), me);
+    page.append(bigTitle("Nearest", nameOf(here), askWhere), bar, street, wait, ...groups, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
       const p = now.found.find((x) => x.type === t.type);
       if (p) open(list.places.indexOf(p)); else showKind(t.type, here, { back: toFront() });
     }, { tiny: true }), shot);
@@ -295,7 +295,7 @@ export function createPlacesMode(globe) {
       const open = list?.front === now;
       if (open && at >= 0) at = places.findIndex((p) => keyOf(p) === keyOf(list.places[at]) && p.type === list.places[at].type); // one place can be the nearest of two kinds
       if (open || mine === asked) list = { ...frontList(now), left: open ? list.left : 0 };
-      street.replaceChildren(...(places.length ? [inThe3dCity(now.here, places)] : []));
+      street.replaceChildren(inThe3dCity(now.here, places));
       const n = [...rows.keys()].filter((type) => by.has(type)).length;
       wait.textContent = !now.done ? `${n} of ${all} kinds of place. Looking ${n ? "further out for the rest" : `around ${nameOf(now.here)}`}…` : places.length ? `${n} kinds of place, the nearest of each.` : `Nothing found around ${nameOf(now.here)}.`;
       if (now.done) findLeads(places.filter((p) => chosen.has(p.type)), () => {}, () => front === now || list?.front === now);
@@ -405,7 +405,7 @@ export function createPlacesMode(globe) {
         onNear: () => globe.nearPlace({ ...globe.place(), name: p.name }),
         up: { name: list.title, go: backToList }, today, from: list.from && (list.from.name ?? `the middle of ${list.from.city}`), more, loading, weather,
         at: k - span(k)[0], of: span(k)[1] - span(k)[0], onStep: step, onBack: ahead > 0, onClose: backToList, saved: isSaved(p), onSave: () => toggle(p),
-        onStreet: () => globe.openStreets({ ...globe.place(), venue: p.name, coordPrecision: "building", source: p.credit?.href, nearby: pins(list.places, p) }),
+        onStreet: (host, full) => globe.openStreets({ ...globe.place(), venue: p.name, coordPrecision: "building", source: p.credit?.href, nearby: pins(list.places, p) }, host, full),
       }), same);
       globe.scroll(scroll);
     };
@@ -486,7 +486,7 @@ export function createPlacesMode(globe) {
     const page = el("article", "pl-front pl-any"), lately = kept.asked.map((q) => openable(el("div", "pl-act", q), () => globe.searchFor(q)));
     const world = here && openable(el("div", "pl-act", "The whole world"), () => { globe.setPlace(null); globe.zoomOut(); showKinds(); });
     const row = (label, ...nodes) => { const d = el("div", "pl-bar"); d.append(el("span", "pl-label", label), ...nodes); return d; };
-    page.append(row(here ? `In ${nameOf(here)}` : "In the whole world", ...(world ? [world] : [])), ...(lately.length ? [row("Lately", ...lately)] : []), ...savedRows(),
+    page.append(row(here ? `In ${nameOf(here)}` : "In the whole world", ...(world ? [world] : [])), ...(here && Number.isFinite(here.lat) && Number.isFinite(here.lng) ? [inThe3dCity(here, [])] : []), ...(lately.length ? [row("Lately", ...lately)] : []), ...savedRows(),
       kindColumns(FRONT, pick), el("h3", "pl-group", "Every other kind"), kindColumns(REST, pick, { tiny: true }));
     globe.showPage(page);
   }
