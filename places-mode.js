@@ -17,14 +17,14 @@ import * as nicetime from "./nicetime.js?v=2027.93";
 import { choices } from "./nicetime-view.js?v=2028.11";
 import { distance, height, units } from "./units.js?v=2027.84";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.11";
-import * as venuePage from "./place-draft.js?v=2028.11";
-import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, placePage, placeRow, titleLine } from "./places-view.js?v=2028.11";
+import * as venuePage from "./place-draft.js?v=2028.14";
+import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.14";
 
 let redraw = () => {};
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.100", import.meta.url).href;
+looks.href = new URL("./places.css?v=2028.14", import.meta.url).href;
 document.head.append(looks);
 venuePage.dress();
 // The page before stays one press away for the owner, where the address says ?draft=place.
@@ -36,6 +36,9 @@ const rank = (g) => { const k = FIRST.indexOf(g); return k < 0 ? FIRST.length : 
 const GROUPS = [...KINDS].sort((a, b) => rank(a.group) - rank(b.group));
 const TYPES = GROUPS.flatMap((g) => g.types.map((t) => ({ ...t, group: g.group })));
 const kindOf = new Map(TYPES.map((t) => [t.type, t.kind]));
+// "Museum" is "Museums" in the title of a list. What is many already, or is not counted, stays as it is.
+const many = (kind) => (/([^s]s|\)|(?<!build)ing|care|delivery|takeaway|karaoke|police|massage|storage|organization)$/i.test(kind) ? kind
+  : /[^aeiou]y$/.test(kind) ? kind.replace(/y$/, "ies") : /(s|x|z|ch|sh)$/.test(kind) ? `${kind}es` : `${kind}s`);
 // The kinds these pages open with, and all the others.
 const FRONT = CHOSEN.map(([group, types]) => ({ group, types: types.map((type) => ({ type, kind: kindOf.get(type) })) }));
 const chosen = new Set(CHOSEN.flatMap(([, types]) => types));
@@ -256,12 +259,12 @@ export function createPlacesMode(globe) {
   // A landmark can share its name with the surrounding district. Reuse
   // the same point as the camera when deciding where distances start.
   let landmarks;
+  const allLandmarks = () => landmarks ??= fetch("./data/top-landmarks.json", { signal: AbortSignal.timeout(2500) })
+    .then(r => r.ok ? r.json() : []).catch(() => { landmarks = null; return []; });
   async function landmarkNamed(text, near) {
     const key = simple(text);
     if (!key) return null;
-    landmarks ??= fetch("./data/top-landmarks.json", { signal: AbortSignal.timeout(2500) })
-      .then(r => r.ok ? r.json() : []).catch(() => { landmarks = null; return []; });
-    return (await landmarks).find(p => simple(p.name) === key && (!near || nicetime.kmBetween(p, near) < 2));
+    return (await allLandmarks()).find(p => simple(p.name) === key && (!near || nicetime.kmBetween(p, near) < 2));
   }
   const kept = recall();
   const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(kept)); } catch { /* private browsing */ } };
@@ -286,6 +289,8 @@ export function createPlacesMode(globe) {
   const nameOf = (h) => h.name || h.city;
   // A city is its own title. Only around a landmark, or around you, are places "near" something.
   const isCity = (h) => !h.name || h.name === h.city;
+  // Distances in a list start at one point. Around a city that is its middle, so the title says so.
+  const pointOf = (h) => (isCity(h) ? `central ${nameOf(h)}` : nameOf(h));
   const frontTitle = (h) => (isCity(h) ? nameOf(h) : `${tr("Places near")} ${nameOf(h)}`);
   function address(...parts) {
     const next = `#${parts.map((s) => encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3A/g, ":")).join("/")}`, step = next.startsWith("#place/") && location.hash.startsWith("#place/");
@@ -527,14 +532,54 @@ export function createPlacesMode(globe) {
     return nodes;
   }
 
+  // The title of a list, "Museums near central Paris". Its last words and the pin both open the other points it can start from:
+  // the middle of the city, its landmarks, where you are, or anything typed. `move` asks for the same list around that point.
+  function movableTitle(word, h, move) {
+    const box = el("div", "pl-from"), pin = pinButton(() => toggle());
+    box.hidden = true;
+    box.id = "pl-from";
+    pin.setAttribute("aria-controls", box.id);
+    const title = bigTitle(word, pointOf(h), () => toggle());
+    title.querySelector(".pl-where").setAttribute("aria-label", `${pointOf(h)}. Change the starting point`);
+    const say = note("");
+    say.setAttribute("aria-live", "polite");
+    const go = (spot) => { if (!box.isConnected) return; if (spot.name !== "you") globe.write(nameOf(spot)); globe.zoomTo(spot); move(spot); };
+    function toggle() {
+      box.hidden = !box.hidden;
+      pin.setAttribute("aria-expanded", String(!box.hidden));
+      if (!box.hidden && !box.childElementCount) fill();
+    }
+    async function fill() {
+      const same = nicetime.findCities(h.city).find((c) => c.exact && nicetime.kmBetween(cityOf(c.i), h) < 60);
+      const center = cityOf(same ? same.i : nicetime.cityFor(h));
+      const field = cityField((i) => go(cityOf(i)), () => {
+        say.textContent = "Finding where you are…";
+        whereIAm((spot) => go({ ...cityOf(nicetime.cityFor(spot)), ...spot, name: "you" }), () => { say.textContent = "Couldn't tell where you are."; });
+      }, async (text) => {
+        say.textContent = `Looking for ${text}…`;
+        const spot = (await called(text, center)) ?? (await findWhere(text))?.city;
+        if (spot) go({ ...center, state: undefined, ...spot }); else say.textContent = `Nothing called ${text}.`;
+      });
+      const points = [{ ...center, label: "City center" }];
+      if (!isCity(h) && h.name !== "you") points.push({ ...h, label: h.name });
+      const draw = () => choices("Start from", points.map((p, k) => [k, p.label]), (k) => nicetime.kmBetween(points[k], h) < 0.02, (k) => { const { label, ...spot } = points[k]; go(spot); });
+      let row = draw();
+      box.append(row, field, say);
+      const known = (await allLandmarks()).filter((p) => nicetime.kmBetween(p, center) < 20 && !points.some((q) => q.label === p.name));
+      points.push(...known.map((p) => ({ ...center, name: p.name, lat: p.lat, lng: p.lng, label: p.name })));
+      if (known.length) { const next = draw(); row.replaceWith(next); row = next; }
+    }
+    return [titleLine(title, pin), box];
+  }
+
   async function showKind(type, h, { back = null, zoom = false, limit = 20, subkind = null, labelOverride = null } = {}) {
-    const mine = ++asked, kind = labelOverride ?? kindOf.get(type) ?? type, again = () => showKind(type, h, { back, limit, subkind, labelOverride });
+    const mine = ++asked, kind = labelOverride ?? many(kindOf.get(type) ?? type), again = () => showKind(type, h, { back, limit, subkind, labelOverride }), move = (spot) => showKind(type, spot, { back, limit, subkind, labelOverride });
     here = h;
     globe.setPlace(h);
     globe.spots([]);
     if (zoom) globe.zoomTo(h);
     remember(h);
-    globe.showPage(...upTo(back), bigTitle(`${kind} near ${nameOf(h)}`), note("Looking…"));
+    globe.showPage(...upTo(back), ...movableTitle(`${kind} near`, h, move), note("Looking…"));
     const metaPromise = listsForKind(type, subkind);
     try {
       const still = () => mine === asked;
@@ -546,7 +591,7 @@ export function createPlacesMode(globe) {
         const ordered = rankForViewer(merged, h);
         const standards = await metaPromise;
         if (!still()) return;
-        showList({ title: ordered.length ? `${kind} near ${nameOf(h)}` : `No ${kind.toLowerCase()} found near ${nameOf(h)}`, places: ordered, from: h, back,
+        showList({ title: ordered.length ? `${kind} near ${pointOf(h)}` : `No ${kind.toLowerCase()} found near ${pointOf(h)}`, word: ordered.length ? `${kind} near` : `No ${kind.toLowerCase()} found near`, move, places: ordered, from: h, back,
           after: [...(partial ? [note("Some sources didn’t answer. These results are partial.")] : []), ...renderStandardsFooter(standards)] });
       }, still);
     } catch (error) {
@@ -557,9 +602,9 @@ export function createPlacesMode(globe) {
       if (mine === asked) {
         if (fallback.length) {
           const ordered = rankForViewer(fallback, h);
-          showList({ title: `${kind} near ${nameOf(h)}`, places: ordered, from: h, back, after: renderStandardsFooter(standards) });
+          showList({ title: `${kind} near ${pointOf(h)}`, word: `${kind} near`, move, places: ordered, from: h, back, after: renderStandardsFooter(standards) });
         } else {
-          failed(`Couldn't look for ${kind.toLowerCase()} near ${nameOf(h)}`, again);
+          failed(`Couldn't look for ${kind.toLowerCase()} near ${pointOf(h)}`, again);
         }
       }
     }
@@ -591,7 +636,7 @@ export function createPlacesMode(globe) {
     const rows = next.parts ? next.parts.flatMap((part) => [openable(el("h3", "pl-group", part.title), part.go), ...part.places.map((p) => made.get(p))]) : [...made.values()];
     const page = el("article", next.places.length && next.from ? "pl-list pl-tall" : "pl-list"), bar = el("div", "pl-bar");
     if (next.from && next.places.length) bar.append(howFar(() => { const y = globe.scroll(); showList(next); globe.scroll(y); }), inThe3dCity(next.from, next.places));
-    page.append(...upTo(next.back), bigTitle(next.title), ...(next.scope ? [note(next.scope)] : []), bar, ...rows, ...(next.after ?? []));
+    page.append(...upTo(next.back), ...(next.move ? movableTitle(next.word, next.from, next.move) : [bigTitle(next.title)]), ...(next.scope ? [note(next.scope)] : []), bar, ...rows, ...(next.after ?? []));
     globe.showPage(page);
     next.places.forEach((p) => made.get(p).setShot(leadOf(p)));
     pictures(next.places, [...made.values()], asked);
@@ -703,8 +748,8 @@ export function createPlacesMode(globe) {
         if (mine !== asked) return;
         const others = rankForViewer(unseen, from).slice(0,5);
         const every = () => showKind(p.type, from, { back });
-        const rows = others.map((x, n) => placeRow(x, () => { list = { title: `${p.kind} near ${nameOf(from)}`, places: others, alternatives:places, from, again: every }; open(n); }, { kind: false, how: how() }));
-        const all = openable(el("div", "pl-act", `See the list near ${nameOf(from)}`), every);
+        const rows = others.map((x, n) => placeRow(x, () => { list = { title: `${many(p.kind)} near ${pointOf(from)}`, places: others, alternatives:places, from, again: every }; open(n); }, { kind: false, how: how() }));
+        const all = openable(el("div", "pl-act", `See the list near ${pointOf(from)}`), every);
         same.replaceChildren(...(rows.length ? [el("h3", "pl-group", "Another choice"), ...rows] : []),all);
         venuePage.resettle();
         rows.forEach((row, n) => row.setShot(leadOf(others[n])));

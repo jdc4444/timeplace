@@ -9,15 +9,15 @@ import { statusLabel, timeLine } from "./events.js?v=2027.84";
 import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2028.11";
 import { distance } from "./units.js?v=2027.84";
 import { heart } from "./nicetime-view.js?v=2028.11";
-import { allWays, button, creditsOf, fitted, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2028.11";
+import { allWays, button, creditsOf, fitted, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2028.14";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
-import { reviewed, reviewsOf, without } from "./reviews.js?v=2028.11";
+import { reviewed, reviewsOf, without } from "./reviews.js?v=2028.14";
 
 // Called once places.css is in, because this one comes after it.
 export function dress() {
   const looks = document.createElement("link");
   looks.rel = "stylesheet";
-  looks.href = new URL("./place-draft.css?v=2027.100", import.meta.url).href;
+  looks.href = new URL("./place-draft.css?v=2028.14", import.meta.url).href;
   document.head.append(looks);
 }
 

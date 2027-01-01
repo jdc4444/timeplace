@@ -60,6 +60,14 @@ export function bookButton(notes) {
   };
   return b;
 }
+// A small pin at the end of a list's title says that its starting point can be moved, and opens the choices under it.
+export function pinButton(onPress) {
+  const b = button("pl-book pl-pin", "", onPress, "Change the starting point");
+  b.title = "Change the starting point";
+  b.setAttribute("aria-expanded", "false");
+  b.innerHTML = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17.5C6.6 13.6 4.9 10.7 4.9 8a5.1 5.1 0 0 1 10.2 0c0 2.7-1.7 5.6-5.1 9.5Z"/><circle cx="10" cy="8" r="1.8"/></svg>';
+  return b;
+}
 export function titleLine(title, book) {
   const line = el("div", "pl-title-line");
   line.append(title, book);

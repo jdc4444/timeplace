@@ -75,6 +75,15 @@
 .pl-book[aria-expanded="true"] svg { border-color: currentColor; }
 .pl-book:focus-visible { outline: none; }
 .pl-book:focus-visible svg { outline: 1px solid currentColor; outline-offset: -1px; border-color: transparent; } /* inside, where the column cannot clip it */
+.pl-from { margin: 0.35rem 0 0.9rem; }
+.pl-from[hidden] { display: none; }
+.pl-from .nt-choices { margin: 0; }
+.pl-from .city-field { margin: 0.1rem 0 0; }
+.pl-from .city-locate { place-items: center end; border-radius: 0; }
+.pl-from .city-locate:hover { background: none; color: #000; }
+.pl-from .city-field input { font-weight: 400; font-size: 16px; }
+.pl-from > .fi-note { margin: 0.3rem 0 0; }
+.pl-from > .fi-note:empty { display: none; }
 .pl-guide-notes .cb-box { margin: 0.6rem 0 1rem; }
 .pl-front > .pl-bar { margin-bottom: 0.1rem; }
 .pl-front > .pl-bar .city-locate { margin: -10px 0; }
