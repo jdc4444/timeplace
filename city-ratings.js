@@ -2,7 +2,8 @@
 // content beside the globe). Asked for when a list opens and kept for the visit only — Google's terms bar caching
 // ratings, so nothing here is stored. Capped on the lookup side; when the day's share is used up the list simply
 // ranks without Google. Drafted behind ?rated=1 until it is turned on for everyone.
-export let ratedOn = typeof location !== "undefined" && new URLSearchParams(location.search).get("rated") === "1";
+// On for everyone; ?rated=0 turns it off (for a before/after look or if a day's share runs out and we want to check).
+export let ratedOn = typeof location === "undefined" || new URLSearchParams(location.search).get("rated") !== "0";
 export const _setRatedOn = (v) => { ratedOn = v; }; // tests only
 
 // Google place types we can pass straight through as a filter; anything else, we ask for the centre's prominent
