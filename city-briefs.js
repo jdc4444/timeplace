@@ -3,6 +3,7 @@
 import { height } from "./units.js?v=2027.49";
 import { el } from "./panel.js?v=2027.77";
 import { answer as meAnswer } from "./about-you.js?v=2027.41";
+import { glance } from "./city-glance.js?v=2027.82";
 import { bestVisaFor, formatAdvisoryLine, formatVisaSummary, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
 
 const BASE = "./data/city-briefs/";
@@ -51,10 +52,59 @@ function credit(fields, { visa = null, advisory = null } = {}) {
   const has = (x) => all.some(([, [from]]) => from.startsWith(x));
   if (has("Wiki")) line.append(". Text of Wikivoyage and Wikipedia under ", link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0"));
   if (has("GeoNames")) line.append(`${has("Wiki") ? ", " : ". "}GeoNames under `, link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0"));
-  const checked = [...fields.map((f) => f.checked), visa?.asOf, advisory?.d].filter(Boolean).sort()[0];
-  if (checked) line.append(`. Checked ${new Date(`${checked}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}.`);
+  line.append(".");
   if (visa && visa.s !== "home") line.append(" Confirm entry rules with the embassy or airline before travel.");
   return line;
+}
+
+// The pins of each plug, in a 24-unit circle: r is a round pin, w and h a flat one, t its turn.
+const PINS = {
+  A: [[8, 12, 1.6, 7], [16, 12, 1.6, 7]], B: [[8, 10, 1.6, 6], [16, 10, 1.6, 6], [12, 16.5, 1.7]], C: [[8, 12, 1.7], [16, 12, 1.7]],
+  D: [[12, 7, 2], [8, 15, 1.6], [16, 15, 1.6]], E: [[8, 13, 1.7], [16, 13, 1.7], [12, 7.5, 1.3]], F: [[8, 12, 1.7], [16, 12, 1.7], [12, 3.6, 3, 1.8], [12, 20.4, 3, 1.8]],
+  G: [[12, 7.5, 2, 5], [7.5, 15.5, 5, 2], [16.5, 15.5, 5, 2]], H: [[8.5, 9, 1.5], [15.5, 9, 1.5], [12, 16, 1.5]], I: [[8, 10, 1.7, 6, 30], [16, 10, 1.7, 6, -30], [12, 17, 1.7, 5]],
+  J: [[7.5, 11, 1.5], [16.5, 11, 1.5], [12, 14, 1.5]], K: [[8, 11, 1.7], [16, 11, 1.7], [12, 17, 1.7]], L: [[6.5, 12, 1.5], [12, 12, 1.5], [17.5, 12, 1.5]],
+  M: [[12, 7, 2.5], [7.5, 15.5, 2], [16.5, 15.5, 2]], N: [[7.5, 11, 1.5], [16.5, 11, 1.5], [12, 14, 1.5]], O: [[8.5, 9.5, 1.6], [15.5, 9.5, 1.6], [12, 16, 1.6]],
+};
+function plug(letter) {
+  const pins = (PINS[letter] ?? []).map(([x, y, a, h, t]) => (h ? `<rect x="${x - a / 2}" y="${y - h / 2}" width="${a}" height="${h}" rx=".4"${t ? ` transform="rotate(${t} ${x} ${y})"` : ""}/>` : `<circle cx="${x}" cy="${y}" r="${a}"/>`)).join("");
+  const one = el("span", "cg-plug");
+  one.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.3" fill="none" stroke="currentColor"/>${pins}</svg>`;
+  return one;
+}
+
+// A few words for each fact. A long one takes two columns.
+function dashboard(g) {
+  const grid = el("div", "cg-grid");
+  const tile = (value, caption, wide = false) => {
+    const box = el("div", "cg-tile"), top = el("div", "cg-value");
+    top.append(value);
+    if (wide || (typeof value === "string" && value.length > 13)) box.classList.add("is-wide");
+    box.append(top, el("div", "cg-name", caption));
+    grid.append(box);
+  };
+  const list = (items) => items.map((w, k) => (k ? w.toLowerCase() : w)).join(", ");
+  if (g.visa) tile(g.visa.word, g.visa.days ? `Up to ${g.visa.days}` : "Visa");
+  if (g.care) {
+    const bar = el("span", "cg-bar");
+    bar.append(...[1, 2, 3, 4].map((n) => el("i", n <= g.care.level ? "on" : "")));
+    tile(bar, g.care.word);
+  }
+  if (g.money) tile(g.money.sign, g.money.pay || g.money.name);
+  if (g.languages.length) tile(g.languages.join(", "), g.languages.length > 1 ? "Languages" : "Language");
+  if (g.ways.length) tile(list(g.ways.slice(0, 4)), "Getting around");
+  if (g.apps.length) tile(g.apps.join(", "), "Rides");
+  if (g.plugs.length) {
+    const row = el("span", "cg-plugs");
+    row.append(...g.plugs.slice(0, 4).map(plug));
+    tile(row, [`${g.plugs.length > 1 ? "Plugs" : "Plug"} ${g.plugs.join(" ")}`, g.volts && `${g.volts} V`].filter(Boolean).join(" · "), g.plugs.length > 2);
+  }
+  if (g.side) tile(g.side === "left" ? "Left" : "Right", "Side of the road");
+  if (g.meters) tile(height(g.meters), "Above the sea");
+  if (g.dish) {
+    tile(g.dish, "To eat");
+    grid.lastChild.classList.add("is-line");
+  }
+  return grid.children.length ? grid : null;
 }
 
 export function renderCityBrief(brief, { open = false, visa = null, advisory = null, multiplePassports = false } = {}) {
@@ -63,6 +113,10 @@ export function renderCityBrief(brief, { open = false, visa = null, advisory = n
   const box = el("details", "cb-box");
   box.open = open;
   box.append(el("summary", "cb-title", "Good to know"));
+  const quick = dashboard(glance(brief, { visa, advisory }));
+  const more = el("details", "cb-more");
+  more.append(el("summary", "fi-link", "More"));
+  if (quick) box.append(quick);
   const own = known.filter((x) => !ofCountry(x.field, brief)), country = known.filter((x) => ofCountry(x.field, brief));
   const extraCountryRows = [];
   if (visa) {
@@ -85,20 +139,21 @@ export function renderCityBrief(brief, { open = false, visa = null, advisory = n
   }
   for (const [name, rows, extras] of [[brief?.city, own, []], [brief?.country, country, extraCountryRows]]) {
     if (!rows.length && !extras.length) continue;
-    box.append(el("div", "cb-of", name));
-    for (const r of extras) box.append(r);
+    more.append(el("div", "cb-of", name));
+    for (const r of extras) more.append(r);
     for (const { label, lines } of rows) {
       const row = el("div", "cb-row");
       row.append(el("div", "cb-label", label), ...lines.map((text) => el("div", "cb-value", text)));
-      box.append(row);
+      more.append(row);
     }
   }
-  box.append(credit(known.map((x) => x.field), { visa, advisory }));
+  box.append(more);
+  more.append(credit(known.map((x) => x.field), { visa, advisory }));
   return box;
 }
 
 export async function fillCityBrief(slot, where, isCurrent = () => true, options = {}) {
-  looks ??= document.head.appendChild(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./city-briefs.css?v=2027.48", import.meta.url).href }));
+  looks ??= document.head.appendChild(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./city-briefs.css?v=2027.82", import.meta.url).href }));
   index ??= load("index.json").catch((error) => { index = null; throw error; });
   const list = await index;
   const file = resolveBriefFile(list, where);
