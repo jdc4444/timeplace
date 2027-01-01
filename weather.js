@@ -3,7 +3,7 @@
 //   2. seasonal: ECMWF SEAS5 ~7-month ensemble outlook
 //   3. normals:  20-year ERA5 daily climatology (2006–2026) with tau=90 anomaly decay
 import { isoDay } from "./calendar.js?v=2027.25";
-import { fetchFromLookups } from "./lookups.js?v=2027.25";
+import { fetchFromLookups } from "./lookups.js?v=2027.70";
 import { NUM_LNG, NUM_POINTS } from "./thermal-render.js?v=2027.25";
 
 const MAX_AGE = 48 * 3600000;

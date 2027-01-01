@@ -11,12 +11,12 @@ import { skylineBearing, courtyardView, landmarkFor, framing, contextZoomOut, ou
 import { dayIndex, isoDay, today } from "./calendar.js?v=2027.25";
 import { dayRankScore } from "./event-rank.js?v=2027.25";
 import { fetchEvents } from "./events.js?v=2027.25";
-import { fetchFromLookups } from "./lookups.js?v=2027.25";
+import { fetchFromLookups } from "./lookups.js?v=2027.70";
 import { dress } from "./city-look.js?v=2027.65";
 import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.57";
-import { queryNearest } from "./places-client.js?v=2027.25";
+import { queryNearest } from "./places-client.js?v=2027.70";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.25";
-import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.49";
+import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.70";
 
 const ARCGIS_CSS_URL = "https://js.arcgis.com/4.34/esri/themes/light/main.css";
 const ARCGIS_BASE = "https://js.arcgis.com/4.34/@arcgis/core";

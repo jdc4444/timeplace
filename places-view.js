@@ -1,6 +1,5 @@
 import { venueContext } from "./place-events.js?v=2027.25";
 // What Places shows beside the globe. Everything is set as text, never as HTML.
-import { showGoogle } from "./places-kit.js?v=2027.25";
 import { statusLabel, timeLine } from "./events.js?v=2027.25";
 import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.63";
 import { distance } from "./units.js?v=2027.49";
@@ -300,7 +299,7 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
 
   const ways = el("div", "pl-ways"), spot = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
   ways.append(link("Directions", `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`),
-    button("fi-link", "Google photos & reviews", () => showGoogle({ ...p, address: full.address })));
+    link("Google Maps", `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: [p.name, full.address || p.city || spot].filter(Boolean).join(", ") })}`));
   if (onNear) ways.append(button("fi-link", "Nearby", onNear));
   if (onSave) ways.append(heart(p.name, saved, onSave));
   copy.append(ways, streetLink(p.type && !OUTDOORS.test(p.type) ? "Building" : "View", onStreet, p));

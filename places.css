@@ -232,37 +232,6 @@
 .pl-prev { left: 0; }
 .is-one .pl-photo-nav { display: none; }
 
-/* ── Google's own card ── */
-
-.pl-google :is(gmp-place-search, gmp-place-details) {
-  color-scheme: light;
-  border: none;
-  background: none;
-  font-variant-numeric: lining-nums;
-  --gmp-mat-font-family: Raleway, sans-serif;
-  --gmp-mat-color-surface: #f8f9fb;
-  --gmp-mat-color-on-surface: #141a22;
-  --gmp-mat-color-on-surface-variant: #4a525d;
-  --gmp-mat-color-primary: #141a22;
-  --gmp-mat-color-secondary-container: #18223012;
-  --gmp-mat-color-on-secondary-container: #141a22;
-  --gmp-mat-color-outline-decorative: #18223026;
-  --gmp-star-rating-color: #141a22;
-}
-.pl-google {
-  background: white; color: #141414; border: none; width: min(440px, 96vw); max-height: 90dvh;
-  padding: 0 16px 16px; border-radius: 14px; overflow: auto; overscroll-behavior: contain;
-  font: 14px/1.45 var(--type); margin: auto; box-sizing: border-box;
-}
-.pl-google::backdrop { background: #1818105c; }
-.pl-google header { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 3; background: white; padding: 12px 0; }
-.pl-google strong { flex: 1; overflow-wrap: anywhere; }
-.pl-google button, .pl-google a { color: inherit; font: inherit; border: 0; background: none; padding: 8px 0; cursor: pointer; text-decoration: underline; }
-.pl-google a:not([hidden]) { display: inline-block; margin-top: 8px; }
-.pl-google a[hidden] { display: none; }
-.pl-google p { margin: 0 0 12px; }
-.pl-google :is(gmp-place-search, gmp-place-details) { display: block; width: 100%; }
-
 /* ── Phone: the map, where there is one, is a strip over the words ── */
 
 @media (max-width: 640px) {

@@ -11,9 +11,8 @@ const LIST = [
   ["Events", [["", "", "Each event links to the pages its dates and details come from"]]],
   ["Places in Plan", [["Wikidata", "https://www.wikidata.org", " and "], ["© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright", " ("], ["ODbL", "https://opendatacommons.org/licenses/odbl/", "). Every city scored by how many places of a kind it has and how well known they are"]]],
   ["Places", [
-    ["© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright", ", "],
-    ["Overture Maps Foundation", "https://docs.overturemaps.org/attribution", ", and "],
-    ["Google Maps", "https://www.google.com/maps", " in the cards that carry its name"],
+    ["© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright", " and "],
+    ["Overture Maps Foundation", "https://docs.overturemaps.org/attribution"],
   ]],
   ["Summaries and photos", [
     ["Wikipedia", "https://en.wikipedia.org", " ("], ["CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/", ") and "],

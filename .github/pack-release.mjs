@@ -30,7 +30,6 @@ function pack(commit) {
     if (!/\.(js|css)$/.test(name)) continue;
     let text = code[name].toString().replace(/(\.(?:js|css))\?v=[\w.]+/g, "$1"); // one folder, one copy: no marks
     if (name.endsWith(".js")) {
-      text = text.replace(/"\.\/places-browser\.json", import\.meta\.url/g, '"./places-browser.json", document.baseURI'); // the deploy writes it beside index.html
       // "./x.js" is beside the module in an import, but beside index.html in a Worker or a link
       text = text.replace(/(["'])\.\/([\w-]+\.(?:js|css))\1/g, (all, q, file, at) => {
         const before = text.slice(0, at), after = text.slice(at + all.length);

@@ -1,7 +1,7 @@
-import { cityField, NOT_PLACED, whichCity } from "./city-field.js?v=2027.69";
+import { cityField, NOT_PLACED, whichCity } from "./city-field.js?v=2027.70";
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
-import * as nicetime from "./nicetime.js?v=2027.48";
+import * as nicetime from "./nicetime.js?v=2027.70";
 import { areaRow, charts, choices, niceRow, pageHead, prefsView, yearBars, yearTable } from "./nicetime-view.js?v=2027.63";
 import { anticipateMap, listHeader, monthName, note, openable, textRow } from "./panel.js?v=2027.63";
 
