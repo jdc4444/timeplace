@@ -1101,7 +1101,7 @@ async function boot() {
     updateLabelVisibility(camera, globeGroup, showMarks);
     nicetime.showMapMarks(showMarks);
     const points = getFireworksPoints();
-    if (points) points.visible = mode === "events" && showMarks;
+    if (points) points.visible = fireworksEnabled && showMarks;
 
     if (!_zoomAnimating && !landing) controls.update();
     if (needsEnvironment) {
