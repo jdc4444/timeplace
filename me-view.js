@@ -3,8 +3,8 @@
 import * as you from "./about-you.js?v=2027.41";
 import { cityField } from "./city-field.js?v=2027.53";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.49";
-import { choices, heart } from "./nicetime-view.js?v=2027.49";
-import { el, listHeader, openable } from "./panel.js?v=2027.48";
+import { choices, heart } from "./nicetime-view.js?v=2027.57";
+import { el, listHeader, openable } from "./panel.js?v=2027.57";
 
 const TITLE = "Me";
 const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.53", import.meta.url).href });

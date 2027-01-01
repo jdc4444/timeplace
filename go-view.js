@@ -1,9 +1,9 @@
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
 import { daysInWords, shareOf, suggest, ADVICE } from "./go.js?v=2027.48";
 import { cityField } from "./city-field.js?v=2027.53";
-import { choices, scoreBar } from "./nicetime-view.js?v=2027.49";
+import { choices, scoreBar } from "./nicetime-view.js?v=2027.57";
 import { degrees, distance, within } from "./units.js?v=2027.49";
-import { el, listHeader, note, openable } from "./panel.js?v=2027.48";
+import { el, listHeader, note, openable } from "./panel.js?v=2027.57";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2027.48";
 

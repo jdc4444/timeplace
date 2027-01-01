@@ -7,13 +7,13 @@
 // - In full screen the page's own column lies over the map: there is no second card and no scene controls.
 
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
-import { skylineBearing, courtyardView, landmarkFor, framing, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2027.51";
+import { skylineBearing, courtyardView, landmarkFor, framing, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2027.47";
 import { dayIndex } from "./calendar.js?v=2027.25";
 import { dayRankScore } from "./event-rank.js?v=2027.25";
 import { fetchEvents } from "./events.js?v=2027.25";
 import { fetchFromLookups } from "./lookups.js?v=2027.25";
 import { dress } from "./city-look.js?v=2027.50";
-import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.47";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.57";
 import { queryNearest } from "./places-client.js?v=2027.25";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.25";
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.49";
@@ -375,6 +375,7 @@ function applyEnvironment() {
       ? computeSolarUtcDate("2027-03-20", 13.5, { zone: currentSelection?.zone, lng: currentSelection?.lng })
       : solarDate;
     detailed.environment(effectiveDate, currentSelection, activeWeather);
+    stir();
     return;
   }
 
@@ -429,6 +430,9 @@ function buildDom() {
   exitEl.setAttribute("aria-label", "Leave full screen");
   exitEl.addEventListener("click", returnFromCity);
   overlayEl.append(sceneContainerEl, detailSceneEl, loadingEl, exitEl);
+  for (const [type, here] of [["pointerenter", true], ["pointerdown", true], ["focusin", true], ["pointerleave", false], ["focusout", false]]) {
+    overlayEl.addEventListener(type, () => { visited = here; stir(); }, { passive: true });
+  }
   document.body.append(overlayEl);
   // Before the page hears it: the first Escape only leaves full screen
   document.addEventListener("keydown", (e) => {
@@ -474,6 +478,21 @@ export async function prepareCity(at, selected = false) {
   }
 }
 
+// Most of the regional map's first wait is code and its definition, the same
+// for every place. Both can be here before a page asks; nothing is drawn.
+export async function prepareRegional() {
+  const { WebScene } = await loadArcGisModules();
+  if (scenePromise || regionalScene) return;
+  const scene = regionalScene = new WebScene({ portalItem: { id: OSM_3D_WEBSCENE_ID } });
+  try {
+    await scene.load();
+    if (regionalScene === scene) await scene.loadAll();
+  } catch {
+    // A layer that fails here is asked for again by the view
+    if (regionalScene === scene && !scene.loaded) { regionalScene = null; scene.destroy(); }
+  }
+}
+
 function overhead(lat, lng, z) {
   return { position: { longitude: lng, latitude: lat, z }, heading: 0, tilt: 0 };
 }
@@ -492,6 +511,9 @@ async function createScene(initialLat, initialLng, flight) {
 
   const scene = regionalScene ?? new WebScene({ portalItem: { id: OSM_3D_WEBSCENE_ID } });
   regionalScene = null;
+  // The newer buildings replace these. Without a flight to fill, don't fetch both.
+  const older = () => scene.allLayers.find((l) => l.title === "OpenStreetMap 3D Buildings") || null;
+  if (!flight && scene.loaded && older()) older().visible = false;
 
   footprintLayer = new GraphicsLayer({ title: "Building footprints" });
   pinsLayer = new GraphicsLayer({
@@ -550,7 +572,8 @@ async function createScene(initialLat, initialLng, flight) {
   }
 
   view = createdView;
-  const legacyOsmBuildings = scene.allLayers.find((l) => l.title === "OpenStreetMap 3D Buildings") || null;
+  const legacyOsmBuildings = older();
+  if (!flight && legacyOsmBuildings) legacyOsmBuildings.visible = false;
 
   // Upgrade to Esri's actively updated Open 3D Buildings SceneLayer (c444b24b184c4523a5dc96248bfea4e1),
   // falling back cleanly to legacyOsmBuildings if the portal service cannot be reached.
@@ -570,7 +593,7 @@ async function createScene(initialLat, initialLng, flight) {
       if (legacyOsmBuildings) legacyOsmBuildings.visible = false;
     }).catch(() => {
       scene.remove(open3d);
-      if (legacyOsmBuildings) legacyOsmBuildings.popupEnabled = false;
+      if (legacyOsmBuildings) Object.assign(legacyOsmBuildings, { popupEnabled: false, visible: true });
     });
   } catch {
     buildingsLayer = legacyOsmBuildings;
@@ -932,7 +955,8 @@ function placeViewer(full) {
       host.append(toggle);
     }
     toggle.hidden = !entry.ready;
-    toggle.textContent = entry.inline ? "Local map" : "Globe";
+    toggle.title = entry.inline ? "Local map" : "Globe";
+    toggle.setAttribute("aria-label", toggle.title);
     toggle.onclick = () => {
       if (browserView !== entry) return;
       entry.inline = !entry.inline;
@@ -943,8 +967,21 @@ function placeViewer(full) {
   overlayEl.classList.toggle("is-expanded", full);
   viewport.classList.toggle("map-full", full);
   if (overlayEl.parentElement !== target) target.append(overlayEl);
-  if (entering) exitEl.focus({ preventScroll: true });
-  if (entry.ready) host.classList.add("ready");
+  if (entering) {
+    exitEl.focus({ preventScroll: true });
+    if (entry.ready) tellCredit?.();
+  }
+  if (entry.ready) { host.classList.add("ready"); stir(); }
+}
+
+// A small detailed map would draw as hard as a large one, beside the globe. It settles,
+// then holds its picture until someone comes to it or something about it changes.
+let settling, visited = false;
+function stir() {
+  clearTimeout(settling);
+  const small = browserView && overlayEl.classList.contains("is-embedded") && !overlayEl.classList.contains("is-result-map");
+  detailed?.rest?.(false);
+  if (small && browserView.ready && !visited) settling = setTimeout(() => detailed?.rest?.(true), 3500);
 }
 
 function browserReady(token) {
@@ -958,6 +995,7 @@ function browserReady(token) {
     overlayEl.classList.add("map-ready");
     presentCredit();
     entry.host.classList.add("ready");
+    stir();
   }));
 }
 
@@ -978,8 +1016,25 @@ function letGo(host) {
   leaving = setTimeout(() => { if (browserView?.host === host && !host.isConnected) closeLocalCity(); }, 2500);
 }
 
+// Another day at the same place: the map stays, its light and weather change.
+let dayTimer;
+function changeDay(day) {
+  if (!currentSelection || !/^\d{4}-\d{2}-\d{2}$/.test(day ?? "") || day === currentDateIso) return;
+  const token = requestToken, { lat, lng, zone, time } = currentSelection;
+  currentDateIso = day;
+  currentLocalHour = parseHourString(time) ?? pickInitialLocalHour(day, { lat, lng, zone });
+  applyEnvironment();
+  clearTimeout(dayTimer);
+  dayTimer = setTimeout(async () => {
+    const weather = await fetchPointWeatherWithFallback(lat, lng, day).catch(() => null);
+    if (token !== requestToken || day !== currentDateIso || !weather?.atmosphere) return;
+    currentAutoAtmosphere = weather.atmosphere;
+    applyEnvironment();
+  }, 250);
+}
+
 export async function browseCity(host, full, selection) {
-  const key = [selection.lat, selection.lng, selection.name, selection.date].join("|");
+  const key = [selection.lat, selection.lng, selection.name].join("|");
   const before = browserView;
   full ||= Boolean(before?.full);
   host.release = () => letGo(host);
@@ -988,6 +1043,7 @@ export async function browseCity(host, full, selection) {
     before.host = host;
     if (currentSelection && selection.nearby) currentSelection.nearby = selection.nearby;
     placeViewer(full);
+    changeDay(selection.date || selection.start);
     return;
   }
   if (before && !before.full) closeLocalCity();
@@ -1008,7 +1064,8 @@ export async function browseCity(host, full, selection) {
 
 // Reveal the provider's actual credits so sources keep updating as the map moves.
 // OpenCities starts its five seconds on the visible map, never during preloading.
-let creditController;
+// A small preview starts with the short credit: the whole list would cover it.
+let creditController, tellCredit;
 function presentCredit() {
   const regional = detailSceneEl.hidden;
   const provider = regional ? "Esri" : "OpenCities";
@@ -1072,8 +1129,13 @@ function presentCredit() {
     links.classList.remove("sw-credit-links");
     if (!originalId) links.removeAttribute("id");
   }, { once: true });
-  show(!regional);
-  if (!regional) later(5200);
+  tellCredit = () => {
+    if (signal.aborted) return;
+    show(!regional);
+    if (!regional) later(5200);
+  };
+  if (overlayEl.classList.contains("is-embedded") && !overlayEl.classList.contains("is-result-map")) show(false);
+  else tellCredit();
 }
 
 function dropDetailed() {
@@ -1155,6 +1217,9 @@ async function arrive(camera, { lat, lng, flight, checkContext }, token) {
     // the preview covered through the initial basemap update.
     const started = performance.now();
     let stable = 0;
+    // A small preview takes no room until it is drawn, so it can wait for its tiles.
+    // The large map beside Places can't: its page is already there.
+    const most = overlayEl.classList.contains("is-embedded") && !overlayEl.classList.contains("is-result-map") ? 15000 : 5000;
     while (current()) {
       await new Promise(requestAnimationFrame);
       if (!current()) return;
@@ -1165,7 +1230,7 @@ async function arrive(camera, { lat, lng, flight, checkContext }, token) {
         continue;
       }
       stable = view.updating ? 0 : stable + 1;
-      if (stable >= 3 && elapsed >= 250 || elapsed >= 5000) break;
+      if (stable >= 3 && elapsed >= 250 || elapsed >= most) break;
     }
     const contextZoom = checkContext ? await frameContext(camera, current) : undefined;
     if (current()) browserReady(token);

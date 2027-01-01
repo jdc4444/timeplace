@@ -233,6 +233,8 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
         if (credit) onCredit?.(credit.offsetHeight);
         return true;
       },
+      // Resting keeps the last picture and draws nothing.
+      rest: on => city.rest?.(on),
       setCamera: city.setCamera && (pose => { height = pose.height; city.setCamera(pose); }),
       getCamera: city.gaze && (() => ({ ...orbitFromGaze(city.gaze().cam), height })),
       goTo: (to, meters) => city.goTo([to.lat, to.lng], meters),

@@ -1,9 +1,9 @@
 import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.25";
 import { coversLand } from "./terrain-pack.js?v=2027.25";
 import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.25";
-import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.52";
+import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.57";
 import { eventSlot } from "./event-time.js?v=2027.25";
-import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2027.47";
+import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2027.57";
 import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.25";
 import * as THREE from "./vendor/three.module.js";
 import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.25";
@@ -22,17 +22,17 @@ import {
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.49";
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.25";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.25";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2027.48";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2027.57";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.49";
-import { setupSheet, setupSources } from "./sources.js?v=2027.48";
+import { setupSheet, setupSources } from "./sources.js?v=2027.57";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
 import * as trips from "./trips.js?v=2027.48";
 import { asksWhere, readQuestion } from "./go.js?v=2027.48";
 import { createCountries, paintBorders } from "./countries.js?v=2027.48";
 import * as nicetime from "./nicetime.js?v=2027.48";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.53";
-import { heart } from "./nicetime-view.js?v=2027.49";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.56";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.57";
+import { heart } from "./nicetime-view.js?v=2027.57";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.57";
 import {
   besideParent,
   parentEvent,
@@ -620,7 +620,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async (at, selected) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.52");
+  const city = await import("./local-city.js?v=2027.57");
   if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected);
 });
 
@@ -1601,7 +1601,7 @@ function setupFestivalFireworks({
     if (!plan) {
       showRows("", [], () => null, [note("Loading…")]);
       try {
-        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.53"), import("./trip-line.js?v=2027.48")]);
+        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.57"), import("./trip-line.js?v=2027.48")]);
         tripLine ??= createTripLine(globeGroup);
         plan ??= await createPlanMode(forPlan);
       } catch (error) {
@@ -1695,7 +1695,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.54"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.57"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -1916,12 +1916,19 @@ function setupFestivalFireworks({
   function warmCity(e) {
     if (e.target.closest?.(".fi-street")) preloader.select(place, true);
   }
+  // Ahead of any intent: what every regional map needs. A phone waits for a first touch.
+  function warmRegional() {
+    document.removeEventListener("pointerdown", warmRegional, true);
+    if (canPreload(navigator) && !document.hidden) import("./local-city.js?v=2027.57").then(m => m.prepareRegional()).catch(() => {});
+  }
+  document.addEventListener("pointerdown", warmRegional, true);
+  if (matchMedia("(hover: hover)").matches) setTimeout(() => (window.requestIdleCallback ?? setTimeout)(warmRegional), 2500);
   document.addEventListener("pointerover", warmCity);
   document.addEventListener("focusin", warmCity);
 
   async function openStreets(sel, host, full = false) {
     if (host) {
-      streets ??= await import("./local-city.js?v=2027.52");
+      streets ??= await import("./local-city.js?v=2027.57");
       if (landing || !host.isConnected) return;
       return streets.browseCity(host, full, {
         date: isoDay(thermalDay), ...sel, name: sel.name || sel.city,
@@ -1957,7 +1964,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.52");
+      streets ??= await import("./local-city.js?v=2027.57");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,
@@ -2906,7 +2913,7 @@ function setupFestivalFireworks({
       if (!nicetime.isLoaded() || !go) {
         showList("Loading cities…", []);
         try {
-          const [{ createGo }] = await Promise.all([import("./go-view.js?v=2027.53"), nicetime.loadNicetime()]);
+          const [{ createGo }] = await Promise.all([import("./go-view.js?v=2027.57"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime); // it knows home and what feels right
           go ??= await createGo(forGo);
         } catch (error) {

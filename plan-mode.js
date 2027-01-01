@@ -3,11 +3,11 @@
 import { buildPlan, estimateTravel, formatDuration } from "./plan.js?v=2027.48";
 import { daysInWords, readQuestion, stays } from "./go.js?v=2027.48";
 import * as kept from "./trips.js?v=2027.48";
-import { createGo } from "./go-view.js?v=2027.53";
+import { createGo } from "./go-view.js?v=2027.57";
 import { cityField } from "./city-field.js?v=2027.53";
-import { choices, scoreBar } from "./nicetime-view.js?v=2027.49";
+import { choices, scoreBar } from "./nicetime-view.js?v=2027.57";
 import { degrees, distance, units } from "./units.js?v=2027.49";
-import { el, listHeader, note, openable } from "./panel.js?v=2027.48";
+import { el, listHeader, note, openable } from "./panel.js?v=2027.57";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { inferAccess } from "./events.js?v=2027.25";
 import * as nicetime from "./nicetime.js?v=2027.48";

@@ -1,6 +1,6 @@
 // What Nicetime shows beside the globe. Everything is set as text, never as HTML.
 import { degrees, distance, figure, setUnits, shown, speed, SYSTEMS, units, wetness } from "./units.js?v=2027.49";
-import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2027.48";
+import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2027.57";
 
 // ── Figures ──
 

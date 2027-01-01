@@ -1,4 +1,4 @@
-import { cityField, locationButton } from "./city-field.js?v=2027.55";
+import { cityField, locationButton } from "./city-field.js?v=2027.53";
 // Places: what is open, and what each press leads to.
 // All map results come from open data. Places UI Kit runs separately, on demand.
 import { eventsAt } from "./place-events.js?v=2027.25";
@@ -8,9 +8,9 @@ import { reach, whyNoAnswer } from "./lookups.js?v=2027.25";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.25";
 import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.56";
 import * as nicetime from "./nicetime.js?v=2027.48";
-import { choices } from "./nicetime-view.js?v=2027.49";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.48";
-import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.55";
+import { choices } from "./nicetime-view.js?v=2027.57";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.57";
+import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.57";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
@@ -541,7 +541,7 @@ export function createPlacesMode(globe) {
   function goodToKnow(at, isCurrent) {
     const slot = el("div");
     slot.hidden = true;
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.49").then((m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.57").then((m) => {
       const i = nicetime.cityFor(at);
       return m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
     }).catch((error) => console.warn("No facts about this city", error));

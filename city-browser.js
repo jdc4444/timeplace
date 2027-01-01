@@ -1,4 +1,4 @@
-import { canPreload } from "./city-preload.js?v=2027.47";
+import { canPreload } from "./city-preload.js?v=2027.57";
 
 export function connectBrowser(host, at, open) {
   const title = at.venue || at.building || at.name || at.city || "this place";
@@ -7,6 +7,13 @@ export function connectBrowser(host, at, open) {
   expand.setAttribute("aria-label", "Expand 3D view of " + title);
   expand.title = "Expand";
   const play = host.querySelector(".sw-preview-play");
+  const say = (title, { retry = false, waiting = false } = {}) => {
+    play.title = title;
+    play.setAttribute("aria-label", title);
+    play.classList.toggle("is-retry", retry);
+    play.disabled = waiting;
+    play.hidden = false;
+  };
   const start = full => {
     if (!host.isConnected) return;
     play.hidden = true;
@@ -15,17 +22,21 @@ export function connectBrowser(host, at, open) {
   };
   host.retry = () => {
     host.classList.remove("requested", "ready");
-    play.textContent = "Retry 3D";
-    play.hidden = false;
+    say("Retry 3D", { retry: true });
   };
   expand.onclick = () => start(true);
-  play.onclick = () => start(false);
+  play.onclick = () => {
+    start(false);
+    say("Loading 3D…", { waiting: true });
+  };
   // In Places the map occupies the viewport even when its expand button
   // is below the fold. Only inline previews wait for the button itself.
   // Photos and weather may replace the article before the first frame.
   // The results scroller survives those redraws, just like the viewer.
   // In full screen the map is already there and only moves on to this page.
   if (document.querySelector(".viewport.map-full")) { host.stopObserving = () => {}; start(true); return; }
+  // The same city, drawn again with its map already open: nothing to wait for.
+  if (host.classList.contains("ready")) { host.stopObserving = () => {}; start(false); return; }
   const observed = host.closest(".in-places #festival-info") || host;
   const observer = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting || document.hidden || !host.isConnected) return;
