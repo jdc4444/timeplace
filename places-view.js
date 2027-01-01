@@ -1,12 +1,12 @@
 import { sourceNote } from "./source-note.js?v=2027.84";
 import { t as tr } from "./app-language.js?v=2028.25";
 import { venueContext } from "./place-events.js?v=2028.31";
-import { articleSections } from "./wiki.js?v=2028.28";
+import { articleSections } from "./wiki.js?v=2028.32";
 // What Places shows beside the globe. Everything is set as text, never as HTML.
 import { statusLabel, timeLine } from "./events.js?v=2027.84";
-import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2028.31";
+import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2028.32";
 import { distance } from "./units.js?v=2027.84";
-import { heart } from "./nicetime-view.js?v=2028.31";
+import { heart } from "./nicetime-view.js?v=2028.32";
 
 export const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);
@@ -316,8 +316,9 @@ function story({ summary, story: whole = "" }, name) {
 
 // The article stays in the place column. Reuse it across photo and weather
 // redraws, with a language choice confined to this reading session.
+// `opening` adds the article's first words, where the page doesn't already say them.
 let reading;
-function readMore(url) {
+export function readMore(url, { opening = false } = {}) {
   if (reading?.url === url && reading.node.isConnected) return reading.node;
   const node = el("details", "pl-reading");
   const body = el("div");
@@ -328,7 +329,7 @@ function readMore(url) {
     if (loading) return;
     loading = true;
     body.replaceChildren(note("Loading article…"));
-    const article = await articleSections(url,language).catch(() => null);
+    const article = await articleSections(url,language,opening ? { opening } : {}).catch(() => null);
     loading = false;
     if (!article?.sections.length) {
       body.replaceChildren(link("Open Wikipedia ↗",article?.url || url));
@@ -346,8 +347,9 @@ function readMore(url) {
     const text = el("div");
     text.lang = language;
     text.dir = "auto";
-    for (const {title,paragraphs} of article.sections) {
+    for (const {title,paragraphs,open} of article.sections) {
       const section = el("details");
+      section.open = Boolean(open);
       section.append(el("summary","",title),...paragraphs.map(s=>el("p","pl-summary",s)));
       text.append(section);
     }

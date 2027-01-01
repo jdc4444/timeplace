@@ -132,7 +132,7 @@ export function streetLink(what, onStreet, place, scene) {
 
 const STAGES = ["venue_stage", "fan_zone", "public_viewing"];
 
-export function eventView(e, { context, tags, weather, heart, parent, programme, plan, related = [], onOpen, onClose, onStreet, onVenue, scene }) {
+export function eventView(e, { context, tags, weather, heart, parent, programme, plan, article, related = [], onOpen, onClose, onStreet, onVenue, scene }) {
   const view = document.createDocumentFragment();
   const name = openable(el("h2", "fi-name", e.name), onClose);
   name.setAttribute("aria-label", `${e.name}. Back to the list`);
@@ -190,6 +190,7 @@ export function eventView(e, { context, tags, weather, heart, parent, programme,
   if (tags.length) view.append(tagRow(tags));
   if (e.desc) view.append(el("p", "fi-desc", e.desc));
   if (e.details) view.append(el("p", "fi-details", e.details));
+  if (article) view.append(article);
 
   const group = (title, items) => {
     if (!items.length) return;

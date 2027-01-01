@@ -17,7 +17,9 @@ const clean = (href) => String(href || "").replace(/[?#].*$/, "");
 
 async function api(host, params) {
   const q = new URLSearchParams({ action: "query", format: "json", formatversion: "2", origin: "*", ...params });
-  const resp = await fetch(`https://${host}/w/api.php?${q}`, { credentials: "omit", signal: AbortSignal.timeout(10000) });
+  const ask = () => fetch(`https://${host}/w/api.php?${q}`, { credentials: "omit", signal: AbortSignal.timeout(10000) });
+  let resp = await ask();
+  if (resp.status === 429) { await new Promise((done) => setTimeout(done, 4000)); resp = await ask(); } // too many at once: once more, a little later
   if (!resp.ok) throw new Error(`${host}: ${resp.status}`);
   const answer = await resp.json();
   if (answer.error) throw new Error(`${host}: ${answer.error.code}`);
@@ -42,12 +44,30 @@ export function isEnglishProse(text) {
   return true;
 }
 
-// The article about the place: the one it is known to have (translated to English when linked to another Wikipedia), or one close by with its very name.
+// Articles are filed under one name and places go by many: "Grand Bazaar, Istanbul", "Market of San Miguel", "Frida Kahlo
+// Museum". The one close by with this very name comes first. Otherwise what stands right here is asked for all the names
+// Wikidata has for it, in many languages, and the nearest with one of this place's names is its article. A café or shop
+// beside a landmark of the same name is not the landmark, hence its shorter reach.
+const SMALL = /restaurant|cafe|coffee|bar\b|pub\b|bakery|store|shop|hotel|hostel|salon|gym/i;
+async function titleNear(p) {
+  const names = [...new Set([p.name, p.local].map(fold).filter(Boolean))], reach = SMALL.test(p.type || "") ? 0.15 : 0.6;
+  const { query } = await api("en.wikipedia.org", { generator: "geosearch", ggscoord: `${p.lat}|${p.lng}`, ggsradius: "1500", ggslimit: "50", ggsprimary: "all", prop: "pageprops|coordinates", ppprop: "wikibase_item|disambiguation", coprimary: "all", colimit: "500" });
+  const near = (query?.pages ?? []).filter((x) => x.pageprops?.disambiguation === undefined)
+    .map((x) => ({ title: x.title, q: x.pageprops?.wikibase_item, km: Math.min(9, ...(x.coordinates ?? []).map((c) => kmBetween(p, { lat: c.lat, lng: c.lon }))) })).sort((x, y) => x.km - y.km);
+  const same = near.find((x) => names.includes(fold(x.title.replace(/\s*\(.*?\)/g, ""))));
+  if (same) return same.title;
+  const joined = (n) => fold(n).replace(/ /g, ""); // "Hongwanji", "Hongwan-ji"
+  const known = new Set([...names, ...(Array.isArray(p.names) ? p.names : [])].map(joined).filter((n) => n.length > 3)), here = near.filter((x) => x.q && x.km <= reach);
+  if (!known.size || !here.length) return null;
+  const { entities = {} } = await api("www.wikidata.org", { action: "wbgetentities", ids: here.map((x) => x.q).join("|"), props: "labels|aliases", languages: "en|mul|es|fr|pt|de|it|nl|sv|da|nb|fi|pl|cs|hu|ro|hr|tr|vi|id|ms|ca|ja|zh|zh-hant|ko|th|ar|fa|he|hi|ru|uk|bg|el" });
+  return here.find((x) => [...Object.values(entities[x.q]?.labels ?? {}), ...Object.values(entities[x.q]?.aliases ?? {}).flat()].some((v) => known.has(joined(v.value))))?.title ?? null;
+}
+
+// The article about the place: the one it is known to have (translated to English when linked to another Wikipedia), or one close by with its name.
 async function article(p) {
   const link = /^https:\/\/([a-z-]{2,12})\.wikipedia\.org\/wiki\/([^?#]+)$/.exec(p.wikipedia || "");
   const host = link?.[1]?.toLowerCase() || "en";
   const title = link && decodeURIComponent(link[2]).replace(/_/g, " ");
-  const names = [p.name, p.local].map(fold).filter(Boolean);
   const about = { prop: "extracts|pageimages|pageprops|coordinates", exintro: "1", explaintext: "1", piprop: "name", redirects: "1" };
   if (title && host !== "en") {
     const localPages = (await api(`${host}.wikipedia.org`, {
@@ -74,9 +94,9 @@ async function article(p) {
     }
     return { title: a.title, host, image: a.pageimage, q: a.pageprops?.wikibase_item, text: "" };
   }
-  const pages = title ? (await api("en.wikipedia.org", { ...about, titles: title })).query?.pages
-    : (await api("en.wikipedia.org", { ...about, generator: "geosearch", ggscoord: `${p.lat}|${p.lng}`, ggsradius: "1500", ggslimit: "20", exlimit: "20", pilimit: "20", colimit: "20" })).query?.pages;
-  const a = (pages || []).find((x) => !x.missing && x.pageprops?.disambiguation === undefined && (title || names.includes(fold(x.title.replace(/\s*\(.*?\)/g, "")))));
+  const titles = title || (Number.isFinite(p.lat) ? await titleNear(p) : null);
+  if (!titles) return null;
+  const a = (await api("en.wikipedia.org", { ...about, titles })).query?.pages?.find((x) => !x.missing && x.pageprops?.disambiguation === undefined);
   if (!a) return null;
   const at = a.coordinates?.[0];
   if (at && kmBetween(p, { lat: at.lat, lng: at.lon }) > 30) return null; // a namesake elsewhere
@@ -145,8 +165,8 @@ function photo(file) {
 }
 
 /** { summary, wikipedia, instagram, photos } for a place { name, local, lat, lng, wikipedia, wikidata }; empty when nothing is surely about it. */
-export async function wikiFor(p) {
-  const a = await article(p).catch((error) => { console.warn("Wikipedia:", error.message); return null; });
+export async function wikiFor(p, { text = true } = {}) { // without its text, only the photos are asked for
+  const a = !text ? null : await article(p).catch((error) => { console.warn("Wikipedia:", error.message); return null; });
   const q = p.wikidata || a?.q || entryOf.get(keyOf(p));
   const claims = q ? (await api("www.wikidata.org", { action: "wbgetentities", ids: q, props: "claims" }).catch(() => null))?.entities?.[q]?.claims : null;
   const claim = (k) => (claims?.[k] ?? []).map((c) => c.mainsnak?.datavalue?.value).filter((v) => typeof v === "string");
@@ -158,7 +178,7 @@ export async function wikiFor(p) {
     lead.length ? files({ titles: lead.join("|") }) : [],
     category ? files({ generator: "categorymembers", gcmtitle: `Category:${category}`, gcmtype: "file", gcmlimit: "40" }) : [],
   ]);
-  const names = [p.name, p.local, a?.title].map(fold).filter((n) => n.length > 2), named = (f) => names.some((n) => fold(f.file).includes(n));
+  const names = [p.name, p.local, p.title, a?.title].map(fold).filter((n) => n.length > 2), named = (f) => names.some((n) => fold(f.file).includes(n));
   const more = rest.map(photo).filter((f) => f && !NO_PHOTO.test(f.file.replace(/_/g, " "))).sort((x, y) => named(y) - named(x) || y.wide - x.wide);
   const order = (f) => lead.indexOf(f.title);
   const photos = [...new Map([...first.sort((x, y) => order(x) - order(y)).map(photo).filter((f) => f && !NO_LEAD.test(said(f.file))), ...more].map((f) => [f.file, f])).values()].slice(0, 12);
@@ -267,7 +287,7 @@ export function sectionText(extract, language = "en") {
   return sections.filter(s => s.paragraphs.length);
 }
 
-export async function articleSections(url, language = "en") {
+export async function articleSections(url, language = "en", { opening = language !== "en" } = {}) {
   const match = /^https:\/\/([a-z-]{2,12})\.wikipedia\.org\/wiki\/([^?#]+)(?:[?#].*)?$/.exec(url || "");
   if (!match || !/^[a-z][a-z-]{1,11}$/.test(language)) return null;
   const source = match[1];
@@ -285,9 +305,9 @@ export async function articleSections(url, language = "en") {
   const page = result.query?.pages?.[0];
   if (!page?.extract || page.missing || page.pageprops?.disambiguation !== undefined) return null;
   const sections = sectionText(page.extract,language);
-  if (language !== "en") {
+  if (opening) {
     const intro = page.extract.split(/^==/m)[0].trim();
-    if (intro) sections.unshift({title:page.title, paragraphs:intro.split(/\n+/)});
+    if (intro) sections.unshift({title:page.title, paragraphs:intro.split(/\n+/).map((t) => language === "en" ? tidy(t) : t), open:true});
   }
   return {
     sections, language,

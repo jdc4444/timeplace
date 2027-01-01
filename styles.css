@@ -1373,6 +1373,11 @@ input {
   color: rgba(17, 24, 34, 0.88);
 }
 
+/* An event's photos and Wikipedia article, with the looks they have in Places and the ink of this column */
+.fi-wiki { --pl-ink: rgba(17, 24, 34, 0.94); --pl-soft: rgba(24, 34, 48, 0.72); pointer-events: auto; font: 400 14px/1.5 var(--type); color: var(--pl-ink); }
+.fi-wiki .pl-shot { margin: 1rem 0 0.4rem; }
+.fi-wiki .pl-shot:not(.is-on) { display: none; }
+
 .fi-details {
   margin: 0.42rem 0 0;
   font-size: 13.5px;
