@@ -2,6 +2,14 @@
 const TILES = "https://basemaps.arcgis.com/arcgis/rest/services/World_Basemap_v2/VectorTileServer";
 const LAND = "#f3f3f1", WATER = "#d3d9dd", LINE = "#ffffff";
 
+// Roads need a darker edge to stay legible on sunlit terrain. Leave
+// paths, railways and other linework in the original white palette.
+const ROAD = "#b2b2b1", ROAD_EDGE = "#858384";
+function lineColor(id) {
+  if (!/^Road(?: |\/|$)/i.test(id)) return LINE;
+  return /casing/i.test(id) ? ROAD_EDGE : ROAD;
+}
+
 let white = null;
 function whiteBase({ VectorTileLayer, Basemap }) {
   return white ??= (async () => {
@@ -11,7 +19,7 @@ function whiteBase({ VectorTileLayer, Basemap }) {
       const wet = /water|marine|ocean|river|lake|bathym/i.test(id);
       if (type === "background") layer.setPaintProperties(id, { "background-color": LAND });
       else if (type === "fill") layer.setPaintProperties(id, { "fill-color": wet ? WATER : LAND, "fill-outline-color": wet ? WATER : LAND });
-      else if (type === "line" && !/boundary|contour/i.test(id)) layer.setPaintProperties(id, { "line-color": wet ? WATER : LINE });
+      else if (type === "line" && !/boundary|contour/i.test(id)) layer.setPaintProperties(id, { "line-color": wet ? WATER : lineColor(id) });
       else layer.setStyleLayerVisibility(id, "none");
     }
     return new Basemap({ baseLayers: [layer] });
