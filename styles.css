@@ -1193,6 +1193,14 @@ input {
 /* Up close the globe reaches behind the words, so there it fades. No glow on text, ever. */
 .is-close .stage {
   mask-image:
+    linear-gradient(to top, rgba(0, 0, 0, 0.14) 96px, #000 190px),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.14) 64px, #000 140px);
+  mask-composite: intersect;
+}
+
+/* The side fades only behind a list that is there */
+.is-close:where(:has(.festival-info:not([style*="none"]) > :is(.fi-top-list, .fi-detail):not([style*="none"]) > *)) .stage {
+  mask-image:
     linear-gradient(to left, rgba(0, 0, 0, 0.14) 380px, #000 540px),
     linear-gradient(to top, rgba(0, 0, 0, 0.14) 96px, #000 190px),
     linear-gradient(to bottom, rgba(0, 0, 0, 0.14) 64px, #000 140px);
@@ -1414,7 +1422,7 @@ input {
 
 /* On a tablet the list stands over the globe and beside the date: the globe fades behind it, and it ends above the date. */
 @media (min-width: 641px) and (max-aspect-ratio: 3/2) {
-  .viewport:not(.is-close):has(.fi-top-list > *, .fi-detail > *) .stage {
+  .viewport:not(.is-close):has(.festival-info):where(:has(.festival-info:not([style*="none"]) > :is(.fi-top-list, .fi-detail):not([style*="none"]) > *)) .stage {
     mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.14) min(350px, 49vw), #000 min(500px, 68vw));
   }
 }
@@ -1492,6 +1500,12 @@ input {
   }
 
   .is-close .stage {
+    mask-image:
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.14) 120px, #000 190px),
+      linear-gradient(to top, rgba(0, 0, 0, 0.14) 90px, #000 160px);
+  }
+
+  .is-close:where(:has(.festival-info:not([style*="none"]) > :is(.fi-top-list, .fi-detail):not([style*="none"]) > *)) .stage {
     mask-image:
       linear-gradient(to bottom, rgba(0, 0, 0, 0.14) var(--words, 36%), #000 calc(var(--words, 36%) + 70px)),
       linear-gradient(to top, rgba(0, 0, 0, 0.14) 90px, #000 160px);
