@@ -7,13 +7,32 @@
     <title>Small World · 2027</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Ccircle cx='48' cy='48' r='42' fill='%23e6ebf3'/%3E%3Cpath d='M24 44c11-15 37-18 49-9 8 7 6 22-5 30-14 10-33 7-43-6-4-5-4-10-1-15z' fill='%23c7d2e4'/%3E%3C/svg%3E" />
     <link rel="preload" href="./fonts/raleway-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <script async type="module" src="./globe-assets.js?v=2027.17"></script>
+    <!-- Queue the full-resolution elevation request in the first network round.
+         Keep this width choice in sync with selectRenderProfile. -->
+    <script>
+      {
+        const mobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        const width = mobile || (navigator.deviceMemory || 12) <= 4 ? 4096 : 8192;
+        const link = document.createElement("link");
+        link.rel = "preload";
+        link.as = "image";
+        link.crossOrigin = "anonymous";
+        link.fetchPriority = "high";
+        link.href = "./assets/etopo1_height_" + width + ".png";
+        document.head.appendChild(link);
+      }
+    </script>
+    <link rel="modulepreload" href="./calendar.js?v=2027.18" />
+    <link rel="modulepreload" href="./event-time.js?v=2027.18" />
+    <link rel="modulepreload" href="./events.js?v=2027.18" />
+    <link rel="modulepreload" href="./outline-format.js?v=2027.18" />
+    <script async type="module" src="./globe-assets.js?v=2027.18"></script>
     <link rel="modulepreload" href="./vendor/three.module.js" />
-    <link rel="modulepreload" href="./globe.js?v=2027.17" />
-    <link rel="modulepreload" href="./places-view.js?v=2027.17" />
-    <link rel="modulepreload" href="./places-kit.js?v=2027.17" />
+    <link rel="modulepreload" href="./globe.js?v=2027.18" />
+    <link rel="modulepreload" href="./places-view.js?v=2027.18" />
+    <link rel="modulepreload" href="./places-kit.js?v=2027.18" />
     <link rel="preload" href="./fonts/raleway-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=2027.17" />
+    <link rel="stylesheet" href="./styles.css?v=2027.18" />
   </head>
   <body>
     <main class="viewport is-loading in-events" aria-label="Small World">
@@ -75,6 +94,6 @@
       </div>
 
     </main>
-    <script type="module" src="./globe.js?v=2027.17"></script>
+    <script type="module" src="./globe.js?v=2027.18"></script>
   </body>
 </html>

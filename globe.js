@@ -1,10 +1,10 @@
-import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.17";
-import { browser, profile, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.17";
-import { eventSlot } from "./event-time.js?v=2027.17";
-import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.17";
-import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.17";
+import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.18";
+import { browser, profile, takeImage, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.18";
+import { eventSlot } from "./event-time.js?v=2027.18";
+import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.18";
+import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.18";
 import * as THREE from "./vendor/three.module.js";
-import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.17";
+import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.18";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import {
   createForecastTexture,
@@ -16,17 +16,17 @@ import {
   setAtlasDay,
   setLandMask,
   startAtlasBuild,
-} from "./thermal-layer.js?v=2027.17";
-import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.17";
-import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.17";
-import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.17";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.17";
-import { setupSources } from "./sources.js?v=2027.17";
-import { createCountries, paintBorders } from "./countries.js?v=2027.17";
-import * as nicetime from "./nicetime.js?v=2027.17";
-import { createNicetimeMode } from "./nicetime-mode.js?v=2027.17";
-import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.17";
-import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.17";
+} from "./thermal-layer.js?v=2027.18";
+import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.18";
+import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.18";
+import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.18";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.18";
+import { setupSources } from "./sources.js?v=2027.18";
+import { createCountries, paintBorders } from "./countries.js?v=2027.18";
+import * as nicetime from "./nicetime.js?v=2027.18";
+import { createNicetimeMode } from "./nicetime-mode.js?v=2027.18";
+import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.18";
+import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.18";
 import {
   besideParent,
   parentEvent,
@@ -44,15 +44,15 @@ import {
   setVisibilityFilter,
   setSearchResults as setFireworksSearchResults,
   setMaxParticles,
-} from "./festival-fireworks.js?v=2027.17";
+} from "./festival-fireworks.js?v=2027.18";
 import {
   createLabelSystem,
   updateLabels,
   setLabelPlaces,
   setLabelTerrainExag,
   updateLabelVisibility,
-} from "./festival-labels.js?v=2027.17";
-import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.17";
+} from "./festival-labels.js?v=2027.18";
+import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.18";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
@@ -614,7 +614,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async at => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.17");
+  const city = await import("./local-city.js?v=2027.18");
   if (!landing) await city.prepareCity(at);
 });
 
@@ -663,6 +663,9 @@ async function boot() {
   const maxTextureSize = Number(renderer?.capabilities?.maxTextureSize || 8192);
   const requestedTextureWidth = resolveSupportedTextureWidth(profile.textureWidth, maxTextureSize);
   const heightMapSources = resolveHeightMapSources(requestedTextureWidth);
+  // A GPU limit can overrule the early device hint. Release an unused image.
+  const hintedSource = resolveHeightMapSources(profile.textureWidth)[0];
+  if (heightMapSources[0] !== hintedSource) takeImage(hintedSource);
 
   const scene = new THREE.Scene();
   scene.environment = createStudioEnvironmentSafe(renderer);
@@ -783,55 +786,28 @@ async function boot() {
       "loading"
     );
     const detail = regions.then(loadRegionalDetailOverlays);
-    const heightTexture = await loadTextureWithFallback(heightMapSources, {
-      timeoutMs: 60000 // on a slow connection waiting beats starting over
-    });
+    // Rasterize the two masks while the larger elevation file is in flight.
+    // If a fallback has a different resolution, rebuild at its exact size.
+    const elevation = loadTextureWithFallback(heightMapSources, { timeoutMs: 60000 });
+    const masks = outlines.then(([countries, , lakes]) =>
+      terrainMasks(countries, lakes, requestedTextureWidth));
+    const [heightTexture, initialMasks, [countriesGeo, riversGeo, lakesGeo, stateLinesGeo]] =
+      await Promise.all([elevation, masks, outlines]);
     const imageSize = getImageIntrinsicSize(heightTexture.image);
     const sourceTextureWidth = resolveSupportedTextureWidth(
-      imageSize.width || requestedTextureWidth,
-      maxTextureSize
+      imageSize.width || requestedTextureWidth, maxTextureSize
     );
     const textureWidth = Math.min(requestedTextureWidth, sourceTextureWidth);
     const textureHeight = Math.max(2, Math.floor(textureWidth / 2));
     const segments = resolveMeshSegments(textureWidth, profile.budgetPhone ? "budget" : profile.isMobile ? "good" : false);
-
-    setStatus("Loading country and state outlines...", "loading");
-    const [countriesGeo, riversGeo, lakesGeo, stateLinesGeo] = await outlines;
+    const { landMaskData, lakeMaskData } = textureWidth === requestedTextureWidth
+      ? initialMasks : terrainMasks(countriesGeo, lakesGeo, textureWidth);
 
     setStatus("Building vector terrain mesh (this may take a few seconds)...", "loading");
     await waitForNextFrame();
-
-    const landMaskCanvas = buildLandMaskCanvas(countriesGeo, textureWidth, textureHeight);
-    const landMaskCtx = landMaskCanvas.getContext("2d", { willReadFrequently: true });
-    let landMaskData = null;
-    if (landMaskCtx) {
-      try {
-        const landMaskRgba = landMaskCtx.getImageData(0, 0, textureWidth, textureHeight).data;
-        landMaskData = extractRedChannel(landMaskRgba, textureWidth, textureHeight);
-      } catch (error) {
-        console.warn("Unable to read land mask texture data.", error);
-      }
-    }
-    const lakeMaskCanvas = buildLakeMaskCanvas(lakesGeo, textureWidth, textureHeight);
-    const lakeMaskCtx = lakeMaskCanvas.getContext("2d", { willReadFrequently: true });
-    let lakeMaskData = null;
-    if (lakeMaskCtx) {
-      try {
-        const lakeMaskRgba = lakeMaskCtx.getImageData(0, 0, textureWidth, textureHeight).data;
-        lakeMaskData = extractRedChannel(lakeMaskRgba, textureWidth, textureHeight);
-      } catch (error) {
-        console.warn("Unable to read lake mask texture data.", error);
-      }
-    }
     const baseHeightSampler = createHeightSampler(heightTexture.image, textureWidth, textureHeight);
     const heightSampler = createCompositeHeightSampler(baseHeightSampler, await detail);
-    if (typeof heightTexture.dispose === "function") {
-      heightTexture.dispose();
-    }
-    landMaskCanvas.width = 1;
-    landMaskCanvas.height = 1;
-    lakeMaskCanvas.width = 1;
-    lakeMaskCanvas.height = 1;
+    heightTexture.dispose();
 
     setStatus("Generating terrain micro-detail normals...", "loading");
     const normalMaxW = profile.budgetPhone ? 1024 : profile.isMobile ? 2048 : Math.min(4096, Math.max(2048, Math.floor(textureWidth / 2)));
@@ -1648,7 +1624,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.17");
+      streets ??= await import("./local-city.js?v=2027.18");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,
@@ -3423,6 +3399,15 @@ function createLightingRig(scene, camera, controls) {
 }
 
 async function loadTexture(url) {
+  const ready = takeImage(url);
+  if (ready) {
+    if (!ready.complete) await new Promise((resolve, reject) => {
+      ready.onload = resolve;
+      ready.onerror = () => reject(new Error("Unable to load " + url));
+    });
+    if (!ready.naturalWidth) throw new Error("Invalid elevation data: " + url);
+    return new THREE.Texture(ready);
+  }
   const loader = new THREE.TextureLoader();
   loader.setCrossOrigin("anonymous");
   const texture = await loader.loadAsync(url);
@@ -3564,7 +3549,11 @@ function createHeightSampler(heightImage, width, height) {
   } catch (error) {
     throw new Error("Unable to read elevation texture data");
   }
-  const data = extractLuminanceChannel(rgbaData, width, height);
+  // ETOPO and the three detail grids are grayscale, so a single channel
+  // is exactly their luminance. Retain RGB conversion for the JPEG fallback.
+  const data = heightImage.src?.endsWith(".png")
+    ? extractRedChannel(rgbaData, width, height)
+    : extractLuminanceChannel(rgbaData, width, height);
   canvas.width = 1;
   canvas.height = 1;
 
@@ -3660,8 +3649,13 @@ function extractLuminanceChannel(rgbaData, width, height) {
   return out;
 }
 
+// Preserve the original rounding at mask boundaries and the date line.
+function wrapU(u) {
+  return u >= 0 && u + 1 < 2 ? (u + 1) - 1 : ((u % 1) + 1) % 1;
+}
+
 function sampleScalarBilinear(data, width, height, u, v) {
-  const wrappedU = ((u % 1) + 1) % 1;
+  const wrappedU = wrapU(u);
   const clampedV = clamp(v, 0, 1);
   const x = wrappedU * (width - 1);
   const y = clampedV * (height - 1);
@@ -3687,7 +3681,7 @@ function sampleMaskNearest(maskData, width, height, u, v) {
   if (!maskData) {
     return 0;
   }
-  const wrappedU = ((u % 1) + 1) % 1;
+  const wrappedU = wrapU(u);
   const clampedV = clamp(v, 0, 1);
   const x = clamp(Math.round(wrappedU * (width - 1)), 0, width - 1);
   const y = clamp(Math.round(clampedV * (height - 1)), 0, height - 1);
@@ -3781,10 +3775,9 @@ function buildReliefMesh({
     const lat = Math.asin(clamp(dy, -1, 1));
     const u = lon / (Math.PI * 2) + 0.5;
     const v = 0.5 - lat / Math.PI;
-    const heightValue = heightSampler.sample(u, v);
-    const inferredLand = heightValue > 0.5002 ? 1 : 0;
-    const sampledLand = sampleMaskNearest(landMaskData, landMaskWidth, landMaskHeight, u, v);
-    const land = landMaskData ? sampledLand : inferredLand;
+    const coverage = landMaskData ? sampleMaskNearest(landMaskData, landMaskWidth, landMaskHeight, u, v) : null;
+    const heightValue = coverage === 0 ? 0 : heightSampler.sample(u, v);
+    const land = coverage ?? (heightValue > 0.5002 ? 1 : 0);
     if (land === 0) {
       colors[i3] = colors[i3 + 1] = colors[i3 + 2] = 0.992;
       continue;
@@ -4140,6 +4133,16 @@ function createVectorBorderLayer({
   for (let i = 0; i < vertexCount; i += 1) {
     const lon = segments[i * 2];
     const lat = segments[i * 2 + 1];
+    // LineSegments repeats each interior point. Copy only identical pairs,
+    // including the sign of zero, so seams keep their exact coordinates.
+    if (i && Object.is(lon, segments[i * 2 - 2]) && Object.is(lat, segments[i * 2 - 1])) {
+      const k = i * 3;
+      directions[k] = directions[k - 3];
+      directions[k + 1] = directions[k - 2];
+      directions[k + 2] = directions[k - 1];
+      relief[i] = relief[i - 1];
+      continue;
+    }
     const direction = lonLatToDirection(lon, lat);
     const shiftedDirection = offsetDirectionInTangentFrame(
       direction,
@@ -4151,10 +4154,9 @@ function createVectorBorderLayer({
     const sampleLat = Math.asin(clamp(shiftedDirection.y, -1, 1)) * THREE.MathUtils.RAD2DEG;
     const u = (normalizeLon(sampleLon) + 180) / 360;
     const v = (90 - sampleLat) / 180;
-    const heightValue = heightSampler.sample(u, v);
-    const inferredLand = heightValue > 0.5002 ? 1 : 0;
-    const sampledLand = sampleMaskNearest(landMaskData, landMaskWidth, landMaskHeight, u, v);
-    const land = landMaskData ? sampledLand : inferredLand;
+    const coverage = landMaskData ? sampleMaskNearest(landMaskData, landMaskWidth, landMaskHeight, u, v) : null;
+    const heightValue = coverage === 0 ? 0 : heightSampler.sample(u, v);
+    const land = coverage ?? (heightValue > 0.5002 ? 1 : 0);
 
     directions[i * 3] = shiftedDirection.x;
     directions[i * 3 + 1] = shiftedDirection.y;
@@ -4263,6 +4265,25 @@ function offsetDirectionInTangentFrame(direction, offsetRight = 0, offsetUp = 0)
   sz /= sLen;
 
   return new THREE.Vector3(sx, sy, sz);
+}
+
+function terrainMasks(countries, lakes, width) {
+  const height = width / 2;
+  function read(canvas) {
+    try {
+      const ctx = canvas.getContext("2d");
+      return ctx && extractRedChannel(ctx.getImageData(0, 0, width, height).data, width, height);
+    } catch (error) {
+      console.warn("Unable to read terrain mask", error);
+      return null;
+    } finally {
+      canvas.width = canvas.height = 1;
+    }
+  }
+  return {
+    landMaskData: read(buildLandMaskCanvas(countries, width, height)),
+    lakeMaskData: read(buildLakeMaskCanvas(lakes, width, height))
+  };
 }
 
 function buildLandMaskCanvas(countriesGeo, width, height) {
@@ -4717,12 +4738,19 @@ function createTerrainNormals({ sampler, width, height, landMaskData, landMaskWi
   // The source is a single 8-bit height, at the final normal map size. Keep
   // the original byte rounding without two full-size RGBA canvas round trips.
   const heights = new Uint8Array(width * height);
-  for (let y = 0; y < height; y++) {
-    const v = y / (height - 1);
+  heights.fill(128);
+  if (landMaskData) {
+    const columns = new Uint32Array(width);
     for (let x = 0; x < width; x++) {
-      const u = x / (width - 1);
-      const land = sampleMaskNearest(landMaskData, landMaskWidth, landMaskHeight, u, v);
-      heights[y * width + x] = land < 0.5 ? 128 : clamp(Math.round(sampler.sample(u, v) * 255), 0, 255);
+      columns[x] = Math.round(wrapU(x / (width - 1)) * (landMaskWidth - 1));
+    }
+    for (let y = 0; y < height; y++) {
+      const v = y / (height - 1);
+      const row = Math.round(v * (landMaskHeight - 1)) * landMaskWidth;
+      for (let x = 0; x < width; x++) {
+        if (landMaskData[row + columns[x]] < 128) continue;
+        heights[y * width + x] = clamp(Math.round(sampler.sample(x / (width - 1), v) * 255), 0, 255);
+      }
     }
   }
 
@@ -4747,12 +4775,17 @@ function createTerrainNormals({ sampler, width, height, landMaskData, landMaskWi
       const up = heights[at - above] / 255;
       const down = heights[at + below] / 255;
 
+      const i = at * 4;
+      if (left === right && up === down) {
+        outData[i] = outData[i + 1] = 128;
+        outData[i + 2] = outData[i + 3] = 255;
+        continue;
+      }
       const dx = (left - right) * strength;
       const dy = (up - down) * strength;
       const dz = 1;
       const len = Math.hypot(dx, dy, dz) || 1;
 
-      const i = (y * width + x) * 4;
       outData[i] = Math.round(((dx / len) * 0.5 + 0.5) * 255);
       outData[i + 1] = Math.round(((dy / len) * 0.5 + 0.5) * 255);
       outData[i + 2] = Math.round(((dz / len) * 0.5 + 0.5) * 255);

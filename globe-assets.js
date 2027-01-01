@@ -1,3 +1,5 @@
+import { unpackOutlines } from "./outline-format.js?v=2027.18";
+
 // A small independent module so the map can download while Three and the UI load.
 // The globe imports this same module. Only the matching device profile is requested.
 const ASSETS = {
@@ -152,7 +154,7 @@ export function resolveHeightMapSources(textureWidth) {
   return ASSETS.heightMapsCompatible;
 }
 
-async function fetchJsonOrNull(url, { timeoutMs = 12000 } = {}) {
+async function fetchJsonOrNull(url, { timeoutMs = 12000 } = {}, decode = response => response.json()) {
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timeoutId = setTimeout(() => {
     if (controller) {
@@ -165,7 +167,7 @@ async function fetchJsonOrNull(url, { timeoutMs = 12000 } = {}) {
     if (!response.ok) {
       throw new Error(`Request failed: ${response.status}`);
     }
-    return await response.json();
+    return await decode(response);
   } catch (error) {
     console.warn(`Unable to load ${url}`, error);
     return null;
@@ -180,6 +182,13 @@ export async function fetchJsonWithFallback(urls, { timeoutMs = 12000 } = {}) {
   }
 
   for (let i = 0; i < urls.length; i += 1) {
+    // Older browsers and interrupted or partial deployments can still use
+    // the full GeoJSON at the same resolution before trying another source.
+    if (typeof DecompressionStream === "function" && /ne_(10m_slim|50m)_.*\.geojson$/.test(urls[i])) {
+      const path = urls[i].replace(/\.geojson$/, ".v1.bin");
+      const packed = await fetchJsonOrNull(path, { timeoutMs }, unpackOutlines);
+      if (packed) return packed;
+    }
     const data = await fetchJsonOrNull(urls[i], { timeoutMs });
     if (data) {
       return data;
@@ -191,16 +200,23 @@ export async function fetchJsonWithFallback(urls, { timeoutMs = 12000 } = {}) {
 export const browser = detectBrowserProfile();
 export const profile = selectRenderProfile({ browser, memoryHint: Number(navigator.deviceMemory || NaN) });
 
-function preloadImage(href) {
-  const link = document.createElement("link");
-  link.rel = "preload";
-  link.as = "image";
-  link.crossOrigin = "anonymous";
-  link.href = href;
-  document.head.appendChild(link);
+// Request decoding during module loading. Keep the image until the renderer
+// takes it, including on browsers that do not implement image.decode().
+const prepared = new Map();
+function preloadImage(path) {
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  image.src = path;
+  if (image.decode) image.decode().catch(() => {});
+  prepared.set(path, image);
+}
+export function takeImage(path) {
+  const image = prepared.get(path);
+  prepared.delete(path);
+  return image;
 }
 // Begin the calendar transfer without waiting for the renderer or city modules.
-import("./events.js?v=2027.17").then(({ fetchEvents }) => fetchEvents()).catch(() => {});
+import("./events.js?v=2027.18").then(({ fetchEvents }) => fetchEvents()).catch(() => {});
 preloadImage(resolveHeightMapSources(profile.textureWidth)[0]);
 const lines = (sources, timeoutMs = profile.geoTimeoutMs) => fetchJsonWithFallback(sources, { timeoutMs });
 export const outlines = Promise.all([
