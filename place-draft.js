@@ -9,7 +9,7 @@ import { statusLabel, timeLine } from "./events.js?v=2027.84";
 import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2027.93";
 import { distance } from "./units.js?v=2027.84";
 import { heart } from "./nicetime-view.js?v=2027.93";
-import { allWays, button, creditsOf, fitted, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2027.93";
+import { allWays, button, creditsOf, fitted, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2027.96";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
 import { reviewed, reviewsOf, without } from "./reviews.js?v=2027.93";
 
@@ -257,6 +257,15 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
     fact("pd-today", open(), `Today ${days[today][1]}`, button("fi-link", "All hours", () => { mine.hours = true; settle(view); }));
   } else if (days) fact("", open(), ...days.map(([d, h]) => `${d} ${h}`.trim()));
   else if (full.hours) fact("", open(), String(full.hours).replace(/\s*[;\n]\s*/g, " · "));
+  const accolades = full.accolades?.length ? full.accolades : p.accolades?.length ? p.accolades : null;
+  if (accolades) {
+    const accNodes = accolades.slice(0, 4).map((a) => {
+      const txt = [a.label, a.rank].filter(Boolean).join(" ");
+      const u = a.url && web(a.url);
+      return u ? link(txt, u.href) : txt;
+    });
+    fact("", ...accNodes);
+  }
   fact("is-extra", weather, full.wheelchair && `Wheelchair: ${{ yes: "yes", limited: "partly", no: "no" }[full.wheelchair] ?? full.wheelchair}`);
   view.append(facts);
 

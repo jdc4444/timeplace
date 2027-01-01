@@ -3,6 +3,10 @@ import { cityField, locationButton, whereIAm } from "./city-field.js?v=2027.93";
 // Places: what is open, and what each press leads to.
 // Everything here comes from open data.
 import { eventsAt } from "./place-events.js?v=2027.84";
+import * as you from "./about-you.js?v=2027.94";
+import { listsForKind, matchAcclaimedClient, mergeAcclaimedNear, searchAcclaimedWorldwide } from "./acclaimed-client.js?v=2027.96";
+import { cityCosts, loadCosts } from "./costs.js?v=2027.94";
+import { hasPersonalPlacesPrefs, orderGroupsForMe, personalPlaceMultiplier, rankPlaceWorth } from "./place-rank.js?v=2027.96";
 import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
 import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
@@ -12,8 +16,8 @@ import * as nicetime from "./nicetime.js?v=2027.93";
 import { choices } from "./nicetime-view.js?v=2027.93";
 import { distance, height, units } from "./units.js?v=2027.84";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.93";
-import * as venuePage from "./place-draft.js?v=2027.93";
-import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.93";
+import * as venuePage from "./place-draft.js?v=2027.96";
+import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.96";
 
 let redraw = () => {};
 
@@ -35,6 +39,31 @@ const kindOf = new Map(TYPES.map((t) => [t.type, t.kind]));
 const FRONT = CHOSEN.map(([group, types]) => ({ group, types: types.map((type) => ({ type, kind: kindOf.get(type) })) }));
 const chosen = new Set(CHOSEN.flatMap(([, types]) => types));
 const REST = GROUPS.map((g) => ({ group: g.group, types: g.types.filter((t) => !chosen.has(t.type)) }));
+const mePrefs = () => you.answers();
+let placesCostsDoc = null;
+function ensurePlacesCosts() {
+  if (!placesCostsDoc && mePrefs().dailyBudget != null) {
+    loadCosts().then((d) => { placesCostsDoc = d; }).catch(() => {});
+  }
+  return placesCostsDoc;
+}
+const activeGroups = () => orderGroupsForMe(FRONT, REST, mePrefs());
+function rankForViewer(places, origin = null) {
+  const me = mePrefs();
+  if (!hasPersonalPlacesPrefs(me) || !Array.isArray(places) || places.length < 2) return places;
+  const cDoc = ensurePlacesCosts();
+  let cityMidUsd = null;
+  if (cDoc && origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng)) {
+    const idx = nicetime.cityFor(origin);
+    cityMidUsd = cityCosts(cDoc, { cityIndex: idx, cc: nicetime.codeOf(idx) })?.mid ?? null;
+  }
+  const distPenalty = (km) => (km <= 10 ? km * 0.85 : 8.5 + (km - 10) * 1.65);
+  return [...places].sort((a, b) => {
+    const wa = (a.worth?.score ?? rankPlaceWorth(a).score) * personalPlaceMultiplier(a, me, { cityMidUsd }) - distPenalty(Number(a.km ?? 0));
+    const wb = (b.worth?.score ?? rankPlaceWorth(b).score) * personalPlaceMultiplier(b, me, { cityMidUsd }) - distPenalty(Number(b.km ?? 0));
+    return wb - wa;
+  });
+}
 
 export const examples = ["opera house in Paris", "park in Shanghai", "art museum in Kyoto", "market in Delhi", "botanical garden in Singapore", "coffee shop in Rome", "library in New York", "castle in Scotland"];
 
@@ -59,7 +88,33 @@ export const addressed = () => /^#(?:place|nearest|anywhere)(?:\/|$)/.test(locat
 
 // ── Words to kinds ──
 
-const ALSO = { rollercoaster: "roller coaster", coffee: "coffee shop", opera: "opera house", cinema: "movie theater", theatre: "performing arts theater", theater: "performing arts theater", metro: "subway station", subway: "subway station", underground: "subway station", tube: "subway station", mrt: "subway station", mtr: "subway station", "u bahn": "subway station", bus: "bus station", coach: "bus station", tram: "tram stop", trolley: "tram stop", train: "train station", bookshop: "book store", bookstore: "book store", chemist: "pharmacy", petrol: "gas station", temple: "buddhist temple", bath: "public bath", onsen: "public bath", food: "restaurant", drink: "bar", pool: "swimming pool", gallery: "art gallery" };
+const ALSO = {
+  rollercoaster: "roller coaster", coaster: "roller coaster", coffee: "coffee shop", roastery: "coffee roastery",
+  "specialty coffee": "coffee roastery", kissaten: "cafe", "historic cafe": "cafe", wagashi: "pastry shop",
+  patisserie: "pastry shop", pizza: "pizza restaurant", pizzeria: "pizza restaurant", soba: "restaurant",
+  udon: "restaurant", "street food": "food court", hawker: "food court", "hawker centre": "food court",
+  trattoria: "italian restaurant", osteria: "italian restaurant", boteco: "bar", speakeasy: "cocktail bar",
+  cocktails: "cocktail bar", "fine dining": "fine dining restaurant", michelin: "fine dining restaurant",
+  opera: "opera house", cinema: "movie theater", theatre: "performing arts theater", theater: "performing arts theater",
+  "jazz club": "live music venue", jazz: "live music venue", club: "night club", techno: "night club",
+  metro: "subway station", subway: "subway station", underground: "subway station", tube: "subway station",
+  mrt: "subway station", mtr: "subway station", "u bahn": "subway station", bus: "bus station", coach: "bus station",
+  tram: "tram stop", trolley: "tram stop", train: "train station", bookshop: "book store", bookstore: "book store",
+  chemist: "pharmacy", petrol: "gas station", temple: "buddhist temple", bath: "public bath", onsen: "public bath",
+  hammam: "public bath", sauna: "public bath", thermae: "public bath", "hot spring": "public bath",
+  ryokan: "budget japanese inn", food: "restaurant", drink: "bar", pool: "swimming pool", gallery: "art gallery",
+  "surf break": "beach", surfing: "beach", surf: "beach", "dive site": "nature preserve", diving: "nature preserve",
+  scuba: "nature preserve", "house museum": "museum", lighthouse: "historical landmark",
+  "modern architecture": "cultural landmark", unesco: "historical landmark", "world heritage": "historical landmark",
+};
+const SUBKIND_FOR_QUERY = {
+  kissaten: "kissaten", "historic cafe": "historic_cafe", wagashi: "wagashi", soba: "soba", udon: "udon",
+  "street food": "street_food", hawker: "street_food", "hawker centre": "street_food",
+  "surf break": "surf_break", surfing: "surf_break", surf: "surf_break",
+  "dive site": "dive_site", diving: "dive_site", scuba: "dive_site",
+  "house museum": "house_museum", "modern architecture": "modern_architecture",
+  onsen: "hot_spring_town", "hot spring": "hot_spring_town",
+};
 const simple = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 const single = (s) => s.replace(/ies$/, "y").replace(/(ch|sh|s|x|z)es$/, "$1").replace(/\b(bus|gas|atlas|canvas|circus|campus|tennis)\b/g, "$1\0").replace(/([^s\0])s$/, "$1").replaceAll("\0", "");
 const NAMED = TYPES.map((t) => ({ ...t, name: simple(t.kind) }));
@@ -138,16 +193,26 @@ const SOURCES = [
   [/^ao:(.+)$/, "Atlas Obscura", (id) => (/^\d+$/.test(id) ? `https://www.atlasobscura.com/places/${id}` : null)],
 ];
 // The world's best of a kind, from the service that knows whole countries rather than streets.
-async function acrossTheWorld(text) {
-  const { results = [], anchor } = await searchAnywhere(text, { openOnly: true });
+async function acrossTheWorld(text, { type = null, subkind = null } = {}) {
+  const [remoteRes, acclaimedHits] = await Promise.all([
+    searchAnywhere(text, { openOnly: true }).catch(() => ({ results: [], anchor: null })),
+    searchAcclaimedWorldwide(text, { type, subkind, limit: 30 }),
+  ]);
+  const { results = [], anchor } = remoteRes;
   const same = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
-  return results.filter((x) => x?.name && Number.isFinite(Number(x.lat)) && Number.isFinite(Number(x.lng)) && !(anchor && same(x.name, anchor.name))).map((x) => {
+  const openMapped = results.filter((x) => x?.name && Number.isFinite(Number(x.lat)) && Number.isFinite(Number(x.lng)) && !(anchor && same(x.name, anchor.name))).map((x) => {
     const lat = Number(x.lat), lng = Number(x.lng), home = nicetime.city(nicetime.cityFor({ lat, lng }));
     const [, label, href] = SOURCES.find(([form]) => form.test(String(x.id || ""))) ?? [];
     const kind = String(x.type || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
     return { id: String(x.id || ""), name: x.name, type: x.type || "", kind, lat, lng, km: null, city: [home.city, home.country].join(", "), summary: x.summary || "",
       credit: label ? { label, href: href(SOURCES.find(([form]) => form.test(String(x.id)))[0].exec(String(x.id))[1]) } : null };
   });
+  const combined = [...acclaimedHits];
+  for (const op of openMapped) {
+    const dup = combined.some((c) => nicetime.kmBetween(c, op) < 0.45 && simple(c.name) === simple(op.name));
+    if (!dup) combined.push(op);
+  }
+  return combined.slice(0, 40);
 }
 
 // What is told about a place: the first English source that has something, as far as anyone tells it.
@@ -377,7 +442,8 @@ export function createPlacesMode(globe) {
     globe.setPlace(here);
     globe.spots([]);
     shot.show(null);
-    const rows = new Map(), groups = FRONT.map((g) => {
+    const { front: activeFront, rest: activeRest } = activeGroups();
+    const rows = new Map(), groups = activeFront.map((g) => {
       const box = el("section", "pl-kinds");
       box.append(el("h3", "pl-group", g.group), ...g.types.map((t) => {
         const row = bigKind({ ...t }, { how, onPoint: point, onOpen: (p) => open(list.places.indexOf(p)) });
@@ -386,14 +452,14 @@ export function createPlacesMode(globe) {
       }));
       return box;
     });
-    const wait = note(""), all = FRONT.reduce((n, g) => n + g.types.length, 0), page = el("article", "pl-front pl-tall"), bar = el("div", "pl-bar"), street = el("div", "pl-city-slot"), brief = goodToKnow(here, () => front === now, !here.name || here.name === "you" || here.name === here.city);
+    const wait = note(""), all = activeFront.reduce((n, g) => n + g.types.length, 0), page = el("article", "pl-front pl-tall"), bar = el("div", "pl-bar"), street = el("div", "pl-city-slot"), brief = goodToKnow(here, () => front === now, !here.name || here.name === "you" || here.name === here.city);
     const me = locationButton(nearMe);
     bar.append(howFar(() => now.fill()), me);
     const exactly = here.name === "you" && here.within ? note(`${here.city}. Your position is known to within ${closely(here.within)}.`) : here.why ? note(here.why) : "";
     const missing = el("details", "pl-unlisted");
     missing.hidden = true;
     const searchKind = t => showKind(t.type, here, {back:toFront()});
-    page.append(...upTo(here.back), bigTitle(isCity(here) ? "" : tr("Places near"), nameOf(here), askWhere), exactly, brief, bar, street, wait, ...groups, missing, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
+    page.append(...upTo(here.back), bigTitle(isCity(here) ? "" : tr("Places near"), nameOf(here), askWhere), exactly, brief, bar, street, wait, ...groups, missing, el("h3", "pl-group", "Every other kind"), kindColumns(activeRest, (t) => {
       const p = now.found.find((x) => x.type === t.type);
       if (p) open(list.places.indexOf(p)); else showKind(t.type, here, { back: toFront() });
     }, { tiny: true }));
@@ -401,7 +467,7 @@ export function createPlacesMode(globe) {
       const by = new Map(now.found.map((p) => [p.type, p]));
       for (const [type, row] of rows) { row.setPlace(by.get(type)); row.hidden = now.done && !by.has(type); }
       for (const g of groups) g.hidden = now.done && ![...g.querySelectorAll(".pl-kind")].some((row) => !row.hidden);
-      const unlisted = FRONT.flatMap(g=>g.types).filter(t=>!by.has(t.type));
+      const unlisted = activeFront.flatMap(g=>g.types).filter(t=>!by.has(t.type));
       missing.hidden = !now.done || !unlisted.length;
       if (!missing.hidden) missing.replaceChildren(el("summary","pl-more","Look for another kind nearby"),kindColumns([{types:unlisted}],searchKind,{tiny:true}));
       const { places } = frontList(now);
@@ -420,9 +486,10 @@ export function createPlacesMode(globe) {
   }
   // Its places in the order of the page.
   function frontList(now) {
+    const { front: activeFront, rest: activeRest } = activeGroups();
     const by = new Map(now.found.map((p) => [p.type, p]));
-    const those = (groups) => groups.flatMap((g) => g.types.map((t) => by.get(t.type)).filter(Boolean)), own = those(FRONT);
-    return { front: now, title: frontTitle(now.here), from: now.here, own: own.length, places: [...own, ...those(REST)], again: () => { front = now; here = now.here; drawFront(); } };
+    const those = (groups) => groups.flatMap((g) => g.types.map((t) => by.get(t.type)).filter(Boolean)), own = those(activeFront);
+    return { front: now, title: frontTitle(now.here), from: now.here, own: own.length, places: [...own, ...those(activeRest)], again: () => { front = now; here = now.here; drawFront(); } };
   }
   const toFront = () => { const h = here; return { name: frontTitle(h), go: () => showNear(h, { quiet: true }) }; };
 
@@ -442,23 +509,53 @@ export function createPlacesMode(globe) {
 
   // ── One kind around one place ──
 
-  async function showKind(type, h, { back = null, zoom = false, limit = 20 } = {}) {
-    const mine = ++asked, kind = kindOf.get(type) ?? type, again = () => showKind(type, h, { back, limit });
+  function renderStandardsFooter({ lists = [], gap = null } = {}) {
+    if (!lists.length && !gap) return [];
+    const nodes = [el("h3", "pl-group is-tiny", "Field standards")];
+    for (const l of lists.slice(0, 4)) {
+      const sub = [l.publisher, l.scope, l.standing === "standard" ? "The standard" : l.standing].filter(Boolean).join(" · ");
+      if (l.url && /^https?:\/\//i.test(l.url)) {
+        nodes.push(textRow(l.name, sub, () => window.open(l.url, "_blank", "noopener,noreferrer")));
+      } else {
+        nodes.push(textRow(l.name, sub, null));
+      }
+    }
+    if (gap) nodes.push(note(gap));
+    return nodes;
+  }
+
+  async function showKind(type, h, { back = null, zoom = false, limit = 20, subkind = null, labelOverride = null } = {}) {
+    const mine = ++asked, kind = labelOverride ?? kindOf.get(type) ?? type, again = () => showKind(type, h, { back, limit, subkind, labelOverride });
     here = h;
     globe.setPlace(h);
     globe.spots([]);
     if (zoom) globe.zoomTo(h);
     remember(h);
     globe.showPage(...upTo(back), bigTitle(`${kind} near ${nameOf(h)}`), note("Looking…"));
+    const metaPromise = listsForKind(type, subkind);
     try {
       const still = () => mine === asked;
-      await askTwice("kind", { ...spotAt(h), type, limit }, ({ places, partial }) => {
-        if (still()) showList({ title: places.length ? `${kind} near ${nameOf(h)}` : `No ${kind.toLowerCase()} found near ${nameOf(h)}`, places, from: h, back,
-          after: partial ? [note("Some sources didn’t answer. These results are partial.")] : [] });
+      await askTwice("kind", { ...spotAt(h), type, limit }, async ({ places, partial }) => {
+        const merged = await mergeAcclaimedNear(places, h, { type, subkind, limit });
+        if (!still()) return;
+        const ordered = rankForViewer(merged, h);
+        const standards = await metaPromise;
+        if (!still()) return;
+        showList({ title: ordered.length ? `${kind} near ${nameOf(h)}` : `No ${kind.toLowerCase()} found near ${nameOf(h)}`, places: ordered, from: h, back,
+          after: [...(partial ? [note("Some sources didn’t answer. These results are partial.")] : []), ...renderStandardsFooter(standards)] });
       }, still);
     } catch (error) {
       console.warn("Kind:", error.message);
-      if (mine === asked) failed(`Couldn't look for ${kind.toLowerCase()} near ${nameOf(h)}`, again);
+      const fallback = await mergeAcclaimedNear([], h, { type, subkind, limit });
+      const standards = await metaPromise;
+      if (mine === asked) {
+        if (fallback.length) {
+          const ordered = rankForViewer(fallback, h);
+          showList({ title: `${kind} near ${nameOf(h)}`, places: ordered, from: h, back, after: renderStandardsFooter(standards) });
+        } else {
+          failed(`Couldn't look for ${kind.toLowerCase()} near ${nameOf(h)}`, again);
+        }
+      }
     }
   }
 
@@ -571,11 +668,17 @@ export function createPlacesMode(globe) {
         details.set(keyOf(p), { ...kept, ...told(kept.story, kept.summary, wiki?.summary), wikipedia: wiki?.wikipedia || kept.wikipedia, photos: wiki?.photos?.length ? wiki.photos : kept.photos });
         draw(!wiki);
       };
+      matchAcclaimedClient(p).then((acc) => {
+        if (acc && mine === asked) show({ local: acc.local, badge: acc.badge, authorityScore: acc.authorityScore, metaRank: acc.metaRank, subkind: acc.subkind, accolades: acc.accolades });
+      }).catch(() => {});
       askTwice("place", { id: p.id, name: p.name, ...spotAt(p) }, (d) => {
         show(d);
         if (wiki) return;
         wikiFor({ ...p, ...d, lat: p.lat, lng: p.lng }).catch((error) => { console.warn("Photos:", error.message); return {}; }).then((w) => { wiki = w; show({}); });
-      }).catch((error) => { console.warn("Place:", error.message); wiki ??= {}; show({}); });
+      }).catch((error) => {
+        console.warn("Place:", error.message);
+        wikiFor(p).catch(() => ({})).then((w) => { wiki = w; show({}); });
+      });
     }
     // More of the same, when the list itself is one of each kind.
     if (list.from && kindOf.has(p.type) && (list.alternatives || new Set(list.places.map((x) => x.type)).size > 1)) {
@@ -589,7 +692,7 @@ export function createPlacesMode(globe) {
         ask("kind", { ...spotAt(from), type: p.type, limit: 20, openOnly: true }).then(r=>r.places);
       pool.then(places => {
         if (mine !== asked) return;
-        const others = unseenPlaces(places,p,seen).slice(0,5);
+        const others = rankForViewer(unseenPlaces(places,p,seen), from).slice(0,5);
         const every = () => showKind(p.type, from, { back });
         const rows = others.map((x, n) => placeRow(x, () => { list = { title: `${p.kind} near ${nameOf(from)}`, places: others, alternatives:places, from, again: every }; open(n); }, { kind: false, how: how() }));
         const all = openable(el("div", "pl-act", `See the list near ${nameOf(from)}`), every);
@@ -703,6 +806,8 @@ export function createPlacesMode(globe) {
 
   async function run(text) {
     const mine = ++asked, { what, where } = split(text), kind = matchKinds(what)[0];
+    const whatSimple = single(simple(what)), subkind = SUBKIND_FOR_QUERY[simple(what)] ?? SUBKIND_FOR_QUERY[whatSimple] ?? null;
+    const subLabel = subkind ? what.trim().replace(/^./, (c) => c.toUpperCase()) : null;
     list = null;
     at = -1;
     address("anywhere", text);
@@ -723,22 +828,24 @@ export function createPlacesMode(globe) {
       if (spot?.city) {
         here = spot.city;
         globe.zoomTo(here);
-        if (kind) { showKind(kind.type, here, { back }); return; }
-        const [found, the] = await Promise.all([askFully("find", { q: what, ...spotAt(here), limit: 20 }, 3), called(what, here)]);
+        if (kind) { showKind(kind.type, here, { back, subkind, labelOverride: subLabel }); return; }
+        const [found, the] = await Promise.all([askFully("find", { q: what, ...spotAt(here), limit: 20 }, 3).catch(() => ({ places: [], partial: false })), called(what, here)]);
         const same = the && found.places.find((p) => nicetime.kmBetween(p, the) < 0.4 && simple(p.name).includes(simple(what)));
-        const places = the ? [same ?? the, ...found.places.filter((p) => p !== same && !simple(p.name).startsWith(simple(what)))] : found.places;
+        const rawPlaces = the ? [same ?? the, ...found.places.filter((p) => p !== same && !simple(p.name).startsWith(simple(what)))] : found.places;
+        const merged = await mergeAcclaimedNear(rawPlaces, here, { q: what, subkind, limit: 20 });
+        const places = rankForViewer(merged, here);
         if (mine !== asked) return;
         if (!places.length && found.partial) { failed(`Couldn't look for “${what}” near ${nameOf(here)}`, () => run(text)); return; }
         showList({ title: places.length ? `“${what}” near ${nameOf(here)}` : `Nothing called “${what}” near ${nameOf(here)}`, places, from: here, back, mixed: true });
         return;
       }
-      if (spot?.area) { await inArea(kind, what, spot.area, back, mine); return; }
+      if (spot?.area) { await inArea(kind, what, spot.area, back, mine, subkind); return; }
       globe.setPlace(null);
       here = null;
       const the = kind ? null : await called(what);
       if (mine !== asked) return;
       if (the) { list = { title: "Places", places: [the], from: null, again: back.go }; open(0); return; }
-      const places = await acrossTheWorld(what);
+      const places = await acrossTheWorld(what, { type: kind?.type ?? null, subkind });
       if (mine !== asked) return;
       if (places.length) { globe.zoomOut(); globe.turnTo(places[0]); }
       showList({ title: places.length ? `${places.length} ${places.length === 1 ? "place" : "places"} in the world` : "Nothing found", places, from: null, back, after: places.length ? [] : [note("Add a city or a country: “in Kyoto”, “in Mexico”.")] });
@@ -749,27 +856,29 @@ export function createPlacesMode(globe) {
   }
 
   // A country or a part of one: its largest cities, the best few of each.
-  async function inArea(kind, what, area, back, mine) {
+  async function inArea(kind, what, area, back, mine, subkind = null) {
     const cities = largest(area);
     here = null;
     globe.setPlace(null);
     globe.flyTo(nicetime.around(area.cities ?? cities));
     if (!kind) { showList({ title: `Pick a city in ${area.name}`, places: [], from: null, back, after: cities.map((c) => textRow(c.city, whereLine(c), () => run(`${what} in ${c.city}`))) }); return; }
-    const code = area.boundary || (!area.cities && area.country && !area.state && nicetime.codeOf(nicetime.largest(area)[0]));
+    const code = !subkind && (area.boundary || (!area.cities && area.country && !area.state && nicetime.codeOf(nicetime.largest(area)[0])));
     if (code) {
       globe.showPage(...upTo(back), bigTitle(kind.kind+" in "+area.name), note("Looking across "+area.name+"…"));
       try {
         const region=await ask("area",{type:kind.type, code});
         if (mine!==asked) return;
         if (region.places?.length) {
-          showList({title:kind.kind+" in "+area.name,places:region.places,from:null,back,
-            scope:"OpenStreetMap · Most documented first. "+(region.partial ? "Showing a selection of up to 100." : "Coverage varies.")});
+          const enriched = await mergeAcclaimedNear(region.places, null, { type: kind.type, limit: region.places.length });
+          if (mine!==asked) return;
+          showList({title:kind.kind+" in "+area.name,places:enriched,from:null,back,
+            scope:"OpenStreetMap & field registers · Ranked by inherent stature. "+(region.partial ? "Showing a selection of up to 100." : "Coverage varies.")});
           return;
         }
       } catch { if (mine!==asked) return; }
     }
     // Each city's answer is shown as it comes.
-    const name = `${kind.kind} in ${area.name}`, parts = cities.map((c) => ({ title: c.city, places: null, go: () => showKind(kind.type, c, { back: { name, go: () => run(`${what} in ${area.name}`) }, zoom: true }) }));
+    const name = `${kind.kind} in ${area.name}`, parts = cities.map((c) => ({ title: c.city, places: null, go: () => showKind(kind.type, c, { back: { name, go: () => run(`${what} in ${area.name}`) }, zoom: true, subkind }) }));
     const show = () => {
       const full = parts.filter((p) => p.places?.length), waiting = parts.filter((p) => !p.places).map((p) => p.title), scroll = globe.scroll();
       if (!full.length && !waiting.length && parts.some((p) => p.slow)) { failed(`Couldn't look for ${kind.kind.toLowerCase()} in ${area.name}`, () => run(`${what} in ${area.name}`)); return; }
@@ -781,11 +890,18 @@ export function createPlacesMode(globe) {
       globe.scroll(scroll);
     };
     show();
-    await Promise.all(cities.map((c, k) => askTwice("kind", { ...spotAt(c), type: kind.type, limit: 3 }, ({ places, partial }) => {
+    await Promise.all(cities.map((c, k) => askTwice("kind", { ...spotAt(c), type: kind.type, limit: 3 }, async ({ places, partial }) => {
+      const merged = await mergeAcclaimedNear(places, c, { type: kind.type, subkind, limit: 3 });
       parts[k].slow = !!partial;
-      parts[k].places = places.map((p) => ({ ...p, city: c.city }));
+      parts[k].places = merged.map((p) => ({ ...p, city: c.city }));
       if (mine === asked) show();
-    }).catch((error) => { console.warn("Kind:", error.message); parts[k].slow = true; parts[k].places ??= []; if (mine === asked) show(); })));
+    }).catch(async (error) => {
+      console.warn("Kind:", error.message);
+      const fallback = await mergeAcclaimedNear([], c, { type: kind.type, subkind, limit: 3 });
+      parts[k].slow = !fallback.length;
+      parts[k].places ??= fallback.map((p) => ({ ...p, city: c.city }));
+      if (mine === asked) show();
+    })));
   }
 
   // ── Typing ──

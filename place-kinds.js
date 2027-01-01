@@ -78,7 +78,7 @@ export function kindsFor(me) {
 
 const files = new Map(); // kind → its cities, best first: { i, score, count, names, lat, lng }
 export const loadKind = (id) => {
-  if (!files.has(id)) files.set(id, fetch(`./data/place-kinds/${id}.json?v=2027.66`).then((r) => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }).then(decodeKind)
+  if (!files.has(id)) files.set(id, fetch(`./data/place-kinds/${id}.json?v=2027.96`).then((r) => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }).then(decodeKind)
     .catch((error) => { files.delete(id); console.warn("Places for Plan:", error.message); return null; }));
   return files.get(id);
 };

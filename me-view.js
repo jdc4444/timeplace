@@ -1,18 +1,17 @@
 import { refreshSources } from "./source-note.js?v=2027.84";
 import { t as tr, language, languages, setLanguage, locale } from "./app-language.js?v=2027.91";
-// The Me page: a few questions that unfurl under each other, what they say together, and everything kept with ♡.
+import {readViews,cameras,imported} from "./camera-transfer.js?v=2027.84";
+// The Me page: a few questions, one to a page, what they say together, and everything kept with ♡.
 // It opens over any mode like Sources does, and closing it leaves the mode, the place and the day as they were.
 import * as you from "./about-you.js?v=2027.41";
 import { DAILY_BUDGET_STEPS, dailyBudgetTier, formatDailyBudget } from "./costs.js?v=2027.92";
 import { cityField, NOT_PLACED } from "./city-field.js?v=2027.93";
-import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { city, cityFor } from "./nicetime.js?v=2027.93";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
 import { choices, heart } from "./nicetime-view.js?v=2027.93";
 import { el, openable } from "./panel.js?v=2027.93";
 
 const listHeader = text => el("h3", "me-section", tr(text));
-const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.95", import.meta.url).href });
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.92", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
 document.head.append(looks);
 
@@ -49,10 +48,8 @@ const button = (className, text, onPress) => { const b = el("button", className,
 // `weather` and `places` keep their own part of this page: see about() in nicetime-mode.js and kept() in places-mode.js.
 export async function createMe(panel, { weather, places, openCity, openPlace, openEvent, close }) {
   await ready;
-  let reached = null;      // how far the questions have unfurled: the id of the last one reached
-  let open = null;        // the id of the question that is open
-  let follow = [];        // follow-ups that an earlier answer, changed now, has just opened
-  let near = null;        // the city of the connection: a suggestion for home until it is accepted
+  let alone = false; // one question, opened from the front page
+  let queuedFollowUps = []; // newly unlocked sub-questions when editing `interests` from the front page
 
   const all = () => you.answers({ home: weather.home(), temperature: weather.temperature() });
   const has = (q, a = all()) => Array.isArray(a[q.id]) ? a[q.id].length > 0 : a[q.id] != null;
@@ -99,17 +96,19 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     field.append(el("span", "", tr("App language")), select);
     return field;
   }
-  // What is remembered, and where: two quiet lines under what is saved.
-  function kept() {
-    const box = el("div", "me-quiet"), control = el("label", "me-history"), tick = el("input"), note = el("p", "fi-date", storageMessage());
-    note.setAttribute("role", "status");
-    tick.type = "checkbox";
-    tick.checked = places.historyEnabled?.() ?? false;
-    tick.addEventListener("change", () => { places.setHistory?.(tick.checked); note.textContent = storageMessage(); });
-    control.append(tick, el("span", "", tr("Remember recent places and searches")));
-    box.append(control, note);
-    return box;
+  function privacy() {
+    const control = el("label", "me-history"), box = el("input");
+    box.type = "checkbox";
+    box.checked = places.historyEnabled?.() ?? false;
+    box.addEventListener("change", () => {
+      places.setHistory?.(box.checked);
+      privacyNote.textContent = storageMessage();
+    });
+    control.append(box, el("span", "", tr("Remember recent places and searches")));
+    return control;
   }
+  const privacyNote = el("p", "fi-note me-privacy");
+  privacyNote.setAttribute("role","status");
   function storageMessage() {
     try {
       const key = "small-world.write-test";
@@ -118,58 +117,81 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       return tr("Preferences and favorites are saved in this browser.");
     } catch { return tr("Storage is blocked. Changes last until you reload."); }
   }
-  const words = el("p", "me-words"), deck = el("div", "me-deck"), clear = el("div");
   function front() {
     if (credits) refreshSources(credits);
     if (credits) sources.firstChild.textContent = tr("Sources");
-    // Where the questions were left. Nothing has to be started: the first one is open.
-    const a = all(), questions = you.asked(), last = questions.findLastIndex((q) => has(q, a));
-    follow = [];
-    reached = you.isDone() || last === questions.length - 1 ? null : questions[last + 1].id;
-    open = reached;
-    show("Preferences", words, deck, clear,
+    privacyNote.textContent = storageMessage();
+    queuedFollowUps = [];
+    const a = all(), questions = you.asked(), open = questions.filter((q) => !has(q, a)), words = you.inWords(a, { between: between() });
+    const rows = questions.map((q) => {
+      const row = openable(el("div", q.under ? "me-row me-row-sub" : "me-row"), () => {
+        alone = true;
+        queuedFollowUps = [];
+        question(q, q.id === "interests" ? new Set(you.asked().filter((x) => x.under).map((x) => x.id)) : null);
+      });
+      row.append(el("div", "fi-date", tr(q.ask)), el("div", has(q, a) ? "me-said" : "me-said me-none", has(q, a) ? said(q, a) : tr("Not answered")));
+      return row;
+    });
+    const none = open.length === questions.length;
+    const lastAnswered = questions.findLastIndex((q) => has(q, a));
+    const unfinished = !none && !you.isDone() && open.length > 0 && lastAnswered < questions.length - 1;
+    const resumeAt = unfinished ? (questions[lastAnswered + 1] ?? open[0]) : null;
+    show("Preferences",
+      el("p", none ? "fi-note" : "me-words", none ? tr("Tell us how you like to travel. You can skip any question.") : words),
+      none ? button("me-go", "Start", () => { you.finish(false); alone = false; queuedFollowUps = []; question(questions[0]); })
+        : unfinished ? button("me-go", "Continue", () => { alone = false; queuedFollowUps = []; question(resumeAt); }) : null,
       languageField(),
       language() === "en" ? null : el("p","fi-note",tr("Some content and search examples are in English.")),
       listHeader("Units"), choices(tr("Units"), SYSTEMS.map(([id,name])=>[id,tr(name)]), (u) => units() === u, (u) => { setUnits(u); front(); }),
-      ...saved(), kept(),
+      ...(none ? [] : [listHeader("Your answers"), ...rows]),
+      ...saved(), cameraFiles(),
+      none ? null : forget(),
+      listHeader("Privacy"), privacy(), privacyNote,
       credits ? sources : null);
-    deal();
-    suggestHome();
   }
 
-  // The city of the connection fills in "Where is home?" by itself. Nobody is asked for a permission, and
-  // like a slider it becomes the answer when it is left as it is.
-  function suggestHome() {
-    if (near || weather.home()) return;
-    near = Promise.resolve(cityOfConnection()).then((spot) => {
-      const i = spot && cityFor({ lat: spot.lat, lng: spot.lng, city: spot.city ?? spot.name, country: spot.country });
-      near = { i: typeof i === "number" ? i : null, spot };
-      if (near.i != null && open === "home" && !weather.home() && deck.isConnected && !deck.querySelector(".city-field input")?.value) deal();
-    }).catch(() => { near = null; });
-  }
-
-  // ── The questions ──
-
-  // The answered ones are a line each, the open one stands under them, and the next unfurls where it ends.
-  function deal(unfurl = false) {
-    const a = all(), questions = you.asked(), none = !questions.some((q) => has(q, a));
-    const until = reached ? questions.findIndex((q) => q.id === reached) : questions.length - 1;
-    words.hidden = none;
-    words.textContent = none ? "" : you.inWords(a, { between: between() });
-    clear.replaceChildren(...(none ? [] : [forget()]));
-    deck.replaceChildren(...questions.filter((q, k) => k <= until || q.id === open).map((q) => {
-      if (q.id === open) return card(q, unfurl);
-      const row = openable(el("div", q.under ? "me-row me-row-sub" : "me-row"), () => { follow = []; turn(q.id); });
-      row.append(el("div", "fi-date", tr(q.ask)), el("div", has(q, a) ? "me-said" : "me-said me-none", has(q, a) ? said(q, a) : tr("Not answered")));
-      return row;
+  function cameraFiles() {
+    const box=el("details","me-cameras"), result=el("p","fi-date");
+    let views;
+    try {views=readViews(localStorage);} catch {return null;}
+    box.append(el("summary","fi-link","Saved 3D views"));
+    if (Object.keys(views).length) box.append(button("fi-link","Export views",()=>{
+      const link=el("a");
+      link.download="world-cameras.json";
+      link.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,views})],{type:"application/json"}));
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),5000);
     }));
-  }
-  function turn(id) {
-    open = id;
-    deal(true);
-    const at = deck.querySelector(id ? ".me-card .me-ask" : ".me-row");
-    at?.focus({ preventScroll: true });
-    at?.scrollIntoView({ block: id ? "start" : "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    const file=el("input");
+    file.type="file"; file.accept="application/json,.json"; file.hidden=true;
+    file.onchange=async()=>{
+      try {
+        const f=file.files[0];
+        if (!f || f.size>1e6) throw Error();
+        const data=JSON.parse(await f.text());
+        const added=cameras(data.version===1?data.views:data);
+        const count=Object.keys(added).length;
+        if (!count) throw Error();
+        const merged={...cameras(JSON.parse(localStorage.getItem(imported))),...added};
+        if (Object.keys(merged).length>2000) throw Error();
+        localStorage.setItem(imported,JSON.stringify(merged));
+        front();
+        const details=panel.querySelector(".me-cameras");
+        details.open=true;
+        details.querySelector("p").textContent=count+" views imported. Reopen a place to use its view.";
+      } catch {result.textContent="Couldn’t import these views. Choose a camera JSON file under 1 MB.";}
+    };
+    box.append(file,button("fi-link","Import views",()=>file.click()));
+    if (localStorage.getItem(imported)) {
+      const reset=button("fi-link","Reset imported views",()=>{
+        if (!reset.dataset.ready) {reset.dataset.ready="1";reset.textContent="Remove imported views?";return;}
+        localStorage.removeItem(imported);
+        front();
+      });
+      box.append(reset);
+    }
+    box.append(result);
+    return box;
   }
 
   // Two presses, because it can't be undone.
@@ -177,7 +199,6 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     const b = button("fi-link me-forget", "Clear my answers", () => {
       if (!b.dataset.sure) { b.dataset.sure = "yes"; b.textContent = tr("Clear them? Press again. What you saved stays."); return; }
       you.clearAnswers();
-      you.finish(false);
       weather.clear();
       front();
     });
@@ -205,42 +226,54 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
 
   // ── One question ──
 
-  function card(q, unfurl) {
-    const box = el("section", unfurl ? "me-card is-new" : "me-card"), inner = el("div", "me-card-in"), body = el("div", "me-body"), foot = el("div", "me-foot");
-    const ask = el("h3", "me-ask", tr(q.ask)), count = el("div", "fi-date"), latest = q.id === reached, before = new Set(you.asked().map((x) => x.id));
-    ask.tabIndex = -1;
-    const go = () => {
-      const now = you.asked();
-      if (latest) {
-        const next = now[now.findIndex((x) => x.id === q.id) + 1];
-        if (!next) you.finish(now.some((x) => has(x)));
-        reached = next?.id ?? null;
-        turn(reached);
+  function question(q, priorSubs = null) {
+    const questions = you.asked(), k = questions.findIndex((x) => x.id === q.id), body = el("div", "me-body"), foot = el("div", "me-foot");
+    const pendingUnlocked = () =>
+      alone && priorSubs
+        ? you.asked().filter((x) => x.under && !priorSubs.has(x.id) && !has(x))
+        : [];
+    const go = (step) => {
+      if (alone) {
+        if (step > 0 && priorSubs) {
+          queuedFollowUps = pendingUnlocked();
+        }
+        if (step > 0 && queuedFollowUps.length) {
+          const nextSub = queuedFollowUps.shift();
+          question(nextSub);
+          return;
+        }
+        front();
         return;
       }
-      // An earlier answer was changed: first what it has opened, then back to where the questions were.
-      follow = [...follow, ...now.filter((x) => x.under && !before.has(x.id) && !has(x)).map((x) => x.id)].filter((id) => now.some((x) => x.id === id));
-      if (reached && !now.some((x) => x.id === reached)) reached = now.find((x) => !has(x))?.id ?? null;
-      turn(follow.shift() ?? reached);
+      const now = you.asked(), next = now[now.findIndex((x) => x.id === q.id) + step];
+      if (step > 0 && !next) {
+        const a = all();
+        if (now.some((x) => has(x, a))) you.finish(true);
+      }
+      if (!next) front();
+      else question(next);
     };
-    const shown = SHOWN[q.id]; // what it shows by itself is an answer when it is left as it is
-    const settles = () => Boolean(shown) && (q.id !== "home" || near?.i != null);
-    const next = button("me-go", "", () => { if (!has(q) && settles()) shown(); go(); });
-    const skip = button("fi-link me-back", "Skip", go);
+    const slider = SHOWN[q.id]; // what a slider shows is an answer when it is left as it is
+    const next = button("me-go", "", () => { if (slider && !has(q)) slider(); go(1); }), count = el("div", "fi-date");
     const tell = () => {
-      const now = you.asked(), last = now.at(-1).id === q.id, answered = has(q) || settles();
-      next.textContent = tr(!latest || (last && answered) ? "Done" : answered ? "Next" : last ? "Finish" : "Skip");
-      skip.hidden = has(q) || !settles();
-      count.textContent = `${now.findIndex((x) => x.id === q.id) + 1} of ${now.length}${q.under ? ` · ${you.nameOf("interests", q.under)}` : ""}`;
+      if (alone) {
+        const more = priorSubs ? pendingUnlocked().length : queuedFollowUps.length;
+        next.textContent = tr(more > 0 ? "Next" : "Done");
+        count.textContent = q.under ? `Follow-up · ${you.nameOf("interests", q.under)}` : "";
+        return;
+      }
+      const now = you.asked(), last = now.at(-1).id === q.id;
+      next.textContent = tr(last && (slider || has(q)) ? "Done" : slider || has(q) ? "Next" : last ? "Finish" : "Skip");
+      const subTag = q.under ? ` · ${you.nameOf("interests", q.under)}` : "";
+      count.textContent = `${now.findIndex((x) => x.id === q.id) + 1} of ${now.length}${subTag}`;
     };
-    foot.append(next, skip);
-    // An answer that settles the question by itself needs no second press.
-    const settled = () => { if (latest) go(); else { deal(); } };
-    (BODY[q.id] ?? pick)(body, q, tell, settled);
+    if (!alone) foot.append(button("fi-link me-back", k ? "Back" : "Overview", () => (k ? go(-1) : front())));
+    else foot.append(button("fi-link me-back", "Overview", () => front()));
+    if (slider && !has(q)) foot.append(button("fi-link me-back", alone ? "Leave unanswered" : "Skip", () => go(1)));
+    foot.append(next);
+    (BODY[q.id] ?? pick)(body, q, tell);
     tell();
-    inner.append(count, ask, body, el("p", "fi-note", DOES[q.id] ?? ""), foot);
-    box.append(inner);
-    return box;
+    show(q.ask, count, body, foot, el("p", "fi-note", DOES[q.id] ?? ""));
   }
 
   // A dot for each answer. The number on it is the order it was pressed in.
@@ -270,7 +303,6 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     for (const [value, name] of items) {
       const b = button("me-dot", "", () => { you.press(q.id, value); draw(); tell(); });
       b.append(el("i"), el("span", "", name));
-      b.style.setProperty("--k", row.children.length);
       row.append(b);
     }
     draw();
@@ -279,25 +311,23 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
   const pick = (box, q, tell) => dots(box, q, q.of, tell);
 
   const SHOWN = {
-    home: () => weather.setHome(near.i),
     temperature: () => weather.setTemperature(weather.usual()),
     dailyBudget: () => you.setDailyBudget(you.answer("dailyBudget") ?? 140),
     energy: () => you.setEnergy(you.answer("energy") ?? 50),
   };
 
   const BODY = {
-    home(box, q, tell, settled) {
-      const home = weather.home(), guess = !home && near?.i != null ? city(near.i) : null, message = el("p", "fi-note");
+    home(box, q, tell) {
+      const home = weather.home(), message = el("p", "fi-note");
       message.setAttribute("role", "status");
-      if (home || guess) {
+      if (home) {
         const now = el("div", "me-home");
-        now.append(el("span", "me-said", home ? home.name : guess.city), el("span", "fi-date", (home ?? guess).country));
-        if (home) now.append(button("fi-link", "Remove", () => { weather.setHome(null); deal(); }));
+        now.append(el("span", "me-said", home.name), el("span", "fi-date", home.country), button("fi-link", "Remove", () => { weather.setHome(null); question(q); }));
         box.append(now);
       }
-      box.append(cityField((i) => { weather.setHome(i); settled(); }, () => {
+      box.append(cityField((i) => { weather.setHome(i); question(q); }, () => {
         message.textContent = "Finding your location…";
-        weather.locate(() => { if (box.isConnected) deal(); }, () => { message.textContent = NOT_PLACED; });
+        weather.locate(() => { if (box.isConnected) question(q); }, () => { message.textContent = NOT_PLACED; });
       }), message);
     },
 
@@ -307,7 +337,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       const more = el("input", "me-more"), found = el("div", "city-options");
       Object.assign(more, { type: "search", placeholder: "Another country or territory", autocomplete: "off" });
       more.setAttribute("aria-label", more.placeholder);
-      const add = (c) => { if (!you.answer("passports").includes(c)) you.press("passports", c); deal(); };
+      const add = (c) => { if (!you.answer("passports").includes(c)) you.press("passports", c); question(q); };
       let hits = [];
       more.addEventListener("input", () => {
         const text = more.value.trim().toLowerCase();
@@ -349,7 +379,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       const more = el("input", "me-more"), found = el("div", "city-options");
       Object.assign(more, { type: "search", placeholder: "Another language", autocomplete: "off" });
       more.setAttribute("aria-label", more.placeholder);
-      const add = (c) => { if (!you.answer("languages").includes(c)) you.press("languages", c); deal(); };
+      const add = (c) => { if (!you.answer("languages").includes(c)) you.press("languages", c); question(q); };
       let hits = [];
       more.addEventListener("input", () => {
         const text = more.value.trim().toLowerCase();

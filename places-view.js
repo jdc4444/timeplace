@@ -87,7 +87,8 @@ export function placeRow(p, onOpen, { kind = true, how = null, onPoint = null } 
   const row = openable(el("div", "pl-row"), onOpen), words = el("div", "pl-row-words");
   anticipateMap(row, () => p);
   words.append(el("div", "pl-row-name", p.name));
-  const line = [kind && p.kind, p.km != null && (Number.isFinite(p.times?.[how]) ? minutes(p.times[how])+" by route" : reach(p.km, how)), p.address || p.city].filter(Boolean).join(" · ");
+  const badge = p.badge || p.worth?.badges?.[0] || null;
+  const line = [badge, kind && p.kind, p.km != null && (Number.isFinite(p.times?.[how]) ? minutes(p.times[how])+" by route" : reach(p.km, how)), p.address || p.city].filter(Boolean).join(" · ");
   if (line) words.append(el("div", "pl-row-line", line));
   row.append(words);
   row.setShot = (s) => {
@@ -383,6 +384,15 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   if (days) fact(now, ...days.map(([d, h], k) => { const s = el(k === today && days.length > 6 ? "strong" : "span", "pl-day"); s.append(`${d} ${h}`.trim()); return s; }));
   else if (full.hours) fact(now, String(full.hours).replace(/\s*[;\n]\s*/g, " · "));
   if (full.wheelchair) fact(`Wheelchair: ${{ yes: "yes", limited: "partly", no: "no" }[full.wheelchair] ?? full.wheelchair}`);
+  const accolades = full.accolades?.length ? full.accolades : p.accolades?.length ? p.accolades : null;
+  if (accolades) {
+    const accNodes = accolades.slice(0, 4).map((a) => {
+      const txt = [a.label, a.rank].filter(Boolean).join(" ");
+      const u = a.url && web(a.url);
+      return u ? link(txt, u.href) : txt;
+    });
+    fact(...accNodes);
+  }
   if (weather) fact(weather);
   copy.append(facts);
 
