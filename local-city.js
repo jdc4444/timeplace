@@ -713,11 +713,11 @@ function clearOutline() {
 // ── One light, floating over the page's own place. A whole city and a list of places need none. ──
 // The same picture as .sw-dot in styles.css. On the pale map by day white shows only in a warm halo.
 const lights = {};
-const WHITE = [[0, "255,255,255,.9"], [.08, "255,255,255,.9"], [.16, "255,252,244,.66"], [.3, "255,248,232,.36"], [.56, "255,244,222,.14"], [1, "255,242,216,0"]];
-const WARM = [[0, "255,255,255,.9"], [.08, "255,255,255,.9"], [.17, "255,226,150,.8"], [.32, "255,196,92,.42"], [.58, "255,184,80,.14"], [1, "255,180,76,0"]];
+const WHITE = [[0, "255,255,255,.92"], [.22, "255,255,255,.92"], [.28, "255,252,244,.4"], [.42, "255,248,232,.2"], [.68, "255,244,222,.07"], [1, "255,242,216,0"]];
+const WARM = [[0, "255,255,255,.95"], [.21, "255,255,255,.95"], [.28, "255,206,112,.75"], [.42, "255,192,88,.34"], [.68, "255,184,80,.1"], [1, "255,180,76,0"]];
 function lightPicture(dark) {
   if (lights[dark]) return lights[dark];
-  const canvas = document.createElement("canvas"), side = canvas.width = canvas.height = 204, pen = canvas.getContext("2d");
+  const canvas = document.createElement("canvas"), side = canvas.width = canvas.height = 144, pen = canvas.getContext("2d");
   const glow = pen.createRadialGradient(side / 2, side / 2, 0, side / 2, side / 2, side / 2);
   for (const [at, color] of dark ? WHITE : WARM) glow.addColorStop(at, `rgba(${color})`);
   pen.fillStyle = glow;
@@ -733,7 +733,7 @@ function markPlace({ lat, lng, coordPrecision, building, venue }) {
     symbol: {
       type: "point-3d",
       // Its middle hangs half its height above the place
-      symbolLayers: [{ type: "icon", size: "68px", resource: { href: lightPicture(overlayEl.classList.contains("on-dark")) }, anchor: "bottom" }],
+      symbolLayers: [{ type: "icon", size: "48px", resource: { href: lightPicture(overlayEl.classList.contains("on-dark")) }, anchor: "bottom" }],
     },
   }));
 }
