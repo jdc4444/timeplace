@@ -1,6 +1,6 @@
 // The summary and photos of one place. The visitor's own browser asks Wikipedia, Wikidata and Wikimedia
 // Commons for them, a few requests a place, without cookies. Nothing here goes through our lookups.
-import { kmBetween } from "./nicetime.js?v=2027.13";
+import { kmBetween } from "./nicetime.js?v=2027.14";
 
 const FREE = /^(cc0|cc[ -]by(-sa)?\b|public domain|pd\b|pdm|no restrictions|gfdl|fal\b|free art|copyrighted free use|attribution$|ogl|godl|kogl type 1|mit$|open government)/i;
 const NOT_FREE = /\b(nc|nd|noncommercial|noderiv|fair use|non-free)\b/i;
@@ -36,13 +36,18 @@ async function article(p) {
   if (!a) return null;
   const at = a.coordinates?.[0];
   if (at && kmBetween(p, { lat: at.lat, lng: at.lon }) > 30) return null; // a namesake elsewhere
-  return { title: a.title, host: title ? link[1] : "en", image: a.pageimage, q: a.pageprops?.wikibase_item, text: shorten(a.extract || "") };
+  return { title: a.title, host: title ? link[1] : "en", image: a.pageimage, q: a.pageprops?.wikibase_item, text: tidy(a.extract) };
 }
 
-// The first sentences, up to about 600 letters.
-export function shorten(text) {
+// The opening of an article as running text, without how its name is pronounced.
+export function tidy(text) {
   const spoken = /[\u0250-\u02af\u02c8\u02cc\u02d0]|pronunciation|\blit\./; // how a name sounds, in signs few can read
-  const whole = text.replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)/, (m) => (spoken.test(m) ? "" : m)).replace(/\s*\n+\s*/g, "\n").trim();
+  return String(text || "").replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)/g, (m) => (spoken.test(m) ? "" : m)).replace(/\s*\n+\s*/g, "\n").trim();
+}
+
+// Its first sentences, up to about 600 letters.
+export function shorten(text) {
+  const whole = tidy(text);
   if (whole.length <= 600) return whole;
   const end = whole.slice(0, 600).search(/[.!?。](?=[^.!?。]*$)/);
   return end > 120 ? whole.slice(0, end + 1) : `${whole.slice(0, 600).replace(/\s+\S*$/, "")}…`;

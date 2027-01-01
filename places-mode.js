@@ -1,19 +1,19 @@
 // The Nearest and Anywhere modes: what is open, and what each press leads to.
 // All map results come from open data. Places UI Kit runs separately, on demand.
-import { eventsAt } from "./place-events.js?v=2027.13";
-import { CHOSEN } from "./chosen.js?v=2027.13";
-import { KINDS } from "./kinds.js?v=2027.13";
-import { lookups } from "./lookups.js?v=2027.13";
-import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.13";
-import { findLeads, leadOf, shorten, wikiFor } from "./wiki.js?v=2027.13";
-import * as nicetime from "./nicetime.js?v=2027.13";
-import { choices } from "./nicetime-view.js?v=2027.13";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.13";
-import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.13";
+import { eventsAt } from "./place-events.js?v=2027.14";
+import { CHOSEN } from "./chosen.js?v=2027.14";
+import { KINDS } from "./kinds.js?v=2027.14";
+import { lookups } from "./lookups.js?v=2027.14";
+import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.14";
+import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.14";
+import * as nicetime from "./nicetime.js?v=2027.14";
+import { choices } from "./nicetime-view.js?v=2027.14";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.14";
+import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.14";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.13", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.14", import.meta.url).href;
 document.head.append(looks);
 
 // Travellers first; the catalog itself starts with car dealers.
@@ -115,6 +115,13 @@ async function acrossTheWorld(text) {
   });
 }
 
+// What is told about a place: the first source that has something, as far as anyone tells it.
+function told(...texts) {
+  const all = texts.map(tidy).filter(Boolean), start = (t) => t.slice(0, 40);
+  const story = all.filter((t) => start(t) === start(all[0])).reduce((a, b) => (b.length > a.length ? b : a), "");
+  return { story, summary: shorten(story) };
+}
+
 // ── What this browser remembers ──
 
 const KEEP = "small-world.places";
@@ -141,6 +148,7 @@ export function createPlacesMode(globe) {
   let front = null;            // Nearest: the page with every kind, kept while its places come in
   let list = null;             // the list that is open: { title, places, from, back, again }
   let at = -1;                 // the open place in it
+  let ahead = 0;               // how many steps on from the place that was opened
   let asked = 0;               // only the latest question is answered
 
   const how = () => kept.how;
@@ -151,6 +159,11 @@ export function createPlacesMode(globe) {
   const today = (new Date().getDay() + 6) % 7;
 
   const nameOf = (h) => h.name || h.city;
+  // Distances are written the way the country they are in writes them.
+  const measure = (...spots) => {
+    const h = spots.find(Boolean);
+    inMilesAt(h && (h.country || nicetime.city(nicetime.cityFor(h))?.country));
+  };
   function address(...parts) {
     const next = `#${parts.map((s) => encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3A/g, ":")).join("/")}`, step = next.startsWith("#place/") && location.hash.startsWith("#place/");
     if (next !== location.hash) history[step ? "replaceState" : "pushState"](null, "", next); // the arrows don't fill the history
@@ -251,6 +264,7 @@ export function createPlacesMode(globe) {
   // Every chosen kind at once, each with its nearest place as soon as that is known.
   function drawFront() {
     const mine = asked, now = front;
+    measure(now.here);
     if (here.name === "you") address("nearest"); // where someone stands isn't put in an address
     else address("nearest", `${spotAt(here).lat},${spotAt(here).lng}`, nameOf(here));
     at = -1;
@@ -279,7 +293,7 @@ export function createPlacesMode(globe) {
       for (const g of groups) g.hidden = now.done && ![...g.querySelectorAll(".pl-kind")].some((row) => !row.hidden);
       const { places } = frontList(now);
       const open = list?.front === now;
-      if (open && at >= 0) at = places.findIndex((p) => keyOf(p) === keyOf(list.places[at]));
+      if (open && at >= 0) at = places.findIndex((p) => keyOf(p) === keyOf(list.places[at]) && p.type === list.places[at].type); // one place can be the nearest of two kinds
       if (open || mine === asked) list = { ...frontList(now), left: open ? list.left : 0 };
       street.replaceChildren(...(places.length ? [inThe3dCity(now.here, places)] : []));
       const n = [...rows.keys()].filter((type) => by.has(type)).length;
@@ -293,7 +307,8 @@ export function createPlacesMode(globe) {
   // Its places in the order of the page.
   function frontList(now) {
     const by = new Map(now.found.map((p) => [p.type, p]));
-    return { front: now, title: `Nearest: ${nameOf(now.here)}`, from: now.here, places: [...FRONT, ...REST].flatMap((g) => g.types.map((t) => by.get(t.type)).filter(Boolean)), again: () => { front = now; here = now.here; drawFront(); } };
+    const those = (groups) => groups.flatMap((g) => g.types.map((t) => by.get(t.type)).filter(Boolean)), own = those(FRONT);
+    return { front: now, title: `Nearest: ${nameOf(now.here)}`, from: now.here, own: own.length, places: [...own, ...those(REST)], again: () => { front = now; here = now.here; drawFront(); } };
   }
   const toFront = () => { const h = here; return { name: `Nearest: ${nameOf(h)}`, go: () => showNear(h, { quiet: true }) }; };
 
@@ -301,6 +316,7 @@ export function createPlacesMode(globe) {
   function open(k) {
     if (k < 0) return;
     if (at < 0) Object.assign(list, { left: globe.scroll(), address: location.hash });
+    ahead = 0;
     showPlace(k);
   }
   function backToList() {
@@ -335,6 +351,7 @@ export function createPlacesMode(globe) {
   function showList(next) {
     list = { ...next, again: next.again ?? (() => showList(next)), left: 0 };
     at = -1;
+    measure(next.from, next.places[0]);
     globe.setPlace(next.from);
     globe.spots(next.from ? [] : next.places);
     shot.show(null);
@@ -366,6 +383,7 @@ export function createPlacesMode(globe) {
 
   function showPlace(k, { zoom = true } = {}) {
     const mine = ++asked, p = list.places[k], same = el("div", "pl-same");
+    measure(list.from, p);
     at = k;
     address("place", `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, p.type || "-", p.name, p.id || "");
     shot.show(null);
@@ -386,7 +404,7 @@ export function createPlacesMode(globe) {
         mode, events: eventsAt(venue, schedule.events, schedule.day), onEvent: globe.openEvent,
         onNear: () => globe.nearPlace({ ...globe.place(), name: p.name }),
         up: { name: list.title, go: backToList }, today, from: list.from && (list.from.name ?? `the middle of ${list.from.city}`), more, loading, weather,
-        at: k, of: list.places.length, onStep: step, onClose: backToList, saved: isSaved(p), onSave: () => toggle(p),
+        at: k - span(k)[0], of: span(k)[1] - span(k)[0], onStep: step, onBack: ahead > 0, onClose: backToList, saved: isSaved(p), onSave: () => toggle(p),
         onStreet: () => globe.openStreets({ ...globe.place(), venue: p.name, coordPrecision: "building", source: p.credit?.href, nearby: pins(list.places, p) }),
       }), same);
       globe.scroll(scroll);
@@ -400,7 +418,7 @@ export function createPlacesMode(globe) {
       let wiki = null;
       const show = (d) => { // what our lookup knows, and what Wikipedia adds to it
         const kept = { ...details.get(keyOf(p)), ...d };
-        details.set(keyOf(p), { ...kept, summary: shorten(kept.summary || wiki?.summary || ""), wikipedia: kept.wikipedia || wiki?.wikipedia, photos: wiki?.photos?.length ? wiki.photos : kept.photos });
+        details.set(keyOf(p), { ...kept, ...told(kept.story, kept.summary, wiki?.summary), wikipedia: kept.wikipedia || wiki?.wikipedia, photos: wiki?.photos?.length ? wiki.photos : kept.photos });
         draw(!wiki);
       };
       askTwice("place", { id: p.id, name: p.name, ...spotAt(p) }, (d) => {
@@ -426,24 +444,30 @@ export function createPlacesMode(globe) {
 
   // The next place is looked up while this one is read, so the arrow finds it ready.
   function after(k) {
-    const next = list.places[(k + 1) % list.places.length], mine = asked;
-    if (list.places.length < 2 || details.has(keyOf(next))) return;
+    const [from, to] = span(k), next = list.places[from + ((k - from + 1) % (to - from))], mine = asked;
+    if (to - from < 2 || details.has(keyOf(next))) return;
     setTimeout(async () => {
       if (mine !== asked) return;
       try {
         const d = await ask("place", { id: next.id, name: next.name, ...spotAt(next) });
         if (d.partial || mine !== asked) return;
         const wiki = await wikiFor({ ...next, ...d, lat: next.lat, lng: next.lng });
-        if (!details.has(keyOf(next))) details.set(keyOf(next), { ...d, summary: shorten(d.summary || wiki.summary || ""), wikipedia: d.wikipedia || wiki.wikipedia, photos: wiki.photos?.length ? wiki.photos : d.photos });
+        if (!details.has(keyOf(next))) details.set(keyOf(next), { ...d, ...told(d.summary, wiki.summary), wikipedia: d.wikipedia || wiki.wikipedia, photos: wiki.photos?.length ? wiki.photos : d.photos });
         const first = details.get(keyOf(next)).photos?.[0];
         if (first) new Image().src = first.src;
       } catch { /* it is asked again when it is opened */ }
     }, 1500);
   }
 
+  // The arrows follow the chosen kinds in their order and start over after the last. A kind from further
+  // down the page has the others there as its neighbours.
+  const span = (k) => { const all = list.places.length, own = list.own ?? all; return k < own ? [0, own] : [own, all]; };
   function step(by) {
-    if (at < 0 || list.places.length < 2) return;
-    showPlace((at + by + list.places.length) % list.places.length);
+    if (at < 0) return;
+    const [from, to] = span(at), n = to - from;
+    if (n < 2 || (by < 0 && ahead < 1)) return; // back is for going back: there is none before the first step
+    ahead += by;
+    showPlace(from + ((at - from + by + n) % n));
   }
 
   // ── Anywhere: a kind of place, in a city, a country or the world ──

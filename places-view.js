@@ -1,8 +1,8 @@
 // What Nearest and Anywhere show beside the globe. Everything is set as text, never as HTML.
-import { showGoogle } from "./places-kit.js?v=2027.13";
-import { statusLabel, timeLine } from "./events.js?v=2027.13";
-import { dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.13";
-import { distance, heart } from "./nicetime-view.js?v=2027.13";
+import { showGoogle } from "./places-kit.js?v=2027.14";
+import { statusLabel, timeLine } from "./events.js?v=2027.14";
+import { dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.14";
+import { distance, heart } from "./nicetime-view.js?v=2027.14";
 
 const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);
@@ -27,7 +27,12 @@ const BY = { walk: [4.8, 1.25], bike: [15, 1.3], car: [28, 1.4] };
 const minutes = (m) => (m < 60 ? `${Math.max(1, Math.round(m))} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`);
 const lasts = (km, how) => minutes((km * BY[how][1] * 60) / BY[how][0]);
 export const HOW = [[null, "Distance"], ["walk", "Walk"], ["bike", "Bike"], ["car", "Car"]];
-export const reach = (km, how) => (how ? lasts(km, how) : distance(km));
+// The countries whose roads are signed in miles.
+const MILES = new Set(["United States", "United Kingdom", "Puerto Rico", "Liberia"]);
+let miles = false;
+export const inMilesAt = (country) => { miles = MILES.has(country); };
+const far = (km) => distance(km, miles);
+export const reach = (km, how) => (how ? lasts(km, how) : far(km));
 const allWays = (km) => [["walk", 12], ["bike", 60], ["car", Infinity]].filter(([, most]) => km < most)
   .map(([how, ]) => `${lasts(km, how)} ${{ walk: "on foot", bike: "by bike", car: "by car" }[how]}`).join(" · ");
 
@@ -36,6 +41,7 @@ const allWays = (km) => [["walk", 12], ["bike", 60], ["car", Infinity]].filter((
 // "Nearest: Bangkok". The second word is a press away from being another one.
 export function bigTitle(word, name, onPress) {
   const h = el("h2", "pl-hero", name ? `${word}: ` : word);
+  fitted(h);
   if (name) h.append(onPress ? button("pl-where", name, onPress, `${name}. Choose another place`) : name);
   return h;
 }
@@ -124,6 +130,19 @@ export function peek() {
   return box;
 }
 
+// Plain marks on the picture, no box behind them: white on a dark edge, black on a light one.
+function ink(img, prev, next) {
+  let light = [null, null];
+  try {
+    const c = Object.assign(document.createElement("canvas"), { width: 24, height: 9 }), g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0, 24, 9);
+    light = [0, 22].map((x) => { const d = g.getImageData(x, 3, 2, 3).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; return sum / (d.length / 4); });
+  } catch { /* unreadable: the marks stay white */ }
+  const { clientWidth: w, clientHeight: h, naturalWidth: a, naturalHeight: b } = img;
+  const bare = getComputedStyle(img).objectFit === "contain" && a && (w - Math.min(w, (h * a) / b)) / 2 > 30; // the picture doesn't reach the marks
+  [prev, next].forEach((mark, k) => mark.classList.toggle("is-dark", Boolean(bare || light[k] > 140)));
+}
+
 // All pictures of one place, one at a time. While they are the same the frame is kept, so a page
 // that is written again neither blinks nor starts over.
 let framed = null;
@@ -132,6 +151,7 @@ function photos(shots, name) {
   if (framed?.key === key) return framed.box;
   let k = 0;
   const box = el("figure", "pl-shot"), img = el("img"), credit = el("figcaption"), who = el("span"), count = el("span");
+  const prev = button("pl-photo-nav pl-prev", "", () => turn(-1), "Previous photo"), next = button("pl-photo-nav pl-next", "", () => turn(1), "Next photo");
   const turn = (by) => { k = (k + by + shots.length) % shots.length; show(); };
   const show = () => {
     img.src = shots[k].src;
@@ -139,15 +159,14 @@ function photos(shots, name) {
     who.replaceChildren(creditOf(shots[k]));
     count.textContent = shots.length > 1 ? `${k + 1} of ${shots.length}` : "";
     box.classList.toggle("is-one", shots.length < 2);
-    if (shots.length > 1) new Image().src = shots[(k + 1) % shots.length].src; // the next one is ready when asked for
+    if (shots.length > 1) Object.assign(new Image(), { crossOrigin: "anonymous" }).src = shots[(k + 1) % shots.length].src; // the next one is ready when asked for
   };
   img.alt = name;
-  img.addEventListener("load", () => box.classList.add("is-on"));
+  img.crossOrigin = "anonymous"; // so that its brightness may be read; Wikimedia allows it
+  img.addEventListener("load", () => { box.classList.add("is-on"); ink(img, prev, next); });
   img.addEventListener("error", () => { shots.splice(k, 1); if (!shots.length) box.remove(); else { k %= shots.length; show(); } });
   img.addEventListener("click", (e) => { if (shots.length > 1) turn(e.offsetX < img.clientWidth / 3 ? -1 : 1); });
-  const turns = el("span", "pl-steps");
-  turns.append(button("pl-step", "◀", () => turn(-1), "Previous photo"), count, button("pl-step", "▶", () => turn(1), "Next photo"));
-  credit.append(who, turns);
+  credit.append(who, count);
   box.tabIndex = 0;
   box.setAttribute("aria-label", name + " photos");
   box.addEventListener("keydown", event => {
@@ -164,8 +183,6 @@ function photos(shots, name) {
     if (Math.abs(dx) > Math.max(42, Math.abs(dy) * 1.5)) turn(dx < 0 ? 1 : -1);
     touch = null;
   }, { passive: true });
-  const prev = button("pl-photo-nav pl-prev", "‹", () => turn(-1), "Previous image");
-  const next = button("pl-photo-nav pl-next", "›", () => turn(1), "Next image");
   box.append(img, prev, next, credit);
   show();
   framed = { key, box };
@@ -201,44 +218,84 @@ export function week(text) {
   return [...(days.every((h) => h === days[0]) ? [["Every day", days[0]]] : days.map((h, d) => [SAY[d], h ?? "closed"])), ...also];
 }
 
+// ── The story ──
+
+// Its beginning, and the rest in the same place for who wants it. What was opened stays open while the page
+// is written again.
+let unfolded = null;
+function story({ summary, story: whole = "" }, name) {
+  const rest = whole.length > summary.length + 40 && whole.startsWith(summary.slice(0, 40));
+  const box = el("div", "pl-story");
+  const draw = () => {
+    const open = rest && unfolded === name, parts = (open ? whole : summary.replace(/…$/, "")).split("\n").filter(Boolean).map((t) => el("p", "pl-summary", t));
+    if (rest) {
+      const more = button("pl-more", open ? "Less" : "More", () => { unfolded = open ? null : name; draw(); box.querySelector(".pl-more").focus({ preventScroll: true }); }, open ? `Less about ${name}` : `More about ${name}`);
+      more.setAttribute("aria-expanded", String(open));
+      parts.at(-1).append(open ? " " : " … ", more);
+    }
+    box.replaceChildren(...parts);
+  };
+  draw();
+  return [box];
+}
+
+// ── Titles ──
+
+// No word of a title is ever split: when one is too long for its line the type gets smaller.
+const TITLES = ".pl-mast, .pl-page .pl-name, .pl-hero";
+function fit(title) {
+  title.style.fontSize = "";
+  for (let k = 0; k < 3 && title.scrollWidth > title.clientWidth + 1; k++) title.style.fontSize = `${Math.max(10, Math.floor(parseFloat(getComputedStyle(title).fontSize) * (title.clientWidth / title.scrollWidth) * 0.985))}px`;
+}
+const widths = new WeakMap();
+const fitting = typeof ResizeObserver === "function" && new ResizeObserver((seen) => {
+  for (const { target, contentRect: { width } } of seen) if (width && widths.get(target) !== width) { widths.set(target, width); fit(target); }
+});
+const fitted = (title) => { if (fitting) fitting.observe(title); return title; };
+globalThis.document?.fonts?.ready.then(() => document.querySelectorAll(TITLES).forEach(fit));
+
 // ── One place ──
 
 const CREDITS = { Overture: ["Overture Maps", "https://overturemaps.org"], OpenStreetMap: ["© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], Wikipedia: ["Wikipedia", null], Wikimedia: ["Wikimedia Commons", null] };
 const OUTDOORS = /beach|park|garden|peak|mountain|volcano|lake|river|waterfall|spring|cave|forest|island|natur|view|trail|square|plaza|camp|reserve|landscape|pier|bridge/;
 
 // `more` is what a lookup adds a moment later: photos, hours, summary. Null while it is on its way.
-export function placePage(p, { up, from, mode, events = [], onEvent, onNear, more, loading, at, of, onStep, onClose, onStreet, saved, onSave, weather, today }) {
+export function placePage(p, { up, from, mode, events = [], onEvent, onNear, more, loading, at, of, onStep, onBack = true, onClose, onStreet, saved, onSave, weather, today }) {
   const view = el("article", "pl-page pl-tall");
   const full = { ...p, ...Object.fromEntries(Object.entries(more ?? {}).filter(([, v]) => v != null && v !== "")) };
+  if (p.kind && p.kind !== "-") full.kind = p.kind; // a museum that is also a monument stays what it was opened as
   const bar = el("div", "pl-bar");
   bar.append(up ? openable(el("div", "pl-up", up.name), up.go) : el("span"));
   if (of > 1) {
     const steps = el("div", "pl-steps");
-    steps.append(button("pl-step", "◀", () => onStep(-1), "Previous place"), el("span", "", `${at + 1} of ${of}`), button("pl-step", "▶", () => onStep(1), "Next place"));
+    const back = button("pl-step", "◀", () => onStep(-1), "Previous place");
+    back.classList.toggle("is-away", !onBack); // its room is kept, so nothing moves when it comes
+    back.disabled = !onBack;
+    steps.append(back, el("span", "", `${at + 1} of ${of}`), button("pl-step", "▶", () => onStep(1), "Next place"));
     bar.append(steps);
   }
   view.append(bar);
   const kind = full.kind && full.kind !== "-" ? full.kind : "Place";
   const heading = mode === "anywhere" ? "Anywhere" : "Nearest";
-  view.append(el("h1", "pl-mast", heading + (kind === "Place" ? "" : ": " + kind)));
+  view.append(fitted(el("h1", "pl-mast", heading + (kind === "Place" ? "" : ": " + kind))));
   const copy = el("section", "pl-copy");
   view.append(copy);
 
   const name = openable(el("h2", "pl-name", p.name), onClose);
   name.setAttribute("aria-label", `${p.name}. Back to the list`);
-  copy.append(name);
+  copy.append(fitted(name));
   if (full.local && full.local !== p.name) copy.append(el("div", "pl-local", full.local));
 
   // One line for each fact, hairlines between.
   const facts = el("div", "pl-facts");
   const fact = (...nodes) => { const kept = nodes.filter(Boolean); if (!kept.length) return; const d = el("div", "pl-fact"); d.append(...kept.map((n) => (typeof n === "string" ? el("span", "", n) : n))); facts.append(d); };
-  fact(full.kind && el("strong", "", full.kind), p.km != null && from && `${distance(p.km)} from ${from}`, p.city && !from && p.city);
+  fact(full.kind && el("strong", "", full.kind), p.km != null && from && `${far(p.km)} from ${from}`, p.city && !from && p.city);
   if (p.km != null && from) fact(...allWays(p.km).split(" · "));
   fact(full.address);
   const site = web(full.website), phone = full.phone && link(full.phone, `tel:${full.phone.replace(/[^+\d]/g, "")}`);
   if (phone) phone.removeAttribute("target");
   fact(site && link(site.hostname.replace(/^www\./, ""), site.href), phone);
-  const days = week(full.hours), now = full.openNow != null && el("strong", "", full.openNow ? "Open now" : "Closed now");
+  const days = week(full.hours), now = full.openNow != null && el("strong", full.openNow ? "pl-open" : "", full.openNow ? "Open now" : "Closed now");
   if (days) fact(now, ...days.map(([d, h], k) => { const s = el(k === today && days.length > 6 ? "strong" : "span", "pl-day"); s.append(`${d} ${h}`.trim()); return s; }));
   else if (full.hours) fact(now, String(full.hours).replace(/\s*[;\n]\s*/g, " · "));
   if (full.wheelchair) fact(`Wheelchair: ${{ yes: "yes", limited: "partly", no: "no" }[full.wheelchair] ?? full.wheelchair}`);
@@ -263,7 +320,7 @@ export function placePage(p, { up, from, mode, events = [], onEvent, onNear, mor
     }
     copy.append(programme);
   }
-  if (full.summary) copy.append(el("p", "pl-summary", full.summary));
+  if (full.summary) copy.append(...story(full, p.name));
   if (loading) copy.append(note(more ? "Looking for photos…" : "Looking for photos and opening hours…"));
 
   const credits = el("div", "pl-credits");
