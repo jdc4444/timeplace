@@ -27,7 +27,7 @@
 .go-balance input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #000; }
 .go-balance input:focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
 .go-row { position: relative; }
-.go-event { margin-top: 0.3rem; font: 500 14px/1.35 var(--type); color: rgba(17, 24, 34, 0.94); }
+.go-event { margin-top: 0.3rem; font: 500 var(--small)/1.35 var(--type); color: rgba(17, 24, 34, 0.94); }
 .go-more { padding: 0.3rem 0; border: 0; background: none; font: 400 13px/1.4 var(--type); cursor: pointer; pointer-events: auto; }
 .go-more { margin: 0.2rem 0 1.2rem; }
 .go-sky { padding: 0; border: 0; background: none; font: inherit; color: inherit; font-variant-numeric: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: rgba(24, 34, 48, 0.3); text-underline-offset: 3px; cursor: pointer; pointer-events: auto; }

@@ -1,51 +1,45 @@
 #me,.day-step {border:0;background:none;padding:0;color:#192737;cursor:pointer;display:grid;place-items:center;width:44px;height:44px}
 #me {color:#696969;-webkit-tap-highlight-color:transparent}
 #me[aria-expanded=true] {color:#000}
-.viewport .corner:has(#me) {right:calc(clamp(20px,3vw,40px) - 10px);top:calc(clamp(20px,4vh,50px) - 13px);bottom:auto;z-index:10;visibility:visible}
+.viewport .corner:has(#me) {right:calc(clamp(20px,3vw,40px) - 14px);top:calc(clamp(20px,4vh,50px) - 13px);bottom:auto;z-index:10;visibility:visible}
 .viewport:is(.is-loading,[inert],.map-full) .corner:has(#me) {visibility:hidden}
 .preference-sources {margin:18px 0;font-size:16px}
 .preference-sources summary {cursor:pointer;line-height:44px}
 .preference-sources .fi-date {font-size:14px;line-height:1.45}
 .day-step {display:none}
 @media(min-width:641px){
-  .viewport {--nav-width:368px}
-  html[lang=fr] .viewport {--nav-width:408px}
-  .viewport .modes,.viewport .super-filters {
-    inset-inline:0;
-    width:var(--nav-width);
-    margin-inline:auto;
-  }
-  /* A long search must leave the first tab clickable. */
-  .viewport .search-container {
-    overflow:clip;
-    max-width:min(600px, calc((100% - var(--nav-width)) / 2 - clamp(20px,3vw,40px) - 12px));
-  }
+  /* The tabs are as wide as the list under them; the icon ends that line. */
+  .viewport {--nav-width:min(340px,47vw)}
+  .viewport .modes,.viewport .super-filters {width:calc(var(--nav-width) - 44px);right:calc(clamp(20px,3vw,40px) + 44px)}
+  .viewport .festival-info {width:var(--nav-width)}
+  .viewport .search-container {overflow:clip;max-width:min(600px,calc(100% - var(--nav-width) - 2*clamp(20px,3vw,40px) - 20px))}
 }
 @media(max-width:640px){
   .viewport {--edge:16px; --start:max(8px,env(safe-area-inset-top));--foot:calc(88px + max(6px,env(safe-area-inset-bottom)));--content:calc(var(--start) + 134px);--space:clamp(165px,40dvh,calc(100vw - 20px))}
   .viewport.in-nicetime {--foot:calc(132px + max(6px,env(safe-area-inset-bottom)))}
   .viewport.no-filters {--content:calc(var(--start) + 92px)}
-  .viewport .corner:has(#me) {right:5px;top:var(--start)}
-  .viewport #search-input {font-size:19px;height:44px;box-sizing:border-box}
+  .viewport .corner:has(#me) {right:calc(var(--edge) - 14px);top:var(--start)}
+  .viewport #search-input {height:44px;box-sizing:border-box}
   main.viewport .search-container {inset:var(--start) 60px auto var(--edge);width:auto;margin:0;border:0}
-  main.viewport .search-container :is(.search-placeholder,.search-cursor) {font-size:19px;top:50%;bottom:auto;transform:translateY(-50%)}
+  main.viewport .search-container :is(.search-placeholder,.search-cursor) {top:50%;bottom:auto;transform:translateY(-50%)}
   .viewport .modes,.viewport .super-filters {inset:calc(var(--start) + 44px) var(--edge) auto;width:auto;align-items:center}
   .viewport .super-filters {top:calc(var(--start) + 88px)}
   .viewport .mode,.viewport .super-filters button {margin:0;min-height:44px;padding:0;letter-spacing:0}
-  .viewport .mode {font-size:clamp(15px,4vw,17px)}
   .viewport .mode[aria-pressed=true] {font-weight:500;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1.5px}
-  .viewport .bottom-bar {bottom:max(6px,env(safe-area-inset-bottom));width:calc(100% - 32px);gap:0}
+  .viewport .bottom-bar {bottom:max(6px,env(safe-area-inset-bottom));inset-inline:var(--edge);width:auto;gap:0}
   .viewport .bottom-bar-center {height:44px}
   .viewport .slider-thumb {width:18px;height:18px;background:#172637}
   .slider-thumb::before {content:"";position:absolute;inset:-13px}
-  .slider-track {left:9px;right:9px;height:4px}
+  .slider-track {height:4px}
   .slider-fill {height:4px}
   .date-display {width:100%;align-items:center;justify-content:space-between;pointer-events:auto}
-  .day-step {display:grid;font:300 29px/1 system-ui}
+  .day-step {display:grid}
+  .day-step:first-child {justify-content:start;margin-left:-8px}
+  .day-step:last-child {justify-content:end;margin-right:-8px}
   .day-step:disabled {opacity:.22;cursor:default}
-  .date-full {text-transform:none;font-size:clamp(13px,3.85vw,16px);line-height:1.2;letter-spacing:0;text-align:center;font-variant-numeric:tabular-nums}
+  .date-full {text-transform:none;line-height:1.2;letter-spacing:0;text-align:center;font-variant-numeric:tabular-nums}
   .months {order:-1}
-  .months button {min-height:44px;font-size:13px}
+  .months button {min-height:44px}
   .viewport .sources-panel {top:calc(var(--start) + 94px);max-height:calc(100dvh - var(--start) - 110px - env(safe-area-inset-bottom));max-width:none}
   .viewport.sources-open :is(.stage,.bottom-bar,#local-city-stage) {visibility:hidden!important}
   .viewport.in-places {--map-top:calc(var(--start) + 94px)}
@@ -58,10 +52,15 @@
   }
   .viewport.nt-list-open:not(.is-dragging) #stage {visibility:hidden}
   .viewport.is-dragging.nt-list-open #festival-info {visibility:hidden}
-  .viewport:not(.in-places,.is-landing):has(#festival-info[style*="display: none"]) #stage {
+  /* Nothing to read over it: the globe has the middle */
+  .viewport:not(.in-places,.is-landing):has(#festival-info[style*="display: none"]) #stage,
+  .viewport.in-nicetime:not(.is-landing,:has(#festival-info > :is(.fi-top-list,.fi-detail):not([style*="display: none"]) > *)) #stage {
     top:calc(var(--start) + 134px);bottom:calc(132px + max(6px,env(safe-area-inset-bottom)));height:auto
   }
   .viewport.in-places:not(.is-landing):has(#festival-info:not([style*="display: none"])) #stage {visibility:hidden}
+  /* While a place's 3D map loads, the globe turns there in the map's own room; the map then comes up over it */
+  .viewport.in-places:not(.is-landing):has(> .is-result-map) #stage.stage {top:var(--map-top);bottom:auto;height:var(--map-height)}
+  .viewport.in-places:not(.is-landing):has(> .is-result-map:not(.map-ready)):has(#festival-info) #stage.stage {visibility:visible}
   .viewport:not(.in-places,.map-full):has(#festival-info .sw-preview) #festival-info {
     max-height:calc(100dvh - var(--content) - var(--foot) - 8px)
   }
@@ -118,8 +117,7 @@ main.viewport.in-places:has(> .is-result-map:not(.map-ready), .pl-page .sw-previ
 .me-language {justify-content:space-between;padding:6px 0 0}
 .me-language select {background:transparent;color:inherit;border:0;min-height:44px;font:500 16px var(--type);cursor:pointer}
 .me-history input {margin:0;flex:none}
-:lang(zh) .super-filters button {letter-spacing:0;font-size:13px}
+:lang(zh) .super-filters button {letter-spacing:0}
 @media(max-width:640px){
-  html[lang=fr] .viewport .mode {font-size:clamp(12px,3.45vw,16px)}
-  html[lang=fr] .viewport .super-filters button {font-size:clamp(9px,2.55vw,11px)}
+  html[lang=fr] .viewport .super-filters button {text-transform:none}
 }

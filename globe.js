@@ -29,8 +29,7 @@ import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.84";
 import { tileRelief } from "./relief-tiles.js?v=2027.93";
 import { breaths, createClouds } from "./clouds.js?v=2027.93";
-import { createRain } from "./rain.js?v=2027.93";
-import { setupSheet, setupSources } from "./sources.js?v=2027.99";
+import { setupSheet, setupSources } from "./sources.js?v=2028.00";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2027.94";
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2027.93";
@@ -1061,7 +1060,11 @@ async function boot() {
     };
     const prepareSky = (mesh, texture) => { renderer.initTexture(texture); renderer.compileAsync(mesh, camera, scene); };
     clouds = createClouds(THREE, globeGroup, RADIUS * 1.012, () => isoDay(today()), prepareSky);
-    rain = createRain(THREE, globeGroup, RADIUS * 1.0135, () => isoDay(today()), (from) => { rainFrom.now = from; showClouds(); }, prepareSky);
+    // Rain belongs to the 3D views. On the globe it shows only where the address says ?rain, to try its look.
+    if (new URLSearchParams(location.search).has("rain")) import("./rain.js?v=2027.93").then(({ createRain }) => {
+      rain = createRain(THREE, globeGroup, RADIUS * 1.0135, () => isoDay(today()), (from) => { rainFrom.now = from; showClouds(); }, prepareSky);
+      showClouds();
+    });
     setInterval(showClouds, 600000);
     const ahead = () => {
       if (document.hidden || document.querySelector(".viewport").classList.contains("is-loading")) return setTimeout(ahead, 400);
@@ -1533,6 +1536,7 @@ function setupFestivalFireworks({
   const connection = location.hash ? null : cityOfConnection().catch(() => null);
   document.querySelectorAll("#modes .mode").forEach((b) => b.addEventListener("click", () => {
     if (!modesReady) pressMode(pressedEarly = b.dataset.mode);
+    else if (b.dataset.mode === "events" && mode === "events" && myCity && !searchActive && festivalInfoEl.style.display === "none") showAroundMe();
     else if (b.dataset.mode !== wanted) { still = true; setMode(b.dataset.mode, { keepSearch: true }); }
   }));
   // Auto-enable festivals on startup
@@ -1588,7 +1592,7 @@ function setupFestivalFireworks({
       const warmTabs = () => {
         if (document.hidden || mode !== "events") return;
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
-          import("./plan-mode.js?v=2027.99"), import("./trip-line.js?v=2027.48")]);
+          import("./plan-mode.js?v=2028.00"), import("./trip-line.js?v=2027.48")]);
       };
       if (window.requestIdleCallback) window.requestIdleCallback(warmTabs, { timeout: 1500 });
       else setTimeout(warmTabs, 600);
@@ -1605,7 +1609,7 @@ function setupFestivalFireworks({
     else if (location.hash) await openAddressed();
   })();
 
-  // Opened without an address: today's events, the nearest first, with the globe turned there.
+  // Opened without an address: the day's fireworks, with the globe turned to one's own city.
   // No permission is asked: the connection says which city, and a slow answer isn't waited for.
   async function welcome() {
     const spot = await Promise.race([connection, new Promise((go) => setTimeout(go, 1200))]);
@@ -1616,14 +1620,19 @@ function setupFestivalFireworks({
       : getFestivals().find((e) => nicetime.cityKey(e.city) === key) ?? null;
     if (myCity) myCity = { city: myCity.city, country: myCity.country, lat: myCity.lat, lng: myCity.lng };
     if (!myCity || typedEarly || (pressedEarly && pressedEarly !== "events")) return;
-    near = myCity;
-    rotateToResults([myCity]);
-    showAroundMe();
+    rotateToResults([myCity], { center: true });
+    showFront();
   }
-  // On a phone the globe stays in view under the list.
-  function showAroundMe() {
+  // The front page is the globe alone, in the middle, over one's own city. Pressing Events opens the day's list there.
+  function showFront() {
+    near = null;
     showTopFestivals();
-    if (near === myCity) listOverGlobe(false);
+    if (!topListActive) festivalInfoEl.style.display = "none";
+    listOverGlobe(false);
+  }
+  function showAroundMe() {
+    near = myCity;
+    showTopFestivals();
   }
 
   // Build 4 supercategory toggle buttons (pinned, independent of list)
@@ -1780,7 +1789,7 @@ function setupFestivalFireworks({
     if (!plan) {
       showRows("", [], () => null, [note("Loading…")]);
       try {
-        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.99"), import("./trip-line.js?v=2027.48")]);
+        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.00"), import("./trip-line.js?v=2027.48")]);
         tripLine ??= createTripLine(globeGroup);
         plan ??= await createPlanMode(forPlan);
       } catch (error) {
@@ -1968,8 +1977,9 @@ function setupFestivalFireworks({
   const START = {
     events() {
       setFireworksDayOfYear(thermalDay);
-      near = place ?? myCity;
-      showAroundMe();
+      near = place;
+      if (place) showTopFestivals();
+      else showFront();
     },
     nicetime() {
       markMonth();
@@ -2572,7 +2582,7 @@ function setupFestivalFireworks({
     return Math.cos(p) * Math.cos(turn) * Math.cos(globeGroup.rotation.x) + Math.sin(p) * Math.sin(globeGroup.rotation.x) > 0.5;
   }
 
-  function rotateToResults(results) {
+  function rotateToResults(results, { center = false } = {}) {
     if (landing || still || !results.length) return;
     const id = ++motion.id;
     _zoomAnimating = true;
@@ -2582,7 +2592,7 @@ function setupFestivalFireworks({
     const centLng = sumLng / n;
     const centLat = sumLat / n;
     const dist = camera.position.length();
-    const tiltScale = dist > 5 ? 0.4 : 0.7;
+    const tiltScale = center ? 1 : dist > 5 ? 0.4 : 0.7;
     const { targetRotY, targetRotX, targetCamPos } = canonicalTarget(centLat, centLng, dist, { tiltScale });
     if (document.querySelector(".viewport").classList.contains("is-loading")) {
       globeGroup.rotation.y = targetRotY;

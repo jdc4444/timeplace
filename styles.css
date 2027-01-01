@@ -22,6 +22,9 @@
 }
 
 :root {
+  /* Two sizes of type: what one reads first, and everything else */
+  --large: 17px;
+  --small: 13px;
   /* The type of futuro.studio: Raleway, regular and medium; 600 only for small capitals */
   --type: Raleway, "Book Raleway", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --bg-top: #f2f4f7;
@@ -101,7 +104,7 @@ input {
   padding: 0.3rem 1.6rem 0.3rem 0;
   border: none;
   background: transparent;
-  font: 400 20px/1.3 var(--type);
+  font: 400 var(--large)/1.3 var(--type);
   color: rgba(17, 24, 34, 0.94);
   outline: none;
   caret-color: rgba(24, 36, 52, 0.88);
@@ -113,7 +116,7 @@ input {
   left: 0;
   top: 50%;
   transform: translateY(-50%);
-  font: 400 20px/1.3 var(--type);
+  font: 400 var(--large)/1.3 var(--type);
   color: rgba(24, 34, 48, 0.55);
   pointer-events: none;
   transition: opacity 300ms ease;
@@ -137,7 +140,7 @@ input {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  font: 300 20px/1.3 var(--type);
+  font: 300 var(--large)/1.3 var(--type);
   color: rgba(24, 36, 52, 0.6);
   pointer-events: none;
   animation: blink 1s step-end infinite;
@@ -196,7 +199,7 @@ input {
 
 /* Search results header */
 .fi-search-header {
-  font-size: 11px;
+  font-size: var(--small);
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -380,14 +383,12 @@ input {
 .bottom-bar {
   position: absolute;
   bottom: clamp(14px, 3vh, 30px);
-  left: 50%;
-  transform: translateX(-50%);
+  inset-inline: clamp(20px, 3vw, 40px); /* the edges of the search and the list */
   z-index: 5;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.25rem;
-  width: min(94vw, 620px);
 }
 
 .bottom-bar-slider-row {
@@ -498,7 +499,7 @@ input {
 }
 
 .date-full {
-  font-size: 12px;
+  font-size: var(--small);
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -510,7 +511,7 @@ input {
 
 /* (native .day-slider removed — replaced by custom dual-thumb slider above) */
 
-/* ── Modes and filters share four centered columns ── */
+/* ── Modes and filters share four columns, edge to edge ── */
 
 .modes,
 .super-filters {
@@ -519,8 +520,12 @@ input {
   right: clamp(20px, 3vw, 40px);
   z-index: 7;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: 22.5fr 30.8fr 30.8fr 15.9fr; /* even spaces between the words */
 }
+
+/* The first word stands on the left edge of everything under it, the last on the right one. */
+:is(.modes, .super-filters) > :first-child { justify-self: start; }
+:is(.modes, .super-filters) > :last-child { justify-self: end; }
 
 .super-filters {
   top: calc(clamp(20px, 4vh, 50px) + 1.7rem);
@@ -540,13 +545,13 @@ input {
 
 .mode {
   margin-top: -0.35rem;
-  font: 500 15px/1.2 var(--type);
+  font: 500 var(--large)/1.2 var(--type);
   color: rgba(24, 34, 48, 0.6);
 }
 
 .super-filters .cat-toggle {
-  font: 500 10.5px/1.2 var(--type);
-  letter-spacing: 0.08em;
+  font: 500 var(--small)/1.2 var(--type);
+  letter-spacing: 0;
   text-transform: uppercase;
   color: rgba(24, 34, 48, 0.66);
 }
@@ -577,7 +582,7 @@ input {
   border: 1px solid rgba(0, 0, 0, 0.15);
   background: transparent;
   color: rgba(24, 34, 48, 0.66);
-  font: 500 10.5px/1 var(--type);
+  font: 500 var(--small)/1 var(--type);
   letter-spacing: 0.09em;
   text-transform: uppercase;
   padding: 0.3rem 0.6rem;
@@ -651,7 +656,7 @@ input {
 }
 
 .nt-figure {
-  font-size: 18px;
+  font-size: var(--large);
   font-weight: 500;
   line-height: 1.2;
 }
@@ -660,7 +665,7 @@ input {
 .nt-scale,
 .nt-ends,
 .nt-tags {
-  font-size: 11px;
+  font-size: var(--small);
   color: rgba(24, 34, 48, 0.72);
 }
 
@@ -679,7 +684,7 @@ input {
   padding: 0;
   border: none;
   background: none;
-  font: 400 17px/1 "Helvetica Neue", Arial, sans-serif;
+  font: 400 var(--large)/1 "Helvetica Neue", Arial, sans-serif;
   color: rgba(24, 34, 48, 0.66);
   text-align: right;
   cursor: pointer;
@@ -701,7 +706,7 @@ input {
   padding: 0.3rem 0;
   border: none;
   background: none;
-  font: 500 13px/1.2 var(--type);
+  font: 500 var(--small)/1.2 var(--type);
   color: rgba(24, 34, 48, 0.62);
   cursor: pointer;
 }
@@ -1010,7 +1015,9 @@ input {
 /* The months under the slider, the zoom, and what is under the pointer */
 .months {
   display: flex;
-  width: 100%;
+  align-self: stretch;
+  font-size: var(--small);
+  margin-inline: calc((7.2em - 100%) / 22); /* J and D stand on the edges, not half a month inside them */
 }
 
 .months[hidden],
@@ -1023,7 +1030,7 @@ input {
   padding: 0.1rem 0 0.2rem;
   border: none;
   background: none;
-  font: 500 11px/1.3 var(--type);
+  font: 500 var(--small)/1.3 var(--type);
   color: rgba(24, 34, 48, 0.7);
   cursor: pointer;
 }
@@ -1245,15 +1252,7 @@ input {
   padding-bottom: 6px; /* room for the last link's underline */
 }
 
-/* Leave room for the centered tabs and their optional filter row. */
-@media (min-width: 641px) {
-  .viewport {
-    --nav-end: calc(clamp(20px, 4vh, 50px) + 3.2rem);
-    --globe-top: linear-gradient(to bottom, rgba(0,0,0,.055) var(--nav-end), #000 calc(var(--nav-end) + 92px));
-  }
-  .viewport.no-filters { --nav-end: calc(clamp(20px, 4vh, 50px) + 1.4rem); }
-  .stage { mask-image: var(--globe-top); }
-}
+.viewport { --globe-top: linear-gradient(to bottom, rgba(0, 0, 0, 0.14) 64px, #000 140px); }
 
 /* Up close the globe reaches behind the words, so there it fades. No glow on text, ever. */
 .is-close .stage {
@@ -1300,7 +1299,7 @@ input {
 
 .fi-name {
   margin: 0 0 0.25rem;
-  font-size: 19px;
+  font-size: var(--large);
   font-weight: 500;
   letter-spacing: -0.02em;
   color: rgba(17, 24, 34, 0.94);
@@ -1308,13 +1307,13 @@ input {
 }
 
 .fi-location {
-  font-size: 14px;
+  font-size: var(--small);
   font-weight: 400;
   color: rgba(24, 34, 48, 0.78);
 }
 
 .fi-date {
-  font-size: 13px;
+  font-size: var(--small);
   font-weight: 400;
   color: rgba(24, 34, 48, 0.68);
   margin-top: 0.1rem;
@@ -1328,10 +1327,8 @@ input {
 }
 
 .fi-tag {
-  font-size: 10px;
+  font-size: var(--small);
   font-weight: 500;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
   padding: 0.12rem 0.48rem;
   border-radius: 999px;
   background: rgba(36, 48, 64, 0.08);
@@ -1340,7 +1337,7 @@ input {
 
 .fi-desc {
   margin: 0.45rem 0 0;
-  font-size: 14px;
+  font-size: var(--small);
   font-weight: 400;
   line-height: 1.5;
   color: rgba(24, 34, 48, 0.78);
@@ -1396,13 +1393,13 @@ input {
 .fi-status,
 .fi-weather {
   margin-top: 0.1rem;
-  font-size: 13px;
+  font-size: var(--small);
   font-weight: 400;
   color: rgba(24, 34, 48, 0.78);
 }
 
 .fi-link {
-  font-size: 13px;
+  font-size: var(--small);
   font-weight: 400;
   color: rgba(17, 24, 34, 0.94);
   text-decoration: underline;
@@ -1437,7 +1434,7 @@ input {
 .corner > * { pointer-events: auto; }
 
 /* Who measured the rain on Weather's globe */
-.rain-credit { position: absolute; left: clamp(20px, 3vw, 40px); bottom: clamp(14px, 3vh, 30px); z-index: 6; padding: .35rem 0; font: 400 12px/1.2 var(--type); color: #182230; }
+.rain-credit { position: absolute; left: clamp(20px, 3vw, 40px); bottom: calc(clamp(14px, 3vh, 30px) + 72px); z-index: 6; padding: .35rem 0; font: 400 var(--small)/1.2 var(--type); color: #182230; }
 .rain-credit a { color: inherit; text-decoration: none; }
 .rain-credit a:hover { text-decoration: underline; }
 
@@ -1445,7 +1442,7 @@ input {
   padding: 0.35rem 0;
   border: 0;
   background: none;
-  font: 400 12px/1.2 var(--type);
+  font: 400 var(--small)/1.2 var(--type);
   color: rgba(24, 34, 48, 0.66);
   cursor: pointer;
 }
@@ -1524,9 +1521,6 @@ input {
   .sources-panel { max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 3.8rem - 130px); }
   .in-nicetime .festival-info { max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 3.8rem - 160px); }
 }
-@media (min-width: 641px) and (max-width: 900px) {
-  .bottom-bar { width: calc(100vw - 270px); } /* the sources are on its right */
-}
 
 @media (max-width: 640px) {
   /* Flatten and darken background on mobile — no washed-out white */
@@ -1551,7 +1545,6 @@ input {
 
   /* Bottom bar: raised, with safe-area padding for iPhone home indicator */
   .bottom-bar {
-    width: calc(100vw - 20px);
     gap: 0.5rem;
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   }
@@ -1611,7 +1604,7 @@ input {
   .in-nicetime .corner {
     bottom: calc(68px + env(safe-area-inset-bottom, 0px)); /* above the months */
   }
-  .rain-credit { left: 16px; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+  .rain-credit { left: 16px; bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
 
   /* The results column follows the same safe area as search and the mode tabs. */
   .viewport {
@@ -1660,16 +1653,16 @@ input {
   }
 
   .fi-name {
-    font-size: 17px;
+    font-size: var(--large);
     margin-bottom: 0.12rem;
   }
 
   .fi-location {
-    font-size: 13px;
+    font-size: var(--small);
   }
 
   .fi-date {
-    font-size: 12.5px;
+    font-size: var(--small);
   }
 
   .fi-tags {
@@ -1677,7 +1670,7 @@ input {
   }
 
   .fi-tag {
-    font-size: 9.5px;
+    font-size: var(--small);
     padding: 0.1rem 0.38rem;
     background: rgba(36, 48, 64, 0.1);
   }
