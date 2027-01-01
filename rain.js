@@ -1,7 +1,7 @@
 // The rain and snow falling now, over the Weather globe. Where radars stand, as they measured it about ten minutes ago
 // (RainViewer). Everywhere else, as NASA's satellites last saw it (IMERG), a few hours ago. Both come as colored pictures;
 // their own color keys turn them back into millimeters an hour, so that one look does for both.
-import { breaths, createLayer } from "./clouds.js?v=2027.92";
+import { breaths, createLayer } from "./clouds.js?v=2027.93";
 
 const NASA = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=IMERG_Precipitation_Rate_30min&SRS=EPSG:4326&BBOX=-180,-90,180,90&FORMAT=image/png&TRANSPARENT=true";
 const RADAR = "https://api.rainviewer.com/public/weather-maps.json";

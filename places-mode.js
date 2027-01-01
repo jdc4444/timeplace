@@ -1,5 +1,5 @@
 import { t as tr } from "./app-language.js?v=2027.91";
-import { cityField, locationButton, whereIAm } from "./city-field.js?v=2027.92";
+import { cityField, locationButton, whereIAm } from "./city-field.js?v=2027.93";
 // Places: what is open, and what each press leads to.
 // Everything here comes from open data.
 import { eventsAt } from "./place-events.js?v=2027.84";
@@ -7,19 +7,19 @@ import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
 import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
-import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.92";
-import * as nicetime from "./nicetime.js?v=2027.92";
-import { choices } from "./nicetime-view.js?v=2027.92";
+import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.93";
+import * as nicetime from "./nicetime.js?v=2027.93";
+import { choices } from "./nicetime-view.js?v=2027.93";
 import { distance, height, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.92";
-import * as venuePage from "./place-draft.js?v=2027.92";
-import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.92";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.93";
+import * as venuePage from "./place-draft.js?v=2027.93";
+import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.93";
 
 let redraw = () => {};
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.84", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.92", import.meta.url).href;
 document.head.append(looks);
 venuePage.dress();
 // The page before stays one press away for the owner, where the address says ?draft=place.
@@ -665,7 +665,7 @@ export function createPlacesMode(globe) {
     const slot = el("div");
     slot.hidden = true;
     if (city) slot.addEventListener("click", (e) => { if (e.target.closest(".cb-title")) folded = slot.querySelector("details").open; });
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.92").then((m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.93").then((m) => {
       const i = nicetime.cityFor(at);
       return m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent, { open: city && !folded });
     }).catch((error) => console.warn("No facts about this city", error));

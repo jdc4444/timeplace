@@ -4,7 +4,7 @@
 // 2027 events out.
 import { dayIndex, isoDay, DAYS, LAST } from "./calendar.js?v=2027.25";
 import { dayRankScore } from "./event-rank.js?v=2027.25";
-import { dayLength, dayScore, niceness, nicenessColor, STANDARD } from "./nicetime.js?v=2027.92";
+import { dayLength, dayScore, niceness, nicenessColor, STANDARD } from "./nicetime.js?v=2027.93";
 
 const EARTH_KM = 6371;
 const toRad = (deg) => (deg * Math.PI) / 180;

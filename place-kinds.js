@@ -1,6 +1,6 @@
 // The kinds of place Plan knows, the words for them, and how good each city is for one.
 // The scores are made by scripts/build-place-kinds.py from Wikidata and OpenStreetMap.
-import { city, kmBetween } from "./nicetime.js?v=2027.92";
+import { city, kmBetween } from "./nicetime.js?v=2027.93";
 
 // [id, its name, one of them, the words that mean it, what else]. `search` is what Places is asked.
 // `inside`: rain matters less. `snow`: cold is good weather. `count`: the best known ones have no names worth showing.
