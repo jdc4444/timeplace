@@ -18,3 +18,13 @@ This does not change the design of the site. The globe softens into the page bes
 - Nothing holds empty space while it loads.
 - No notes about sources or checks on visitors' pages.
 - A 3D city shows the real hour and weather there when the day is today.
+
+## How a place is framed in 3D
+
+1. The place is the subject: its most telling side faces the camera, in the middle of the picture, whole, with its top clear of the edge.
+2. The eye stays low. Tall and iconic places stand against the sky or the horizon. Low buildings among others are seen from a little higher, so their roofs and courts read.
+3. The subject takes about two fifths of the picture. The rest is what belongs to it: its river, square, park, hill or skyline. Nothing stands in front.
+4. Water, parks, forecourts and long streets are the best foregrounds.
+5. A narrow screen steps back until the whole width fits.
+
+The 167 landmarks have a chosen view each in `landmark-camera.js`. Listed venues have a measured one in `data/place-views.json`. Everything else follows the general rules in `landmark-camera.js`.

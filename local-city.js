@@ -7,12 +7,12 @@
 // - In full screen the page's own column lies over the map: there is no second card and no scene controls.
 
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
-import { skylineBearing, courtyardView, landmarkFor, framing, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2027.47";
+import { skylineBearing, courtyardView, landmarkFor, framing, viewFor, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2028.05";
 import { isoDay, today } from "./calendar.js?v=2027.25";
 import { dayAir, readAir, stain, thickness } from "./air.js?v=2027.99";
 import { fetchFromLookups } from "./lookups.js?v=2027.70";
 import { dress } from "./city-look.js?v=2027.65";
-import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.99";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.05";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.93";
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 
@@ -181,7 +181,16 @@ export function computeSolarUtcDate(isoDate, localHour, { zone, lng = 0 } = {}) 
   return new Date(utcMillis);
 }
 
-const regionalFraming = (pose) => regionalPose(pose, sceneContainerEl?.clientHeight || undefined);
+const regionalFraming = (pose) => regionalPose(pose, sceneContainerEl?.clientHeight || undefined, sceneContainerEl?.clientWidth || undefined);
+const frameSize = () => ({ width: overlayEl?.clientWidth || innerWidth, height: overlayEl?.clientHeight || innerHeight });
+
+// A viewpoint for every listed venue, measured among the real buildings round it
+let placeViews = null;
+function ensurePlaceViews() {
+  return placeViews ??= fetch("./data/place-views.json", { signal: AbortSignal.timeout(2500) })
+    .then((r) => (r.ok ? r.json() : [])).catch(() => { placeViews = null; return []; });
+}
+const exactSpot = (at) => at.coordPrecision ? !["city", "district"].includes(at.coordPrecision) : Boolean(at.building || at.venue || at.name);
 
 // The best spot to look at each city from, for places without an exact address
 let cityViews = null;
@@ -481,6 +490,8 @@ export async function prepareCity(at, selected = false) {
       const target = { ...at, coordPrecision: at.name ? "site" : "city" };
       target.landmark = landmarkFor(target, await ensureLandmarks());
       target.outlook = outlookIn(target, await ensureCityViews(), place);
+      target.frame = { ...frameSize(), detailed: true };
+      target.view = exactSpot(target) ? viewFor(target, await ensurePlaceViews(), place) : null;
       if (turn !== preparation || isLocalCityOpen() || document.hidden) return;
       stageDetailed(place, savedView(target)?.orbit ?? framing(target));
       return;
@@ -1119,8 +1130,23 @@ async function frameContext(camera, current) {
   } finally { clearTimeout(timer); }
 }
 
+// The land arrives rough and then fine. The rough land may stand higher than the eye, and the map
+// then lifts the eye over it, for good. It may pass through until the land is whole.
+function holdHeight(token) {
+  const here = view, ground = here.map.ground;
+  ground.navigationConstraint = { type: "none" };
+  const started = performance.now();
+  const wait = setInterval(() => {
+    if (here.destroyed) return clearInterval(wait);
+    if (token === requestToken && (here.updating || here.animation) && !here.interacting && performance.now() - started < 12000) return;
+    clearInterval(wait);
+    if (token === requestToken) ground.navigationConstraint = { type: "stay-above" };
+  }, 400);
+}
+
 async function arrive(camera, { lat, lng, flight, checkContext }, token) {
   const current = () => token === requestToken && isLocalCityOpen();
+  holdHeight(token);
   if (flight && !flight.reduced) {
     view.camera = overhead(lat, lng, flight.altitude);
     // The view can be ready while its canvas is still suspended or showing
@@ -1157,6 +1183,7 @@ async function arrive(camera, { lat, lng, flight, checkContext }, token) {
     let stable = 0;
     // A small preview takes no room until it is drawn, so it can wait for its tiles.
     // The large map beside Places can't: its page is already there.
+    let twice = false;
     const most = overlayEl.classList.contains("is-embedded") && !overlayEl.classList.contains("is-result-map") ? 15000 : 5000;
     while (current()) {
       await new Promise(requestAnimationFrame);
@@ -1168,7 +1195,12 @@ async function arrive(camera, { lat, lng, flight, checkContext }, token) {
         continue;
       }
       stable = view.updating ? 0 : stable + 1;
-      if (stable >= 3 && elapsed >= 250 || elapsed >= most) break;
+      if (elapsed >= most) break;
+      if (stable < 3 || elapsed < 250) continue;
+      if (twice || view.interacting) break;
+      // Once more, now that the height of the ground is known
+      twice = true; stable = 0;
+      await view.goTo(camera, { animate: false }).catch(() => {});
     }
     const contextZoom = checkContext ? await frameContext(camera, current) : undefined;
     if (current()) browserReady(token);
@@ -1193,7 +1225,7 @@ async function openDetailedCity(place, selection, token) {
   const { flight } = selection;
   // Resolve the bearing in parallel with geometry. Once the camera is
   // visible a late result can offer Skyline, but must never swivel the shot.
-  let canReframe = !saved && !currentSelection.landmark && !courtyardView(currentSelection) && exact;
+  let canReframe = !saved && !currentSelection.landmark && !currentSelection.view && !courtyardView(currentSelection) && exact;
   cityBackdrop(place.id).then(scene => {
     if (token !== requestToken) return;
     const bearing = skylineBearing([lat, lng], scene);
@@ -1329,14 +1361,17 @@ export async function openLocalCity(selection = {}) {
   overlayEl.hidden = false;
   loadingEl.textContent = flight ? "Flying to " + (selection.city || selection.name || "the city") + "…" : "Loading the map…";
   loadingEl.hidden = false;
-  const [place, landmarks, views] = await Promise.all([detailedAt({ lat, lng }), ensureLandmarks(), ensureCityViews()]);
+  const [place, landmarks, views, spots] = await Promise.all([detailedAt({ lat, lng }), ensureLandmarks(), ensureCityViews(), ensurePlaceViews()]);
   if (token !== requestToken) return;
   currentSelection.outlook = outlookIn(currentSelection, views, place);
+  currentSelection.frame = { ...frameSize(), detailed: Boolean(place) };
+  currentSelection.view = exactSpot(currentSelection) ? viewFor(currentSelection, spots, place) : null;
   currentSelection.landmark = landmarkFor(currentSelection, landmarks);
   currentSelection.savedView = savedView(currentSelection);
   if (currentSelection.landmark) currentSelection.height ??= currentSelection.landmark.height;
   if (place && await openDetailedCity(place, selection, token)) return;
   if (token !== requestToken) return;
+  if (place) currentSelection.view = null;
   dropDetailed();
 
   try {
@@ -1374,7 +1409,8 @@ export async function openLocalCity(selection = {}) {
   const initialPrecision = selection.coordPrecision || (selection.building || selection.venue ? "building" : "city");
   const saved = currentSelection.savedView;
   const pose = saved?.orbit ?? framing({ ...currentSelection, coordPrecision: initialPrecision });
-  const immediateCam = saved?.eye ?? regionalFraming(pose);
+  // Heights in saved and OpenCities views are not measured from the sea, as here
+  const immediateCam = saved?.eye ?? regionalFraming(saved || place ? { ...pose, height: undefined } : pose);
 
   const pending = overlayEl.classList.contains("is-arriving") ? flight : null;
   const initialFlight = arrive(immediateCam, { lat, lng, flight: pending, checkContext: pose.checkContext }, token);
@@ -1415,7 +1451,7 @@ export async function openLocalCity(selection = {}) {
   drawRoute(selection.path);
 
   // 3. Refine camera subtly only when unsaved and building lookup improved coords or height
-  if (!saved && !currentSelection.landmark && bldgInfo?.found && bldgInfo?.nameMatched) {
+  if (!saved && !currentSelection.landmark && !currentSelection.view && bldgInfo?.found && bldgInfo?.nameMatched) {
     const refinedCam = regionalFraming(framing({ ...currentSelection, lat: targetLat, lng: targetLng, coordPrecision: "building" }));
     if (contextZoom != null) refinedCam.zoom = Math.min(contextZoom, refinedCam.zoom);
     const movedMeters = haversineKm(lat, lng, targetLat, targetLng) * 1000;
@@ -1441,6 +1477,7 @@ export async function openLocalCity(selection = {}) {
       isLocalCityOpen() &&
       highlightedCount === 0 &&
       !bldgInfo?.found &&
+      !currentSelection.view &&
       view?.map
     ) {
       autoTerrainSatelliteActive = true;

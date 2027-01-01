@@ -1,176 +1,176 @@
 import { originals, imported } from "./camera-transfer.js?v=2027.84";
 // OpenCities orbit coordinates: latitude/longitude, compass degrees, radians above
-// the horizon and slant distance in metres. These are new defaults, never saves.
+// the horizon and slant distance in metres, then where given the height aimed at and the width to fit. These are new defaults, never saves.
 // Prefer open sight lines across water, parks, forecourts and long streets.
 export const landmarkShots = new Map(Object.entries({
   // Look back across the Chao Phraya, with Bangkok behind the prang.
   "Wat Arun": [86, .18, 365],
-  "Grand Palace": [110, .46, 990],
+  "Grand Palace": [140, 0.22, 160, 6, 78],
   "CentralWorld": [253, .29, 510],
   "Empire State Building": [299, .225, 1010],
-  "Statue of Liberty": [318, .105, 255],
+  "Statue of Liberty": [340, 0.21, 260, 26, 105],
   "Eiffel Tower": [313, .105, 790],
-  "Colosseum": [115, .33, 470],
+  "Colosseum": [50, 0.11, 370, 43, 176],
   "St. Peter's Basilica": [274, .18, 570],
-  "Big Ben": [268, .14, 275],
-  "Tower of London": [346, .49, 610],
+  "Big Ben": [80, 0.11, 350, 58, 17],
+  "Tower of London": [345, 0.27, 430, 27],
   "Sagrada Família": [310, .17, 430],
   "Burj Khalifa": [307, .13, 1890],
   "Tokyo Tower": [305, .16, 780],
-  "Sydney Opera House": [174, .09, 480],
-  "Taj Mahal": [0, .09, 360],
+  "Sydney Opera House": [170, 0.16, 320, 32, 154],
+  "Taj Mahal": [90, 0.21, 290, 181, 110],
   "Louvre Museum": [113, .41, 700],
   "One World Trade Center": [107, .155, 1320],
-  "Chrysler Building": [29, .235, 745],
-  "Marina Bay Sands": [119, .105, 855],
+  "Chrysler Building": [330, 0.27, 600, 150, 87],
+  "Marina Bay Sands": [120, 0.11, 720, 110, 268],
   "Petronas Towers": [295, .18, 1120],
-  "Burj Al Arab": [57, .09, 830],
-  "Flatiron Building": [209, .15, 245],
-  "Golden Gate Bridge": [76, .22, 2950],
+  "Burj Al Arab": [57, 0.11, 640, 125],
+  "Flatiron Building": [190, 0.16, 230, 59],
+  "Golden Gate Bridge": [75, 0.16, 2000, 70, 1350],
   "Brooklyn Bridge": [38, .125, 1360],
-  "Tower Bridge": [98, .11, 560],
-  "Sydney Harbour Bridge": [283, .14, 1460],
+  "Tower Bridge": [300, 0.11, 660, 35, 315],
+  "Sydney Harbour Bridge": [130, 0.16, 1050, 70, 502],
   "Times Square": [29, .14, 395],
-  "Central Park": [29, .64, 4320],
-  "National Mall": [91, .38, 3700],
+  "Central Park": [29, 0.5, 3300, 39],
+  "National Mall": [91, 0.3, 2200, 15],
   "Palm Jumeirah": [324, .99, 7600],
-  "Great Wall of China": [67, .47, 1480],
-  "Forbidden City": [0, .57, 1930],
-  "Machu Picchu": [23, .5, 1050],
-  "Christ the Redeemer": [272, .15, 218],
-  "Petra": [232, .21, 211],
-  "Chichen Itza": [146, .26, 270],
-  "Pyramid of the Sun": [105, .25, 563],
+  "Great Wall of China": [250, 0.25, 1080, 560],
+  "Forbidden City": [0, 0.25, 500, 61],
+  "Machu Picchu": [340, 0.3, 830, 2459],
+  "Christ the Redeemer": [95, 0.2, 700, 692],
+  "Petra": [120, 0.25, 420, 380],
+  "Chichen Itza": [50, 0.11, 250, 31, 71],
+  "Pyramid of the Sun": [40, 0.21, 800, 2373, 320],
   "Great Pyramid of Giza": [246, .21, 660],
-  "Guggenheim Museum": [105, .31, 189],
-  "Hagia Sophia": [39, .33, 361],
-  "Angkor Wat": [90, .31, 780],
-  "Zócalo": [17, .62, 646],
-  "Acropolis of Athens": [127, .35, 650],
-  "Buckingham Palace": [242, .24, 471],
+  "Guggenheim Museum": [120, 0.16, 230, 56],
+  "Hagia Sophia": [110, 0.21, 420, 60, 166],
+  "Angkor Wat": [20, 0.21, 260, 62, 90],
+  "Zócalo": [320, 0.3, 620, 3],
+  "Acropolis of Athens": [45, 0.2, 670, 148],
+  "Buckingham Palace": [225, 0.2, 340, 26],
   "Notre-Dame de Paris": [65, .26, 402],
   "Brandenburg Gate": [268, .16, 206],
-  "Leaning Tower of Pisa": [102, .15, 175],
-  "Kremlin": [17, .46, 1590],
-  "Neuschwanstein Castle": [323, .26, 485],
-  "Palace of Versailles": [99, .35, 997],
+  "Leaning Tower of Pisa": [60, 0.11, 240, 26, 18],
+  "Kremlin": [20, 0.24, 830, 171],
+  "Neuschwanstein Castle": [140, 0.16, 380, 986],
+  "Palace of Versailles": [310, 0.27, 1050, 152, 420],
   "CN Tower": [348, .14, 1300],
   "Willis Tower": [71, .18, 1120],
-  "Shanghai Tower": [117, .12, 1580],
+  "Shanghai Tower": [117, 0.12, 1950, 272],
   "Space Needle": [37, .16, 455],
-  "Arc de Triomphe": [296, .17, 237],
-  "Pantheon": [184, .39, 191],
-  "Alhambra": [143, .39, 1110, 0],
-  "Blue Mosque": [205, .27, 437],
+  "Arc de Triomphe": [80, 0.11, 210, 59, 54],
+  "Pantheon": [180, 0.16, 220, 30, 60],
+  "Alhambra": [140, 0.2, 480, 154],
+  "Blue Mosque": [10, 0.27, 360, 61, 129],
   "Westminster Abbey": [132, .37, 329],
-  "Lincoln Memorial": [270, .12, 326],
+  "Lincoln Memorial": [80, 0.16, 170, 28, 83],
   "Washington Monument": [92, .11, 541],
-  "US Capitol": [89, .21, 732],
+  "US Capitol": [90, 0.16, 490, 56, 230],
   "White House": [8, .24, 294],
-  "Grand Central Terminal": [29, .36, 327],
-  "Rockefeller Center": [295, .3, 680],
-  "Hollywood Sign": [355, .27, 494],
+  "Grand Central Terminal": [29, 0.24, 270, 44],
+  "Rockefeller Center": [300, 0.2, 560, 149],
+  "Hollywood Sign": [110, 0.3, 900, 486],
   "Gateway Arch": [277, .12, 637],
-  "Alcatraz Island": [312, .29, 1140],
+  "Alcatraz Island": [50, 0.3, 1000, 44, 476],
   "Independence Hall": [187, .21, 232],
-  "Mount Rushmore": [316, .18, 420],
-  "Château Frontenac": [308, .27, 455],
-  "Metropolitan Museum": [294, .41, 598],
-  "Las Vegas Strip": [3, .33, 3150],
-  "Sistine Chapel": [32, .65, 222],
-  "Trevi Fountain": [348, .32, 159],
-  "Florence Cathedral": [75, .31, 431],
-  "Rialto Bridge": [32, .23, 188],
-  "St Mark's Basilica": [94, .25, 261],
-  "Pompeii": [52, .76, 2580],
+  "Mount Rushmore": [316, 0.18, 500, 1715],
+  "Château Frontenac": [280, 0.16, 370, 93, 149],
+  "Metropolitan Museum": [100, 0.11, 700, 56, 334],
+  "Las Vegas Strip": [3, 0.24, 1500, 661],
+  "Sistine Chapel": [140, 0.22, 160, 38, 48],
+  "Trevi Fountain": [348, 0.75, 160, 29],
+  "Florence Cathedral": [350, 0.21, 480, 100, 162],
+  "Rialto Bridge": [40, 0.24, 270, 6],
+  "St Mark's Basilica": [70, 0.11, 210, 20, 67],
+  "Pompeii": [335, 0.3, 1080, 33],
   "Milan Cathedral": [92, .21, 378],
-  "Palace of Westminster": [291, .18, 624],
-  "Stonehenge": [236, .43, 163],
-  "Edinburgh Castle": [210, .27, 670],
-  "Windsor Castle": [133, .41, 705],
-  "Prague Castle": [320, .32, 940],
+  "Palace of Westminster": [300, 0.22, 600, 68, 287],
+  "Stonehenge": [45, 0.25, 240, 104],
+  "Edinburgh Castle": [40, 0.27, 520, 142],
+  "Windsor Castle": [160, 0.27, 570, 75],
+  "Prague Castle": [330, 0.11, 770, 92, 366],
   "Charles Bridge": [26, .26, 979],
   "Cologne Cathedral": [261, .23, 468],
-  "Reichstag Building": [86, .21, 419],
-  "Berlin Wall Memorial": [42, .65, 337],
-  "Anne Frank House": [116, .29, 132],
-  "Rijksmuseum": [24, .29, 379],
-  "Atomium": [30, .19, 302],
-  "Mont Saint-Michel": [344, .21, 762],
+  "Reichstag Building": [60, 0.11, 350, 24, 167],
+  "Berlin Wall Memorial": [300, 0.11, 160, 9, 45],
+  "Anne Frank House": [100, 0.16, 160, 8, 33],
+  "Rijksmuseum": [30, 0.16, 330, 26, 157],
+  "Atomium": [10, 0.21, 460, 99, 105],
+  "Mont Saint-Michel": [340, 0.14, 510, 82],
   "Sacré-Cœur": [4, .18, 310],
-  "Musée d'Orsay": [203, .28, 418],
-  "Pont du Gard": [329, .23, 574],
-  "Château de Chambord": [142, .3, 488],
-  "La Pedrera": [310, .31, 201],
-  "Park Güell": [334, .53, 770],
-  "Royal Palace of Madrid": [12, .29, 555],
-  "Prado Museum": [101, .33, 450],
-  "Belém Tower": [18, .1, 209],
-  "Parthenon": [286, .22, 257],
-  "Dubrovnik City Walls": [334, .49, 1330],
-  "St Basil's Cathedral": [137, .19, 292],
-  "Hermitage Museum": [312, .31, 614],
-  "Vienna State Opera": [346, .36, 292],
-  "Schönbrunn Palace": [355, .23, 665],
-  "Hungarian Parliament": [74, .13, 651],
-  "Sensō-ji": [355, .24, 294],
-  "Meiji Shrine": [0, .58, 383],
+  "Musée d'Orsay": [180, 0.11, 420, 31, 200],
+  "Pont du Gard": [220, 0.11, 650, 44, 260],
+  "Château de Chambord": [120, 0.11, 460, 94, 182],
+  "La Pedrera": [0, 0.16, 170, 57, 70],
+  "Park Güell": [250, 0.11, 210, 154, 99],
+  "Royal Palace of Madrid": [70, 0.25, 620, 654],
+  "Prado Museum": [90, 0.38, 410, 641, 200],
+  "Belém Tower": [70, 0.11, 170, 17, 41],
+  "Parthenon": [130, 0.16, 240, 154, 78],
+  "Dubrovnik City Walls": [20, 0.3, 950, 18],
+  "St Basil's Cathedral": [350, 0.11, 210, 155, 57],
+  "Hermitage Museum": [160, 0.11, 720, 14, 290],
+  "Vienna State Opera": [0, 0.22, 260, 46, 115],
+  "Schönbrunn Palace": [20, 0.11, 390, 57, 185],
+  "Hungarian Parliament": [60, 0.22, 520, 56, 245],
+  "Sensō-ji": [320, 0.11, 170, 22, 65],
+  "Meiji Shrine": [90, 0.11, 340, 50, 160],
   "Fushimi Inari Shrine": [93, .45, 295],
-  "Kinkaku-ji": [346, .16, 169],
-  "Himeji Castle": [22, .24, 499],
+  "Kinkaku-ji": [10, 0.14, 130, 91],
+  "Himeji Castle": [20, 0.2, 390, 69],
   "Osaka Castle": [301, .27, 390],
-  "Gyeongbokgung": [359, .51, 1120],
-  "Taipei 101": [302, .14, 1250],
-  "Victoria Peak": [207, .34, 1730],
-  "Temple of Heaven": [0, .22, 282],
-  "Summer Palace": [15, .3, 1660],
-  "Terracotta Army": [279, .66, 860],
-  "Potala Palace": [358, .22, 787],
-  "Shwedagon Pagoda": [28, .21, 449],
-  "Borobudur": [275, .5, 378],
-  "Prambanan": [258, .29, 373],
+  "Gyeongbokgung": [0, 0.33, 560, 34],
+  "Taipei 101": [302, 0.12, 1370, 248],
+  "Victoria Peak": [20, 0.3, 1500, 447],
+  "Temple of Heaven": [60, 0.16, 210, 65, 32],
+  "Summer Palace": [20, 0.25, 830, 102],
+  "Terracotta Army": [150, 0.11, 240, 485, 16],
+  "Potala Palace": [0, 0.11, 930, 3691, 370],
+  "Shwedagon Pagoda": [70, 0.21, 310, 80, 125],
+  "Borobudur": [150, 0.11, 360, 277, 144],
+  "Prambanan": [90, 0.11, 240, 153, 15],
   "Merlion": [236, .12, 138],
-  "Gardens by the Bay": [248, .36, 896],
-  "Gateway of India": [302, .16, 182],
-  "Red Fort": [91, .42, 1450],
-  "Lotus Temple": [214, .31, 296],
-  "Amber Fort": [305, .32, 781],
-  "Sigiriya": [93, .38, 852],
-  "Mecca Clock Tower": [173, .18, 1540],
-  "Sheikh Zayed Mosque": [268, .29, 845],
-  "Dome of the Rock": [1, .28, 231],
-  "Western Wall": [82, .39, 240],
-  "Baalbek": [263, .44, 616],
-  "Mount Fuji": [156, .38, 23500],
-  "Great Sphinx": [263, .13, 221],
-  "Abu Simbel": [293, .18, 241],
+  "Gardens by the Bay": [0, 0.4, 900, 15],
+  "Gateway of India": [330, 0.11, 160, 13, 50],
+  "Red Fort": [90, 0.28, 1080, 217],
+  "Lotus Temple": [90, 0.11, 210, 250, 70],
+  "Amber Fort": [300, 0.2, 600, 482],
+  "Sigiriya": [93, 0.25, 950, 295],
+  "Mecca Clock Tower": [173, 0.14, 1820, 560],
+  "Sheikh Zayed Mosque": [0, 0.21, 650, 48, 260],
+  "Dome of the Rock": [280, 0.11, 170, 368, 56],
+  "Western Wall": [350, 0.11, 160, 353, 76],
+  "Baalbek": [300, 0.28, 480, 1146],
+  "Mount Fuji": [156, 0.25, 14000, 2487],
+  "Great Sphinx": [265, 0.17, 190, 17],
+  "Abu Simbel": [300, 0.17, 300, 197],
   "Valley of the Kings": [256, .67, 1430],
-  "Karnak Temple": [112, .47, 1230],
-  "Luxor Temple": [163, .39, 581],
-  "Hassan II Mosque": [124, .18, 700],
-  "Table Mountain": [176, .33, 6700],
+  "Karnak Temple": [110, 0.28, 770, 80],
+  "Luxor Temple": [90, 0.11, 580, 78, 230],
+  "Hassan II Mosque": [140, 0.11, 720, 31, 248],
+  "Table Mountain": [180, 0.2, 5200, 844],
   "Victoria Falls": [352, .46, 3410],
-  "Lalibela Churches": [41, .78, 283],
-  "Iguazu Falls": [210, .44, 3390],
+  "Lalibela Churches": [40, 0.35, 480, 2478],
+  "Iguazu Falls": [210, 0.4, 2600, 183],
   "Plaza de Mayo": [103, .47, 529],
-  "Easter Island Moai": [195, .18, 406],
-  "Uluru": [87, .25, 6290],
-  "Sky Tower": [201, .17, 798],
+  "Easter Island Moai": [160, 0.2, 310, 9],
+  "Uluru": [87, 0.2, 4500, 925],
+  "Sky Tower": [160, 0.11, 780, 148, 40],
   "Sugarloaf Mountain": [77, .28, 1850],
-  "Copacabana": [323, .27, 4560],
+  "Copacabana": [290, 0.3, 1090, 27, 516],
   "Hoover Dam": [22, .48, 898],
-  "Dubai Frame": [128, .145, 410],
-  "Panama Canal": [320, .78, 6800],
-  "Library of Congress": [111, .31, 347],
-  "Pearl Harbor Memorial": [41, .34, 499],
-  "Niagara Falls": [235, .41, 1560],
-  "Walt Disney World": [351, .65, 2850],
-  "Guggenheim Bilbao": [199, .21, 413],
-  "Helsinki Cathedral": [1, .215, 287],
+  "Dubai Frame": [180, 0.11, 550, 75, 90],
+  "Panama Canal": [320, 0.3, 1790, 18],
+  "Library of Congress": [70, 0.11, 370, 45, 175],
+  "Pearl Harbor Memorial": [90, 0.11, 240, 2, 50],
+  "Niagara Falls": [160, 0.28, 950, 104],
+  "Walt Disney World": [0, 0.11, 210, 45, 35],
+  "Guggenheim Bilbao": [200, 0.2, 390, 21],
+  "Helsinki Cathedral": [30, 0.16, 240, 66, 63],
   "Stockholm Palace": [246, .32, 472],
-  "Wawel Castle": [62, .34, 583],
-  "Chartres Cathedral": [81, .24, 372],
-  "Bagan Temples": [49, .28, 2170],
+  "Wawel Castle": [20, 0.11, 270, 50, 126],
+  "Chartres Cathedral": [350, 0.21, 390, 181, 144],
+  "Bagan Temples": [60, 0.25, 830, 171],
 }));
 
 const rad = Math.PI / 180;
@@ -288,6 +288,46 @@ export function courtyardView(sel) {
   }
 }
 
+// Half the height of the picture, one metre away. OpenCities looks through a 38° lens, 54° on
+// a phone held upright; the white map spreads its 55° across the diagonal.
+export function lens({ width, height } = {}, detailed = true) {
+  if (!(width > 0 && height > 0)) [width, height] = [1200, 800];
+  return detailed ? Math.tan((width < 640 && width / height < .8 ? 27 : 19) * rad)
+    : Math.tan(27.5 * rad) * height / Math.hypot(width, height);
+}
+
+// A viewpoint measured among the real buildings round a spot (data/place-views.json):
+// [lat, lng, facing, rise, height and width of the subject as seen, metres east and north to its
+// middle, height of the aim above sea or city level, 1 for an OpenCities city].
+export function viewFor(at, list, detailed) {
+  let best = null, off = 45;
+  for (const row of list) {
+    if (Math.abs(row[0] - at.lat) > .0005 || Boolean(row[9]) !== Boolean(detailed)) continue;
+    const d = metres(at.lat, at.lng, row[0], row[1]);
+    if (d < off) { off = d; best = row; }
+  }
+  return best;
+}
+
+// How much of the width a subject may take: more on a phone held upright.
+const across = aspect => Math.min(.8, Math.max(.46, .46 + (1.3 - aspect) * .5));
+
+// The landmark views are composed for a wide window. A narrow one steps back until its subject fits.
+function fitted(distance, wide, frame) {
+  if (!(frame?.width > 0 && frame.height > 0)) return distance;
+  const aspect = frame.width / frame.height, seen = 2 * lens(frame, frame.detailed !== false) * aspect * across(aspect);
+  return Math.round(Math.max(distance, wide ? wide / seen : aspect < 1 ? distance * .2375 * 2 / seen : 0));
+}
+
+// The subject takes about two fifths of the picture: large enough to read, with its city round it.
+export function viewPose([lat, lng, facing, rise, tall, wide, east, north, aim, detailed], frame) {
+  const half = lens(frame, detailed), aspect = frame?.width > 0 && frame.height > 0 ? frame.width / frame.height : 1.5;
+  return {
+    at: [lat + north / 111320, lng + east / (111320 * Math.cos(lat * rad))], facing, rise,
+    distance: Math.max(130, tall / (2 * half * .38), wide / (2 * half * aspect * across(aspect))), height: aim,
+  };
+}
+
 export function framing(sel) {
   const courtyard = courtyardView(sel);
   if (courtyard) return courtyard;
@@ -301,25 +341,26 @@ export function framing(sel) {
   }
   let checkContext = false;
   let shot = landmark && landmarkShots.get(landmark.name);
+  if (!shot && sel.view) return viewPose(sel.view, sel.frame);
   if (!shot) {
-    // A consistent approach for the same place, even on a different tour.
-    const facing = (!area && sel.skyline != null) ? sel.skyline : Math.round((lat * 1009 + lng * 997) % 360 + 360) % 360;
-    if (area) shot = [facing, .53, 1500];
+    // Towards the skyline. Without one, away from the afternoon sun, which then falls on what we see.
+    const facing = (!area && sel.skyline != null) ? sel.skyline : lat < 0 ? 145 : 35;
+    if (area) shot = [facing, .36, 1500];
     // Open foreground lets us see the skyline. Keep enough elevation to
     // clear the opposite roofline when a square has no authored view.
     else if (/\b(plaza|piazza|square|platz|praca|plein|maydan|zocalo)\b/.test(norm(name)) || /platz$/.test(norm(name)))
       shot = [facing, .36, 175];
     else if (/bridge|harbour|waterfront|beach|bayfront/i.test(name)) shot = [facing, .19, Math.max(770, h * 6)];
-    else if (/park\b|palace|complex|ruins|stadium|fortress|national mall|gardens|acropolis|great wall/i.test(name)) shot = [facing, .63, Math.max(780, h * 4)];
+    else if (/park\b|palace|complex|ruins|stadium|fortress|national mall|gardens|acropolis|great wall/i.test(name)) shot = [facing, .36, Math.max(620, h * 4)];
     else if (h >= 150) shot = [facing, .18, h * 2.4];
-    else if (h >= 30) shot = [facing, .33, Math.max(225, h * 3.1)];
+    else if (h >= 30) shot = [facing, .26, Math.max(260, h * 3.6)];
     else {
-      shot = [facing, .68, sel.coordPrecision === "site" ? 420 : 235];
+      shot = [facing, .42, sel.coordPrecision === "site" ? 420 : 260];
       checkContext = !landmark;
     }
   }
-  // On a hill a shot may say how far above the ground it aims.
-  const [facing, rise, distance, height] = shot;
+  // A shot may say at what height it aims, and how wide its subject is.
+  const [facing, rise, far, height, wide] = shot, distance = landmark ? fitted(far, wide, sel.frame) : far;
   return { at: [landmark?.lat ?? lat, landmark?.lng ?? lng], facing, rise, distance, ...(height != null && { height }), ...(checkContext && { checkContext }) };
 }
 
@@ -358,13 +399,22 @@ export function contextZoomOut(frame, updating, name = "") {
   return Math.min(1.4, (44 - occupied) / 10);
 }
 
-export function regionalFraming(pose, height = 1100) {
+export function regionalFraming(pose, height = 1100, width = height * 1.5) {
   const [lat, lng] = pose.at;
-  // ArcGIS uses zoom at the target, for a picture of this many pixels: the
-  // small preview must stand as far off as the full window. A higher tilt brings the eye lower.
-  const zoom = Math.log2(156543 * Math.cos(lat * rad) * Math.max(120, height) / pose.distance);
-  return { target: [lng, lat], heading: pose.facing, tilt: Math.min(84, 90 - pose.rise / rad),
-    zoom: Math.max(11, Math.min(19, zoom)) };
+  const heading = pose.facing, tilt = Math.min(84, 90 - pose.rise / rad);
+  // A known height to aim at: stand exactly there
+  if (pose.height != null) {
+    const back = pose.distance * Math.cos(pose.rise) / 111320;
+    return { position: {
+      latitude: lat - Math.cos(heading * rad) * back,
+      longitude: lng - Math.sin(heading * rad) * back / Math.cos(lat * rad),
+      z: pose.height + pose.distance * Math.sin(pose.rise) }, heading, tilt };
+  }
+  // ArcGIS uses zoom at the target, for a picture of this many pixels: the small preview shows as
+  // much as the full window, and both as much as OpenCities from the same distance.
+  const seen = pose.distance * 2 * lens({ width, height });
+  const zoom = Math.log2(156543 * Math.cos(lat * rad) * Math.max(120, height) / seen);
+  return { target: [lng, lat], heading, tilt, zoom: Math.max(11, Math.min(19.5, zoom)) };
 }
 
 // Older Small World and WikiWorld use ArcGIS eye positions. Localworld saved
