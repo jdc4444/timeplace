@@ -4,6 +4,29 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f2f4f7" />
+    <link rel="canonical" href="https://world.futuro.studio/" />
+    <script>
+      // The site moved here from futuro.studio/smallworld. Old links go on to the same page, and bring what
+      // this browser had saved there: that stays behind the #, so no server is told.
+      {
+        const mine = /^small-world\./, home = "https://world.futuro.studio/";
+        if (location.hostname === "futuro.studio" || location.hostname === "www.futuro.studio") {
+          const kept = {};
+          try { for (const key of Object.keys(localStorage)) if (mine.test(key)) kept[key] = localStorage.getItem(key); } catch {}
+          const bag = Object.keys(kept).length ? "#moved=" + encodeURIComponent(JSON.stringify(kept)) + "&to=" + encodeURIComponent(location.hash) : location.hash;
+          location.replace(home + location.search + bag);
+        } else if (location.hash.startsWith("#moved=")) {
+          const [bag, to = ""] = location.hash.slice(7).split("&to=");
+          try {
+            const kept = /^https:\/\/(www\.)?futuro\.studio\//.test(document.referrer) ? JSON.parse(decodeURIComponent(bag)) : {};
+            for (const key in kept) if (mine.test(key) && typeof kept[key] === "string" && localStorage.getItem(key) === null) localStorage.setItem(key, kept[key]);
+          } catch {}
+          let page = "";
+          try { page = decodeURIComponent(to); } catch {}
+          history.replaceState(null, "", location.pathname + location.search + (page.startsWith("#") ? page : ""));
+        }
+      }
+    </script>
     <title>The World</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Ccircle cx='48' cy='48' r='42' fill='%23e6ebf3'/%3E%3Cpath d='M24 44c11-15 37-18 49-9 8 7 6 22-5 30-14 10-33 7-43-6-4-5-4-10-1-15z' fill='%23c7d2e4'/%3E%3C/svg%3E" />
     <link rel="preload" href="./fonts/raleway-latin.woff2" as="font" type="font/woff2" crossorigin />
