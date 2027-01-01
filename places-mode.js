@@ -14,11 +14,11 @@ import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
 import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2028.32";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { choices } from "./nicetime-view.js?v=2028.33";
+import { choices } from "./nicetime-view.js?v=2028.34";
 import { distance, height, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.33";
-import * as venuePage from "./place-draft.js?v=2028.33";
-import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.33";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.34";
+import * as venuePage from "./place-draft.js?v=2028.34";
+import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.34";
 
 let redraw = () => {};
 
@@ -129,6 +129,20 @@ export function matchKinds(text) {
   const want = ALSO[q] ?? q;
   const score = ({ name }) => (name === want || single(name) === want ? 4 : name.startsWith(`${q} `) ? 3.5 : name.startsWith(want) ? 3 : ` ${name}`.includes(` ${want}`) ? 2 : 0);
   return NAMED.map((t) => ({ t, s: score(t) })).filter((x) => x.s).sort((a, b) => b.s - a.s || a.t.name.length - b.t.name.length).map((x) => ({ ...x.t, exact: x.s === 4 }));
+}
+
+// A resolver can return the expanded name for initials. Require a complete
+// match and verify any city qualifier against a component of the address.
+function matchesInitials(spot, text) {
+  const words = simple(spot.name ?? "").split(" ");
+  if (words.length < 3) return false;
+  const initials = words.filter(w => !/^(and|the|of|for|in|at)$/.test(w)).map(w => w[0]).join("");
+  if (!/^[a-z]{3,}$/.test(initials)) return false;
+  const q = simple(text);
+  return q === initials || (spot.displayName ?? "").split(",").some(part => {
+    const city = simple(part);
+    return city && (q === initials + " " + city || q === city + " " + initials);
+  });
 }
 
 // "museums in Rome" → what and where.
@@ -880,7 +894,7 @@ export function createPlacesMode(globe) {
     const began = performance.now();
     slot.hidden = true;
     if (!city) notes.append(slot);
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.33").then(async (m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.34").then(async (m) => {
       const i = nicetime.cityFor(at);
       const brief = await m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
       if (city && !slot.hidden && performance.now() - began > 60) unfold(slot);
@@ -901,9 +915,10 @@ export function createPlacesMode(globe) {
     if (landmark) return { city: landmark };
     if (exact != null) return { city: cityOf(exact) };
     const spot = await resolvePlace(text).catch(() => null);
-    if (spot && Number.isFinite(Number(spot.lat)) && simple(spot.name ?? "").includes(q)) {
+    const expanded = spot && matchesInitials(spot, text);
+    if (spot && Number.isFinite(Number(spot.lat)) && Number.isFinite(Number(spot.lng)) && (expanded || simple(spot.name ?? "").includes(q))) {
       const lat = Number(spot.lat), lng = Number(spot.lng);
-      return { city: { ...cityOf(nicetime.cityFor({ lat, lng })), lat, lng, name: text.replace(/^./, (c) => c.toUpperCase()) } };
+      return { city: { ...cityOf(nicetime.cityFor({ lat, lng })), lat, lng, name: expanded ? spot.name : text.replace(/^./, (c) => c.toUpperCase()) } };
     }
     return cities.length ? { city: cityOf(cities[0].i) } : areas.length ? { area: areas[0] } : null;
   }
@@ -911,7 +926,7 @@ export function createPlacesMode(globe) {
   // The one place with exactly this name, such as Table Mountain, or null.
   async function called(what, near = null) {
     const spot = await resolvePlace(near ? `${what}, ${near.city}` : what).catch(() => null);
-    if (!spot || simple(spot.name ?? "") !== simple(what)) return null;
+    if (!spot || (simple(spot.name ?? "") !== simple(what) && !matchesInitials(spot, what))) return null;
     const lat = Number(spot.lat), lng = Number(spot.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || (near && nicetime.kmBetween(near, { lat, lng }) > 60)) return null;
     const c = cityOf(nicetime.cityFor({ lat, lng }));
