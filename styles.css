@@ -1431,6 +1431,11 @@ input {
 }
 .corner > * { pointer-events: auto; }
 
+/* Who measured the rain on Weather's globe */
+.rain-credit { position: absolute; left: clamp(20px, 3vw, 40px); bottom: clamp(14px, 3vh, 30px); z-index: 6; padding: .35rem 0; font: 400 12px/1.2 var(--type); color: #182230; }
+.rain-credit a { color: inherit; text-decoration: none; }
+.rain-credit a:hover { text-decoration: underline; }
+
 .sources {
   padding: 0.35rem 0;
   border: 0;
@@ -1602,6 +1607,7 @@ input {
   .in-nicetime .corner {
     bottom: calc(68px + env(safe-area-inset-bottom, 0px)); /* above the months */
   }
+  .rain-credit { left: 16px; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 
   /* Festival list */
   .festival-info {

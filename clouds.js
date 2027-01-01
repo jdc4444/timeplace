@@ -55,12 +55,19 @@ void main() {
   gl_FragColor = vec4(mix(vec3(1.), vec3(.52, .57, .65), shade * (1. - c * .5)), a);
 }`;
 
-export function createClouds(THREE, parent, radius, today) {
+export const createClouds = (THREE, parent, radius, today) => createLayer(THREE, parent, radius, today, {
+  name: "Clouds", fragment: FRAGMENT, channels: 1, minutes: 60, order: 2,
+  read: async (day, wide) => { const map = await picture(day, wide); return { data: onlyClouds(map), width: map.width, height: map.height }; },
+});
+
+/** One see-through shell over the globe with what was seen from above. `read` gives its picture for a day, or the newest. */
+export function createLayer(THREE, parent, radius, today, { name, fragment, channels, minutes, order, read }) {
+  const isNow = (key) => key?.startsWith("now ");
   let mesh = null, asked = "", shown = false, wanted = null, moving = 0;
   const wide = matchMedia("(pointer: coarse)").matches ? 1024 : 2048;
   function fade() {
     cancelAnimationFrame(moving);
-    const from = performance.now(), start = mesh?.material.uniforms.much.value ?? 0, goal = shown && asked === wanted ? 1 : 0;
+    const from = performance.now(), start = mesh?.material.uniforms.much.value ?? 0, goal = shown && wanted && (asked === wanted || (isNow(asked) && isNow(wanted))) ? 1 : 0; // the last picture stays until the newer one is here
     const step = (now) => {
       if (!mesh) return;
       const t = Math.min(1, (now - from) / 700), m = start + (goal - start) * t;
@@ -71,9 +78,9 @@ export function createClouds(THREE, parent, radius, today) {
     moving = requestAnimationFrame(step);
   }
   async function load(key, day) {
-    const map = await picture(day, wide), cover = onlyClouds(map);
+    const map = await read(day, wide);
     if (wanted !== key) return;
-    const texture = new THREE.DataTexture(cover, map.width, map.height, THREE.RedFormat);
+    const texture = new THREE.DataTexture(map.data, map.width, map.height, channels === 2 ? THREE.RGFormat : THREE.RedFormat);
     texture.wrapS = THREE.RepeatWrapping;
     texture.minFilter = THREE.LinearMipmapLinearFilter;
     texture.magFilter = THREE.LinearFilter;
@@ -83,10 +90,10 @@ export function createClouds(THREE, parent, radius, today) {
     texture.needsUpdate = true;
     if (!mesh) {
       mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 128, 64), new THREE.ShaderMaterial({
-        vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false,
+        vertexShader: VERTEX, fragmentShader: fragment, transparent: true, depthWrite: false,
         uniforms: { seen: { value: null }, much: { value: 0 }, texel: { value: new THREE.Vector2(1 / map.width, 1 / map.height) } },
       }));
-      mesh.renderOrder = 2; // over the land, under every city and name
+      mesh.renderOrder = order; // over the land, under every city and name
       parent.add(mesh);
     }
     mesh.material.uniforms.seen.value?.dispose();
@@ -97,11 +104,11 @@ export function createClouds(THREE, parent, radius, today) {
   let waiting;
   /** Shown on a day that has been seen: this one, or an earlier one. Nobody has seen tomorrow's. */
   return function show(on, day) {
-    const now = today(), key = day > now ? null : day === now ? `now ${Math.floor(Date.now() / 36e5)}` : day;
+    const now = today(), key = day > now ? null : day === now ? `now ${Math.floor(Date.now() / 6e4 / minutes)}` : day;
     if (on === shown && key === wanted) return;
     shown = on; wanted = key;
     clearTimeout(waiting);
     fade();
-    if (on && key && key !== asked) waiting = setTimeout(() => load(key, day === now ? "" : day).catch((error) => { console.warn("Clouds:", error.message); if (wanted === key) wanted = null; /* asked again later */ }), 300);
+    if (on && key && key !== asked) waiting = setTimeout(() => load(key, day === now ? "" : day).catch((error) => { console.warn(name + ":", error.message); if (wanted === key) wanted = null; /* asked again later */ }), 300);
   };
 }

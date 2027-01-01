@@ -24,8 +24,9 @@ import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } f
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.25";
 import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2027.71";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.49";
-import { createClouds } from "./clouds.js?v=2027.73";
-import { setupSheet, setupSources } from "./sources.js?v=2027.72";
+import { createClouds } from "./clouds.js?v=2027.76";
+import { createRain } from "./rain.js?v=2027.76";
+import { setupSheet, setupSources } from "./sources.js?v=2027.76";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
 import * as trips from "./trips.js?v=2027.48";
 import { NOT_PLACED } from "./city-field.js?v=2027.70";
@@ -555,8 +556,17 @@ let seasonalDay = null; // calendar day → frame in the seasonal reference
 let manifest = null;    // where the temperatures come from, or null when it can't be read
 let forecast = null;    // 15-day forecast, or null when missing or out of date
 let wireframe = () => {}; // takes the land and sea away, once the globe is built
-let clouds = null, solid = true; // the clouds of the day, over Weather's solid globe
-const showClouds = () => clouds?.(mode === "nicetime" && solid && !rangeActive, isoDay(thermalDay));
+let clouds = null, rain = null, solid = true; // the clouds and rain of the day, over Weather's solid globe
+const rainFrom = { now: null };
+const showClouds = () => {
+  const on = mode === "nicetime" && solid && !rangeActive, day = isoDay(thermalDay);
+  clouds?.(on, day);
+  rain?.(on, day);
+  // Who measured the rain, beside it while it shows: RainViewer asks for that
+  const credit = document.getElementById("rain-credit"), from = rainFrom.now, live = day === isoDay(today());
+  credit.hidden = !(on && from && day <= isoDay(today()));
+  credit.querySelector(".is-radar").hidden = !(live && from?.radar);
+};
 let landColors = null;  // countries in Nicetime's colours, shown in place of temperatures
 
 // ── Custom Slider Helpers ──
@@ -974,6 +984,7 @@ async function boot() {
       tinted.visible = true;
     };
     clouds = createClouds(THREE, globeGroup, RADIUS * 1.012, () => isoDay(today()));
+    rain = createRain(THREE, globeGroup, RADIUS * 1.0135, () => isoDay(today()), (from) => { rainFrom.now = from; showClouds(); });
     setInterval(showClouds, 600000);
     globeMaterialRef = globeMaterial;
     shellMaterialRef = sheenShell.material;
