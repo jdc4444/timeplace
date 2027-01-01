@@ -1,8 +1,8 @@
-// What visitors wrote about a place, from Google, asked for only when somebody presses Reviews.
+// What visitors wrote about a place, from Google, asked for when its page has been open for a moment.
 // Google's terms decide how it is shown: never beside a map that isn't Google's, never kept, always with the
-// writer's name and picture, a way to the review itself, and a word on the order they come in.
+// writer's name, a way to the review itself, and a word on the order they come in.
 import { el } from "./panel.js?v=2027.84";
-import { link } from "./places-view.js?v=2027.85";
+import { button, link } from "./places-view.js?v=2027.85";
 
 const asked = new Map(); // for this visit only
 export function reviewsOf(p, fetchImpl = fetch) {
@@ -14,20 +14,30 @@ export function reviewsOf(p, fetchImpl = fetch) {
 }
 
 const number = (n) => Number(n).toLocaleString("en-US");
-/** The words for the page's text: the whole first, then each review with its writer. */
-export function written(found, maps) {
-  const there = (words) => link(words, found.href || maps, "");
-  if (found.failed) return ["The reviews didn't come. ", there("Read them on Google Maps")];
-  if (found.ok === false) return ["Today's reviews have all been read. ", there("More on Google Maps")];
-  if (!found.reviews?.length) return ["No reviews found. ", there("Look on Google Maps")];
-  const head = el("span", "pd-by");
-  head.append(...(found.rating ? [el("strong", "", `${found.rating} / 5`), ` from ${number(found.count)} on `] : []), there("Google Maps"), ", most relevant first");
-  const said = el("div");
-  said.append(head, ...found.reviews.flatMap((r) => {
-    const by = el("span", "pd-by");
-    if (r.face) { const face = el("img"); Object.assign(face, { src: r.face, alt: "", referrerPolicy: "no-referrer", width: 20, height: 20 }); face.onerror = () => face.remove(); by.append(face); }
+/** What was written, as one block: the whole first, then each review under its writer's name. Null when there is nothing. */
+export function reviewed(found, maps, open, onOpen) {
+  if (!found?.reviews?.length) return null;
+  const box = el("section", "pd-reviews"), head = el("div", "pd-by pd-head"), all = el("div", "pd-columns");
+  const whole = el("span");
+  if (found.rating) whole.append(el("strong", "", `${found.rating} / 5`), ` from ${number(found.count)} on `);
+  whole.append(link("Google Maps", found.href || maps, ""), ", most relevant first");
+  head.append(whole);
+  const more = button("pd-more", open ? "Less" : "More", onOpen);
+  more.setAttribute("aria-expanded", String(open));
+  head.append(more);
+  box.classList.toggle("is-open", open);
+  all.append(...found.reviews.map((r) => {
+    const one = el("article", "pd-review"), by = el("div", "pd-by");
     by.append(r.page ? link(r.by, r.page, "") : r.by || "A visitor", r.rating ? ` · ${r.rating} / 5 · ` : " · ", r.href ? link(r.when || "The review", r.href, "") : r.when || "");
-    return ["\n\n", by, "\n", r.text.replace(/\s*\n\s*/g, "\n")]; // the writer first, so a long text never hides the name
+    one.append(by, el("p", "", r.text.replace(/\s*\n\s*/g, "\n"))); // the writer first, so a long text never hides the name
+    return one;
   }));
-  return [said];
+  box.append(head, all);
+  return box;
+}
+/** Why there are none, for somebody who asked for nothing else. */
+export function without(found, maps) {
+  const box = el("section", "pd-reviews is-empty");
+  box.append(!found ? "Looking for reviews…" : found.failed ? "The reviews didn't come. " : found.ok === false ? "Today's reviews have all been read. " : "No reviews found. ", found ? link("Look on Google Maps", found.href || maps, "") : "");
+  return box;
 }

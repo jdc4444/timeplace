@@ -16,7 +16,7 @@ import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "
 
 // The owner's draft of a new place page, beside this one: only where the address says ?draft=place.
 let trial = null, redraw = () => {};
-if (new URLSearchParams(location.search).get("draft") === "place") import("./place-draft.js?v=2027.85").then((m) => { trial = m; m.addSwitch(() => redraw()); }).catch((error) => console.warn("Draft:", error));
+if (new URLSearchParams(location.search).get("draft") === "place") import("./place-draft.js?v=2027.87").then((m) => { trial = m; m.addSwitch(() => redraw()); }).catch((error) => console.warn("Draft:", error));
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";

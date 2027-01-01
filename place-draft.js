@@ -10,11 +10,11 @@ import { distance } from "./units.js?v=2027.84";
 import { heart } from "./nicetime-view.js?v=2027.84";
 import { allWays, button, creditsOf, fitted, link, photos, web, week } from "./places-view.js?v=2027.85";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
-import { reviewsOf, written } from "./reviews.js?v=2027.85";
+import { reviewed, reviewsOf, without } from "./reviews.js?v=2027.87";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./place-draft.css?v=2027.81", import.meta.url).href;
+looks.href = new URL("./place-draft.css?v=2027.87", import.meta.url).href;
 document.head.append(looks);
 
 // ── The switch ──
@@ -48,19 +48,76 @@ export function addSwitch(again) {
 let kept = { of: null };
 const choice = (p) => {
   const of = `${p.name}@${p.lat},${p.lng}`;
-  if (kept.of !== of) kept = { of, open: false, voice: "", hours: false, map: false };
+  if (kept.of !== of) kept = { of, open: {}, hours: false, map: null, found: null };
   return kept;
 };
 
-// The large picture stands beside the column, not in it: Safari cuts a fixed picture off at the edge of a scrolling parent.
-// On a phone it stays between the words.
+// ── Two screens ──
+// One has everything in one layout: photo, facts, texts, reviews. The other is the 3D map. They are never there together,
+// because Google allows its reviews only away from maps that aren't its own. A swipe or the button goes from one to the other.
+
+const viewport = document.querySelector(".viewport");
+// The photo and the reviews stand beside the column, not in it: Safari cuts a fixed picture off at the edge of a scrolling parent.
+// On a phone they stay between the words.
 const stand = el("div", "pd-stand");
-document.querySelector(".viewport").append(stand);
+viewport.append(stand);
 function hang(view) {
-  const box = view.shot, beside = innerWidth > 640;
-  if (!box) { stand.replaceChildren(); return; }
-  if (beside ? box.parentElement === stand : box.parentElement === view) return;
-  if (beside) stand.replaceChildren(box); else view.querySelector(".pl-facts").before(box);
+  const parts = [view.shot, view.said].filter(Boolean), beside = innerWidth > 640;
+  if (!beside) {
+    if (view.shot && view.shot.parentElement !== view) view.querySelector(".pl-facts").before(view.shot);
+    if (view.said && view.said.parentElement !== view) view.querySelector(".context-credit").before(view.said);
+  }
+  const here = beside ? parts : [];
+  if (here.length !== stand.children.length || here.some((x, k) => stand.children[k] !== x)) stand.replaceChildren(...here);
+  stand.classList.toggle("is-bare", !view.shot);
+}
+
+function flip(view, toMap, way = -1) {
+  if (view.onMap === toMap || stand.matches(".is-going, .is-coming")) return;
+  choice(view.place).map = toMap;
+  stand.style.setProperty("--way", toMap ? way : -way); // it leaves the way the hand went, and comes in from the other side
+  const move = (way, ms, then) => { stand.classList.add(way); setTimeout(() => { stand.classList.remove(way); then?.(); }, ms); };
+  if (toMap) move("is-going", 220, view.again);
+  else { view.again(); move("is-coming", 320); }
+}
+// There are only two, so a swipe either way turns to the other.
+const swiped = (way) => { const view = document.querySelector(".pl-page.is-new"); if (view?.querySelector(".pd-flip")) flip(view, !view.onMap, way); };
+
+// Two fingers on a trackpad. Without this the browser would take it for Back.
+let far = 0, rest = 0, done = false;
+viewport.addEventListener("wheel", (e) => {
+  if (e.ctrlKey || Math.abs(e.deltaX) < Math.abs(e.deltaY) * 1.5 || !document.querySelector(".pl-page.is-new")) return;
+  e.preventDefault();
+  e.stopPropagation();
+  clearTimeout(rest);
+  rest = setTimeout(() => { far = 0; done = false; }, 180);
+  far += e.deltaX;
+  if (done || Math.abs(far) < 70) return;
+  done = true; // one swipe, one turn, however long it rolls on
+  swiped(far > 0 ? -1 : 1);
+}, { capture: true, passive: false });
+// A finger, except on the photo, where it turns to the next one, and on the map, where it moves the map.
+let finger = null;
+viewport.addEventListener("touchstart", (e) => { finger = e.touches.length === 1 && !e.target.closest(".pl-shot, .sw-preview, #local-city-stage, .stage, input") ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true }); // the numbers, as Safari moves the touch itself along
+viewport.addEventListener("touchend", (e) => {
+  if (!finger || e.touches.length) return;
+  const dx = e.changedTouches[0].clientX - finger.x, dy = e.changedTouches[0].clientY - finger.y;
+  finger = null;
+  if (Math.abs(dx) > Math.max(60, Math.abs(dy) * 1.8)) swiped(Math.sign(dx));
+}, { passive: true });
+
+// The reviews of a place are asked for once its page has been looked at for a moment, so turning through places uses none up.
+let listening = 0;
+function listen(p, mine, chosen) {
+  clearTimeout(listening);
+  if (mine.found) return;
+  listening = setTimeout(async () => {
+    const view = document.querySelector(".pl-page.is-new");
+    if (kept !== mine || !view || view.onMap) return;
+    if (document.hidden) { listen(p, mine, chosen); return; }
+    mine.found = await reviewsOf(p);
+    if (kept === mine) document.querySelector(".pl-page.is-new")?.hear();
+  }, chosen ? 0 : 1200);
 }
 
 // A picture that fills half a screen is asked for larger, once the first one is there.
@@ -82,31 +139,36 @@ function sharp(box) {
 
 // ── The text ──
 
-// It fills the room that is left and ends on a whole line. What is just a line longer is shown whole.
+// The texts share the room that is left and each ends on a whole line. What is just a line longer is shown whole.
 function settle(view) {
-  const text = view.querySelector(".pd-text"), info = view.closest(".festival-info");
+  const texts = [...view.querySelectorAll(".pd-text")], info = view.closest(".festival-info");
   if (!info || !view.offsetParent) return;
-  const wide = innerWidth > 640, mine = choice(view.place);
-  const room = () => {
-    const after = view.nextElementSibling?.childElementCount || view.querySelector(".pl-events") ? 104 : 26;
-    const top = text.getBoundingClientRect().top - info.getBoundingClientRect().top + info.scrollTop;
-    return (parseFloat(getComputedStyle(info).maxHeight) || innerHeight) - top - after - 34;
-  };
+  const wide = innerWidth > 640, mine = choice(view.place), n = texts.length;
   info.style.removeProperty("--pd-cut");
   view.classList.toggle("is-folded", !wide && !mine.hours);
   view.classList.remove("is-tight");
-  if (!text) return trim(view, info, wide);
-  const line = parseFloat(getComputedStyle(text).lineHeight);
-  if (wide && !mine.hours && room() < line * 6) view.classList.add("is-folded");
-  if (wide && room() < line * 5) view.classList.add("is-tight");
-  text.style.webkitLineClamp = "none";
-  const all = Math.round(text.scrollHeight / line), fits = wide ? Math.max(4, Math.floor(room() / line)) : 8, whole = all <= fits + 1;
-  if (!whole && !mine.open) text.style.webkitLineClamp = String(fits);
-  text.classList.toggle("is-cut", !whole && !mine.open);
-  const more = view.querySelector(".pd-more");
-  more.hidden = whole;
-  more.textContent = mine.open ? "Less" : "More";
-  more.setAttribute("aria-expanded", String(mine.open));
+  if (!n) return trim(view, info, wide);
+  const line = parseFloat(getComputedStyle(texts[0]).lineHeight), foot = 42;
+  const room = () => {
+    const after = view.nextElementSibling?.childElementCount || view.querySelector(".pl-events") ? 104 : 26;
+    const top = texts[0].getBoundingClientRect().top - info.getBoundingClientRect().top + info.scrollTop;
+    return Math.floor(((parseFloat(getComputedStyle(info).maxHeight) || innerHeight) - top - after - foot * n) / line);
+  };
+  if (wide && !mine.hours && room() < 5 * n) view.classList.add("is-folded");
+  if (wide && room() < 4 * n) view.classList.add("is-tight");
+  texts.forEach((t) => { t.style.webkitLineClamp = "none"; });
+  const all = texts.map((t) => Math.round(t.scrollHeight / line)), left = Math.max(3 * n, room());
+  // The first is given more, and each gets what the other doesn't need
+  const first = Math.min(all[0], Math.max(Math.ceil(left * (n > 1 ? 0.58 : 1)), left - (all[1] ?? 0)));
+  const fits = wide ? [first, left - first] : [8, 5];
+  texts.forEach((t, k) => {
+    const open = mine.open[t.dataset.of], whole = all[k] <= fits[k] + 1, more = t.parentElement.querySelector(".pd-more");
+    if (!whole && !open) t.style.webkitLineClamp = String(fits[k]);
+    t.classList.toggle("is-cut", !whole && !open);
+    more.hidden = whole;
+    more.textContent = open ? "Less" : "More";
+    more.setAttribute("aria-expanded", String(Boolean(open)));
+  });
   trim(view, info, wide);
 }
 // The column never ends in the middle of a row.
@@ -122,22 +184,13 @@ const settling = new ResizeObserver(() => document.querySelectorAll(".pl-page.is
 settling.observe(document.documentElement);
 document.fonts?.ready.then(() => document.querySelectorAll(".pl-page.is-new").forEach(settle));
 
-function voices(view, texts, mine) {
-  const box = el("div", "pd-voices"), text = el("p", "pd-text"), foot = el("div", "pd-foot"), tabs = el("div", "pd-tabs");
-  const say = () => {
-    const k = Math.max(0, texts.findIndex((t) => t.name === mine.voice)), voice = texts[k];
-    [...tabs.children].forEach((b, n) => b.setAttribute("aria-pressed", String(n === k)));
-    view.classList.toggle("is-reviews", Boolean(voice.ask));
-    if (!voice.ask) { text.textContent = voice.text; return; }
-    if (!text.textContent) text.textContent = "Looking for reviews…"; // else what was there stays until they come
-    voice.ask().then((nodes) => { if (mine.voice === voice.name && view.isConnected) { text.replaceChildren(...nodes); settle(view); } });
-  };
-  const open = () => { mine.open = !mine.open; settle(view); };
-  text.addEventListener("click", (e) => { if (!e.target.closest("a") && !view.querySelector(".pd-more").hidden && !String(getSelection())) open(); });
-  if (texts.length > 1) tabs.append(...texts.map((t) => button("", t.name, () => { mine.voice = t.name; say(); settle(view); })));
-  foot.append(button("pd-more", "More", open), tabs);
-  box.append(text, foot);
-  say();
+function voice(view, { name, text, href }, mine) {
+  const box = el("div", "pd-voice"), words = el("p", "pd-text", text), foot = el("div", "pd-foot");
+  words.dataset.of = name;
+  const open = () => { mine.open[name] = !mine.open[name]; settle(view); };
+  words.addEventListener("click", () => { if (!foot.querySelector(".pd-more").hidden && !String(getSelection())) open(); });
+  foot.append(button("pd-more", "More", open), href ? link(name, href, "pd-from") : el("span", "pd-from", name));
+  box.append(words, foot);
   return box;
 }
 
@@ -163,10 +216,12 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   view.append(bar, fitted(name));
   if (full.local && full.local !== p.name) view.append(el("div", "pl-local", full.local));
 
-  // The picture, or the map in its place. The 3D map starts only when it is asked for, or where there is no photo.
-  const pictured = full.photos?.length > 0, map = pictured ? mine.map : !looking;
+  // The photo and the reviews, or the map in their place. The 3D map starts only when it is asked for, or where there is no photo.
+  const pictured = full.photos?.length > 0, map = mine.map ?? (!pictured && !looking);
   view.classList.toggle("has-photos", pictured);
-  view.shot = pictured && !mine.map ? sharp(photos([...full.photos], p.name)) : null;
+  view.onMap = map;
+  view.again = again;
+  view.shot = pictured && !map ? sharp(photos([...full.photos], p.name)) : null;
 
   // The facts: what and how far, where, how to reach it, when.
   const facts = el("div", "pl-facts");
@@ -191,24 +246,22 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   else if (full.hours) fact("", now, String(full.hours).replace(/\s*[;\n]\s*/g, " · "));
   fact("is-extra", weather, full.wheelchair && `Wheelchair: ${{ yes: "yes", limited: "partly", no: "no" }[full.wheelchair] ?? full.wheelchair}`);
   view.append(facts);
-  hang(view);
 
   const ways = el("div", "pl-ways"), spot = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
   const maps = `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: [p.name, full.address || p.city || spot].filter(Boolean).join(", ") })}`;
   ways.append(link("Directions", `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`), link("Google Maps", maps));
   if (onNear) ways.append(button("fi-link", "Nearby", onNear));
-  if (pictured) ways.append(button("fi-link", mine.map ? "Photos" : "3D map", () => { mine.map = !mine.map; again(); }));
+  if (!looking || pictured) ways.append(button("fi-link pd-flip", !map ? "3D map" : pictured ? "Photos and reviews" : "Reviews", () => flip(view, !map)));
   if (onSave) ways.append(heart(p.name, saved, onSave));
   view.append(ways);
   if (map) view.append(streetLink("Building", onStreet, p));
 
   // What is written about it, each source a text of its own.
   const guide = guideOf(p), texts = [];
-  if (full.summary) texts.push({ name: full.wikipedia ? "Wikipedia" : "About", text: full.story || full.summary });
-  if (guide) texts.push({ name: "Travel guide", text: guide.text });
-  // Google allows its reviews only where no other map is in sight: beside the photo, never beside the globe or the 3D map
-  if (view.shot) texts.push({ name: "Reviews", ask: () => reviewsOf(p).then((found) => written(found, maps)) });
-  if (texts.length) view.append(voices(view, texts, mine));
+  if (full.summary) texts.push({ name: full.wikipedia ? "Wikipedia" : "About", text: full.story || full.summary, href: web(full.wikipedia)?.href });
+  if (guide) texts.push({ name: "Travel guide", text: guide.text, href: guide.href });
+  view.classList.toggle("has-two", texts.length > 1);
+  if (texts.length) view.append(...texts.map((t) => voice(view, t, mine)));
   else if (looking) view.append(note("Looking for photos and texts…"));
   if (guide === undefined) guideFor(p).then((found) => { if (found && view.isConnected) again(); });
 
@@ -225,6 +278,14 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   const credits = creditsOf(p, full);
   if (guide) credits.append(" · ", link("Wikivoyage", guide.href), " (", link("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"), ")");
   view.append(sourceNote(credits));
+  view.hear = () => {
+    const chosen = !pictured && mine.map === false;
+    view.said?.remove();
+    view.said = map ? null : reviewed(mine.found, maps, Boolean(mine.open.reviews), () => { mine.open.reviews = !mine.open.reviews; view.hear(); }) ?? (chosen ? without(mine.found, maps) : null);
+    hang(view);
+  };
+  view.hear();
+  if (!map && (pictured || mine.map === false)) listen(p, mine, mine.map === false);
   requestAnimationFrame(() => settle(view));
   return view;
 }
