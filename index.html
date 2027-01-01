@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f2f4f7" />
-    <title>The World by Futuro</title>
+    <title>The World</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Ccircle cx='48' cy='48' r='42' fill='%23e6ebf3'/%3E%3Cpath d='M24 44c11-15 37-18 49-9 8 7 6 22-5 30-14 10-33 7-43-6-4-5-4-10-1-15z' fill='%23c7d2e4'/%3E%3C/svg%3E" />
     <link rel="preload" href="./fonts/raleway-latin.woff2" as="font" type="font/woff2" crossorigin />
     <!-- Queue the full-resolution elevation request in the first network round.
@@ -30,26 +30,24 @@
     <script async type="module" src="./city-preload.js?v=2027.25"></script>
     <script async type="module" src="./globe-assets.js?v=2027.25"></script>
     <link rel="modulepreload" href="./vendor/three.module.js" />
-    <link rel="modulepreload" href="./globe.js?v=2027.32" />
+    <link rel="modulepreload" href="./globe.js?v=2027.33" />
     <link rel="modulepreload" href="./places-view.js?v=2027.25" />
     <link rel="modulepreload" href="./places-kit.js?v=2027.25" />
     <!-- Start the deeper import chains with the globe instead of waiting
          for each parent to be delivered and parsed. -->
     <link rel="modulepreload" href="./search.js?v=2027.25" />
-    <link rel="modulepreload" href="./places-mode.js?v=2027.30" />
+    <link rel="modulepreload" href="./places-mode.js?v=2027.33" />
     <link rel="modulepreload" href="./thermal-layer.js?v=2027.25" />
     <link rel="modulepreload" href="./festival-labels.js?v=2027.25" />
     <link rel="modulepreload" href="./nicetime.js?v=2027.25" />
     <link rel="modulepreload" href="./weather.js?v=2027.25" />
     <link rel="preload" href="./fonts/raleway-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=2027.32" />
+    <link rel="stylesheet" href="./styles.css?v=2027.33" />
   </head>
   <body>
-    <main class="viewport is-loading in-events" aria-label="The World by Futuro">
+    <main class="viewport is-loading in-events" aria-label="The World">
       <div id="stage" class="stage"></div>
-      <h1 class="site-title">
-        <button type="button" id="sources" class="sources" aria-label="The World by Futuro — Sources" title="Sources" aria-expanded="false" aria-controls="sources-panel">The World <span>by Futuro</span></button>
-      </h1>
+      <h1 class="unseen">The World</h1>
 
       <!-- One globe. A mode changes what it draws and lists, never the day or the chosen place. -->
       <nav id="modes" class="modes" aria-label="What the globe shows">
@@ -136,6 +134,8 @@
 
       <div id="hint" class="hint" hidden></div>
 
+      <button type="button" id="sources" class="sources" aria-expanded="false" aria-controls="sources-panel">Sources</button>
+
       <div id="zoom" class="zoom" role="group" aria-label="Zoom">
         <button type="button" data-by="0.82" aria-label="Closer">+</button>
         <button type="button" data-by="1.22" aria-label="Further">−</button>
@@ -159,6 +159,6 @@
       </div>
 
     </main>
-    <script type="module" src="./globe.js?v=2027.32"></script>
+    <script type="module" src="./globe.js?v=2027.33"></script>
   </body>
 </html>

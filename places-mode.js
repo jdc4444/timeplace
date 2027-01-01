@@ -13,7 +13,7 @@ import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeR
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.25", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.33", import.meta.url).href;
 document.head.append(looks);
 
 // Travellers first; the catalog itself starts with car dealers.
@@ -132,9 +132,12 @@ function recall() {
 
 // Where someone probably is when nothing says so: the city of their clock.
 const RENAMED = { Calcutta: "Kolkata", Saigon: "Ho Chi Minh City", Katmandu: "Kathmandu", Rangoon: "Yangon", Kiev: "Kyiv" };
-function cityOfClock() {
+export function clockCity() {
   const name = (Intl.DateTimeFormat().resolvedOptions().timeZone || "").split("/").pop().replace(/_/g, " ");
-  const found = name && nicetime.findCities(RENAMED[name] ?? name)[0];
+  return RENAMED[name] ?? name;
+}
+function cityOfClock() {
+  const name = clockCity(), found = name && nicetime.findCities(name)[0];
   return found?.exact ? found.i : nicetime.findCities("New York")[0].i;
 }
 

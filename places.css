@@ -75,22 +75,7 @@
 }
 
 .in-anywhere .festival-info {
-  top: calc(var(--pl-above) + 6.4rem);
-}
-
-.in-anywhere:has(.pl-front) .search-container::before {
-  content: "Anywhere";
-  display: block;
-  margin: 1.6rem 0 0.4rem;
-  font-size: clamp(40px, 4.6vw, 68px);
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.045em;
-  color: var(--pl-ink);
-}
-
-.in-anywhere:has(.pl-front) .festival-info {
-  top: calc(var(--pl-above) + 6.6rem + clamp(40px, 4.6vw, 68px) + 1.6rem);
+  top: calc(var(--pl-above) + 5.2rem);
 }
 
 /* ── Large words ── */
@@ -564,8 +549,12 @@
   }
 }
 
-@media (min-width: 641px) and (max-width: 1070px) {
-  .in-places .modes { right: 3vw; }
+/* The sources take the place of the words. */
+@media (min-width: 641px) {
+  .in-places .sources-panel {
+    left: var(--pl-edge);
+    right: auto;
+  }
 }
 
 @media (max-width: 900px) {
@@ -593,7 +582,7 @@
   }
 
   /* Read in full, the words have the screen and the date waits. */
-  .in-places:is(.nt-list-open, :has(.pl-tall)) :is(.bottom-bar, .zoom) {
+  .in-places:is(.nt-list-open, :has(.pl-tall)) :is(.bottom-bar, .sources) {
     opacity: 0;
     pointer-events: none;
   }
@@ -621,6 +610,15 @@
 
   .in-places:has(.pl-page) .search-container {
     width: auto;
+  }
+
+  /* beside the modes, not under them */
+  @media (min-width: 641px) {
+    .in-places .search-container,
+    .in-anywhere .search-container,
+    .in-places:has(.pl-page) .search-container {
+      width: 42vw;
+    }
   }
 
   .pl-page,
@@ -695,15 +693,6 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
-  .in-anywhere:has(.pl-front) .search-container::before {
-    margin-top: 0.6rem;
-    font-size: 42px;
-  }
-
-  .in-anywhere:has(.pl-front) .festival-info {
-    top: calc(var(--pl-above) + 10.4rem);
-  }
-
   .pl-columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -729,7 +718,7 @@
   --pl-line: #dad8d2;
   background: #fcfbf8;
 }
-.in-places:not(.is-landing):has(.pl-page .pl-shot.is-on) :is(.stage, .bottom-bar, .zoom) { visibility: hidden; }
+.in-places:not(.is-landing):has(.pl-page .pl-shot.is-on) :is(.stage, .bottom-bar, .sources) { visibility: hidden; }
 .in-places:has(.pl-page) .festival-info { pointer-events: auto; }
 .pl-page, .pl-same { font-family: var(--type); color: var(--pl-ink); }
 .pl-page .pl-bar { margin-bottom: .75rem; }

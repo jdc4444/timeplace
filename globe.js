@@ -26,9 +26,9 @@ import { dayName, duration, el, eventRow, eventView, listHeader, monthName, text
 import { setupSources } from "./sources.js?v=2027.25";
 import { createCountries, paintBorders } from "./countries.js?v=2027.25";
 import * as nicetime from "./nicetime.js?v=2027.25";
-import { createNicetimeMode } from "./nicetime-mode.js?v=2027.25";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.33";
 import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.25";
-import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.30";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.33";
 import {
   besideParent,
   parentEvent,
@@ -488,8 +488,8 @@ const weatherLabelEl = document.querySelector("#weather-label");
 setupSources(document.querySelector("#sources"), document.querySelector("#sources-panel"));
 
 // ── Festival Fireworks State ──
+let welcomed; // the search the page opened with
 let fireworksEnabled = true;
-let exploredDates = false;
 let topListActive = false;
 let _refreshTopList = null; // set by setupFestivalFireworks
 
@@ -1212,7 +1212,6 @@ function setupThermalLayer(globeMaterial, landMaskData, landMaskWidth, landMaskH
   let dragRaf = 0, latestX = 0;
 
   function applySliderUpdate(newCalDay, which) {
-    if (fireworksEnabled) exploredDates = true;
     if (rangeActive) {
       if (which === "a") rangeStartIdx = Math.min(newCalDay, rangeEndIdx);
       else rangeEndIdx = Math.max(newCalDay, rangeStartIdx);
@@ -1388,8 +1387,21 @@ function setupFestivalFireworks({
       const run = typedEarly;
       typedEarly = null;
       run();
-    } else openAddressed();
+    } else if (location.hash) openAddressed();
+    else welcome();
   })();
+
+  // Opened without an address: what is on today in one's own city, beside all the day's fireworks.
+  // The city comes from Nearest in Weather, or else from the clock. Nothing is asked and nothing is sent.
+  function welcome() {
+    if (onPhone()) return; // there the list would cover the globe
+    const city = homeCity() ?? clockCity(), now = new Date();
+    const here = getFestivals().filter((e) => e.city.toLowerCase() === city.toLowerCase());
+    if (!here.length || !eventsOnDay(here, localDay(here[0].zone, now), { now }).length) return;
+    _searchFor(here[0].city);
+    setFireworksSearchResults(null, searchResults);
+    welcomed = currentSearchQuery;
+  }
 
   // Build 4 supercategory toggle buttons (pinned, independent of list)
   function buildCategoryFilters() {
@@ -1407,7 +1419,6 @@ function setupFestivalFireworks({
       btn.dataset.cat = cat;
       btn.textContent = cat;
       btn.addEventListener("click", () => {
-        exploredDates = false;
         if (enabledCategories.has(cat) && enabledCategories.size === 1) {
           // Already the only active one — deselect to show all
           enabledCategories.clear();
@@ -1835,7 +1846,7 @@ function setupFestivalFireworks({
 
   // Scrubbing shows every category until one is chosen. Keep the initial globe quiet.
   function passesCategoryFilter(f) {
-    if (enabledCategories.size === 0) return exploredDates || near !== null;
+    if (enabledCategories.size === 0) return true;
     const cats = (f.cat || "").split(/[,;]/).map(s => s.trim()).filter(Boolean);
     return cats.some(c => enabledCategories.has(SUPER_MAP[c] || "Culture"));
   }
@@ -2474,8 +2485,14 @@ function setupFestivalFireworks({
 
   // ── Closer and further ──
 
-  document.querySelectorAll("#zoom [data-by]").forEach((b) => b.addEventListener("click", () => {
-    const start = camera.position.length(), end = Math.max(controls.minDistance, Math.min(controls.maxDistance, start * Number(b.dataset.by)));
+  document.querySelectorAll("#zoom [data-by]").forEach((b) => b.addEventListener("click", () => zoomBy(Number(b.dataset.by))));
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, textarea, select, [contenteditable]") || streets?.isFullCityOpen()) return;
+    if (e.key === "+" || e.key === "=") zoomBy(0.82);
+    if (e.key === "-" || e.key === "_") zoomBy(1.22);
+  });
+  function zoomBy(by) {
+    const start = camera.position.length(), end = Math.max(controls.minDistance, Math.min(controls.maxDistance, start * by));
     const id = ++zoomAnimId, from = performance.now();
     _zoomAnimating = false;
     preDetailZoom = null;
@@ -2487,7 +2504,7 @@ function setupFestivalFireworks({
       if (k < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
-  }));
+  }
 
   // Escape steps back, one thing at a time. The arrows go from place to place.
   document.addEventListener("keydown", (e) => {
@@ -2981,7 +2998,7 @@ function setupFestivalFireworks({
         results = results.filter(passesCategoryFilter);
       }
       searchResults = results;
-      setFireworksSearchResults(results);
+      welcomed === currentSearchQuery ? setFireworksSearchResults(null, results) : setFireworksSearchResults(results);
       displaySearchResults(results, currentSearchQuery);
       if (fireworksEnabled) updateLabels();
     };

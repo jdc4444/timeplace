@@ -63,6 +63,7 @@ let _visibilityFilter = null; // (festival) => boolean
 
 // Search results set — when set, these festivals bypass date window checks
 let _searchResultSet = null; // Set<festival> or null
+let _alsoSet = null; // these launch too, beside all the others
 
 // Range mode: when set, festivals within the full range are eligible (ignoring DATE_WINDOW)
 let rangeModeActive = false;
@@ -173,7 +174,7 @@ export function computeSurfacePosition(festival) {
 function launches(f, shown) {
   if (isOff(f)) return false;
   const parent = parentOf.get(f), beside = parent && sameCity(parent, f) && shown.has(parent);
-  if (_searchResultSet || rangeModeActive) return !beside;
+  if (_searchResultSet || rangeModeActive || _alsoSet?.has(f)) return !beside;
   const running = (programmes.get(f) ?? []).filter((s) => !isOff(s) && isRunning(s, currentDayOfYear));
   return shouldLaunchFirework(f, currentDayOfYear, {
     sameCityAsParent: beside, todayIdx: civilDay(new Date()),
@@ -235,7 +236,7 @@ let shownKey = "", launching = [];
 let company = new Map(); // how many others launch close by: they take turns, and keep their flowers smaller
 const near = (i, j) => { const p = festivalPositions; let d = 0; for (let k = 0; k < 3; k++) d += (p[i * 3 + k] - p[j * 3 + k]) ** 2; return d < 0.0144; };
 function settle() {
-  const eligible = getEligibleFestivals(), key = `${currentDayOfYear}|${!!_searchResultSet}|${rangeModeActive}|${eligible.join()}`;
+  const eligible = getEligibleFestivals(), key = `${currentDayOfYear}|${!!_searchResultSet}|${rangeModeActive}|${_alsoSet?.size ?? 0}|${eligible.join()}`;
   lastEligible = eligible;
   if (key === shownKey || !_heightSampler) return;
   shownKey = key;
@@ -536,7 +537,8 @@ export function setVisibilityFilter(fn) {
   _visibilityFilter = fn;
 }
 
-export function setSearchResults(resultsArray) {
+export function setSearchResults(resultsArray, also = null) {
+  _alsoSet = also && new Set(also);
   if (resultsArray === null) {
     _searchResultSet = null;          // search exited — back to normal
   } else {

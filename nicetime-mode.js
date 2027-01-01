@@ -14,6 +14,8 @@ function recall() {
   } catch { return structuredClone(FRESH); }
 }
 
+export const homeCity = () => recall().home?.city ?? null;
+
 export function createNicetimeMode(globe) {
   const state = recall();
   nicetime.showEvery(state.every);
