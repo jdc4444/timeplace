@@ -90,9 +90,20 @@ const WARM = /\b(?:warm|warmest|hot|hottest|sunny|sunniest|sun|sunshine|beach|tr
 const RUN = /\b(?:marathons?|triathlons?|running|run|races?|cycling|sports?|ironman)\b/;
 const VISA_FREE = /\b(?:visa[- ]?free|without\s+a\s+visa|no\s+visa(?:\s+needed|\s+required)?)\b/;
 
+// For Plan, where any words are a question: "Art in Asia in March" asks for the cities. Null when nothing in them was read.
+export function readWish(text, options) {
+  const asked = readQuestion(text, options);
+  if (asked) return asked;
+  // A city in it means the cities around it: "Art in Paris", "Singapore in June".
+  const near = text.replace(new RegExp(`\\b(?:in|at)\\s+(?!(?:the\\s+)?(?:early|mid|late|summer|winter|spring|autumn|fall|${MONTH})\\b)`, "i"), "near ");
+  options = { ...options, sure: true };
+  const q = readQuestion(`where should I go ${text}`, options) ?? readQuestion(`where should I go ${near === text ? `near ${text}` : near}`, options);
+  return q && (q.categories.length || q.run || q.weather || q.visaFree || q.region || !q.open || (q.near && !q.fromHome)) ? q : null;
+}
+
 // Null when it is an ordinary search. `here` is what "near me" and no place at all mean: home, if it is known.
-export function readQuestion(text, { now = new Date(), home = null, here = home } = {}) {
-  if (!asksWhere(text)) return null;
+export function readQuestion(text, { now = new Date(), home = null, here = home, sure = false } = {}) {
+  if (!sure && !asksWhere(text)) return null;
   const all = tidy(text), loose = !ASKS.some((r) => r.test(all));
   let rest = all, near = null, within = null, missing = false;
 
@@ -132,7 +143,10 @@ export function readQuestion(text, { now = new Date(), home = null, here = home 
     if (!state) return null; // "best places in Paris" is for Places, and "festivals in Paris" an ordinary search
   }
 
-  if (!days && p.dateRange && !(carnival && p.holidayDate)) days = { from: dayIndex(p.dateRange.start), to: dayIndex(p.dateRange.end) };
+  if (!days && p.dateRange && !(carnival && p.holidayDate)) {
+    days = { from: dayIndex(p.dateRange.start), to: dayIndex(p.dateRange.end) };
+    if (days.to < days.from) days = civilDay(now) <= days.to ? { from: 0, to: days.to } : { from: days.from, to: LAST }; // a winter: what is left of this one, or the next
+  }
   if (!days && p.months?.length) { const first = Math.min(...p.months), last = Math.max(...p.months); days = { from: on(first, 1), to: on(last, monthDays(last)) }; }
   const open = !days, today = civilDay(now);
   days ??= { from: today, to: today + 30 };

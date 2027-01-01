@@ -523,6 +523,10 @@ input {
   width: 340px;
 }
 
+.modes {
+  grid-template-columns: 56fr 73fr 85fr 47fr 79fr;
+}
+
 .super-filters {
   top: calc(clamp(20px, 4vh, 50px) + 1.7rem);
 }

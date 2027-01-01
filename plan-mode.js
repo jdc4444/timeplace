@@ -1,10 +1,10 @@
 // Plan: a trip of several stops, with the days in each, the weather and events of those days and the way between.
 // The travel times are in plan.js, what is kept is in trips.js, and the globe comes in as `globe`.
 import { buildPlan, estimateTravel, formatDuration } from "./plan.js?v=2027.48";
-import { daysInWords, readQuestion, stays } from "./go.js?v=2027.48";
+import { daysInWords, readQuestion, readWish, stays } from "./go.js?v=2027.60";
 import * as kept from "./trips.js?v=2027.48";
-import { createGo } from "./go-view.js?v=2027.57";
-import { cityField } from "./city-field.js?v=2027.53";
+import { createGo, inWords } from "./go-view.js?v=2027.60";
+import { cityField } from "./city-field.js?v=2027.60";
 import { choices, scoreBar } from "./nicetime-view.js?v=2027.57";
 import { degrees, distance, units } from "./units.js?v=2027.49";
 import { el, listHeader, note, openable } from "./panel.js?v=2027.57";
@@ -13,7 +13,7 @@ import { inferAccess } from "./events.js?v=2027.25";
 import * as nicetime from "./nicetime.js?v=2027.48";
 import { bestVisaFor, formatVisaSummary, loadAdvisories, loadPassports, maxStayDays } from "./visas.js?v=2027.55";
 
-const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./plan.css?v=2027.53", import.meta.url).href });
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./plan.css?v=2027.60", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
 document.head.append(looks);
 
@@ -251,14 +251,18 @@ export async function createPlanMode(globe) {
   const next = el("div", "plan-next");
   let go = null, wish = null, asked = "";
   const planned = (w) => kept.trip().stops.some((s) => nicetime.kmBetween(s, w) < 40);
+  const keyOf = (q) => JSON.stringify([q, globe.forGo.me(), kept.trip().stops.map((s) => [s.lat, s.lng]), globe.events().length, units()]);
+  const read = (text) => readWish(text, { home: globe.home() });
+  const isCity = (text) => { const hit = nicetime.findCities(text)[0]; return hit?.exact ? hit : null; };
+  const wishIn = (text) => { const q = read(text); return q && (q.categories.length || !q.open || !isCity(text)) ? { ...q, text } : null; };
   async function whereNext() {
-    go ??= createGo({ ...globe.forGo, show: (nodes) => next.replaceChildren(...nodes), scroll: () => 0, pins() {}, skip: planned,
+    go ??= createGo({ ...globe.forGo, show: (nodes) => next.replaceChildren(...nodes), scroll: () => 0, pins: (found) => globe.pins(wish ? found : null), skip: planned, searchElse: globe.searchElse,
       turnTo: (places) => { if (!kept.trip().stops.length && globe.isOpen()) globe.turnTo(places); }, planLink: addButton });
     const t = kept.trip(), last = t.stops.at(-1), end = t.start && last ? Math.max(today(), dayIndex(t.start) + nights(t)) : null;
     const q = { ...(wish ?? readQuestion("where should I go", { home: globe.home() })) };
     if (last && (q.fromHome || q.missing || !wish)) Object.assign(q, { near: last, fromHome: false, missing: false });
     if (q.open && end != null && end < LAST) Object.assign(q, { from: end, to: Math.min(LAST, end + 30), open: false });
-    const page = await go, key = JSON.stringify([q, globe.forGo.me(), t.stops.map((s) => [s.lat, s.lng]), globe.events().length, units()]);
+    const page = await go, key = keyOf(q);
     if (key === asked || !globe.isOpen()) return;
     asked = key;
     page.open(q);
@@ -276,12 +280,27 @@ export async function createPlanMode(globe) {
     start() { wish = null; draw(); fly(); const t = kept.trip(); if (t.start) globe.day(dayIndex(t.start)); },
     stop() { turn++; },
     redraw: draw,
-    asked() { wish = null; },
+    asked() { wish = null; asked = ""; },
+    // The slider was moved: the same question for those days.
+    async days(from, to) {
+      if (kept.trip().stops.length || !go) return;
+      wish = { ...(wish ?? readQuestion("where should I go", { home: globe.home() })), from, to, open: false, over: to < civilDay(new Date()) };
+      asked = keyOf(wish);
+      const page = await go;
+      page.days(from, to);
+      page.again();
+    },
+    // The same words for Events: "where should I go for art in Asia in March" is "art in March in Asia" there.
+    plain(text) {
+      const q = readQuestion(text, { home: globe.home() });
+      return q ? inWords(q).replace(/^where (?:should I go|is it warm|is the nicest weather)(?: visa-free)?(?: for)?/, "").replace(/\banywhere\b/, "").trim() : text;
+    },
     places: () => kept.trip().stops,
     // A city typed in the search bar: Enter adds it, and until then the list shows what it could be.
     find(text, final) {
-      const q = readQuestion(text, { home: globe.home() });
-      if (q) { wish = q; draw(); if (kept.trip().stops.length) next.scrollIntoView({ block: "start" }); return false; }
+      const q = wishIn(text);
+      if (q) { wish = q; globe.asked(text, q); draw(); if (kept.trip().stops.length) next.scrollIntoView({ block: "start" }); return false; }
+      globe.asked("", null);
       const hits = nicetime.findCities(text);
       if (final && hits.length) { add(hits[0].i); return true; }
       globe.show([listHeader(hits.length ? "Add to the trip" : "No such city"), ...hits.slice(0, 12).map(({ i }) => {

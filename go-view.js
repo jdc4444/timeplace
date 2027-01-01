@@ -1,6 +1,6 @@
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
-import { daysInWords, shareOf, suggest, ADVICE } from "./go.js?v=2027.48";
-import { cityField } from "./city-field.js?v=2027.53";
+import { daysInWords, shareOf, suggest, ADVICE } from "./go.js?v=2027.60";
+import { cityField } from "./city-field.js?v=2027.60";
 import { choices, scoreBar } from "./nicetime-view.js?v=2027.57";
 import { degrees, distance, within } from "./units.js?v=2027.49";
 import { el, listHeader, note, openable } from "./panel.js?v=2027.57";
@@ -122,6 +122,7 @@ export async function createGo(globe) {
     if (q.visaFree && !globe.me()?.passports?.length) list.push("Choose your passport in Me to filter by visa-free entry.");
     if (q.unread.length) list.push(`Not understood: ${q.unread.join(", ")}`);
     const nodes = list.map(note);
+    if (q.unread.length && q.text) nodes.push(button("fi-link go-more", globe.searchElse(q.text).say, () => globe.searchElse(q.text).go()));
     if (answer.advice) {
       const n = note("The United States advises its citizens not to travel here. "), a = el("a", "fi-link", "Advice");
       Object.assign(a, { href: ADVICE.source, target: "_blank", rel: "noopener" });
@@ -170,7 +171,7 @@ export async function createGo(globe) {
       ...(further.length ? [listHeader(near.length ? "Further away, but better" : "Further away"), ...further.map((c) => row(c))] : []),
       ...(sun.length ? [listHeader("For the weather"), ...sun.map((c) => row(c, "No major event listed"))] : []),
       ...(shown.length ? [] : [note(q.warm ? "Nowhere warm with something on. Try other days, or a wider area." : "Nothing found. Try other days, or a wider area.")]));
-    if (page?.[0].isConnected) globe.pins(shown.map((c) => c.event).filter(Boolean));
+    globe.pins(shown.map((c) => c.event).filter(Boolean));
   }
 
   // For the next days the forecast replaces what is usual, once it is here, and the order may change with it.

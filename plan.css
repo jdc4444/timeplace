@@ -21,3 +21,4 @@
 .plan-forget { margin: 1rem 0 0.5rem; }
 :is(.plan-press, .plan-tool, .plan-step, .plan-event):focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
 .in-plan .festival-info .nt-choices { margin-bottom: 0.6rem; pointer-events: auto; }
+@media (min-width: 641px) { .in-plan .festival-info { width: 340px; } }
