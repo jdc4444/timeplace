@@ -1385,10 +1385,12 @@ input {
   position: absolute;
   right: clamp(20px, 3vw, 40px);
   bottom: clamp(14px, 3vh, 30px);
-  z-index: 5;
+  z-index: 6; /* over the empty edge of the date bar, which took the presses on a phone */
   display: flex;
   gap: 18px;
+  pointer-events: none;
 }
+.corner > * { pointer-events: auto; }
 
 .sources {
   padding: 0.35rem 0;

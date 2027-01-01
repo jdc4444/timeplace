@@ -25,7 +25,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
 
   const all = () => you.answers({ home: weather.home(), temperature: weather.temperature() });
   const has = (q, a = all()) => Array.isArray(a[q.id]) ? a[q.id].length > 0 : a[q.id] != null;
-  const between = () => { const t = weather.temperature(); return t ? `between ${degrees(t.low)} and ${degrees(t.high)}` : ""; };
+  const between = () => { const t = weather.temperature(); return t ? `between ${degrees(t.low)} and ${degrees(t.high)}`.replaceAll(" °", "\u00a0°") : ""; };
   const said = (q, a) => q.id === "home" ? a.home.name : q.id === "temperature" ? `${degrees(a.temperature.low)} to ${degrees(a.temperature.high)}`
     : q.id === "energy" ? you.energyName(a.energy) : a[q.id].map((v) => you.nameOf(q.id, v)).join(", ");
 

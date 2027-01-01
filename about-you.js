@@ -76,21 +76,20 @@ const PLACE = { modern: "modern places", "old-world": "the Old World", countrysi
 const THERE = { plane: "by plane", train: "by train", bus: "by bus", "road-trip": "by road", cruise: "by ship" };
 const AROUND = { walking: "on foot", "metro-or-bus": "by metro or bus", bicycle: "by bicycle", taxi: "by taxi", "rental-car": "in a rental car", "own-car": "in your own car" };
 const FOR = { sport: "sport", spiritual: "the spiritual", beach: "beaches", party: "parties", theater: "theater" };
-const MOOD = ["sleepy", "quiet", "neither quiet nor busy", "lively", "bustling"];
+const MOOD = ["sleepy places", "quiet places", "places neither quiet nor busy", "lively places", "bustling places"];
 
 // One or two sentences about the person, from what they answered and nothing else.
 export function inWords(a, { between = "" } = {}) {
   const some = [];
   if (a.home) some.push(`live in ${a.home.name}`);
   if (a.languages.length) some.push(`speak ${list(a.languages.map(languageName))}`);
-  if (between) some.push(`like it ${between}`);
-  const does = some.length ? `You ${list(some)}.` : "";
+  const does = [some.length ? `You ${list(some)}.` : "", between ? `You like it ${between}.` : ""].filter(Boolean).join(" ");
   const go = [];
   if (a.interests.length) go.push(`for ${list(a.interests.map((x) => FOR[x] ?? x))}`);
   if (a.getThere.length) go.push(`${go.length ? "preferably " : ""}${THERE[a.getThere[0]]}`);
   const travels = go.length ? `You travel ${go.join(", ")}.` : "";
   const around = a.getAround.length ? `Once there, you get around ${AROUND[a.getAround[0]]}.` : "";
-  const place = a.vibe.length ? `You like ${list(a.vibe.map((x) => PLACE[x]))}${a.energy == null ? "" : `, ${MOOD[Math.min(4, Math.floor(a.energy / 20))]}`}.`
-    : a.energy == null ? "" : `You like places ${MOOD[Math.min(4, Math.floor(a.energy / 20))]}.`;
+  const likes = [...a.vibe.map((x) => PLACE[x]), ...(a.energy == null ? [] : [MOOD[Math.min(4, Math.floor(a.energy / 20))]])];
+  const place = likes.length ? `You like ${list(likes)}.` : "";
   return [does, travels, around, place].filter(Boolean).join(" ");
 }
