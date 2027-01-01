@@ -79,9 +79,9 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     };
     const day = (iso) => new Date(`${iso.slice(0, 10)}T12:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const groups = [
-      ["Events", you.savedEvents().map((e) => row(e.name, [e.city, e.start && day(e.start)].filter(Boolean).join(" · "), () => openEvent(e), () => you.toggleEvent(e)))],
+      ["Events", you.savedEvents().map((e) => row(e.name, [e.city, e.start && (e.end && e.end !== e.start ? `${day(e.start)} – ${day(e.end)}` : day(e.start))].filter(Boolean).join(" · "), () => openEvent(e), () => you.toggleEvent(e)))],
       ["Cities and countries", weather.saved().map((s) => row(s.name, [s.state, s.kind === "city" ? s.country : s.region].filter((x) => x && x !== s.name).join(", "), () => openCity(s), () => weather.toggle(s)))],
-      ["Places", places.saved().map((p) => row(p.name, [p.type, p.city].filter(Boolean).join(" · "), () => openPlace(p), () => places.toggle(p)))],
+      ["Places", places.saved().map((p) => row(p.name, [p.type && p.type[0].toUpperCase() + p.type.slice(1).replaceAll("_", " "), p.city].filter(Boolean).join(" · "), () => openPlace(p), () => places.toggle(p)))],
     ].filter(([, rows]) => rows.length);
     if (!groups.length) return [listHeader("Saved"), el("p", "fi-note", "Press ♡ beside a city, a place or an event to keep it here.")];
     return groups.flatMap(([name, rows]) => [listHeader(`Saved · ${name}`), ...rows]);
