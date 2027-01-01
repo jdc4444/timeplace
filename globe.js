@@ -1317,6 +1317,12 @@ function setupFestivalFireworks({
   borderOverlay,
 }) {
   let eventIdeas;
+  // A mode pressed while the events still load is opened once they are there.
+  let pressedEarly = null, modesReady = false;
+  document.querySelectorAll("#modes .mode").forEach((b) => b.addEventListener("click", () => {
+    if (!modesReady) pressMode(pressedEarly = b.dataset.mode);
+    else if (b.dataset.mode !== wanted) setMode(b.dataset.mode, { keepSearch: true });
+  }));
   // Auto-enable festivals on startup
   (async () => {
     setStatus("Loading events...", "loading");
@@ -1364,7 +1370,12 @@ function setupFestivalFireworks({
     learnEvents(getFestivals());
     eventIdeas = buildPlaceholders(getFestivals());
     setStatus("Ready", "ok");
-    if (typedEarly) {
+    modesReady = true;
+    if (pressedEarly && pressedEarly !== mode) {
+      const run = typedEarly;
+      setMode(pressedEarly, { keepSearch: true });
+      if (wanted !== mode) typedEarly = run; // what was typed waits for the cities too
+    } else if (typedEarly) {
       const run = typedEarly;
       typedEarly = null;
       run();
@@ -1443,10 +1454,6 @@ function setupFestivalFireworks({
   const onPhone = () => window.matchMedia("(max-width: 640px)").matches;
 
   function setupModes() {
-    document.querySelectorAll("#modes .mode").forEach((b) => b.addEventListener("click", () => {
-      if (b.dataset.mode !== wanted) setMode(b.dataset.mode, { keepSearch: true });
-    }));
-
     levels.id = "nicetime-filters";
     levels.className = "super-filters";
     levels.hidden = true;
@@ -1607,7 +1614,9 @@ function setupFestivalFireworks({
     drawFor(next);
     START[next]();
     if (label) {
-      if (next !== "events" && target) {
+      // Searched in the new mode while its cities loaded, and more than a city: "museum in Paris"
+      const asked = pending && target && ![target.city, target.name].some((n) => n?.toLowerCase() === query.toLowerCase());
+      if (next !== "events" && target && !asked) {
         _writeSearch(label);
         // Weather describes a city. Keep the original venue for Nearest.
         if (target.name && next === "nicetime") place = target;
