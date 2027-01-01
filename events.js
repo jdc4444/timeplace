@@ -270,12 +270,21 @@ const clockText = (hhmm) => {
 export function showLine(show) {
   const day = at => new Date(at.slice(0,10) + "T12:00:00").toLocaleDateString("en-US", {month:"short", day:"numeric"});
   const time = at => at.endsWith("T00:00") ? "midnight" : clockText(at.slice(11));
-  const end = show.until ? " – " + (day(show.until) !== day(show.at) ? day(show.until) + ", " : "") + time(show.until) : "";
-  return show.label + " · " + day(show.at) + ", " + time(show.at) + end;
+  const close = show.endKind === "approximate" ? "about " : show.endKind === "planned" ? "planned " : "";
+  const end = show.until ? " – " + (day(show.until) !== day(show.at) ? day(show.until) + ", " : "") + close + time(show.until) : "";
+  const start = show.latestStart ? "starts between " + time(show.at) + " and " + time(show.latestStart)
+    : (show.startKind === "approximate" ? "about " : "") + time(show.at);
+  return show.label + " · " + day(show.at) + ", " + start + end;
 }
 export function timeLine(e, context) {
   if (!e) return "";
-  const { show, hours } = eventSlot(e, context);
+  const { show, hours, started } = eventSlot(e, context);
+  if (started) {
+    const at = show ? show.at.slice(11) : e.time;
+    const when = show?.latestStart ? "between " + clockText(at) + " and " + clockText(show.latestStart.slice(11))
+      : (show?.startKind === "approximate" ? "about " : "") + clockText(at);
+    return (show ? show.label + " · " : "") + "Started " + when + " local time · end not listed";
+  }
   if (show) return showLine(show) + " local time";
   if (!hours || !e.time) return "";
   const overnight = Boolean(e.endTime && e.endTime < e.time);

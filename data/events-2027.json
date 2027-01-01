@@ -4611,7 +4611,8 @@
         {
           "label": "Burning of Pappanji, Parade Ground",
           "at": "2027-01-01T00:00",
-          "main": true
+          "main": true,
+          "moment": true
         }
       ]
     },
@@ -5483,7 +5484,8 @@
         {
           "label": "Edinburgh Castle fireworks",
           "at": "2027-01-01T00:00",
-          "main": true
+          "main": true,
+          "moment": true
         }
       ]
     },
@@ -5608,7 +5610,8 @@
         {
           "label": "Fireworks at Nguyễn Văn Trỗi Bridge and Hội An",
           "at": "2027-01-01T00:00",
-          "main": true
+          "main": true,
+          "moment": true
         }
       ]
     },
@@ -5675,7 +5678,8 @@
         {
           "label": "Fireworks",
           "at": "2027-01-01T00:00",
-          "main": true
+          "main": true,
+          "moment": true
         }
       ]
     },
@@ -5807,7 +5811,8 @@
         {
           "label": "First fireworks display",
           "at": "2026-12-31T22:30",
-          "main": true
+          "main": true,
+          "moment": true
         }
       ]
     },
@@ -6119,9 +6124,21 @@
     "coordPrecision": "city",
     "desc": "Valparaíso rings in the New Year at midnight with a sweeping coastal fireworks display coordinated across the bay with neighboring Viña del Mar.",
     "details": "Seven offshore sea barges and two land-based firing stations ignite simultaneously along the Pacific arc, bathing Valparaíso’s amphitheater of painted hillside neighborhoods and historic port cranes in light. Crowds gather along waterfront promenades, miradores, and funicular-linked terraces to watch the bay-wide pyrotechnic choreography.",
+    "highlights": {
+      "source": "https://valparaiso.cl/valparaiso-ya-prepara-sus-balsas-para-el-ano-nuevo-en-el-mar-2027/",
+      "shows": [
+        {
+          "label": "Midnight fireworks",
+          "at": "2027-01-01T00:00",
+          "main": true,
+          "moment": true
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
-      "clock": "2026-12-30"
+      "clock": "2026-12-30",
+      "highlights": "2027-01-01"
     }
   },
   {
@@ -6921,9 +6938,21 @@
     ],
     "desc": "Sydney rings in the New Year at midnight with a harbour-wide pyrotechnic display launched from the Harbour Bridge, Opera House, and barges.",
     "details": "Cascading waterfalls of sparks from the steel arch of the Sydney Harbour Bridge join synchronized shells fired from the sails of the Opera House and vessels moored across the harbor. Preceded by the Indigenous Calling Country segment earlier in the evening, the midnight spectacle draws massive waterfront crowds to foreshore parks and headland lookouts.",
+    "highlights": {
+      "source": "https://www.sydneynewyearseve.com/fireworks",
+      "shows": [
+        {
+          "label": "Midnight fireworks",
+          "at": "2027-01-01T00:00",
+          "main": true,
+          "moment": true
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
-      "clock": "2026-12-30"
+      "clock": "2026-12-30",
+      "highlights": "2027-01-01"
     }
   },
   {
@@ -8751,9 +8780,10 @@
           "at": "2027-01-07T19:00"
         },
         {
-          "label": "Onisube fire ritual (approx.)",
+          "label": "Onisube fire ritual",
           "at": "2027-01-07T21:00",
-          "main": true
+          "main": true,
+          "startKind": "approximate"
         }
       ]
     },
@@ -26300,9 +26330,22 @@
     "parentId": "chinese-new-year-drones-and-fireworks-displays-2027-4100",
     "desc": "First Lunar New Year drone and pyrotechnic display illuminating Macau’s night sky on the third evening of the Spring Festival.",
     "details": "Part of Macau’s three-night holiday sky showcase, synchronized fleets of lighted drones trace auspicious motifs before fireworks burst over the harbor waters. Waterfront promenades and hillside viewpoints fill with residents and holiday travelers marking the opening days of the lunar calendar.",
+    "highlights": {
+      "source": "https://www.dst.gov.mo/cms3-portal/c/884466c4d2114882889a692f0acf886b#page=39",
+      "shows": [
+        {
+          "label": "Drone and fireworks display",
+          "at": "2027-02-08T21:45",
+          "until": "2027-02-08T22:00",
+          "main": true,
+          "endKind": "approximate"
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
-      "clock": "2026-12-30"
+      "clock": "2026-12-30",
+      "highlights": "2027-01-01"
     }
   },
   {
@@ -28082,9 +28125,22 @@
     "parentId": "chinese-new-year-drones-and-fireworks-displays-2027-4100",
     "desc": "Second Lunar New Year drone choreography and fireworks showcase staged over the sea off Macau Tower.",
     "details": "Lighting the waters opposite Macau Tower’s 338-meter needle at 21:00, the evening pairs aerial light formations with multi-layered pyrotechnics synchronized to music. Spectators line Nam Van Lake, Sai Van waterfront, and Taipa’s northern promenade for sweeping harbor views.",
+    "highlights": {
+      "source": "https://www.dst.gov.mo/cms3-portal/c/884466c4d2114882889a692f0acf886b#page=39",
+      "shows": [
+        {
+          "label": "Drone and fireworks display",
+          "at": "2027-02-12T21:00",
+          "until": "2027-02-12T21:15",
+          "main": true,
+          "endKind": "approximate"
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
-      "clock": "2026-12-30"
+      "clock": "2026-12-30",
+      "highlights": "2027-01-01"
     }
   },
   {
@@ -31759,9 +31815,22 @@
     "parentId": "chinese-new-year-drones-and-fireworks-displays-2027-4100",
     "desc": "Lantern Festival finale pairing synchronized drones and coastal fireworks off Macau Tower on the fifteenth night of the Lunar New Year.",
     "details": "Closing Macau’s Spring Festival celebrations beneath the first full moon of the lunar year, the 21:00 display launches barges into the Pearl River Estuary opposite Macau Tower. Crowds gather along the waterfront walkways and bridges as festive lanterns and harbor reflections frame the final salvo.",
+    "highlights": {
+      "source": "https://www.dst.gov.mo/cms3-portal/c/884466c4d2114882889a692f0acf886b#page=39",
+      "shows": [
+        {
+          "label": "Drone and fireworks display",
+          "at": "2027-02-20T21:00",
+          "until": "2027-02-20T21:15",
+          "main": true,
+          "endKind": "approximate"
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
-      "clock": "2026-12-30"
+      "clock": "2026-12-30",
+      "highlights": "2027-01-01"
     }
   },
   {
@@ -32172,7 +32241,8 @@
         {
           "label": "Greatest eclipse (GMT)",
           "at": "2027-02-20T23:13",
-          "main": true
+          "main": true,
+          "moment": true
         }
       ]
     },
@@ -34598,11 +34668,29 @@
     "parentId": "winter-in-echigo-tsumari-2027-2015",
     "desc": "Thousands of LED “seeds of light” and winter pyrotechnics ignite the snowfields of Tokamachi during the Echigo-Tsumari Snow Fireworks.",
     "details": "As twilight falls over Nakago Green Park in Ueno, Tokamachi, a vast illuminated flower bed glows across the deep snowpack before fireworks erupt overhead. Pairing land art with Japanese hanabi craftsmanship, the single-evening spectacle highlights Niigata’s snow-country culture within Winter in Echigo-Tsumari.",
+    "highlights": {
+      "source": "https://www.echigo-tsumari.jp/event/2027yukihanabi/",
+      "shows": [
+        {
+          "label": "Light garden opens",
+          "at": "2027-02-27T17:00",
+          "moment": true
+        },
+        {
+          "label": "Snow fireworks",
+          "at": "2027-02-27T18:00",
+          "main": true,
+          "startKind": "approximate",
+          "latestStart": "2027-02-27T18:30"
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
       "clock": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "highlights": "2027-01-01"
     }
   },
   {
@@ -53023,11 +53111,24 @@
     "parentId": "hung-kings-temple-festival-2027-0869",
     "desc": "Nighttime fireworks illuminate Hùng Vương Square in Việt Trì during the Hung Kings Temple Festival cultural programme.",
     "details": "Launching around 21:15 directly after the special evening arts showcase in Phú Thọ’s provincial capital, bursts of pyrotechnics light up the civic plaza and nearby Văn Lang Park. The display caps a day of music and ancestral tribute honoring Vietnam’s legendary founding rulers.",
+    "highlights": {
+      "source": "https://bvhttdl.gov.vn/to-chuc-chuoi-hoat-dong-van-hoa-nghe-thuat-dip-gio-to-hung-vuong-nam-2027-20260228171220680.htm",
+      "shows": [
+        {
+          "label": "Festival fireworks",
+          "at": "2027-04-15T21:15",
+          "until": "2027-04-15T21:30",
+          "main": true,
+          "endKind": "planned"
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
       "clock": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "highlights": "2027-01-01"
     }
   },
   {

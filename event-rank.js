@@ -333,13 +333,15 @@ export function localDay(zone, now = new Date()) {
 }
 
 export function eventsOnDay(events, day, context = {}) {
-  const scores = new Map();
+  const scores = new Map(), started = new Set();
   for (const e of events) {
     const slot = eventSlot(e, { ...context, day });
     if (!slot.matches || ((context.period === "now" || context.period === "tonight") && isOff(e))) continue;
     if (slot.day < dayIndex(e.start) && e.status !== "confirmed") continue;
+    if (slot.started) started.add(e);
     scores.set(e, dayRankScore(e, slot.day, slot));
   }
-  return [...scores.keys()].sort((a,b) => isOff(a) - isOff(b) || scores.get(b) - scores.get(a)
+  return [...scores.keys()].sort((a,b) => isOff(a) - isOff(b)
+    || started.has(a) - started.has(b) || scores.get(b) - scores.get(a)
     || a.name.localeCompare(b.name));
 }
