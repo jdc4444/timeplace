@@ -1,8 +1,9 @@
+import { eventSlot } from "./event-time.js?v=2027.15";
 // Event list rows and the single-event view. Everything is set as text, never
 // as HTML, because names and descriptions come from outside sources.
-import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.14";
-import { rarityBadge } from "./event-rank.js?v=2027.14";
-import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, showLine, timeLine } from "./events.js?v=2027.14";
+import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.15";
+import { rarityBadge } from "./event-rank.js?v=2027.15";
+import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, showLine, timeLine } from "./events.js?v=2027.15";
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -22,7 +23,7 @@ export function dateLine(e) {
   return `${month} ${s.getDate()} – ${t.toLocaleDateString("en-US", full)}`;
 }
 
-const whenLine = (e) => [dateLine(e), timeLine(e)].filter(Boolean).join(" · ");
+const whenLine = (e, context) => [dateLine(e), timeLine(e, context)].filter(Boolean).join(" · ");
 const cityLine = (e) => [e.city, e.country].filter(Boolean).join(", ");
 
 const certainty = (e) => statusLabel(e, civilDay(new Date()));
@@ -53,9 +54,11 @@ export function openable(node, onOpen) {
   return node;
 }
 
-export function eventRow(e, { tags, onOpen }) {
+export function eventRow(e, { context, tags, onOpen }) {
   const row = openable(el("div", "fi-top-entry"), onOpen);
-  row.append(el("div", "fi-name", e.name), el("div", "fi-location", cityLine(e)), el("div", "fi-date", whenLine(e)));
+  row.append(el("div", "fi-name", e.name), el("div", "fi-location", cityLine(e)), el("div", "fi-date", whenLine(e, context)));
+  const { upcomingMain } = eventSlot(e, context);
+  if (upcomingMain) row.append(el("div", "fi-date", showLine(upcomingMain) + " local time"));
   const notes = [rarityBadge(e), access(e)].filter(Boolean).join(" · ");
   if (notes) row.append(el("div", "fi-status", notes));
   if (e.status !== "confirmed" || e.state) row.append(el("div", "fi-status", certainty(e)));
@@ -74,7 +77,7 @@ export function streetLink(what, onStreet) {
 
 const STAGES = ["venue_stage", "fan_zone", "public_viewing"];
 
-export function eventView(e, { tags, weather, parent, programme, related = [], onOpen, onClose, onStreet, onVenue }) {
+export function eventView(e, { context, tags, weather, parent, programme, related = [], onOpen, onClose, onStreet, onVenue }) {
   const view = document.createDocumentFragment();
   const name = openable(el("h2", "fi-name", e.name), onClose);
   name.setAttribute("aria-label", `${e.name}. Back to the list`);
@@ -94,14 +97,15 @@ export function eventView(e, { tags, weather, parent, programme, related = [], o
     view.append(label);
   }
   if (place && e.coordPrecision) view.append(el("div", "fi-status", COORD_PRECISION[e.coordPrecision].label));
-  view.append(el("div", "fi-date", whenLine(e)));
+  view.append(el("div", "fi-date", whenLine(e, context)));
   if (e.highlights && !e.state) {
     const shows = e.highlights.shows;
     const schedule = el("div", "fi-showtimes");
     if (shows.length > 1) schedule.append(el("div", "fi-search-header", e.city + " · local time"));
-    const other = shows.filter(s => !s.main);
-    const main = shows.find(m => m.main);
-    const evening = main.at.endsWith("T00:00") ? isoDay(dayIndex(main.at) - 1) : main.at.slice(0,10);
+    const { show: selected, day } = eventSlot(e, context);
+    const other = shows.filter(s => s !== selected);
+    const evening = selected?.at.endsWith("T00:00") ? isoDay(dayIndex(selected.at) - 1)
+      : selected?.at.slice(0,10) || isoDay(day);
     const past = el("details", "fi-status");
     past.append(el("summary", "Earlier shows"));
     for (const show of other) {
@@ -109,7 +113,7 @@ export function eventView(e, { tags, weather, parent, programme, related = [], o
       section.append(el("div", "fi-date", showLine(show)));
     }
     if (past.childElementCount > 1) schedule.append(past);
-    if (e.time && e.endTime) schedule.append(el("div", "fi-date", "Event hours · " + timeLine({...e, highlights:null})));
+    if (selected && e.time && e.endTime) schedule.append(el("div", "fi-date", "Event hours · " + timeLine({...e, highlights:null})));
     const source = el("a", "fi-link", "Showtimes ↗");
     source.href = e.highlights.source;
     source.target = "_blank";

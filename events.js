@@ -2,7 +2,8 @@
 // Supports per-edition certainty (expected -> tentative -> confirmed) + contingent basis (lunar/bloom/ice/swell),
 // spatial topologies (umbrella + cross-city venue_stage / fan_zone / associated relatedId + hairline path + district),
 // climax peaks inside multi-week runs, 4-state public access disclosure, and 7-day imminent-unconfirmed guardrails.
-import { YEAR, dayIndex, isoDay, span } from "./calendar.js?v=2027.14";
+import { eventSlot } from "./event-time.js?v=2027.15";
+import { YEAR, dayIndex, isoDay, span } from "./calendar.js?v=2027.15";
 
 export const EVENTS_URL = `./data/events-${YEAR}.json`;
 
@@ -48,10 +49,13 @@ export const BASIS_LABELS = {
 const STATE = { postponed: "Postponed", cancelled: "Cancelled" };
 
 const ACCREDITATION_ONLY_RE =
-  /\b(?:met\s+gala|costume\s+institute\s+benefit|bafta\s+film\s+awards|academy\s+awards|oscars\s+ceremony|grammy\s+awards|emmy\s+awards|tony\s+awards|golden\s+globe\s+awards|nobel\s+prize\s+banquet|world\s+economic\s+forum|davos\s+annual\s+meeting|munich\s+security\s+conference|paris\s+fashion\s+week|milan\s+fashion\s+week|haute\s+couture\s+week|watches\s+and\s+wonders\s+trade|prowein)\b/i;
+  /\b(?:met\s+gala|costume\s+institute\s+benefit|bafta\s+film\s+awards|academy\s+awards|oscars\s+ceremony|grammy\s+awards|emmy\s+awards|tony\s+awards|golden\s+globe\s+awards|nobel\s+prize\s+banquet|world\s+economic\s+forum|davos\s+annual\s+meeting|munich\s+security\s+conference|african\s+union\s+(?:assembly|summit)|heads\s+of\s+state\s+summit|paris\s+fashion\s+week|milan\s+fashion\s+week|haute\s+couture\s+week|watches\s+and\s+wonders\s+trade|prowein|canton\s+fair|thaifex|anuga\b|mipim\b|mipcom\b|mwc\s+barcelona|mobile\s+world\s+congress|\bces\s+2027\b|bau\s+munich|agro\s*expo)\b/i;
 
 const LOTTERY_OR_EARLY_SELLOUT_RE =
-  /\b(?:glastonbury|burning\s+man|bayreuth\s+festival|bayreuther\s+festspiele|tomorrowland|coachella|tokyo\s+marathon|london\s+marathon|boston\s+marathon|new\s+york\s+city\s+marathon|berlin\s+marathon|chicago\s+marathon|comrades\s+marathon|western\s+states\s+100|utmb\s+mont[- ]blanc|masters\s+tournament|wimbledon\s+championships|comic[- ]con\s+international\s+san\s+diego)\b/i;
+  /\b(?:glastonbury(?!\s+abbey)|burning\s+man|bayreuth\s+festival|bayreuther\s+festspiele|tomorrowland|coachella|tokyo\s+marathon|london\s+marathon|boston\s+marathon|new\s+york\s+city\s+marathon|berlin\s+marathon|chicago\s+marathon|chongqing\s+marathon|xiamen\s+marathon|comrades\s+marathon|western\s+states\s+100|utmb\s+mont[- ]blanc|masters\s+tournament|wimbledon\s+championships|comic[- ]con\s+international\s+san\s+diego)\b/i;
+
+const GATED_OR_PAID_ENTRY_RE =
+  /\b(?:flower\s+show|dog\s+show|stock\s+show|state\s+fair|horticultural\s+expo|green\s*[×x]\s*expo|expo\s+izmir|marathon|half\s+marathon|cycle\s+tour|gala\s+inaugural|convention\s+cent(?:er|re)|exhibition\s+cent(?:er|re))\b/i;
 
 const OPEN_PUBLIC_RE =
   /\b(?:total\s+solar\s+eclipse|annular\s+solar\s+eclipse|parade|procession|street\s+carnival|notting\s+hill\s+carnival|carnaval\s+de\s+barranquilla|carnaval\s+de\s+binche|carnaval\s+de\s+negros|mardi\s+gras|las\s+fallas|san\s+ferm[ií]n|gion\s+matsuri|awa\s+odori|nebuta|songkran|loy\s+krathong|krampus|christkindl|christmas\s+market|winter\s+light|light\s+festival|f[eê]te\s+de\s+la\s+musique|nuit\s+blanche|open\s+house|fuorisalone|polar\s+bear\s+(?:swim|plunge)|new\s+year[^.;]*fireworks|countdown\s+fireworks|pride\s+parade|pilgrimage|kumbh\s+mela|magh\s+mela|timkat|meskel|urbi\s+et\s+orbi|simbang\s+gabi|posadas|noche\s+de\s+r[aá]banos)\b/i;
@@ -157,13 +161,22 @@ export function statusLabel(e, todayIdx = null) {
 export function inferAccess(e) {
   if (e?.access && e.access in ACCESS_LABELS) return e.access;
   const titleText = `${e?.name || ""} ${Array.isArray(e?.aliases) ? e.aliases.join(" ") : ""}`;
-  const text = `${titleText} ${e?.venue || ""} ${e?.desc || ""}`;
-  if (ACCREDITATION_ONLY_RE.test(titleText) || /\b(?:invite[- ]only|trade[- ]only\s+visitors|industry[- ]accredited\s+only)\b/i.test(e?.desc || "")) {
+  const titleVenue = `${titleText} ${e?.venue || ""}`;
+  const text = `${titleVenue} ${e?.desc || ""}`;
+  if (e?.cat === "Religious" && /\b(?:hajj(?!\s+terminal)|umrah)\b/i.test(titleVenue)) {
+    return "permit";
+  }
+  if (
+    ACCREDITATION_ONLY_RE.test(titleText) ||
+    /\b(?:invite[- ]only|trade[- ]only\s+visitors|trade\s+visitors\s+only|industry[- ]accredited\s+only|b2b\s+trade\s+(?:fair|show))\b/i.test(e?.desc || "")
+  ) {
     return "accreditation";
   }
   if (LOTTERY_OR_EARLY_SELLOUT_RE.test(titleText)) return "lottery";
   if (e?.role === "fan_zone" || e?.role === "public_viewing" || OPEN_PUBLIC_RE.test(text)) return "public";
-  if (["Carnival", "Holiday", "National", "Folk", "Nature"].includes(e?.cat) && !e?.room) return "public";
+  if (["Carnival", "Holiday", "National", "Folk", "Nature"].includes(e?.cat) && !e?.room && !GATED_OR_PAID_ENTRY_RE.test(titleVenue)) {
+    return "public";
+  }
   return "ticketed";
 }
 
@@ -249,11 +262,15 @@ export function showLine(show) {
   const end = show.until ? " – " + (day(show.until) !== day(show.at) ? day(show.until) + ", " : "") + time(show.until) : "";
   return show.label + " · " + day(show.at) + ", " + time(show.at) + end;
 }
-export function timeLine(e) {
-  const main = e?.highlights?.shows.find(s => s.main);
-  if (main) return showLine(main) + " local time";
-  if (!e?.time) return "";
-  const range = e.endTime ? clockText(e.time) + " – " + clockText(e.endTime) : clockText(e.time);
+export function timeLine(e, context) {
+  if (!e) return "";
+  const { show, hours } = eventSlot(e, context);
+  if (show) return showLine(show) + " local time";
+  if (!hours || !e.time) return "";
+  const overnight = Boolean(e.endTime && e.endTime < e.time);
+  const range = e.endTime
+    ? clockText(e.time) + " – " + clockText(e.endTime) + (overnight ? " (+1 day)" : "")
+    : clockText(e.time);
   return range + " local time";
 }
 

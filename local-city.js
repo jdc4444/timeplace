@@ -7,17 +7,17 @@
 //   map styles (Light/Dark/Streets/Satellite), Zoom/Tilt/Bearing sliders, 3D Buildings & Pins toggles,
 //   saved per-place cameras, click-any-building OSM/Wikipedia inspector, and nearby event/place skyline pins.
 
-import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.14";
-import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, regionalFraming, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.14";
-import { articleFor, localizedArticle } from "./city-article.js?v=2027.14";
-import { dayIndex } from "./calendar.js?v=2027.14";
-import { dayRankScore } from "./event-rank.js?v=2027.14";
-import { COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js?v=2027.14";
-import { fetchFromLookups, lookups } from "./lookups.js?v=2027.14";
-import { cityBackdrop, detailedAt, openDetailed, prepareDetailed, sunAt } from "./open-cities.js?v=2027.14";
-import { queryNearest, resolvePlace } from "./places-client.js?v=2027.14";
-import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.14";
-import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.14";
+import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.15";
+import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, regionalFraming, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.15";
+import { articleFor, localizedArticle } from "./city-article.js?v=2027.15";
+import { dayIndex } from "./calendar.js?v=2027.15";
+import { dayRankScore } from "./event-rank.js?v=2027.15";
+import { COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js?v=2027.15";
+import { fetchFromLookups, lookups } from "./lookups.js?v=2027.15";
+import { cityBackdrop, detailedAt, openDetailed, prepareDetailed, sunAt } from "./open-cities.js?v=2027.15";
+import { queryNearest, resolvePlace } from "./places-client.js?v=2027.15";
+import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.15";
+import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.15";
 
 const ARCGIS_CSS_URL = "https://js.arcgis.com/4.34/esri/themes/light/main.css";
 const ARCGIS_BASE = "https://js.arcgis.com/4.34/@arcgis/core";
@@ -152,7 +152,7 @@ function ensureStylesheets(withArc = false) {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2027.14";
+    link.href = "./local-city.css?v=2027.15";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }
@@ -2366,7 +2366,12 @@ export async function openLocalCity(selection = {}) {
     }
   }
 
-  if (bldgInfo || initialPrecision === "site") {
+  const wildernessCandidate =
+    ["Nature", "Adventure"].includes(currentSelection?.cat) ||
+    /\b(?:desert|lakebed|salt\s+flat|beach|surf|glacier|volcano|national\s+park|sanctuary|wilderness|fjord|eclipse|mountain|ski|alpe)\b/i.test(
+      `${currentSelection?.name || ""} ${currentSelection?.venue || ""}`
+    );
+  if (bldgInfo || initialPrecision === "site" || (initialPrecision === "city" && wildernessCandidate)) {
     const highlightedCount = await highlightBuildingWithin50m(targetLat, targetLng, token, bldgInfo?.rings);
     // Wilderness / marine / desert fallback: when no 3D building meshes exist nearby, switch from blank
     // vector plane to Satellite + 3D Terrain framing so playas, beaches, craters & mountains show real relief.

@@ -1,8 +1,9 @@
+import { venueContext } from "./place-events.js?v=2027.15";
 // What Nearest and Anywhere show beside the globe. Everything is set as text, never as HTML.
-import { showGoogle } from "./places-kit.js?v=2027.14";
-import { statusLabel, timeLine } from "./events.js?v=2027.14";
-import { dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.14";
-import { distance, heart } from "./nicetime-view.js?v=2027.14";
+import { showGoogle } from "./places-kit.js?v=2027.15";
+import { statusLabel, timeLine } from "./events.js?v=2027.15";
+import { dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.15";
+import { distance, heart } from "./nicetime-view.js?v=2027.15";
 
 const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);
@@ -260,7 +261,7 @@ const CREDITS = { Overture: ["Overture Maps", "https://overturemaps.org"], OpenS
 const OUTDOORS = /beach|park|garden|peak|mountain|volcano|lake|river|waterfall|spring|cave|forest|island|natur|view|trail|square|plaza|camp|reserve|landscape|pier|bridge/;
 
 // `more` is what a lookup adds a moment later: photos, hours, summary. Null while it is on its way.
-export function placePage(p, { up, from, mode, events = [], onEvent, onNear, more, loading, at, of, onStep, onBack = true, onClose, onStreet, saved, onSave, weather, today }) {
+export function placePage(p, { up, from, mode, eventDay, eventNow, events = [], onEvent, onNear, more, loading, at, of, onStep, onBack = true, onClose, onStreet, saved, onSave, weather, today }) {
   const view = el("article", "pl-page pl-tall");
   const full = { ...p, ...Object.fromEntries(Object.entries(more ?? {}).filter(([, v]) => v != null && v !== "")) };
   if (p.kind && p.kind !== "-") full.kind = p.kind; // a museum that is also a monument stays what it was opened as
@@ -313,8 +314,9 @@ export function placePage(p, { up, from, mode, events = [], onEvent, onNear, mor
     const programme = el("section", "pl-events");
     programme.append(el("h3", "", "At this place"));
     for (const e of events) {
-      const row = button("pl-event", "", () => onEvent(e));
-      row.append(el("strong", "", e.name), el("span", "", [dateLine(e), timeLine(e), e.room,
+      const context = venueContext(e, eventDay, eventNow);
+      const row = button("pl-event", "", () => onEvent(e, context));
+      row.append(el("strong", "", e.name), el("span", "", [dateLine(e), timeLine(e, context), e.room,
         (e.status !== "confirmed" || e.state) && statusLabel(e)].filter(Boolean).join(" · ")));
       programme.append(row);
     }

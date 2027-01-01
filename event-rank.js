@@ -7,8 +7,9 @@
 //   3. Interestingness & Sense of Place (0–28): vernacular/ritual/elemental/architectural
 //      distinctiveness + sub-city building/monument specificity minus B2B/generic-format penalties
 //   4. Certainty & Schedule Polish (0–12): primary-sourced 2027 confirmation + exact time/programme depth
-import { dayIndex, civilDay } from "./calendar.js?v=2027.14";
-import { isOff, inferAccess, shouldLaunchFirework, unclampedDurationDays } from "./events.js?v=2027.14";
+import { eventSlot, localMinute } from "./event-time.js?v=2027.15";
+import { dayIndex, civilDay } from "./calendar.js?v=2027.15";
+import { isOff, inferAccess, shouldLaunchFirework, unclampedDurationDays } from "./events.js?v=2027.15";
 
 export { shouldLaunchFirework };
 
@@ -284,7 +285,7 @@ export function rankEvent(
  * Child programme sessions (parentId) do not receive the standalone short-duration multiplier so a
  * guided tour or public-admission window never outranks its parent festival on globe labels.
  */
-export function dayRankScore(e, chosenDayIndex = null) {
+export function dayRankScore(e, chosenDayIndex = null, slot) {
   const base = typeof e?.rank === "number" ? e.rank : rankEvent(e).rank;
   if (e?.parentId) return base;
   const dur = eventDurationDays(e);
@@ -297,7 +298,7 @@ export function dayRankScore(e, chosenDayIndex = null) {
     const trueEnd = dayIndex(e.end || e.start);
     // A midnight performance belongs to both the evening people plan for
     // and its actual civil date. Do not move its timestamp to the previous day.
-    if (isShowDay(e, chosenDayIndex)) return base + scaledTimeliness + 32;
+    if (isShowDay(e, chosenDayIndex, slot)) return base + scaledTimeliness + 32;
     // Ordinary opening hours are weaker evidence of a one-off moment.
     if (e.time && dur === 1 && e.status === "confirmed" && chosenDayIndex === trueStart) momentSurge = 8;
     if (peakDays.includes(chosenDayIndex)) {
@@ -322,33 +323,22 @@ export function rarityBadge(e) {
   return e?.rarityBadge !== undefined ? e.rarityBadge : classifyCadenceRarity(e).badge;
 }
 
-export function isShowDay(e, day) {
+export function isShowDay(e, day, slot = eventSlot(e, { day })) {
   if (e.status !== "confirmed" || isOff(e)) return false;
-  const main = e.highlights?.shows.find(s => s.main);
-  if (!main && e.time !== "00:00") return false;
-  const at = main?.at || (e.start + "T" + e.time);
-  const start = dayIndex(at);
-  return day === start || (at.endsWith("T00:00") && day === start - 1)
-    || (!!main?.until && day === dayIndex(main.until));
+  return !!slot.show || !!(slot.hours && e.time && e.time < "05:00");
 }
 
-// Unlike the weather slider, the requested local date may fall just outside
-// the edition. Keep it unclamped when deciding which events are happening.
-const localClocks = new Map();
 export function localDay(zone, now = new Date()) {
-  if (!zone) return civilDay(now);
-  if (!localClocks.has(zone)) localClocks.set(zone,
-    new Intl.DateTimeFormat("sv-SE", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }));
-  return dayIndex(localClocks.get(zone).format(now));
+  return zone ? dayIndex(localMinute(zone, now)) : civilDay(now);
 }
 
-export function eventsOnDay(events, day) {
+export function eventsOnDay(events, day, context = {}) {
   const scores = new Map();
   for (const e of events) {
-    if ((dayIndex(e.start) <= day && day <= dayIndex(e.end || e.start))
-        || (e.status === "confirmed" && e.time === "00:00" && dayIndex(e.start) === day + 1)) {
-      scores.set(e, dayRankScore(e, day));
-    }
+    const slot = eventSlot(e, { ...context, day });
+    if (!slot.matches || ((context.period === "now" || context.period === "tonight") && isOff(e))) continue;
+    if (slot.day < dayIndex(e.start) && e.status !== "confirmed") continue;
+    scores.set(e, dayRankScore(e, slot.day, slot));
   }
   return [...scores.keys()].sort((a,b) => isOff(a) - isOff(b) || scores.get(b) - scores.get(a)
     || a.name.localeCompare(b.name));

@@ -1,9 +1,9 @@
 // Search engine for globesparse festival data
 // Parses natural-language queries into structured filters and matches festivals
 
-import { YEAR } from "./calendar.js?v=2027.14";
-import { HOLIDAYS } from "./holidays.js?v=2027.14";
-import { certaintyRank } from "./events.js?v=2027.14";
+import { YEAR } from "./calendar.js?v=2027.15";
+import { HOLIDAYS } from "./holidays.js?v=2027.15";
+import { certaintyRank } from "./events.js?v=2027.15";
 import {
   COUNTRY_REGIONS,
   SUBREGION_ALIASES,
@@ -147,7 +147,7 @@ ALL_COUNTRIES_LOWER.set("states", "USA");
 // Used to extract city queries like "new york", "rio", "tokyo" from search text
 const KNOWN_CITIES = new Map([
   ["new york", "New York"], ["rio de janeiro", "Rio de Janeiro"], ["rio", "Rio de Janeiro"],
-  ["tokyo", "Tokyo"], ["kyoto", "Kyoto"], ["bangkok", "Bangkok"],
+  ["tokyo", "Tokyo"], ["kyoto", "Kyoto"], ["bangkok", "Bangkok"], ["danang", "Da Nang"],
   ["london", "London"], ["barcelona", "Barcelona"], ["madrid", "Madrid"],
   ["paris", "Paris"], ["berlin", "Berlin"], ["rome", "Rome"],
   ["lisbon", "Lisbon"], ["amsterdam", "Amsterdam"], ["vienna", "Vienna"],
@@ -435,6 +435,7 @@ function extractDates(text, result) {
   const todayPattern = /\b(today|now|tonight)\b/gi;
   if (todayPattern.test(remaining)) {
     result.snapToToday = true;
+    result.period = remaining.match(todayPattern)[0].toLowerCase();
     remaining = remaining.replace(todayPattern, " ");
     return remaining;
   }

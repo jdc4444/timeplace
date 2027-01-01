@@ -1,19 +1,19 @@
 // The Nearest and Anywhere modes: what is open, and what each press leads to.
 // All map results come from open data. Places UI Kit runs separately, on demand.
-import { eventsAt } from "./place-events.js?v=2027.14";
-import { CHOSEN } from "./chosen.js?v=2027.14";
-import { KINDS } from "./kinds.js?v=2027.14";
-import { lookups } from "./lookups.js?v=2027.14";
-import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.14";
-import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.14";
-import * as nicetime from "./nicetime.js?v=2027.14";
-import { choices } from "./nicetime-view.js?v=2027.14";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.14";
-import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.14";
+import { eventsAt } from "./place-events.js?v=2027.15";
+import { CHOSEN } from "./chosen.js?v=2027.15";
+import { KINDS } from "./kinds.js?v=2027.15";
+import { lookups } from "./lookups.js?v=2027.15";
+import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.15";
+import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.15";
+import * as nicetime from "./nicetime.js?v=2027.15";
+import { choices } from "./nicetime-view.js?v=2027.15";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.15";
+import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.15";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.14", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.15", import.meta.url).href;
 document.head.append(looks);
 
 // Travellers first; the catalog itself starts with car dealers.
@@ -394,14 +394,14 @@ export function createPlacesMode(globe) {
       const more = details.get(keyOf(p)), first = leadOf(p);
       return first ? { ...more, photos: [first, ...(more?.photos ?? []).filter((s) => s.file !== first.file)] } : more;
     };
-    const schedule = globe.schedule();
+    const schedule = globe.schedule(), eventNow = new Date();
     const draw = (loading = false) => {
       if (mine !== asked) return;
       const scroll = globe.scroll();
       const more = known();
       const venue = { ...p, local: more?.local ?? p.local, names: more?.names ?? p.names };
       globe.showPage(placePage(p, {
-        mode, events: eventsAt(venue, schedule.events, schedule.day), onEvent: globe.openEvent,
+        mode, eventDay: schedule.day, eventNow, events: eventsAt(venue, schedule.events, schedule.day, eventNow), onEvent: globe.openEvent,
         onNear: () => globe.nearPlace({ ...globe.place(), name: p.name }),
         up: { name: list.title, go: backToList }, today, from: list.from && (list.from.name ?? `the middle of ${list.from.city}`), more, loading, weather,
         at: k - span(k)[0], of: span(k)[1] - span(k)[0], onStep: step, onBack: ahead > 0, onClose: backToList, saved: isSaved(p), onSave: () => toggle(p),

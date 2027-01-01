@@ -15,6 +15,7 @@
     "checked": "2026-12-30",
     "zone": "Asia/Bangkok",
     "venue": "Queen Sirikit Museum of Textiles",
+    "building": "Ratsadakhorn-bhibhathana Building",
     "room": "Galleries 3–4",
     "coordPrecision": "building",
     "desc": "Landmark historical textile exhibition at Bangkok’s Queen Sirikit Museum of Textiles celebrating royal Siamese court dress and ceremonial weaving.",
@@ -23,7 +24,7 @@
       "dates": "2026-12-30",
       "venue": "2026-12-30",
       "point": "2026-12-30",
-      "interior": "2026-12-30"
+      "interior": "2026-12-31"
     }
   },
   {
@@ -173,7 +174,8 @@
     "checked": "2026-12-30",
     "zone": "Europe/London",
     "venue": "V&A Dundee",
-    "room": "Gallery 1",
+    "building": "V&A Dundee",
+    "room": "Exhibition Gallery",
     "coordPrecision": "building",
     "desc": "Fashion and theatrical design exhibition at V&A Dundee exploring how runway spectacles evolved into modern cultural performances.",
     "details": "Presented in Gallery 1 of Kengo Kuma’s cantilevered museum on the River Tay waterfront, the exhibition traces the evolution of the fashion show as a visual art form. Couture garments, stage ephemera, and archival imagery reveal how lighting, music, and choreography shaped contemporary runway culture.",
@@ -181,7 +183,7 @@
       "dates": "2026-12-30",
       "venue": "2026-12-30",
       "point": "2026-12-30",
-      "interior": "2026-12-30"
+      "interior": "2026-12-31"
     }
   },
   {
@@ -2136,12 +2138,6 @@
     "coordPrecision": "site",
     "desc": "Abu Dhabi’s Sheikh Zayed Festival stages a 136-day open-air celebration of Emirati desert heritage, international pavilions, camel races, and nightly fireworks at Al Wathba.",
     "details": "Spread across the vast desert grounds of Al Wathba South, the winter cultural gathering recreates traditional Emirati oasis crafts, Bedouin weaving, and maritime trades alongside global folkloric stages. Evening parades, choreographed fountain displays, falconry demonstrations, and illuminated heritage villages celebrate the UAE’s founding cultural traditions.",
-    "verified": {
-      "dates": "2026-12-30",
-      "venue": "2026-12-30",
-      "point": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://www.wam.ae/en/article/c3zv1ik-sheikh-zayed-festival-unveils-extraordinary-new",
       "shows": [
@@ -2172,6 +2168,12 @@
           "main": true
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "venue": "2026-12-30",
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -4600,10 +4602,6 @@
     "coordPrecision": "city",
     "desc": "Fort Kochi’s annual year-end carnival blends Portuguese, Dutch, and Malabar coastal traditions, culminating in the grand New Year’s Day street parade.",
     "details": "Weeks of folk arts, coastal competitions, and music unfold beneath the heritage streets and shoreline of Fort Kochi. At midnight on New Year’s Eve, crowds gather to burn the towering Pappanji effigy before decorated floats, traditional ensembles, and costumed performers march across the parade ground on January 1.",
-    "verified": {
-      "dates": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://cochincarnival.org/programs?event=pappanji",
       "shows": [
@@ -4613,6 +4611,10 @@
           "main": true
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -4796,12 +4798,6 @@
     "coordPrecision": "site",
     "desc": "The Music Academy’s centenary 100th Annual Conference and Concerts anchor Chennai’s famed Margazhi season of Carnatic classical music and scholarship.",
     "details": "Morning lecture-demonstrations and musicological debates fill Kasturi Srinivasan Hall before evening vocal and instrumental recitals take center stage inside the landmark TTK Auditorium. Uniting acclaimed vidwans, scholars, and classical dancers, the historic Madras institution leads southern India’s premier winter arts calendar.",
-    "verified": {
-      "dates": "2026-12-30",
-      "venue": "2026-12-30",
-      "point": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://musicacademymadras.in/100th-annual-concerts-2026/",
       "shows": [
@@ -4856,6 +4852,12 @@
           "main": true
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "venue": "2026-12-30",
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -4939,6 +4941,9 @@
     }
   },
   {
+    "districts": [
+      "19e arrondissement"
+    ],
     "id": "philharmonie-de-paris-beethoven-bicentenary-season-2027-m0016",
     "rank": 66,
     "rarityBadge": "Rare 2027 milestone",
@@ -5299,6 +5304,7 @@
     }
   },
   {
+    "basis": "ice",
     "id": "zao-snow-monster-festival-2027-m0024",
     "rank": 43,
     "name": "Zao Snow Monster Festival 2027",
@@ -5464,10 +5470,6 @@
     "coordPrecision": "city",
     "desc": "Scotland’s flagship four-day Hogmanay celebration fills Edinburgh’s Old Town and Princes Street with torchlight processions, concerts, and midnight castle fireworks.",
     "details": "Thousands of blazing torches wind through medieval closes in the opening procession before Night Afore concerts resonate inside McEwan Hall and beneath Edinburgh Castle. On Hogmanay night, revelers pack the Princes Street Party for live bands and pyrotechnics above the skyline, followed by New Year’s Day First Footin’ gigs including events at the National Museum of Scotland.",
-    "verified": {
-      "dates": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://edwinterfest.com/whats-on/street-party",
       "shows": [
@@ -5481,6 +5483,10 @@
           "main": true
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -5505,12 +5511,6 @@
     ],
     "desc": "Bangkok’s Wat Arun hosts the Amazing Thailand Countdown under the theme The Art of Devotion, pairing 1,000-drone formations with riverside fireworks.",
     "details": "On the Thonburi bank of the Chao Phraya River, projection mapping illuminates the porcelain-encrusted central prang of the Temple of Dawn across successive countdown evenings. Following midnight pyrotechnics reflected across the riverfront, crowds return at sunrise on January 1 for traditional Buddhist merit-making ceremonies.",
-    "verified": {
-      "dates": "2026-12-30",
-      "venue": "2026-12-30",
-      "point": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://www.tatnews.org/2026/12/tat-announces-twin-flagship-new-year-countdowns-at-bangkoks-wat-arun-and-ayutthaya-historical-park/",
       "shows": [
@@ -5548,6 +5548,12 @@
           "main": true
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "venue": "2026-12-30",
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -5593,10 +5599,6 @@
     "coordPrecision": "city",
     "desc": "Da Nang celebrates 30 years as a centrally governed city (1997–2027) with a five-day Han River New Year festival of flower-boat parades, concerts, and fireworks.",
     "details": "Anchored along Bạch Đằng pedestrian street and the riverbanks flanking the illuminated Dragon Bridge, the citywide program unfolds under the theme Da Nang Welcomes the New Year with the World. Culinary stalls, cultural zones, a nocturnal run, and linked festivities extending to Hội An culminate in midnight pyrotechnics above the Han River.",
-    "verified": {
-      "dates": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://danang.gov.vn/web/dng/chi-dao-cua-thanh-uy/-/to-chuc-2-diem-ban-phao-hoa-ky-niem-30-nam-ngay-thanh-pho-da-nang-truc-thuoc-trung-uong",
       "shows": [
@@ -5606,6 +5608,10 @@
           "main": true
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -5655,12 +5661,6 @@
     "coordPrecision": "site",
     "desc": "Kuala Lumpur’s historic Merdeka Square hosts the five-day New Year Festival 2027 under the theme Spirit of Malaysia, supporting Visit Malaysia 2026–2027.",
     "details": "Organized by Tourism Malaysia and Kuala Lumpur City Hall across the colonial-era civic lawn, eight themed zones spotlight Malaysian heritage, dance, and gastronomy. Architectural projection mapping washes over the newly restored Moorish domes of the Sultan Abdul Samad Building alongside live concerts and an eight-minute midnight fireworks finale.",
-    "verified": {
-      "dates": "2026-12-30",
-      "venue": "2026-12-30",
-      "point": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://www.tourism.gov.my/media/view/merdeka-square-set-to-come-alive-with-spectacular-2027-new-year-festival",
       "shows": [
@@ -5675,6 +5675,12 @@
           "main": true
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "venue": "2026-12-30",
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -5701,7 +5707,7 @@
   },
   {
     "id": "al-dhahirah-tourism-festival-2027-e011-9",
-    "rank": 28,
+    "rank": 35,
     "name": "Al Dhahirah Tourism Festival",
     "city": "Ibri",
     "country": "Oman",
@@ -5710,15 +5716,17 @@
     "lng": 56.51572,
     "start": "2026-12-31",
     "end": "2027-01-21",
-    "status": "tentative",
+    "status": "confirmed",
     "source": "https://experienceoman.om/en/events/al-dhahirah-tourism-festival-2027",
-    "checked": "2026-12-30",
+    "checked": "2026-12-31",
     "zone": "Asia/Muscat",
+    "time": "17:00",
     "coordPrecision": "city",
     "desc": "Ibri’s Events Square hosts the fourth Al Dhahirah Tourism Festival, pairing Omani desert heritage with large-scale mountain projection mapping and winter entertainment.",
     "details": "Organized across nine themed zones in Oman’s northwestern interior, the seasonal gathering blends a traditional Heritage Village and productive-family souks with Al Dhahirah Winterland. Audiences gather for live artistic evenings, fireworks, automotive showcases, and illuminated projections sweeping across a 300-meter natural rock face.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-31",
+      "clock": "2026-12-31"
     }
   },
   {
@@ -5790,11 +5798,6 @@
     "coordPrecision": "city",
     "desc": "Singapore’s Marina Bay rings in the new year with a four-chapter fireworks symphony over the water, facade projections, and waterfront concerts.",
     "details": "Beginning at 10:30 p.m. and building toward midnight above the downtown skyline, choreographed pyrotechnic chapters burst across multiple points of the bay. Along the Marina Bay Waterfront Promenade, visitors take in Brightening Lives light projections on The Fullerton Hotel alongside outdoor live music at Bayfront Event Space.",
-    "verified": {
-      "dates": "2026-12-30",
-      "clock": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://www.marinabaycountdown.gov.sg/about/marina-bay-singapore-countdown-2027/",
       "shows": [
@@ -5804,6 +5807,11 @@
           "main": true
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "clock": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -5848,11 +5856,6 @@
     "coordPrecision": "city",
     "desc": "Ras Al Khaimah stages its record-challenging New Year Fireworks and Sky Show above Marjan Beach, pairing synchronized drones with coastal pyrotechnics.",
     "details": "Centered at the Jais Festival Ground along Marjan Beach from late afternoon into the early hours, the emirate’s New Year gathering blends live entertainment and family attractions with an earlier Corniche display. At 23:50, hundreds of choreographed drones and sweeping coastal fireworks ignite the Gulf horizon to usher in 2027.",
-    "verified": {
-      "dates": "2026-12-30",
-      "clock": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://visitrasalkhaimah.com/blog/raknye-2027-festival-guide/",
       "shows": [
@@ -5863,6 +5866,11 @@
           "main": true
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "clock": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -5884,12 +5892,6 @@
     "coordPrecision": "site",
     "desc": "Roughly 2.5 million white-clad revelers pack Rio de Janeiro’s Copacabana Beach for concerts, drone displays, and midnight fireworks from 19 offshore barges.",
     "details": "Along the iconic crescent of Praia de Copacabana, multi-stage lineups spanning Palco Rio, Brasilidades, and Leme fill the warm Atlantic night with samba, MPB, and contemporary Brazilian music. At midnight, synchronized drones and a 12-minute pyrotechnic spectacle launched from 19 rafts illuminate the oceanfront.",
-    "verified": {
-      "dates": "2026-12-30",
-      "venue": "2026-12-30",
-      "point": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://www.riotur.rio/noticias/rio-reveillon-2027",
       "shows": [
@@ -5900,6 +5902,12 @@
           "main": true
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "venue": "2026-12-30",
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -5921,12 +5929,6 @@
     "coordPrecision": "building",
     "desc": "Taipei 101 rings in 2027 with its six-minute SPARK 101 midnight fireworks and LED show, scored by A-Lin alongside Xinyi District countdown concerts.",
     "details": "Pyrotechnics launch directly from the 508-meter bamboo-tiered facade of Taipei’s supertall landmark, turning the tower into a vertical beacon visible across the basin. Multi-stage concerts fill Xinyi District’s civic plazas below while hikers and photographers gather along nearby Elephant Mountain trails to watch the skyline countdown.",
-    "verified": {
-      "dates": "2026-12-30",
-      "venue": "2026-12-30",
-      "point": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://news.nextapple.com/life/20261231/AA9E5DC6ECF704CF34ADF13440348510",
       "shows": [
@@ -5937,6 +5939,12 @@
           "main": true
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "venue": "2026-12-30",
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -6006,12 +6014,6 @@
     "coordPrecision": "site",
     "desc": "Pilgrims and revelers gather at Yeosu’s cliffside Hyangiram Hermitage on Dolsan Island to greet the year’s first coastal sunrise.",
     "details": "Perched above sheer granite sea cliffs facing the South Sea, the historic Buddhist hermitage frames an overnight vigil from New Year’s Eve into dawn. Participants ring the temple bell, hang lantern wishes along mountain paths, and watch coastal fireworks and traditional Korean music performances before the sun clears the horizon.",
-    "verified": {
-      "dates": "2026-12-30",
-      "venue": "2026-12-30",
-      "point": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://m.yeosu.go.kr/tour/culture_festa/hyangilam/information",
       "shows": [
@@ -6037,6 +6039,12 @@
           "until": "2027-01-01T07:50"
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "venue": "2026-12-30",
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -6315,12 +6323,6 @@
     "coordPrecision": "building",
     "desc": "Festival Huế opens its four-season cultural programme at the Imperial City’s Ngọ Môn gate with the royal Ban Sóc calendar ceremony.",
     "details": "Before the monumental Meridian Gate overlooking the Perfume River, performers in court robes reenact the Nguyễn dynasty’s New Year ritual of distributing the official imperial almanac to mandarins and citizens. Court music, ceremonial banners, and theatrical pageantry launch a year-round slate of heritage and contemporary arts across Vietnam’s former capital.",
-    "verified": {
-      "dates": "2026-12-30",
-      "venue": "2026-12-30",
-      "point": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://admin.hue.gov.vn/Du-khach/Thong-tin-du-khach/Su-kien/Chi-tiet-su-kien/mlid/5a627182-3604-f211-9a84-1866dae8d0c9",
       "shows": [
@@ -6330,6 +6332,12 @@
           "main": true
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "venue": "2026-12-30",
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -8184,6 +8192,7 @@
     }
   },
   {
+    "access": "accreditation",
     "id": "ces-2027-3710",
     "rank": 51,
     "name": "CES",
@@ -8342,6 +8351,7 @@
     "zone": "America/Los_Angeles",
     "time": "18:00",
     "venue": "Los Angeles Convention Center",
+    "building": "West Hall",
     "room": "West Hall, Petree Hall",
     "coordPrecision": "site",
     "desc": "Los Angeles's longest-running contemporary art fair presents more than 100 international galleries across West Hall and Petree Hall at the Los Angeles Convention Center.",
@@ -8351,7 +8361,7 @@
       "clock": "2026-12-30",
       "venue": "2026-12-30",
       "point": "2026-12-30",
-      "interior": "2026-12-30"
+      "interior": "2026-12-31"
     }
   },
   {
@@ -9525,10 +9535,6 @@
     "coordPrecision": "city",
     "desc": "Offshore sailing teams and spectators gather at Alicante’s waterfront Ocean Live Park for ten days of maritime festivities culminating in The Ocean Race departure.",
     "details": "Set along Muelle de Levante in the Port of Alicante beside the race’s permanent museum and headquarters, the start village hosts crew presentations, boat-building exhibits, and ocean-conservation forums. The programme builds toward the dramatic afternoon send-off as the ocean-going fleet sets sail across Alicante Bay.",
-    "verified": {
-      "dates": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://alicanteturismo.com/events/oceanliveparkprograma2027/?occurrence=2026-12-20",
       "shows": [
@@ -9544,6 +9550,10 @@
           "main": true
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -9646,6 +9656,7 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "brno-national-dog-show-2027-n040-06",
     "rank": 46,
     "name": "Brno National Dog Show",
@@ -9947,6 +9958,7 @@
     }
   },
   {
+    "basis": "ice",
     "id": "hwacheon-sancheoneo-ice-festival",
     "rank": 40,
     "name": "Hwacheon Sancheoneo Ice Festival",
@@ -10111,6 +10123,7 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "national-western-stock-show-2027-0701",
     "rank": 45,
     "name": "National Western Stock Show",
@@ -10438,8 +10451,9 @@
     }
   },
   {
+    "access": "accreditation",
     "id": "baptism-of-the-lord-holy-mass-and-baptism-of-2027-n170-03",
-    "rank": 56,
+    "rank": 47,
     "name": "Baptism of the Lord — Holy Mass and Baptism of Children",
     "city": "Vatican City",
     "country": "Vatican City",
@@ -10468,6 +10482,7 @@
     }
   },
   {
+    "access": "lottery",
     "id": "c-d-xiamen-marathon-2027-1901",
     "rank": 48,
     "name": "C&D Xiamen Marathon",
@@ -10492,6 +10507,7 @@
     }
   },
   {
+    "access": "lottery",
     "id": "chongqing-marathon-2027-2523",
     "rank": 49,
     "name": "Chongqing Marathon",
@@ -10517,7 +10533,7 @@
   },
   {
     "id": "january-grand-sumo-tournament",
-    "rank": 46,
+    "rank": 47,
     "name": "January Grand Sumo Tournament",
     "city": "Tokyo",
     "country": "Japan",
@@ -10531,12 +10547,14 @@
     "checked": "2026-12-30",
     "zone": "Asia/Tokyo",
     "venue": "Ryogoku",
+    "building": "Kokugikan",
     "coordPrecision": "building",
     "desc": "Japan’s sumo year opens with fifteen days of Hatsu Basho bouts inside Tokyo’s Ryogoku Kokugikan as top-division wrestlers vie for the first Emperor’s Cup.",
     "details": "Staged around the suspended shrine-roofed dohyo ring at Ryogoku Kokugikan in Sumida Ward, the January tournament pairs age-old Shinto ring-purification rituals with explosive daily bouts. Cedar box seats, colorful silk kesho-mawashi aprons, and the final Sunday trophy ceremony define Tokyo’s winter sporting tradition.",
     "verified": {
       "dates": "2026-12-30",
-      "venue": "2026-12-30",
+      "interior": "2026-12-31",
+      "venue": "2026-12-31",
       "point": "2026-12-30"
     }
   },
@@ -10668,6 +10686,7 @@
     }
   },
   {
+    "access": "accreditation",
     "id": "bau-munich-2027-m0090",
     "rank": 46,
     "rarityBadge": "Biennial",
@@ -10739,13 +10758,6 @@
     "coordPrecision": "building",
     "desc": "Young residents turning twenty in Tokyo’s Koto Ward gather in kimono and formal suits at Hotel East 21 Tokyo for the traditional Coming of Age Day civic ceremony.",
     "details": "Hosted across four scheduled sessions inside the grand hall of Hotel East 21 Tokyo in Toyocho, the municipal Seijin-shiki celebration marks Japan’s annual transition into adulthood. Speeches by ward leaders, commemorative keepsakes, and courtyard reunions honor the milestone amid Tokyo’s eastern canal district.",
-    "verified": {
-      "dates": "2026-12-30",
-      "venue": "2026-12-30",
-      "point": "2026-12-30",
-      "interior": "2026-12-30",
-      "highlights": "2026-12-31"
-    },
     "highlights": {
       "source": "https://www.city.koto.lg.jp/105020/kodomo/seshonen/seijinshiki.html",
       "shows": [
@@ -10767,6 +10779,13 @@
           "at": "2027-01-11T15:00"
         }
       ]
+    },
+    "verified": {
+      "dates": "2026-12-30",
+      "venue": "2026-12-30",
+      "point": "2026-12-30",
+      "interior": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -11257,8 +11276,8 @@
     "start": "2027-01-14",
     "end": "2027-01-14",
     "status": "confirmed",
-    "source": "https://collegefootballplayoff.com/sports/2021/9/7/orange-bowl",
-    "checked": "2026-12-30",
+    "source": "https://www.orangebowl.org/",
+    "checked": "2026-12-31",
     "zone": "America/New_York",
     "time": "19:30",
     "venue": "Hard Rock Stadium",
@@ -11266,7 +11285,7 @@
     "desc": "South Florida’s historic postseason college football classic serves as a College Football Playoff Semifinal under the lights at Hard Rock Stadium.",
     "details": "First played in 1935, the Capital One Orange Bowl unfolds beneath the sweeping open-air canopy of Hard Rock Stadium in Miami Gardens with a berth in the national championship game at stake. Marching bands, alumni tailgates across the stadium grounds, and primetime kickoff energy define one of American college football’s oldest New Year bowl traditions.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2026-12-31",
       "clock": "2026-12-30",
       "venue": "2026-12-30",
       "point": "2026-12-30"
@@ -11812,7 +11831,7 @@
   },
   {
     "id": "procesion-de-la-divina-pastora-2027-e012-17",
-    "rank": 52,
+    "rank": 53,
     "name": "Procesión de la Divina Pastora",
     "city": "Barquisimeto",
     "country": "Venezuela",
@@ -11826,13 +11845,15 @@
     "checked": "2026-12-30",
     "zone": "America/Caracas",
     "venue": "Santuario de la Divina Pastora, Santa Rosa",
+    "building": "Templo de Santa Rosa de Lima",
     "coordPrecision": "building",
     "desc": "Barquisimeto’s 169th Procession of the Divina Pastora draws millions of Catholic faithful along the route from Santa Rosa to the city’s cathedral.",
     "details": "Starting at the Santuario de la Divina Pastora in the hilltop village of Santa Rosa, devotees carry the revered Marian image through streets lined with flower petals and hymns toward Barquisimeto’s Metropolitan Cathedral. One of Latin America’s largest Marian pilgrimages, the January 14 march opens months of parish visits across Lara State.",
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "interior": "2026-12-30"
     }
   },
   {
@@ -12520,6 +12541,9 @@
     }
   },
   {
+    "districts": [
+      "Civic District"
+    ],
     "id": "light-to-night-singapore-pop-power-play-2027-n024-19",
     "rank": 52,
     "name": "Light to Night Singapore 2027: POP. POWER. PLAY.",
@@ -13291,7 +13315,7 @@
   },
   {
     "id": "lectura-del-bando-2027-0694",
-    "rank": 52,
+    "rank": 54,
     "name": "Lectura del Bando",
     "city": "Barranquilla",
     "country": "Colombia",
@@ -13304,14 +13328,27 @@
     "source": "https://carnavaldebarranquilla.org/el-carnaval-de-barranquilla-2027-llega-a-nuevos-escenarios-avenida-shakira-el-romelio-y-supermetro-se-engalanaran-con-una-fiesta-cultural-a-otro-nivel/",
     "checked": "2026-12-30",
     "zone": "America/Bogota",
+    "time": "19:00",
     "venue": "Estadio Romelio Martínez",
     "coordPrecision": "building",
     "desc": "Barranquilla’s Carnival Queen issues the city’s official pre-carnival decree at Estadio Romelio Martínez, launching the season with folklore choreography and live Caribbean music.",
     "details": "Staged inside the historic stadium bounded by Carreras 44–46 and Calles 72–74, the ceremonial proclamation vests the reigning queen with the keys to Barranquilla and orders citizens to dance until Ash Wednesday. Hundreds of cumbia, mapalé, and garabato performers share the stage with major tropical bands before thousands of roaring spectators.",
+    "highlights": {
+      "source": "https://carnavaldebarranquilla.org/carnaval-de-barranquilla-2027/",
+      "shows": [
+        {
+          "label": "Lectura del Bando",
+          "at": "2027-01-16T19:00",
+          "main": true
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "clock": "2026-12-31",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -15663,7 +15700,7 @@
   },
   {
     "id": "thaipusam-2027-2005",
-    "rank": 57,
+    "rank": 59,
     "name": "Thaipusam",
     "city": "Singapore",
     "country": "Singapore",
@@ -15676,6 +15713,7 @@
     "source": "https://thaipusam.sg/devotees-information/",
     "checked": "2026-12-30",
     "zone": "Asia/Singapore",
+    "time": "23:15",
     "venue": "Sri Srinivasa Perumal Temple",
     "coordPrecision": "building",
     "desc": "Singapore’s Thaipusam pilgrimage launches at night from Little India’s Sri Srinivasa Perumal Temple as kavadi bearers march toward Sri Thendayuthapani Temple.",
@@ -15683,7 +15721,8 @@
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "clock": "2026-12-30"
     }
   },
   {
@@ -15914,6 +15953,7 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "carnaval-de-santa-cruz-gala-inaugural-2027-3935-s1",
     "rank": 32,
     "name": "Carnaval de Santa Cruz · Gala inaugural",
@@ -16655,6 +16695,8 @@
     "zone": "Asia/Singapore",
     "time": "18:30",
     "venue": "Filmhouse, Golden Mile Tower, fifth floor",
+    "building": "Golden Mile Tower",
+    "floor": "5",
     "coordPrecision": "building",
     "parentId": "art-sg-2027-0558",
     "desc": "Singapore artist Dawn Ng premieres her live cinema work The Last Sunset at Filmhouse inside Golden Mile Tower for ART SG.",
@@ -16684,6 +16726,8 @@
     "zone": "Asia/Singapore",
     "time": "20:30",
     "venue": "Filmhouse, Golden Mile Tower, fifth floor",
+    "building": "Golden Mile Tower",
+    "floor": "5",
     "coordPrecision": "building",
     "parentId": "art-sg-2027-0558",
     "desc": "Ticketed live cinema and choral performance of Dawn Ng’s The Last Sunset presented by ART SG inside Singapore’s brutalist Golden Mile Tower.",
@@ -16692,7 +16736,8 @@
       "dates": "2026-12-30",
       "clock": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "interior": "2026-12-30"
     }
   },
   {
@@ -17038,7 +17083,7 @@
   },
   {
     "id": "buriram-marathon-2027-n106-06",
-    "rank": 46,
+    "rank": 48,
     "name": "Buriram Marathon 2027",
     "city": "Buriram",
     "country": "Thailand",
@@ -17051,14 +17096,39 @@
     "source": "https://www.muangthai.co.th/en/smileclub/redeem/burirammarathon2027",
     "checked": "2026-12-30",
     "zone": "Asia/Bangkok",
+    "time": "18:30",
     "venue": "Chang International Circuit",
     "coordPrecision": "site",
     "desc": "One of Thailand's premier World Athletics-certified road races stages its signature night run starting and finishing inside Buriram's Chang International Circuit.",
     "details": "Designed to beat tropical daytime heat, runners across full marathon, half marathon, 10-kilometer, and fun-run divisions surge off the motorsport grid at dusk beneath floodlights, music, and pyrotechnics. The course winds past neighboring Chang Arena and cheering Isan neighborhoods before returning to celebratory finish-line festivities on the racetrack.",
+    "highlights": {
+      "source": "https://www.runningconnect.com/event/BRM2027",
+      "shows": [
+        {
+          "label": "Marathon (42.195 km) start",
+          "at": "2027-01-23T18:30",
+          "main": true
+        },
+        {
+          "label": "Half Marathon (21.1 km) start",
+          "at": "2027-01-23T20:00"
+        },
+        {
+          "label": "Mini Marathon (10 km) start",
+          "at": "2027-01-23T21:00"
+        },
+        {
+          "label": "Fun Run (4.554 km) start",
+          "at": "2027-01-23T21:45"
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "clock": "2026-12-31",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -17633,11 +17703,13 @@
   },
   {
     "peaks": [
+      "2027-01-24",
+      "2027-01-30",
       "2027-02-06",
       "2027-02-07",
       "2027-02-09"
     ],
-    "peakNote": "Final weekend and Martedì Grasso",
+    "peakNote": "Festa Veneziana water parade (Jan 24), Festa delle Marie water parade (Jan 30), final weekend & Marie dei Nicoloti finale (Feb 9)",
     "occasion": "carnival",
     "id": "venice-carnival",
     "rank": 71,
@@ -17660,10 +17732,29 @@
     ],
     "desc": "Venice’s historic masked carnival transforms squares and canals into a centuries-old stage of water parades, theatrical pageantry, and masquerade balls.",
     "details": "Centered on Piazza San Marco and historic palazzos including Palazzo Soranzo and Palazzo Albrizzi, the lagoon-side celebration draws on over 900 years of Venetian masquerade heritage. Handcrafted papier-mâché masks, period silk gowns, and Grand Canal gondola processions animate winter calli and campi before culminating across the final weekend and Martedì Grasso. Open-air stages and candlelit palazzo galas unite civic theater with artisanal costume craft.",
+    "highlights": {
+      "source": "https://carnevale.venezia.it/en/event/festa-veneziana-venice-carnival-water-parade-2027/",
+      "shows": [
+        {
+          "label": "Festa Veneziana – Venice Carnival water parade 2027",
+          "at": "2027-01-24T11:00",
+          "main": true
+        },
+        {
+          "label": "La Festa delle Marie – Water Parade",
+          "at": "2027-01-30T15:00"
+        },
+        {
+          "label": "Marie dei Nicoloti: Official Parade and Presentation of the Maria 2027",
+          "at": "2027-02-09T14:30"
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -20186,6 +20277,7 @@
     }
   },
   {
+    "basis": "ice",
     "id": "winterlude-2027-0735",
     "rank": 47,
     "name": "Winterlude",
@@ -20290,8 +20382,9 @@
     }
   },
   {
+    "access": "accreditation",
     "id": "au-assembly-40",
-    "rank": 51,
+    "rank": 42,
     "name": "African Union Summit — 40th Assembly",
     "city": "Addis Ababa",
     "country": "Ethiopia",
@@ -20704,6 +20797,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "nago-cherry-blossom-festival-2027-1403",
     "rank": 53,
     "name": "Nago Cherry Blossom Festival",
@@ -20806,6 +20900,7 @@
     }
   },
   {
+    "access": "public",
     "id": "sadeh-fire-festival-2027-b1151",
     "rank": 62,
     "name": "Sadeh Fire Festival",
@@ -20943,6 +21038,7 @@
     "zone": "Asia/Tokyo",
     "time": "10:00",
     "venue": "Museum of Contemporary Art Echigo-Tsumari MonET",
+    "building": "Museum on Echigo-Tsumari MonET",
     "coordPrecision": "building",
     "parentId": "winter-in-echigo-tsumari-2027-2015",
     "desc": "Contemporary artists transform snow-country play and literary adventure in “The Long Winter Holiday” exhibition at Tokamachi’s MonET museum.",
@@ -20951,7 +21047,8 @@
       "dates": "2026-12-30",
       "clock": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "interior": "2026-12-30"
     }
   },
   {
@@ -21266,7 +21363,7 @@
   },
   {
     "id": "marrakech-international-marathon-2027-m0222",
-    "rank": 39,
+    "rank": 41,
     "name": "Marrakech International Marathon",
     "city": "Marrakech",
     "country": "Morocco",
@@ -21279,11 +21376,24 @@
     "source": "https://marathon-marrakech.com/public/en/races/marrakech-marathon",
     "checked": "2026-12-30",
     "zone": "Africa/Casablanca",
+    "time": "07:45",
     "coordPrecision": "city",
     "desc": "Thirty-seventh edition of Morocco’s premier winter marathon and half marathon, drawing over 15,000 runners past Marrakech’s medina ramparts.",
     "details": "Starting and finishing on palm-flanked Avenue de la Ménara behind the Sofitel, the fast, flat course loops past ancient earthen city walls, olive groves, and the Menara Gardens against a backdrop of snow-dusted High Atlas peaks. Clear morning air and wide boulevards make it a favored early-season race for elite East African and international distance runners.",
+    "highlights": {
+      "source": "https://marathon-marrakech.com/public/en/races/marrakech-marathon",
+      "shows": [
+        {
+          "label": "Marathon departure (Menara Avenue)",
+          "at": "2027-01-31T07:45",
+          "main": true
+        }
+      ]
+    },
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-30",
+      "clock": "2026-12-31",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -21576,6 +21686,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "panagbenga-festival-2027-e013-4",
     "rank": 32,
     "name": "Panagbenga Festival",
@@ -23116,6 +23227,8 @@
     }
   },
   {
+    "access": "public",
+    "basis": "ice",
     "id": "sapporo-snow-festival",
     "rank": 75,
     "name": "Sapporo Snow Festival",
@@ -23282,7 +23395,7 @@
   },
   {
     "id": "wiener-opernball-2027-m0249",
-    "rank": 61,
+    "rank": 63,
     "name": "Wiener Opernball",
     "city": "Vienna",
     "country": "Austria",
@@ -23295,16 +23408,29 @@
     "source": "https://www.wien.info/de/kunst-kultur/musik-buehne/tanz/opernball-354680",
     "checked": "2026-12-30",
     "zone": "Europe/Vienna",
+    "time": "20:15",
     "venue": "Wiener Staatsoper",
     "room": "Großer Saal",
     "coordPrecision": "building",
     "desc": "Apex of Vienna's glittering Fasching ball season transforms the Vienna State Opera's Großer Saal into a candlelit ballroom for the debutantes' waltz.",
     "details": "Following an overnight engineering transformation that levels the tiered stalls with the grand stage of the Ringstraße opera house, the Wiener Staatsoper hosts Austria's premier white-tie gala. Hundreds of young debutantes open the night with a choreographed polonaise before 'Alles Walzer!' invites diplomats, artists, and guests onto the floor.",
+    "highlights": {
+      "source": "https://www.wiener-staatsoper.at/opernball/",
+      "shows": [
+        {
+          "label": "69th Wiener Opernball",
+          "at": "2027-02-04T20:15",
+          "main": true
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
       "point": "2026-12-30",
-      "interior": "2026-12-30"
+      "interior": "2026-12-30",
+      "clock": "2026-12-31",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -24473,8 +24599,15 @@
     }
   },
   {
+    "peaks": [
+      "2027-02-06",
+      "2027-02-07",
+      "2027-02-08",
+      "2027-02-09"
+    ],
+    "peakNote": "Batalla de Flores (Feb 6), Gran Parada de Tradición (Feb 7), Gran Parada de Comparsas (Feb 8), Desfile de Joselito (Feb 9)",
     "id": "carnaval-de-barranquilla",
-    "rank": 67,
+    "rank": 71,
     "name": "Carnaval de Barranquilla",
     "city": "Barranquilla",
     "country": "Colombia",
@@ -24490,8 +24623,31 @@
     "coordPrecision": "city",
     "desc": "Colombia’s largest UNESCO-listed carnival erupts across Barranquilla for four days of cumbia parades, vibrant masks, and Caribbean street music.",
     "details": "Fusing Indigenous, African, and Spanish heritage, the pre-Lenten celebration opens with Saturday’s Batalla de Flores float parade and continues through the Gran Parada de Tradición and lively Comparsas. Drum ensembles, marimondas, and garabato dancers fill the port city’s avenues until Tuesday’s mock-mournful Burial of Joselito Carnaval closes the festivities.",
+    "highlights": {
+      "source": "https://carnavaldebarranquilla.org/carnaval-de-barranquilla-2027/",
+      "shows": [
+        {
+          "label": "Batalla de Flores (Vía 40)",
+          "at": "2027-02-06T11:00",
+          "main": true
+        },
+        {
+          "label": "Gran Parada de Tradición (Vía 40)",
+          "at": "2027-02-07T12:00"
+        },
+        {
+          "label": "Gran Parada de Comparsas (Vía 40)",
+          "at": "2027-02-08T12:00"
+        },
+        {
+          "label": "Desfile de Joselito (Carrera 54)",
+          "at": "2027-02-09T15:00"
+        }
+      ]
+    },
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -25000,7 +25156,7 @@
   },
   {
     "id": "ironman-70-3-muscat-2027-m0294",
-    "rank": 46,
+    "rank": 48,
     "name": "IRONMAN 70.3 Muscat",
     "city": "Muscat",
     "country": "Oman",
@@ -25013,14 +25169,40 @@
     "source": "https://www.ironman.com/races/im703-oman/schedule",
     "checked": "2026-12-30",
     "zone": "Asia/Muscat",
+    "time": "06:30",
     "venue": "Qurum Beach",
     "coordPrecision": "site",
     "desc": "Triathletes tackle a Sea of Oman swim off Qurum Beach, desert-coastal cycling, and a waterfront run in the IRONMAN 70.3 Middle East Championship.",
     "details": "Anchored along Muscat’s sweeping palm-lined Qurum Beach cornice, the half-distance championship opens with a 1.9-kilometer sheltered bay swim beneath the Hajar Mountains. Competitors then ride fast undulating highways past whitewashed landmarks before finishing the 21.1-kilometer run along the Arabian Sea promenade.",
+    "highlights": {
+      "source": "https://www.ironman.com/races/im703-oman/schedule",
+      "shows": [
+        {
+          "label": "Bike Transition Open & Swim Warm Up",
+          "at": "2027-02-06T05:00",
+          "until": "2027-02-06T06:00"
+        },
+        {
+          "label": "Race Start",
+          "at": "2027-02-06T06:30",
+          "main": true
+        },
+        {
+          "label": "Flower Ceremony",
+          "at": "2027-02-06T11:00"
+        },
+        {
+          "label": "Awards Ceremony (Hotel InterContinental Muscat)",
+          "at": "2027-02-06T19:00"
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "clock": "2026-12-31",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -25049,6 +25231,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "kawazu-cherry-blossom-evening-illumination-2027-0612-s1",
     "rank": 28,
     "name": "Kawazu cherry blossom evening illumination",
@@ -25078,6 +25261,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "kawazu-cherry-blossom-festival-2027-0612",
     "rank": 49,
     "name": "Kawazu Cherry Blossom Festival",
@@ -25581,15 +25765,15 @@
     "start": "2027-02-07",
     "end": "2027-02-09",
     "status": "confirmed",
-    "source": "https://www.arpeyants.be/",
-    "checked": "2026-12-30",
+    "source": "https://www.carnavaldebinche.be/",
+    "checked": "2026-12-31",
     "zone": "Europe/Brussels",
     "venue": "Grand-Place",
     "coordPrecision": "site",
     "desc": "This UNESCO-listed Belgian Shrovetide carnival sends Binche’s wax-masked Gilles marching through Grand-Place in ostrich-feather hats while tossing blood oranges.",
     "details": "Proclaimed UNESCO Intangible Cultural Heritage in 2003, the centuries-old tradition builds toward Mardi Gras, when hundreds of Gilles emerge at dawn to drum and clog-dance through cobblestone lanes. Dressed in heraldic red, yellow, and black tunics stuffed with straw, performers don identical painted wax masks before parading onto Grand-Place crowned with white ostrich plumes. Throwing blood oranges into the crowd is prized as a gesture of good fortune and renewal.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2026-12-31",
       "venue": "2026-12-30",
       "point": "2026-12-30"
     }
@@ -25797,6 +25981,7 @@
     }
   },
   {
+    "basis": "lunar",
     "id": "perfume-pagoda-festival-2027-b0420",
     "rank": 40,
     "name": "Perfume Pagoda Festival",
@@ -25822,6 +26007,12 @@
     }
   },
   {
+    "peaks": [
+      "2027-02-07",
+      "2027-02-08",
+      "2027-02-09"
+    ],
+    "peakNote": "Three nights of Special Group Sambódromo parades (12 samba schools, 4 per night)",
     "id": "rio-carnaval-grupo-especial-2027",
     "rank": 72,
     "name": "Carnaval do Rio · Grupo Especial",
@@ -27186,6 +27377,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "mito-plum-blossom-festival-2027-1777",
     "rank": 46,
     "name": "Mito Plum Blossom Festival",
@@ -27979,7 +28171,7 @@
   },
   {
     "id": "festival-nacional-tombo-palea-2027-e008-14",
-    "rank": 34,
+    "rank": 29,
     "name": "Festival Nacional Tômbô Paléa",
     "city": "Malabo",
     "country": "Equatorial Guinea",
@@ -27988,7 +28180,7 @@
     "lng": 8.78166,
     "start": "2027-02-12",
     "end": "2027-02-14",
-    "status": "tentative",
+    "status": "expected",
     "source": "https://www.gofundme.com/u/36dbf17a-6ea6-4cc7-bebc-ce9e9c387192",
     "checked": "2026-12-31",
     "zone": "Africa/Malabo",
@@ -28485,6 +28677,7 @@
     }
   },
   {
+    "basis": "ice",
     "id": "yokote-kamakura-snow-festival-2027-0224",
     "rank": 51,
     "name": "Yokote Kamakura Snow Festival",
@@ -29246,6 +29439,7 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "bodhgaya-international-marathon-2027-n107-08",
     "rank": 53,
     "name": "Bodhgaya International Marathon 2027",
@@ -30924,7 +31118,7 @@
   },
   {
     "id": "chingay-parade-2027-0582",
-    "rank": 55,
+    "rank": 57,
     "name": "Chingay Parade",
     "city": "Singapore",
     "country": "Singapore",
@@ -30937,6 +31131,7 @@
     "source": "https://www.chingay.gov.sg/chingay-2027/chingay-2027-ticketing/",
     "checked": "2026-12-30",
     "zone": "Asia/Singapore",
+    "time": "19:30",
     "venue": "F1 Pit Building",
     "coordPrecision": "building",
     "desc": "Singapore's grand multicultural Lunar New Year street parade unfolds at the F1 Pit Building under the theme 'Chingay 2027: Symphony of Flow.'",
@@ -30944,7 +31139,8 @@
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "clock": "2026-12-30"
     }
   },
   {
@@ -31897,9 +32093,25 @@
     "coordPrecision": "city",
     "desc": "Earth’s outer shadow grazes the full moon during the deepest of the year’s three penumbral lunar eclipses, visible from London into the early hours.",
     "details": "Reaching maximum eclipse at 23:14 UTC, the celestial alignment subtly dims the lunar disk across Europe, Africa, the Americas, and western Asia without plunging it into total darkness. From London’s night sky, observers track the faint shading from mid-evening past midnight GMT.",
+    "highlights": {
+      "source": "https://eclipse.gsfc.nasa.gov/OH/OH2027.html",
+      "shows": [
+        {
+          "label": "Penumbral eclipse window (GMT)",
+          "at": "2027-02-20T21:12",
+          "until": "2027-02-21T01:13"
+        },
+        {
+          "label": "Greatest eclipse (GMT)",
+          "at": "2027-02-20T23:13",
+          "main": true
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
-      "clock": "2026-12-30"
+      "clock": "2026-12-31",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -32427,7 +32639,7 @@
   },
   {
     "id": "abu-simbel-sun-festival-february-2027-0068",
-    "rank": 42,
+    "rank": 43,
     "name": "Abu Simbel Sun Festival (February)",
     "city": "Abu Simbel",
     "country": "Egypt",
@@ -32441,13 +32653,15 @@
     "checked": "2026-12-30",
     "zone": "Africa/Cairo",
     "venue": "Great Temple of Abu Simbel",
+    "building": "Great Temple of Ramesses II",
     "coordPrecision": "building",
     "desc": "Dawn sunlight penetrates 65 meters into the Great Temple of Abu Simbel to illuminate Ramesses II’s inner sanctuary on its biannual alignment.",
     "details": "Twice each year, on February 22 and October 22, the rising desert sun reaches deep inside the rock-cut sanctuary overlooking Lake Nasser to light Ramesses II, Amun-Ra, and Ra-Horakhty while leaving Ptah, god of darkness, in shadow. Nubian musicians and folk dancers celebrate Egypt’s ancient astronomical engineering outside the colossal facade.",
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "interior": "2026-12-30"
     }
   },
   {
@@ -34066,7 +34280,7 @@
   },
   {
     "id": "american-birkebeiner-2027-m0402",
-    "rank": 51,
+    "rank": 53,
     "name": "American Birkebeiner",
     "city": "Cable",
     "country": "United States",
@@ -34079,19 +34293,48 @@
     "source": "https://www.birkie.com/ski/events/birkie/",
     "checked": "2026-12-30",
     "zone": "America/Chicago",
+    "time": "08:15",
     "venue": "Birkie Start Trailhead",
     "coordPrecision": "site",
     "desc": "North America’s largest cross-country ski marathon sends thousands of skiers from the Birkie Start Trailhead in Cable along 50 km skate and 53 km classic courses.",
     "details": "Inspired by a 13th-century Norwegian rescue legend, the flagship Saturday point-to-point race launches wave after wave across snow-covered northern Wisconsin forest trails before finishing beneath cheering crowds on Hayward’s Main Street. Marathon skiers join the broader late-February Birkie Week of sprints, youth races, and Nordic festivities.",
+    "highlights": {
+      "source": "https://www.birkie.com/ski/events/birkie/",
+      "shows": [
+        {
+          "label": "Spirit of 35 start",
+          "at": "2027-02-27T08:15"
+        },
+        {
+          "label": "Women Elite Skate start",
+          "at": "2027-02-27T08:30"
+        },
+        {
+          "label": "Men & Women Elite Classic start",
+          "at": "2027-02-27T08:35"
+        },
+        {
+          "label": "Men Elite Skate start",
+          "at": "2027-02-27T08:50",
+          "main": true
+        },
+        {
+          "label": "Final wave (Wave 10 Skate) start",
+          "at": "2027-02-27T10:10"
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "clock": "2026-12-31",
+      "highlights": "2026-12-31"
     }
   },
   {
     "id": "beethoven-s-leonore-2027-m0385",
-    "rank": 47,
+    "rank": 49,
     "name": "Beethoven's Leonore",
     "city": "Vienna",
     "country": "Austria",
@@ -34104,6 +34347,7 @@
     "source": "https://b2b.wien.info/de/newsroom/wien-medien-info/beethoven-2027-in-wien-1137926",
     "checked": "2026-12-30",
     "zone": "Europe/Vienna",
+    "time": "19:00",
     "venue": "MusikTheater an der Wien",
     "building": "Theater an der Wien",
     "coordPrecision": "building",
@@ -34113,7 +34357,8 @@
       "dates": "2026-12-30",
       "venue": "2026-12-30",
       "point": "2026-12-30",
-      "interior": "2026-12-30"
+      "interior": "2026-12-30",
+      "clock": "2026-12-30"
     }
   },
   {
@@ -35060,8 +35305,9 @@
     }
   },
   {
+    "access": "accreditation",
     "id": "mwc-barcelona",
-    "rank": 49,
+    "rank": 40,
     "name": "MWC Barcelona",
     "city": "L’Hospitalet de Llobregat",
     "country": "Spain",
@@ -35625,14 +35871,14 @@
     "start": "2027-03-03",
     "end": "2027-03-28",
     "status": "confirmed",
-    "source": "https://mc.linkedin.com/company/printempsdesartsmc",
-    "checked": "2026-12-30",
+    "source": "https://www.printempsdesarts.mc/en/programmation",
+    "checked": "2026-12-31",
     "zone": "Europe/Monaco",
     "coordPrecision": "city",
     "desc": "Monaco's signature spring classical music and multidisciplinary arts festival unfolds across historic halls in the Principality and neighbouring Nice.",
     "details": "Under the presidency of H.R.H. the Princess of Hanover, the month-long programme weaves orchestral symphonies, intimate chamber recitals, contemporary premieres, and choreography into ornate venues including the Opéra de Monte-Carlo. Thematic cycles pair canonical repertoire with lesser-known composers across coastal concert halls.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-31"
     }
   },
   {
@@ -37557,7 +37803,7 @@
   },
   {
     "id": "tokyo-marathon",
-    "rank": 52,
+    "rank": 54,
     "name": "Tokyo Marathon",
     "city": "Tokyo",
     "country": "Japan",
@@ -37570,14 +37816,34 @@
     "source": "https://www.marathon.tokyo/en/20th/",
     "checked": "2026-12-30",
     "zone": "Asia/Tokyo",
+    "time": "09:10",
+    "endTime": "16:10",
     "venue": "Tokyo Metropolitan Government Building",
     "coordPrecision": "building",
     "desc": "Tokyo's World Marathon Major celebrates its 20th anniversary edition, leading 38,000 runners from Shinjuku's skyscrapers to Tokyo Station.",
     "details": "Launching beneath the twin towers of the Tokyo Metropolitan Government Building in Nishi-Shinjuku, the flat urban course passes the Kaminarimon lantern gate of Asakusa, crosses the Sumida River, and sweeps through Ginza toward the tree-lined Gyoko-dori finish near the Imperial Palace. Wheelchair races and mass-participation waves showcase Tokyo's precision hospitality.",
+    "highlights": {
+      "source": "https://www.marathon.tokyo/en/about/outline/",
+      "shows": [
+        {
+          "label": "Wheelchair Marathon",
+          "at": "2027-03-07T09:05",
+          "until": "2027-03-07T11:35"
+        },
+        {
+          "label": "Marathon",
+          "at": "2027-03-07T09:10",
+          "until": "2027-03-07T16:10",
+          "main": true
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "clock": "2026-12-31",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -38231,6 +38497,7 @@
     }
   },
   {
+    "basis": "lunar",
     "id": "hari-raya-aidilfitri-2027-m0486",
     "rank": 40,
     "name": "Hari Raya Aidilfitri",
@@ -38253,6 +38520,7 @@
     }
   },
   {
+    "basis": "lunar",
     "id": "hari-raya-puasa",
     "rank": 41,
     "name": "Hari Raya Puasa",
@@ -38265,13 +38533,13 @@
     "end": "2027-03-10",
     "status": "confirmed",
     "source": "https://www.mom.gov.sg/newsroom/press-releases/2026/0618-public-holidays-for-2027",
-    "checked": "2026-12-30",
+    "checked": "2026-12-31",
     "zone": "Asia/Singapore",
     "coordPrecision": "city",
     "desc": "Singapore's gazetted Hari Raya Puasa public holiday concludes Ramadan with morning prayers, family visits, and illuminated Malay heritage districts.",
     "details": "In historic Kampong Glam and along Geylang Serai, festive street arches glow overhead as families gather for dawn Eid prayers, seek forgiveness from elders, and share spiced Malay dishes. Nighttime bazaars selling traditional textiles, pastries, and crafts enliven the island's cultural heartlands.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-31"
     }
   },
   {
@@ -39266,6 +39534,7 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "hong-kong-flower-show-2027-n043-11",
     "rank": 42,
     "name": "Hong Kong Flower Show 2027",
@@ -39952,7 +40221,7 @@
   },
   {
     "id": "hokitika-wildfoods-festival-2027-1725",
-    "rank": 51,
+    "rank": 53,
     "name": "Hokitika Wildfoods Festival",
     "city": "Hokitika",
     "country": "New Zealand",
@@ -39965,6 +40234,8 @@
     "source": "https://wildfoods.co.nz/",
     "checked": "2026-12-30",
     "zone": "Pacific/Auckland",
+    "time": "10:00",
+    "endTime": "19:00",
     "venue": "Cass Square",
     "coordPrecision": "site",
     "desc": "New Zealand’s cult West Coast culinary festival serves daring bush and coastal delicacies, cooking demos, and Feral Fashion shows at Hokitika’s Cass Square.",
@@ -39972,7 +40243,8 @@
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "clock": "2026-12-30"
     }
   },
   {
@@ -40132,6 +40404,7 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "philadelphia-flower-show-2027-n049-04",
     "rank": 46,
     "name": "Philadelphia Flower Show",
@@ -40473,7 +40746,7 @@
   },
   {
     "id": "calle-ocho-festival-2027-2177",
-    "rank": 50,
+    "rank": 52,
     "name": "Calle Ocho Festival",
     "city": "Miami",
     "country": "United States",
@@ -40486,14 +40759,30 @@
     "source": "https://carnavalmiami.com/events/",
     "checked": "2026-12-30",
     "zone": "America/New_York",
+    "time": "11:00",
+    "endTime": "19:00",
     "coordPrecision": "city",
     "desc": "America’s largest Latin music and heritage street festival, turning 15 blocks of Miami’s Little Havana into the open-air finale of Carnaval Miami.",
     "details": "Stretching along SW 8th Street between SW 12th and 27th Avenues, the mile-long block party packs Little Havana with live salsa, merengue, reggaeton, and Latin jazz stages. Founded by the Kiwanis Club of Little Havana, the Sunday street fair pairs Cuban and pan-Latin cuisine with domino tables, folkloric dancers, and community booths.",
+    "highlights": {
+      "source": "https://carnavalmiami.com/events/",
+      "shows": [
+        {
+          "label": "49th Annual Calle Ocho Festival",
+          "at": "2027-03-14T11:00",
+          "until": "2027-03-14T19:00",
+          "main": true
+        }
+      ]
+    },
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-30",
+      "clock": "2026-12-31",
+      "highlights": "2026-12-31"
     }
   },
   {
+    "access": "ticketed",
     "id": "cape-town-cycle-tour",
     "rank": 51,
     "name": "Cape Town Cycle Tour",
@@ -40700,7 +40989,7 @@
   },
   {
     "id": "march-grand-sumo-tournament",
-    "rank": 46,
+    "rank": 47,
     "name": "March Grand Sumo Tournament",
     "city": "Osaka",
     "country": "Japan",
@@ -40714,12 +41003,14 @@
     "checked": "2026-12-30",
     "zone": "Asia/Tokyo",
     "venue": "Osaka Prefectural Gymnasium",
+    "building": "EDION Arena Osaka",
     "coordPrecision": "building",
     "desc": "Japan’s 15-day spring Grand Sumo honbasho in Osaka, pitting top-division rikishi wrestlers in daily ceremonial bouts at EDION Arena Osaka.",
     "details": "Held inside the 8,000-seat Osaka Prefectural Gymnasium in Namba, the Haru Basho opens with salt-purification rituals, ring-entering dohyo-iri processions, and drum calls echoing into the street. Known for electric crowd energy and upset bouts on the clay ring, the March tournament serves as a pivotal spring test toward the Emperor’s Cup.",
     "verified": {
       "dates": "2026-12-30",
-      "venue": "2026-12-30",
+      "interior": "2026-12-31",
+      "venue": "2026-12-31",
       "point": "2026-12-30"
     }
   },
@@ -41350,8 +41641,9 @@
     }
   },
   {
+    "access": "accreditation",
     "id": "mipim-2027-m0523",
-    "rank": 50,
+    "rank": 41,
     "name": "MIPIM",
     "city": "Cannes",
     "country": "France",
@@ -42198,6 +42490,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "keukenhof-flower-exhibition-2027-m0545",
     "rank": 43,
     "name": "Keukenhof Flower Exhibition",
@@ -42455,6 +42748,7 @@
     }
   },
   {
+    "access": "public",
     "id": "paro-tshechu-2027-0118",
     "rank": 70,
     "name": "Paro Tshechu",
@@ -42790,8 +43084,12 @@
     }
   },
   {
+    "peaks": [
+      "2027-03-21"
+    ],
+    "peakNote": "Main race day: Marathon 42.195 km (03:00), Half Marathon (04:30), 10 km (05:30)",
     "id": "danang-international-marathon-2027-n106-10",
-    "rank": 44,
+    "rank": 46,
     "name": "Danang International Marathon 2027",
     "city": "Da Nang",
     "country": "Vietnam",
@@ -42804,14 +43102,53 @@
     "source": "https://danangfantasticity.com/en/kham-pha/danang-international-marathon-2027",
     "checked": "2026-12-30",
     "zone": "Asia/Ho_Chi_Minh",
+    "time": "09:00",
     "venue": "East Sea Park",
     "coordPrecision": "site",
     "desc": "Runners from across Asia and beyond race along Da Nang’s palm-lined coastline in the annual Danang International Marathon from East Sea Park.",
     "details": "Launching beside My Khe Beach at East Sea Park, the coastal course carries marathon, half-marathon, and 10K participants across the illuminated Han River bridges and past the Marble Mountains skyline before dawn heat rises. Recognized as Vietnam’s first AIMS-certified marathon route, the weekend blends endurance sport with central coastal hospitality.",
+    "highlights": {
+      "source": "https://danangfantasticity.com/en/kham-pha/danang-international-marathon-2027",
+      "shows": [
+        {
+          "label": "Opening ceremony at East Sea Park",
+          "at": "2027-03-19T09:00",
+          "until": "2027-03-19T09:40"
+        },
+        {
+          "label": "5 km start",
+          "at": "2027-03-20T06:00"
+        },
+        {
+          "label": "Ronny Dash kids' race",
+          "at": "2027-03-20T08:00"
+        },
+        {
+          "label": "Marathon (42.195 km) start",
+          "at": "2027-03-21T03:00",
+          "main": true
+        },
+        {
+          "label": "Half Marathon (21 km) start",
+          "at": "2027-03-21T04:30"
+        },
+        {
+          "label": "10 km start",
+          "at": "2027-03-21T05:30"
+        },
+        {
+          "label": "Awards ceremony",
+          "at": "2027-03-21T08:30",
+          "until": "2027-03-21T09:10"
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "clock": "2026-12-31",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -42962,6 +43299,7 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "green-expo-yokohama",
     "rank": 58,
     "rarityBadge": "Rare 2027 milestone",
@@ -44008,6 +44346,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "national-cherry-blossom-festival-2027-1145",
     "rank": 38,
     "name": "National Cherry Blossom Festival",
@@ -45242,6 +45581,7 @@
     }
   },
   {
+    "access": "public",
     "id": "procesiones-de-semana-santa-de-popayan-2027-m0582",
     "rank": 57,
     "name": "Procesiones de Semana Santa de Popayán",
@@ -46128,6 +46468,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "jinhae-gunhangje-cherry-blossom-festival-2027-0354",
     "rank": 41,
     "name": "Jinhae Gunhangje Cherry Blossom Festival",
@@ -46771,6 +47112,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "himeji-castle-cherry-blossom-viewing-festival-2027-1544",
     "rank": 55,
     "name": "Himeji Castle Cherry Blossom Viewing Festival",
@@ -47825,6 +48167,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "skagit-valley-tulip-festival-2027-m0634",
     "rank": 38,
     "name": "Skagit Valley Tulip Festival",
@@ -48023,6 +48366,7 @@
     }
   },
   {
+    "access": "accreditation",
     "id": "agro-expo-mongolia-2027-n139-01",
     "rank": 37,
     "name": "Agro Expo Mongolia 2027",
@@ -48572,6 +48916,8 @@
     }
   },
   {
+    "access": "ticketed",
+    "basis": "bloom",
     "id": "gyeongju-cherry-blossom-marathon-2027-1715",
     "rank": 48,
     "name": "Gyeongju Cherry Blossom Marathon",
@@ -49367,8 +49713,8 @@
     "start": "2027-04-05",
     "end": "2027-04-11",
     "status": "confirmed",
-    "source": "https://akfolkfest.org/2026-festival/master-schedule",
-    "checked": "2026-12-30",
+    "source": "https://akfolkfest.org/",
+    "checked": "2026-12-31",
     "zone": "America/Juneau",
     "venue": "Centennial Hall Convention Center",
     "building": "Centennial Hall",
@@ -49377,7 +49723,7 @@
     "desc": "Southeast Alaska’s cherished non-competitive acoustic music gathering marks its 52nd annual edition in Juneau with free concerts, workshops, and square dances.",
     "details": "Hosted primarily on the Main Stage of waterfront Centennial Hall Convention Center alongside nearby dance spaces, the weeklong festival welcomes musicians from across Alaska and the Pacific Northwest for fifteen-minute sets. Informal lobby jams, instrument workshops, and late-night old-time contra and square dances animate the coastal state capital.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2026-12-31",
       "venue": "2026-12-30",
       "point": "2026-12-30",
       "interior": "2026-12-30"
@@ -52439,8 +52785,9 @@
     }
   },
   {
+    "access": "accreditation",
     "id": "141st-canton-fair-2027-1195",
-    "rank": 40,
+    "rank": 31,
     "name": "141st Canton Fair",
     "city": "Guangzhou",
     "country": "China",
@@ -53115,6 +53462,7 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "expo-izmir-2027-n136-02",
     "rank": 45,
     "name": "EXPO 2027 İzmir",
@@ -53217,6 +53565,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "hirosaki-cherry-blossom-festival-2027-1722",
     "rank": 45,
     "name": "Hirosaki Cherry Blossom Festival",
@@ -58949,6 +59298,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "tulip-time-festival-2027-2573",
     "rank": 42,
     "name": "Tulip Time Festival",
@@ -60251,7 +60601,7 @@
   },
   {
     "id": "festival-international-de-jazz-de-saint-louis-2027-2984",
-    "rank": 46,
+    "rank": 40,
     "name": "Festival International de Jazz de Saint-Louis",
     "city": "Saint-Louis",
     "country": "Senegal",
@@ -60260,15 +60610,15 @@
     "lng": -16.48962,
     "start": "2027-05-04",
     "end": "2027-05-08",
-    "status": "confirmed",
+    "status": "tentative",
     "source": "https://x.com/JazzSaintLouis/status/2097399159099720098",
-    "checked": "2026-12-30",
+    "checked": "2026-12-31",
     "zone": "Africa/Dakar",
     "coordPrecision": "city",
     "desc": "Africa’s oldest jazz festival marks its 35th edition in Saint-Louis under the theme “Retour vers l’Afrique,” uniting jazz, blues, and West African fusion.",
     "details": "Drawing 20,000 to 30,000 listeners to the colonial-era island between the Senegal River and the Atlantic Ocean, the five-day gathering pairs international jazz virtuosos with Senegalese griot traditions and mbalax improvisation. Evening mainstage concerts, riverside jam sessions, and courtyard performances animate historic ochre-walled streets across the city.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-31"
     }
   },
   {
@@ -60797,6 +61147,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "canadian-tulip-festival-2027-2656",
     "rank": 49,
     "name": "Canadian Tulip Festival",
@@ -61412,7 +61763,7 @@
   },
   {
     "id": "ing-night-marathon-luxembourg-2027-m0865",
-    "rank": 47,
+    "rank": 46,
     "name": "ING Night Marathon Luxembourg",
     "city": "Luxembourg",
     "country": "Luxembourg",
@@ -61427,7 +61778,6 @@
     "zone": "Europe/Luxembourg",
     "time": "19:00",
     "venue": "Luxexpo The Box",
-    "building": "LUXEXPO THE BOX",
     "coordPrecision": "site",
     "desc": "Luxembourg’s signature evening road race sends marathoners, half marathoners, and relay runners from Luxexpo The Box through illuminated city streets.",
     "details": "Starting at 19:00 from the Kirchberg Plateau exhibition halls amid modern European Union institutions, the course descends across viaducts and valleys into Luxembourg City’s UNESCO-listed old quarters. Samba bands, light installations, and cheering crowds carry runners from dusk into night before an indoor finish inside the arena.",
@@ -61435,8 +61785,7 @@
       "dates": "2026-12-30",
       "clock": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30",
-      "interior": "2026-12-30"
+      "point": "2026-12-30"
     }
   },
   {
@@ -62107,26 +62456,28 @@
   },
   {
     "id": "may-grand-sumo-tournament",
-    "rank": 46,
+    "rank": 47,
     "name": "May Grand Sumo Tournament",
     "city": "Tokyo",
     "country": "Japan",
     "cat": "Sports",
-    "lat": 35.69368,
-    "lng": 139.79247,
+    "lat": 35.69694,
+    "lng": 139.79338,
     "start": "2027-05-09",
     "end": "2027-05-23",
     "status": "confirmed",
     "source": "https://www.sumo.or.jp/EnTicket/year_schedule",
     "checked": "2026-12-30",
     "zone": "Asia/Tokyo",
-    "venue": "Ryōgoku Kokugikan",
+    "venue": "Ryogoku",
+    "building": "Kokugikan",
     "coordPrecision": "building",
     "desc": "Tokyo’s Ryōgoku Kokugikan hosts the 15-day Natsu Basho, the third of six annual Grand Sumo tournaments featuring Japan’s top-ranked wrestlers.",
     "details": "Inside Sumida’s steep-tiered national sumo arena, elite makuuchi rikishi perform salt-purification rites and ceremonial ring entries before contesting daily bouts on the elevated clay dohyo. Founded in its modern six-tournament cycle in 1958, the May basho draws packed crowds from traditional wooden box seats to upper-gallery bleachers.",
     "verified": {
       "dates": "2026-12-30",
-      "venue": "2026-12-30",
+      "interior": "2026-12-31",
+      "venue": "2026-12-31",
       "point": "2026-12-30"
     }
   },
@@ -63603,6 +63954,7 @@
     "zone": "Asia/Tokyo",
     "time": "15:00",
     "venue": "Asakusa Shrine",
+    "building": "Kaguraden",
     "coordPrecision": "site",
     "parentId": "sanja-matsuri",
     "desc": "Tokyo’s ancient bamboo-clapper Binzasara folk dance is offered at Asakusa Shrine’s Kaguraden pavilion on the opening Friday of Sanja Matsuri.",
@@ -63610,7 +63962,8 @@
     "verified": {
       "dates": "2026-12-30",
       "clock": "2026-12-30",
-      "venue": "2026-12-30",
+      "interior": "2026-12-31",
+      "venue": "2026-12-31",
       "point": "2026-12-30"
     }
   },
@@ -63862,7 +64215,7 @@
   },
   {
     "kind": "umbrella",
-    "access": "accreditation",
+    "access": "permit",
     "basis": "lunar",
     "peaks": [
       "2027-05-15",
@@ -64685,6 +65038,7 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "great-wall-marathon-2027-1730",
     "rank": 53,
     "name": "Great Wall Marathon",
@@ -65235,6 +65589,7 @@
     }
   },
   {
+    "basis": "lunar",
     "id": "hari-raya-haji",
     "rank": 46,
     "name": "Hari Raya Haji",
@@ -65247,13 +65602,13 @@
     "end": "2027-05-17",
     "status": "confirmed",
     "source": "https://www.mom.gov.sg/newsroom/press-releases/2026/0618-public-holidays-for-2027",
-    "checked": "2026-12-30",
+    "checked": "2026-12-31",
     "zone": "Asia/Singapore",
     "coordPrecision": "city",
     "desc": "Singapore observes Hari Raya Haji as a gazetted national holiday marked by morning mosque prayers, charitable korban offerings, and family gatherings.",
     "details": "Beginning at dawn with the resonant takbir chant, Muslim Singaporeans gather at mosques across the island—from neighborhood prayer halls to historic sanctuaries in Kampong Glam—for special congregational sermons. Families then oversee ritual korban livestock offerings distributed to lower-income households before sharing home-cooked Malay dishes.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-31"
     }
   },
   {
@@ -65874,15 +66229,15 @@
     "start": "2027-05-20",
     "end": "2027-05-23",
     "status": "confirmed",
-    "source": "https://www.youtube.com/watch?v=QBlD26yW9mo",
-    "checked": "2026-12-30",
+    "source": "https://c6fest.com.br/",
+    "checked": "2026-12-31",
     "zone": "America/Sao_Paulo",
     "venue": "Parque Ibirapuera",
     "coordPrecision": "site",
     "desc": "São Paulo’s fifth C6 Fest brings Brad Mehldau Trio, Beth Gibbons, Justice, James Blake, Big Thief, Alabama Shakes, and Caroline Polachek to Parque Ibirapuera.",
     "details": "Staged across the Oscar Niemeyer–designed Auditório Ibirapuera and surrounding open-air lawn stages inside São Paulo’s premier urban park, the four-day festival bridges adventurous jazz, indie rock, soul, and electronic music. Dedicated acoustic halls host intimate improvisational sets while evening arena stages draw thousands beneath Ibirapuera’s canopy.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2026-12-31",
       "venue": "2026-12-30",
       "point": "2026-12-30"
     }
@@ -66812,6 +67167,7 @@
     }
   },
   {
+    "basis": "swell",
     "id": "isa-world-surfing-games-2027-m0971",
     "rank": 47,
     "name": "ISA World Surfing Games",
@@ -67567,8 +67923,9 @@
     }
   },
   {
+    "access": "accreditation",
     "id": "thaifex-anuga-asia-2027-n044-09",
-    "rank": 51,
+    "rank": 42,
     "name": "THAIFEX – Anuga Asia 2027",
     "city": "Pak Kret",
     "country": "Thailand",
@@ -71438,15 +71795,15 @@
     "start": "2027-06-02",
     "end": "2027-06-07",
     "status": "confirmed",
-    "source": "https://www.radicidelsud.it/regolamento-2026-per-produttori-di-vino/",
-    "checked": "2026-12-30",
+    "source": "https://www.radicidelsud.it/",
+    "checked": "2026-12-31",
     "zone": "Europe/Rome",
     "venue": "Ex Distilleria Paolo Cassano",
     "coordPrecision": "building",
     "desc": "The 22nd Radici del Sud champions Southern Italy's native wine grapes and extra-virgin olive oils at Gioia del Colle's Ex Distilleria Paolo Cassano.",
     "details": "Housed inside the historic former distillery buildings in Puglia's Murgia hills, the six-day showcase convenes international wine writers, sommeliers, and producers from Campania, Basilicata, Calabria, Sicily, and Puglia. Blind press tastings, food-and-oil pairings, and educational winery excursions spotlight autochthonous varieties.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2026-12-31",
       "venue": "2026-12-30",
       "point": "2026-12-30"
     }
@@ -74927,6 +75284,12 @@
     }
   },
   {
+    "peaks": [
+      "2027-06-11",
+      "2027-06-12",
+      "2027-09-11"
+    ],
+    "peakNote": "Opening Beethoven Symphony No. 9 bicentenary concert under Riccardo Muti (Jun 11), Aida 1913 premiere (Jun 12), closing La Traviata (Sep 11)",
     "id": "arena-di-verona-opera-festival",
     "rank": 62,
     "name": "Arena di Verona Opera Festival",
@@ -76056,7 +76419,7 @@
   },
   {
     "id": "world-dj-festival-2027-0556",
-    "rank": 51,
+    "rank": 53,
     "name": "World DJ Festival",
     "city": "Gwacheon",
     "country": "South Korea",
@@ -76069,6 +76432,8 @@
     "source": "https://linktr.ee/worlddjfestival",
     "checked": "2026-12-30",
     "zone": "Asia/Seoul",
+    "time": "14:00",
+    "endTime": "22:00",
     "venue": "Seoul Land",
     "coordPrecision": "site",
     "desc": "South Korea’s flagship outdoor electronic dance music festival transforms Seoul Land in Gwacheon with multi-stage DJ sets and summer night pyrotechnics.",
@@ -76076,7 +76441,8 @@
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "clock": "2026-12-30"
     }
   },
   {
@@ -77752,15 +78118,15 @@
     "start": "2027-06-18",
     "end": "2027-06-20",
     "status": "confirmed",
-    "source": "https://www.youtube.com/watch?v=go46SUAJmlE",
-    "checked": "2026-12-30",
+    "source": "https://www.hurricane.de/en/",
+    "checked": "2026-12-31",
     "zone": "Europe/Berlin",
     "venue": "Eichenring",
     "coordPrecision": "site",
     "desc": "Northern Germany’s flagship rock, indie, and electronic open-air festival packs the Eichenring motorsport arena in Scheeßel with international headliners.",
     "details": "Held east of Scheeßel in Lower Saxony, the three-day gathering transforms the Eichenring speedway into a sprawling campsite and multi-stage concert ground for nearly 80,000 fans. Running simultaneously as the northern twin to Southside Festival, it shares a cross-genre bill of rock, hip-hop, indie, and electronic acts.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2026-12-31",
       "venue": "2026-12-30",
       "point": "2026-12-30"
     }
@@ -80211,7 +80577,7 @@
   },
   {
     "id": "donauinselfest-2027-0051",
-    "rank": 51,
+    "rank": 49,
     "name": "Donauinselfest",
     "city": "Vienna",
     "country": "Austria",
@@ -80337,14 +80703,14 @@
     "start": "2027-06-25",
     "end": "2027-07-04",
     "status": "confirmed",
-    "source": "https://www.youtube.com/watch?v=YMLvNKRfcBI",
-    "checked": "2026-12-30",
+    "source": "https://www.filmfest-muenchen.de/en/",
+    "checked": "2026-12-31",
     "zone": "Europe/Berlin",
     "coordPrecision": "city",
     "desc": "Germany’s largest summer film festival marks its 44th edition in Munich with international world premieres, New German Cinema, retrospectives, and industry forums.",
     "details": "Over ten days across Munich’s art-house and premiere cinemas, filmmakers and cinephiles gather for curated strands spotlighting debut directors, international auteurs, and restored classics. Red-carpet screenings, open-air cinema nights, and public filmmaker talks turn the Bavarian capital into a mid-summer crossroads for European and world cinema.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-31"
     }
   },
   {
@@ -81386,6 +81752,13 @@
     }
   },
   {
+    "peaks": [
+      "2027-07-04",
+      "2027-07-09",
+      "2027-07-10",
+      "2027-07-18"
+    ],
+    "peakNote": "Diving final day (Jul 4), Water Polo final day (Jul 9), Swimming & Artistic Swimming open (Jul 10), Championships & Swimming closing finals (Jul 18)",
     "id": "world-aquatics-championships-budapest-2027-e001-3",
     "rank": 59,
     "rarityBadge": "Biennial",
@@ -81726,6 +82099,32 @@
     }
   },
   {
+    "id": "xx-conference-of-the-european-ceramic-society-2027-m1236",
+    "rank": 62,
+    "rarityBadge": "Biennial",
+    "name": "XX Conference of the European Ceramic Society",
+    "city": "Valencia",
+    "country": "Spain",
+    "cat": "Science",
+    "lat": 39.4962,
+    "lng": -0.40205,
+    "start": "2027-06-27",
+    "end": "2027-07-01",
+    "status": "confirmed",
+    "source": "https://ecers2027.org/",
+    "checked": "2026-12-31",
+    "zone": "Europe/Madrid",
+    "venue": "Palacio de Congresos de Valencia",
+    "coordPrecision": "building",
+    "desc": "The 20th biennial Conference of the European Ceramic Society convenes materials scientists, industrial engineers, and cultural heritage researchers at Valencia’s Palacio de Congresos.",
+    "details": "Hosted inside Norman Foster’s landmark elliptical Palacio de Congresos de València in a region famed for Manises lustreware and modern tile design, the five-day scientific congress bridges high-tech bioceramics, energy materials, and archaeometry. Technical symposia, poster sessions, and industry exhibitions draw researchers from across Europe and beyond.",
+    "verified": {
+      "dates": "2026-12-31",
+      "venue": "2026-12-30",
+      "point": "2026-12-30"
+    }
+  },
+  {
     "id": "666th-historical-k-rkp-nar-oil-wrestling-2027-0188",
     "rank": 70,
     "name": "666th Historical Kırkpınar Oil Wrestling",
@@ -81934,32 +82333,6 @@
     "coordPrecision": "site",
     "desc": "Celebrating the 150th anniversary of its inaugural 1877 tournament, The Championships, Wimbledon brings two weeks of Grand Slam grass-court tennis to London’s All England Club.",
     "details": "Inside the ivy-clad grounds of the All England Lawn Tennis and Croquet Club in SW19, players adhere to strict all-white dress codes across manicured perennial ryegrass courts from Centre Court to Henman Hill. Spectators queue overnight for grounds passes, sip Pimm’s between five-set thrillers, and savour traditional strawberries and cream in high British summer.",
-    "verified": {
-      "dates": "2026-12-30",
-      "venue": "2026-12-30",
-      "point": "2026-12-30"
-    }
-  },
-  {
-    "id": "xx-conference-of-the-european-ceramic-society-2027-m1236",
-    "rank": 62,
-    "rarityBadge": "Biennial",
-    "name": "XX Conference of the European Ceramic Society",
-    "city": "Valencia",
-    "country": "Spain",
-    "cat": "Science",
-    "lat": 39.4962,
-    "lng": -0.40205,
-    "start": "2027-06-28",
-    "end": "2027-07-02",
-    "status": "confirmed",
-    "source": "https://www.ecers2025.org/",
-    "checked": "2026-12-30",
-    "zone": "Europe/Madrid",
-    "venue": "Palacio de Congresos de Valencia",
-    "coordPrecision": "building",
-    "desc": "The 20th biennial Conference of the European Ceramic Society convenes materials scientists, industrial engineers, and cultural heritage researchers at Valencia’s Palacio de Congresos.",
-    "details": "Hosted inside Norman Foster’s landmark elliptical Palacio de Congresos de València in a region famed for Manises lustreware and modern tile design, the five-day scientific congress bridges high-tech bioceramics, energy materials, and archaeometry. Technical symposia, poster sessions, and industry exhibitions draw researchers from across Europe and beyond.",
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
@@ -83304,7 +83677,7 @@
   },
   {
     "id": "openair-st-gallen-2027-3074",
-    "rank": 51,
+    "rank": 49,
     "name": "OpenAir St.Gallen",
     "city": "St. Gallen",
     "country": "Switzerland",
@@ -84276,7 +84649,7 @@
   },
   {
     "id": "montreux-jazz-festival",
-    "rank": 45,
+    "rank": 46,
     "name": "Montreux Jazz Festival",
     "city": "Montreux",
     "country": "Switzerland",
@@ -84289,16 +84662,17 @@
     "source": "https://www.montreuxjazzfestival.com/en/",
     "checked": "2026-12-30",
     "zone": "Europe/Zurich",
-    "venue": "Auditorium Stravinski",
-    "building": "Montreux Music & Convention Centre",
+    "venue": "Montreux Music & Convention Centre",
+    "building": "Montreux Music & Convention Centre (2m2c)",
+    "room": "Auditorium Stravinski",
     "coordPrecision": "building",
     "desc": "The 61st edition of Montreux’s iconic 16-day lakeside music festival along Lake Geneva, spanning jazz, soul, rock, and electronic concerts.",
     "details": "Established in 1967 and centered at the Montreux Music & Convention Centre’s Auditorium Stravinski and Montreux Jazz Lab, the festival pairs ticketed legends with free quayside stages, boat cruises, and late-night jam sessions. Palm-lined promenades backed by snowy Savoy Alps create one of live music’s defining summer backdrops.",
     "verified": {
       "dates": "2026-12-30",
-      "venue": "2026-12-30",
+      "venue": "2026-12-31",
       "point": "2026-12-30",
-      "interior": "2026-12-30"
+      "interior": "2026-12-31"
     }
   },
   {
@@ -86289,8 +86663,14 @@
     }
   },
   {
+    "peaks": [
+      "2027-07-06",
+      "2027-07-07",
+      "2027-07-14"
+    ],
+    "peakNote": "Chupinazo opening rocket (Jul 6, 12:00), first Encierro (Jul 7, 08:00), final Encierro & midnight Pobre de Mí closing (Jul 14)",
     "id": "san-fermin-2027-0018",
-    "rank": 65,
+    "rank": 69,
     "name": "San Fermín",
     "city": "Pamplona",
     "country": "Spain",
@@ -86306,8 +86686,27 @@
     "coordPrecision": "city",
     "desc": "Pamplona’s legendary nine-day San Fermín fiesta pairs daily 8:00 AM bull runs through medieval streets with txistu bands, giants, and fireworks.",
     "details": "Opening at noon on July 6 with the Chupinazo rocket from Plaza del Ayuntamiento, the city erupts into red-and-white revelry drawing over a million visitors. Each morning from July 7 to 14, runners sprint 875 meters ahead of six fighting bulls from Santo Domingo to the Plaza de Toros, flanked by peña brass parades and the Pobre de Mí candlelit finale.",
+    "highlights": {
+      "source": "https://www.spain.info/es/agenda/fiestas-san-fermin/",
+      "shows": [
+        {
+          "label": "Chupinazo opening rocket (City Hall balcony)",
+          "at": "2027-07-06T12:00",
+          "main": true
+        },
+        {
+          "label": "First encierro (Running of the Bulls)",
+          "at": "2027-07-07T08:00"
+        },
+        {
+          "label": "Final encierro (Running of the Bulls)",
+          "at": "2027-07-14T08:00"
+        }
+      ]
+    },
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-30",
+      "highlights": "2026-12-31"
     }
   },
   {
@@ -87161,15 +87560,15 @@
     "start": "2027-07-08",
     "end": "2027-08-08",
     "status": "confirmed",
-    "source": "https://www.youtube.com/channel/UC6p2qAwlV4nu0CIEIwrWFUw",
-    "checked": "2026-12-30",
+    "source": "https://www.impulstanz.com/en/",
+    "checked": "2026-12-31",
     "zone": "Europe/Vienna",
     "venue": "Burgtheater",
     "coordPrecision": "building",
     "desc": "Europe’s largest contemporary dance and performance festival spans a full month across Vienna’s theaters and studios, opening on the historic stage of the Burgtheater.",
     "details": "Alongside world premieres and choreographic repertory presented at the neo-Baroque Burgtheater on Universitätsring and partner stages across the city, the program opens hundreds of professional workshops and research labs at the Arsenal studios. Founded in 1984, ImPulsTanz bridges experimental European choreography with emerging international movement artists.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2026-12-31",
       "venue": "2026-12-30",
       "point": "2026-12-30"
     }
@@ -89227,7 +89626,7 @@
   },
   {
     "id": "july-grand-sumo-tournament",
-    "rank": 46,
+    "rank": 47,
     "name": "July Grand Sumo Tournament",
     "city": "Nagoya",
     "country": "Japan",
@@ -89241,12 +89640,14 @@
     "checked": "2026-12-30",
     "zone": "Asia/Tokyo",
     "venue": "Meijo Park",
+    "building": "IG Arena",
     "coordPrecision": "building",
     "desc": "Japan's midsummer 15-day Grand Sumo honbasho takes the clay ring in Nagoya, pitting top-division rikishi against one another at IG Arena in Meijo Park.",
     "details": "Hosted in the modern, air-conditioned Aichi International Arena just steps from Nagoya Castle, the fourth of six annual official sumo tournaments tests endurance in humid July heat. Spectators witness morning lower-division bouts, ceremonial ring-entering rituals with woven silk aprons, and dramatic evening makuuchi clashes for the Emperor's Cup.",
     "verified": {
       "dates": "2026-12-30",
-      "venue": "2026-12-30",
+      "interior": "2026-12-31",
+      "venue": "2026-12-31",
       "point": "2026-12-30"
     }
   },
@@ -91336,6 +91737,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "sequim-lavender-festival-2027-2250",
     "rank": 49,
     "name": "Sequim Lavender Festival",
@@ -92835,6 +93237,7 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "rhs-flower-show-tatton-park-2027-n112-11",
     "rank": 51,
     "name": "RHS Flower Show Tatton Park",
@@ -93041,6 +93444,7 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "delaware-state-fair-2027-m1401",
     "rank": 45,
     "name": "Delaware State Fair",
@@ -98189,6 +98593,7 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "rhs-garden-hyde-hall-flower-show-2027-n112-10",
     "rank": 49,
     "name": "RHS Garden Hyde Hall Flower Show",
@@ -98407,8 +98812,8 @@
     "verified": {
       "dates": "2026-12-30",
       "clock": "2026-12-30",
-      "venue": "2026-12-30",
-      "interior": "2026-12-30",
+      "venue": "2026-12-31",
+      "interior": "2026-12-31",
       "point": "2026-12-30"
     }
   },
@@ -98967,8 +99372,8 @@
     "verified": {
       "dates": "2026-12-30",
       "clock": "2026-12-30",
-      "venue": "2026-12-30",
-      "interior": "2026-12-30",
+      "venue": "2026-12-31",
+      "interior": "2026-12-31",
       "point": "2026-12-30"
     }
   },
@@ -99629,8 +100034,8 @@
     "verified": {
       "dates": "2026-12-30",
       "clock": "2026-12-30",
-      "venue": "2026-12-30",
-      "interior": "2026-12-30",
+      "venue": "2026-12-31",
+      "interior": "2026-12-31",
       "point": "2026-12-30"
     }
   },
@@ -99657,6 +100062,7 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "glastonbury-abbey-extravaganza-2027-3782",
     "rank": 53,
     "name": "Glastonbury Abbey Extravaganza",
@@ -102389,14 +102795,14 @@
     "start": "2027-08-16",
     "end": "2027-08-21",
     "status": "confirmed",
-    "source": "https://es.linkedin.com/company/rototom",
-    "checked": "2026-12-30",
+    "source": "https://www.rototom.com/en/",
+    "checked": "2026-12-31",
     "zone": "Europe/Madrid",
     "coordPrecision": "city",
     "desc": "Europe’s largest reggae and sound-system gathering fills Spain’s Mediterranean coast in Benicàssim with roots music, dub sessions, and cultural forums.",
     "details": "Set beside the pine-lined hills and beaches of Castellón province after a warm-up welcome party, the six-day open-air festival unites Jamaican legends and global artists across multiple live stages and dub arenas. Founded in Italy in 1994 before relocating to Benicàssim in 2010, it anchors its musical lineup with Reggae University debates, sustainability workshops, and family spaces.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-31"
     }
   },
   {
@@ -105388,6 +105794,7 @@
     }
   },
   {
+    "access": "public",
     "id": "likumbi-lya-mize-2027-2023",
     "rank": 59,
     "name": "Likumbi Lya Mize",
@@ -105459,6 +105866,33 @@
       "dates": "2026-12-30",
       "venue": "2026-12-30",
       "point": "2026-12-30"
+    }
+  },
+  {
+    "peaks": [
+      "2027-08-29",
+      "2027-08-30"
+    ],
+    "peakNote": "Panorama Steel Band Competition (Aug 28), Families & Children's Day (Aug 29), Adults Day Grand Finale (Aug 30)",
+    "id": "notting-hill-carnival-2027-0004",
+    "rank": 71,
+    "name": "Notting Hill Carnival",
+    "city": "London",
+    "country": "United Kingdom",
+    "cat": "Music",
+    "lat": 51.50853,
+    "lng": -0.12574,
+    "start": "2027-08-28",
+    "end": "2027-08-30",
+    "status": "confirmed",
+    "source": "https://nhcarnival.org/carnival-info",
+    "checked": "2026-12-31",
+    "zone": "Europe/London",
+    "coordPrecision": "city",
+    "desc": "Europe’s largest street carnival transforms West London’s Notting Hill and Ladbroke Grove over August Bank Holiday with Panorama steelpan, J’Ouvert, mas bands, and sound systems.",
+    "details": "Born in the 1960s from London’s Caribbean community as a celebration of cultural pride and resilience, the two-day gathering draws around two million revelers through W10 and W11 streets. Sunday spotlights children’s parades and family rhythms before Monday’s grand costumed procession winds past roaring dub, soca, and calypso rigs.",
+    "verified": {
+      "dates": "2026-12-31"
     }
   },
   {
@@ -105573,28 +106007,6 @@
     "coordPrecision": "city",
     "desc": "Latin America’s premier World Athletics Gold Label marathon tests tens of thousands of runners over 42.195 kilometers at Mexico City’s formidable 2,240-meter altitude.",
     "details": "Founded in 1983, the AIMS-certified road race winds past tree-lined boulevards, modernist landmarks, and historic neighborhoods across the Valley of Mexico. Crowds pack the curbs with mariachi bands and cheering banners, turning the punishing high-elevation endurance test into a citywide Sunday street spectacle.",
-    "verified": {
-      "dates": "2026-12-30"
-    }
-  },
-  {
-    "id": "notting-hill-carnival-2027-0004",
-    "rank": 69,
-    "name": "Notting Hill Carnival",
-    "city": "London",
-    "country": "United Kingdom",
-    "cat": "Music",
-    "lat": 51.50853,
-    "lng": -0.12574,
-    "start": "2027-08-29",
-    "end": "2027-08-30",
-    "status": "confirmed",
-    "source": "https://nhcarnival.org/",
-    "checked": "2026-12-30",
-    "zone": "Europe/London",
-    "coordPrecision": "city",
-    "desc": "Europe’s largest street carnival transforms West London’s Notting Hill and Ladbroke Grove over August Bank Holiday with Panorama steelpan, J’Ouvert, mas bands, and sound systems.",
-    "details": "Born in the 1960s from London’s Caribbean community as a celebration of cultural pride and resilience, the two-day gathering draws around two million revelers through W10 and W11 streets. Sunday spotlights children’s parades and family rhythms before Monday’s grand costumed procession winds past roaring dub, soca, and calypso rigs.",
     "verified": {
       "dates": "2026-12-30"
     }
@@ -106763,15 +107175,15 @@
     "start": "2027-09-03",
     "end": "2027-09-05",
     "status": "confirmed",
-    "source": "https://www.festadoavante.pt/2026",
-    "checked": "2026-12-30",
+    "source": "https://www.festadoavante.pcp.pt/",
+    "checked": "2026-12-31",
     "zone": "Europe/Lisbon",
     "venue": "Quinta da Atalaia",
     "coordPrecision": "site",
     "desc": "Portugal’s sprawling three-day music, cinema, theatre, and political-cultural festival unfolds across the forested estate of Quinta da Atalaia south of the Tagus in Amora.",
     "details": "Organized annually since 1976 and hosted on its permanent grounds in Seixal municipality, the gathering blends major rock, fado, and world-music stages with book fairs, art pavilions, debates, and sporting events. Regional gastronomy booths representing Portuguese districts and international solidarity villages turn the hillside park into a temporary town.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2026-12-31",
       "venue": "2026-12-30",
       "point": "2026-12-30"
     }
@@ -108227,6 +108639,7 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "rhs-garden-wisley-flower-show-2027-n112-05",
     "rank": 47,
     "name": "RHS Garden Wisley Flower Show",
@@ -110112,6 +110525,7 @@
     }
   },
   {
+    "access": "accreditation",
     "id": "mondial-du-fromage-et-des-produits-laitiers-2027-m1709",
     "rank": 51,
     "rarityBadge": "Biennial",
@@ -110164,26 +110578,28 @@
   },
   {
     "id": "september-grand-sumo-tournament",
-    "rank": 46,
+    "rank": 47,
     "name": "September Grand Sumo Tournament",
     "city": "Tokyo",
     "country": "Japan",
     "cat": "Sports",
-    "lat": 35.69368,
-    "lng": 139.79247,
+    "lat": 35.69694,
+    "lng": 139.79338,
     "start": "2027-09-12",
     "end": "2027-09-26",
     "status": "confirmed",
     "source": "https://www.sumo.or.jp/EnTicket/year_schedule",
     "checked": "2026-12-30",
     "zone": "Asia/Tokyo",
-    "venue": "Ryōgoku Kokugikan",
+    "venue": "Ryogoku",
+    "building": "Kokugikan",
     "coordPrecision": "building",
     "desc": "Tokyo’s final Grand Sumo honbasho of the year unfolds over 15 days of ceremonial pageantry and fierce ring battles inside Ryōgoku Kokugikan.",
     "details": "Known as the Aki Basho, the autumn tournament fills Sumida’s iconic green-roofed arena beneath hanging championship banners and the traditional suspended shinto roof above the clay dohyō. Spectators pack box seats from morning lower-division bouts through the late-afternoon makuuchi salt-throwing rituals and yokozuna ring entrances.",
     "verified": {
       "dates": "2026-12-30",
-      "venue": "2026-12-30",
+      "interior": "2026-12-31",
+      "venue": "2026-12-31",
       "point": "2026-12-30"
     }
   },
@@ -111303,7 +111719,7 @@
   },
   {
     "id": "world-of-wearableart-show",
-    "rank": 46,
+    "rank": 47,
     "name": "World of WearableArt Show",
     "city": "Wellington",
     "country": "New Zealand",
@@ -111317,12 +111733,14 @@
     "checked": "2026-12-30",
     "zone": "Pacific/Auckland",
     "venue": "Queens Wharf",
+    "building": "TSB Arena",
     "coordPrecision": "building",
     "desc": "Wellington’s famed theatrical design spectacle brings sculptural couture, choreography, and aerial staging to TSB Arena at Queens Wharf.",
     "details": "Inside TSB Arena on Queens Wharf along Wellington’s harborfront, international designers unveil hand-crafted wearable art that fuses sculpture, engineering, and high fashion. Across an 18-performance theatrical season, dancers, models, and aerialists animate fantastical worlds under dramatic stage lighting.",
     "verified": {
       "dates": "2026-12-30",
-      "venue": "2026-12-30",
+      "interior": "2026-12-31",
+      "venue": "2026-12-31",
       "point": "2026-12-30"
     }
   },
@@ -112183,6 +112601,11 @@
     }
   },
   {
+    "peaks": [
+      "2027-09-18",
+      "2027-10-03"
+    ],
+    "peakNote": "Opening day (Sep 18) and closing German Unity Day public holiday (Oct 3). Clock hours held unpromoted pending 2027 schedule update.",
     "id": "munich-oktoberfest",
     "rank": 70,
     "name": "Oktoberfest",
@@ -112546,15 +112969,15 @@
     "start": "2027-09-21",
     "end": "2027-09-26",
     "status": "confirmed",
-    "source": "https://grand-pavois.com/bilan-du-grand-pavois-la-rochelle-2026-une-54e-edition-qui-confirme-lattractivite-du-nautisme/?ln=fr",
-    "checked": "2026-12-30",
+    "source": "https://grand-pavois.com/en/homepage/",
+    "checked": "2026-12-31",
     "zone": "Europe/Paris",
     "venue": "Port des Minimes",
     "coordPrecision": "site",
     "desc": "La Rochelle’s Port des Minimes hosts one of Europe’s largest in-water boat shows, assembling over 800 sail and power craft along the Atlantic coast.",
     "details": "Spanning sprawling pontoons and quayside pavilions at France’s premier Atlantic marina, the six-day maritime exhibition pairs sea trials with themed villages for blue-water cruising, fishing, and boardsports. Shipbuilders, offshore skippers, and boating enthusiasts converge at the Charente-Maritime harbor to explore new naval design and equipment.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2026-12-31",
       "venue": "2026-12-30",
       "point": "2026-12-30"
     }
@@ -113627,7 +114050,7 @@
   },
   {
     "id": "vienna-design-week-2027-1475",
-    "rank": 42,
+    "rank": 36,
     "name": "Vienna Design Week",
     "city": "Vienna",
     "country": "Austria",
@@ -113636,15 +114059,15 @@
     "lng": 16.37208,
     "start": "2027-09-24",
     "end": "2027-10-03",
-    "status": "confirmed",
+    "status": "tentative",
     "source": "https://de.linkedin.com/posts/vienna-design-week_was-f%C3%BCr-ein-jahr-die-20-ausgabe-der-vienna-activity-7541120441852092416-l9ll",
-    "checked": "2026-12-30",
+    "checked": "2026-12-31",
     "zone": "Europe/Vienna",
     "coordPrecision": "city",
     "desc": "Austria’s largest curated design festival activates Vienna with its signature Passionswege artisan collaborations, exhibitions, and studio open houses.",
     "details": "Rotating each year to spotlight a different Viennese district alongside citywide venues, the ten-day program bridges contemporary product design, architecture, and social innovation. Its hallmark Passionswege project pairs avant-garde international designers with historic Viennese workshops to reinvent centuries-old craft techniques.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2026-12-31"
     }
   },
   {
@@ -116054,6 +116477,7 @@
     "zone": "Australia/Brisbane",
     "time": "20:15",
     "venue": "Lang Park",
+    "building": "Brisbane Stadium",
     "coordPrecision": "building",
     "parentId": "mens-rugby-world-cup",
     "desc": "Nighttime Men’s Rugby World Cup pool fixture matching England against Pacific powerhouse Tonga at Brisbane’s Lang Park.",
@@ -116061,7 +116485,8 @@
     "verified": {
       "dates": "2026-12-30",
       "clock": "2026-12-30",
-      "venue": "2026-12-30",
+      "interior": "2026-12-31",
+      "venue": "2026-12-31",
       "point": "2026-12-30"
     }
   },
@@ -116861,8 +117286,8 @@
     "start": "2027-10-06",
     "end": "2027-10-10",
     "status": "confirmed",
-    "source": "https://navystavisti.cz/udalosti/designblok-2026/",
-    "checked": "2026-12-30",
+    "source": "https://www.designblok.cz/en/",
+    "checked": "2026-12-31",
     "zone": "Europe/Prague",
     "venue": "Průmyslový palác, Výstaviště Praha",
     "building": "Průmyslový palác",
@@ -116870,7 +117295,7 @@
     "desc": "Central Europe’s premier contemporary design and fashion festival marks its 29th edition under the theme Doma inside Prague’s Art Nouveau Průmyslový palác.",
     "details": "Taking over the iron-and-glass wings of the Industrial Palace at Výstaviště Praha in Holešovice, the five-day showcase brings together Czech glassmakers, furniture studios, lighting innovators, and independent fashion designers. Curated exhibitions, site-specific installations, and public talks explore domestic craft, sustainability, and experimental object design across the Exhibition Grounds.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2026-12-31",
       "venue": "2026-12-30",
       "point": "2026-12-30",
       "interior": "2026-12-30"
@@ -117259,6 +117684,7 @@
     }
   },
   {
+    "access": "public",
     "id": "durga-puja-maha-ashtami",
     "rank": 69,
     "name": "Durga Puja — Maha Ashtami",
@@ -118207,6 +118633,7 @@
     }
   },
   {
+    "access": "accreditation",
     "id": "anuga-2027-m1878",
     "rank": 51,
     "rarityBadge": "Biennial",
@@ -118862,6 +119289,7 @@
     }
   },
   {
+    "basis": "bloom",
     "id": "wynyard-tulip-festival-2027-1269",
     "rank": 46,
     "name": "Wynyard Tulip Festival",
@@ -119644,13 +120072,15 @@
     "checked": "2026-12-30",
     "zone": "America/Sao_Paulo",
     "venue": "Santuário Nacional de Nossa Senhora Aparecida",
+    "building": "Basílica do Santuário Nacional",
     "coordPrecision": "building",
     "desc": "Hundreds of thousands of Catholic pilgrims converge on Aparecida's monumental Basílica Nova for Brazil's national feast of its Patroness.",
     "details": "Journeying by foot, bicycle, horseback, and chartered bus along the Dutra highway corridor between São Paulo and Rio, devotees arrive at the Santuário Nacional de Nossa Senhora Aparecida to honor the dark-clay Marian statue discovered in 1717. Hourly Masses, processions, and floral offerings fill the red-brick basilica complex.",
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "interior": "2026-12-30"
     }
   },
   {
@@ -121931,8 +122361,9 @@
     }
   },
   {
+    "access": "accreditation",
     "id": "mipcom-cannes-2027-m1919",
-    "rank": 50,
+    "rank": 41,
     "name": "MIPCOM Cannes",
     "city": "Cannes",
     "country": "France",
@@ -123549,7 +123980,7 @@
   },
   {
     "id": "battle-of-ideas-festival-2027-m1948",
-    "rank": 52,
+    "rank": 47,
     "name": "Battle of Ideas Festival",
     "city": "London",
     "country": "United Kingdom",
@@ -123558,16 +123989,16 @@
     "lng": -0.129444,
     "start": "2027-10-23",
     "end": "2027-10-24",
-    "status": "confirmed",
+    "status": "tentative",
     "source": "https://www.battleofideas.org.uk/battle-of-ideas-festival-tickets-2026/",
-    "checked": "2026-12-30",
+    "checked": "2026-12-31",
     "zone": "Europe/London",
     "venue": "Church House, Westminster",
     "coordPrecision": "building",
     "desc": "Two days of unscripted public debate on politics, science, culture, and free expression convene at London's Church House in Westminster.",
     "details": "Organized by the Academy of Ideas inside the neoclassical Dean's Yard conference hall—where the British Parliament briefly met during the Second World War—the annual forum brings academics, journalists, policymakers, and audience members into open-floor exchanges. Dozens of parallel panels and roundtables trade prepared speeches for vigorous cross-examination and audience Q&A.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2026-12-31",
       "venue": "2026-12-30",
       "point": "2026-12-30"
     }
@@ -125406,7 +125837,7 @@
   },
   {
     "id": "rolex-paris-masters-2027-m2000",
-    "rank": 48,
+    "rank": 43,
     "name": "Rolex Paris Masters",
     "city": "Nanterre",
     "country": "France",
@@ -125415,16 +125846,16 @@
     "lng": 2.2302,
     "start": "2027-10-30",
     "end": "2027-11-07",
-    "status": "confirmed",
+    "status": "tentative",
     "source": "https://www.youtube.com/channel/UCM1g2Kk852YMG9iEFeyhkMA",
-    "checked": "2026-12-30",
+    "checked": "2026-12-31",
     "zone": "Europe/Paris",
     "venue": "Plenitude Arena",
     "coordPrecision": "building",
     "desc": "The ATP Tour's final Masters 1000 tournament of the regular tennis season brings the world's top men's players to Nanterre's indoor hard courts.",
     "details": "Staged at Plenitude Arena—formerly Paris La Défense Arena—in the western Paris suburb of Nanterre, the nine-day indoor championship serves as the decisive qualifying battleground for the year-end ATP Finals. Its vast arena bowl, retractable acoustic rigging, and fast hard courts create one of the tour's loudest late-autumn atmospheres.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2026-12-31",
       "venue": "2026-12-30",
       "point": "2026-12-30"
     }
@@ -125835,6 +126266,7 @@
     }
   },
   {
+    "access": "public",
     "id": "dia-de-muertos-2027-0099",
     "rank": 59,
     "name": "Día de Muertos",
@@ -125857,6 +126289,7 @@
     }
   },
   {
+    "access": "public",
     "id": "dia-de-muertos-2027-0113",
     "rank": 59,
     "name": "Día de Muertos",
@@ -125901,6 +126334,7 @@
     }
   },
   {
+    "access": "public",
     "id": "dia-de-muertos-patzcuaro-and-janitzio-2027-0450",
     "rank": 59,
     "name": "Día de Muertos - Pátzcuaro and Janitzio",
@@ -129307,7 +129741,7 @@
   },
   {
     "id": "subsonic-music-festival-2027-3619",
-    "rank": 49,
+    "rank": 51,
     "name": "Subsonic Music Festival",
     "city": "Monkerai",
     "country": "Australia",
@@ -129320,6 +129754,7 @@
     "source": "https://triniq.com/smf27",
     "checked": "2026-12-30",
     "zone": "Australia/Sydney",
+    "time": "09:00",
     "venue": "Riverwood Downs Resort",
     "coordPrecision": "site",
     "desc": "Set in the Barrington Tops foothills at Riverwood Downs Resort in Monkerai, Subsonic pairs underground electronic music and visual art with riverside bush camping.",
@@ -129327,7 +129762,8 @@
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "clock": "2026-12-30"
     }
   },
   {
@@ -129999,7 +130435,7 @@
   },
   {
     "id": "november-grand-sumo-tournament",
-    "rank": 46,
+    "rank": 47,
     "name": "November Grand Sumo Tournament",
     "city": "Fukuoka",
     "country": "Japan",
@@ -130013,12 +130449,14 @@
     "checked": "2026-12-30",
     "zone": "Asia/Tokyo",
     "venue": "Hakata waterfront",
+    "building": "Fukuoka Kokusai Center",
     "coordPrecision": "building",
     "desc": "Japan’s final 15-day Grand Sumo honbasho of the year unfolds on Fukuoka’s Hakata waterfront inside the Fukuoka Kokusai Center.",
     "details": "Known as the Kyushu Basho, the November tournament pits top-division rikishi—from maegashira challengers to ozeki and yokozuna—in daily single-bout showdowns for the Emperor’s Cup and annual win totals. Morning lower-division matches build toward ceremonial ring-entering rituals, salt-throwing purification, and electric late-afternoon bouts beside Hakata Bay.",
     "verified": {
       "dates": "2026-12-30",
-      "venue": "2026-12-30",
+      "interior": "2026-12-31",
+      "venue": "2026-12-31",
       "point": "2026-12-30"
     }
   },
@@ -131756,6 +132194,7 @@
     }
   },
   {
+    "access": "accreditation",
     "id": "agroexpo-uzbekistan-agrotech-expo-2027-n139-05",
     "rank": 35,
     "name": "AgroExpo Uzbekistan / Agrotech Expo 2027",
