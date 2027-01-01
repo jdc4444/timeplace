@@ -169,7 +169,7 @@ export function createNicetimeMode(globe) {
       pageHead(p, { name: p.city, up: parent, month: month(), saved: isSaved(key), onSave: () => toggle(key), onClose: back, plan: globe.planLink?.({ name: p.city, country: p.country, lat: p.lat, lng: p.lng }), onStreet: (host, full) => globe.openStreets({ ...globe.place(), coordPrecision: "city" }, host, full) }),
       yearBars(year, month(), globe.goToMonth), yearTable(year, month(), globe.goToMonth), box, brief,
       listHeader(near.length ? `Really nice in ${monthName(month())}, nearest first` : `No really nice city in ${monthName(month())}`), ...near.map((c) => cityRow(c)));
-    import("./city-briefs.js?v=2027.77").then((m) => m.fillCityBrief(brief, { cityIndex: i, country: p.country }, () => mine === asked, { open: true })).catch((error) => console.warn("No facts about this city", error));
+    import("./city-briefs.js?v=2027.79").then((m) => m.fillCityBrief(brief, { cityIndex: i, country: p.country }, () => mine === asked, { open: true })).catch((error) => console.warn("No facts about this city", error));
     drawCharts(i, box, year, mine);
     paint(near.map((c) => c.i));
     globe.tintMonths(year);

@@ -349,11 +349,11 @@ export function createPlacesMode(globe) {
       }));
       return box;
     });
-    const wait = note(""), all = FRONT.reduce((n, g) => n + g.types.length, 0), page = el("article", "pl-front pl-tall"), bar = el("div", "pl-bar"), street = el("div", "pl-city-slot"), brief = goodToKnow(here, () => front === now);
+    const wait = note(""), all = FRONT.reduce((n, g) => n + g.types.length, 0), page = el("article", "pl-front pl-tall"), bar = el("div", "pl-bar"), street = el("div", "pl-city-slot"), brief = goodToKnow(here, () => front === now, !here.name || here.name === "you" || here.name === here.city);
     const me = locationButton(nearMe);
     bar.append(howFar(() => now.fill()), me);
     const exactly = here.name === "you" && here.within ? note(`${here.city}. Your position is known to within ${closely(here.within)}.`) : here.why ? note(here.why) : "";
-    page.append(...upTo(here.back), bigTitle("Places near", nameOf(here), askWhere), exactly, bar, street, brief, wait, ...groups, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
+    page.append(...upTo(here.back), bigTitle("Places near", nameOf(here), askWhere), exactly, brief, bar, street, wait, ...groups, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
       const p = now.found.find((x) => x.type === t.type);
       if (p) open(list.places.indexOf(p)); else showKind(t.type, here, { back: toFront() });
     }, { tiny: true }));
@@ -580,13 +580,15 @@ export function createPlacesMode(globe) {
     globe.showPage(page);
   }
 
-  // What is good to know about the city, closed until it is pressed.
-  function goodToKnow(at, isCurrent) {
+  // What is good to know about the city: first on a city's own page, folded around one of its places. Without facts there is nothing.
+  let folded = false; // closed by hand, it stays closed
+  function goodToKnow(at, isCurrent, city = false) {
     const slot = el("div");
     slot.hidden = true;
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.77").then((m) => {
+    if (city) slot.addEventListener("click", (e) => { if (e.target.closest("summary")) folded = slot.querySelector("details").open; });
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.79").then((m) => {
       const i = nicetime.cityFor(at);
-      return m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
+      return m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent, { open: city && !folded });
     }).catch((error) => console.warn("No facts about this city", error));
     return slot;
   }
