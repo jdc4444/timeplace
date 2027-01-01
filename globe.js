@@ -1164,6 +1164,9 @@ async function boot() {
             stateStepDeg: profile.borderStateStepDeg
           });
           if (stateOverlay.group) {
+            // they come and go with the rivers and lakes, which Weather leaves out
+            const shown = borderOverlay.others[0]?.visible ?? mode !== "nicetime";
+            for (const line of stateOverlay.others) { line.visible = shown; borderOverlay.others.push(line); }
             globeGroup.add(stateOverlay.group);
             console.log("Deferred state borders loaded");
           }
