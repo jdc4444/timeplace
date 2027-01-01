@@ -30,7 +30,7 @@
     <script async type="module" src="./city-preload.js?v=2027.40"></script>
     <script async type="module" src="./globe-assets.js?v=2027.40"></script>
     <link rel="modulepreload" href="./vendor/three.module.js" />
-    <link rel="modulepreload" href="./globe.js?v=2027.45" />
+    <link rel="modulepreload" href="./globe.js?v=2027.46" />
     <link rel="modulepreload" href="./places-view.js?v=2027.41" />
     <link rel="modulepreload" href="./places-kit.js?v=2027.25" />
     <!-- Start the deeper import chains with the globe instead of waiting
@@ -42,7 +42,7 @@
     <link rel="modulepreload" href="./nicetime.js?v=2027.25" />
     <link rel="modulepreload" href="./weather.js?v=2027.25" />
     <link rel="preload" href="./fonts/raleway-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=2027.44" />
+    <link rel="stylesheet" href="./styles.css?v=2027.46" />
   </head>
   <body>
     <main class="viewport is-loading in-events" aria-label="The World">
@@ -85,7 +85,15 @@
           const seen = "small-world.search-intro";
           let previous = "";
           try { previous = localStorage.getItem(seen) || ""; } catch {}
-          const firstVisit = !previous;
+          // A shared place link has a destination. Show its name immediately,
+          // and leave the first-visit examples for a visit to the globe.
+          const address = location.hash.split("/");
+          let destination = "";
+          if (address[0] === "#place" && address[3]) {
+            try { destination = decodeURIComponent(address[3]).trim().slice(0, 160); } catch {}
+          }
+          if (destination) example.dataset.place = destination;
+          const firstVisit = !previous && !destination;
           const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
           // All of them, a kind at a time, those not seen for longest first. None comes twice.
           const past = previous.split("|");
@@ -96,7 +104,8 @@
           for (let i = 0; i < Math.max(...groups.map(group => group.length)); i++) {
             for (const group of groups) if (group[i]) queue.push(group[i]);
           }
-          hint.textContent = queue[0];
+          if (destination) queue.splice(0, queue.length, destination);
+          hint.textContent = destination ? "Search places" : queue[0];
           const began = performance.now();
           const beat = 1500;
           const interactions = new AbortController();
@@ -109,11 +118,11 @@
             root.inert = false;
             example.classList.add("is-leaving");
             const shown = queue.slice(0, 1 + Math.floor((performance.now() - began) / beat));
-            hint.textContent = shown.at(-1);
+            if (!destination) hint.textContent = shown.at(-1);
             // No new one starts while the cover fades
             for (const turn of example.getAnimations({subtree: true})) if (turn.effect.target !== example) turn.pause();
             setTimeout(() => example.remove(), reduced ? 0 : 380);
-            if (!root.classList.contains("is-unavailable")) {
+            if (!destination && !root.classList.contains("is-unavailable")) {
               try { localStorage.setItem(seen, [...past.filter(text => age.has(text) && !shown.includes(text)), ...shown].join("|")); } catch {}
             }
           }
@@ -202,6 +211,6 @@
       </div>
 
     </main>
-    <script type="module" src="./globe.js?v=2027.45"></script>
+    <script type="module" src="./globe.js?v=2027.46"></script>
   </body>
 </html>

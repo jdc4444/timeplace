@@ -637,6 +637,8 @@ boot().catch((error) => {
 });
 
 async function boot() {
+  const destination = linkedPlace && document.querySelector(".opening")?.dataset.place;
+  if (destination) preloader.select({ ...linkedPlace, name: destination, venue: destination }, true);
   // Resolve a city while the globe boots. Don't request a new permission on page load.
   if (!linkedPlace && canPreload(navigator) && !document.hidden) {
     preloader.start(async () => {
@@ -698,7 +700,7 @@ async function boot() {
     recoveryTimer = setTimeout(() => {
       if (!graphicsUnavailable) return;
       // Only retry an untouched startup once. Never refresh a running visit.
-      if (!drewGlobe && !document.hidden && !document.querySelector("#search-input")?.value) {
+      if (!drewGlobe && !openingReady && !document.hidden && !document.querySelector("#search-input")?.value) {
         try {
           if (!sessionStorage.getItem(retryKey)) {
             sessionStorage.setItem(retryKey, "1");
@@ -724,7 +726,10 @@ async function boot() {
       announceFirstFrame = true;
     }
   });
-  scene.environment = createStudioEnvironmentSafe(renderer);
+  // The lighting probe renders into the globe context even without a
+  // visible frame. Let a direct place use the GPU until Globe is chosen.
+  let needsEnvironment = Boolean(destination);
+  if (!needsEnvironment) scene.environment = createStudioEnvironmentSafe(renderer);
 
   const camera = new THREE.PerspectiveCamera(31, 1, 0.05, 80);
   const isMobileView = window.matchMedia("(max-width: 640px)").matches;
@@ -1014,10 +1019,24 @@ async function boot() {
       Promise.race([listings, timeout(12000)]),
       Promise.race([temperatures, timeout(4500)]),
       Promise.race([document.fonts.ready, timeout(2500)])
-    ]).then(() => {
+    ]).then(async () => {
+      // A map link owns its first frame. Give the live renderer a chance
+      // to paint. Slow tiles must never hold the place text or controls hostage.
+      if (destination && viewportEl.querySelector(".pl-page")) {
+        const until = performance.now() + 2600;
+        while (performance.now() < until && viewportEl.querySelector(".pl-page") &&
+               !viewportEl.querySelector(".sw-preview.ready, .sw-preview-play:not([hidden]), .is-result-map.map-ready")) {
+          await new Promise(requestAnimationFrame);
+        }
+      }
       clearWords();
       openingReady = true;
-      announceFirstFrame = true;
+      if (destination && viewportEl.querySelector(".pl-page")) {
+        try { sessionStorage.removeItem(retryKey); } catch {}
+        const hint = document.getElementById("search-placeholder");
+        if (place?.city && hint) hint.textContent = place.city;
+        viewportEl.classList.remove("is-loading");
+      } else announceFirstFrame = true;
     });
 
     // ── Deferred States Loading (mobile) ──
@@ -1059,7 +1078,10 @@ async function boot() {
     if (graphicsUnavailable) return;
     const dt = Math.min(0.05, (now - previous) * 0.001);
     previous = now;
-    if ((streets?.isFullCityOpen() || (drewGlobe && streets?.isResultMapOpen())) && !landing) { // it covers the globe, which waits as it was
+    const waitingForPlace = destination && !drewGlobe && (!openingReady ||
+      (!announceFirstFrame && viewportEl.querySelector(".pl-page .sw-preview:not(.as-preview)")));
+    if (!landing && (waitingForPlace || streets?.isFullCityOpen() ||
+        (drewGlobe && streets?.isResultMapOpen()))) {
       renderFrameId = requestAnimationFrame(render);
       return;
     }
@@ -1077,11 +1099,15 @@ async function boot() {
     if (points) points.visible = mode === "events" && showMarks;
 
     if (!_zoomAnimating && !landing) controls.update();
+    if (needsEnvironment) {
+      needsEnvironment = false;
+      scene.environment ??= createStudioEnvironmentSafe(renderer);
+    }
     lightingRig.update();
     renderer.render(scene, camera);
+    if (openingReady) drewGlobe = true;
     if (announceFirstFrame && openingReady) {
       if (renderer.getContext().isContextLost()) return;
-      drewGlobe = true;
       try { sessionStorage.removeItem(retryKey); } catch {}
       announceFirstFrame = false;
       if (statusEl.dataset.state === "warn") document.querySelector(".viewport").classList.remove("is-loading"); // keep what went wrong in view
@@ -1400,7 +1426,7 @@ function setupFestivalFireworks({
       const run = typedEarly;
       typedEarly = null;
       run();
-    } else if (location.hash) openAddressed();
+    } else if (location.hash) await openAddressed();
     else welcome();
   })();
 
@@ -1605,7 +1631,7 @@ function setupFestivalFireworks({
   });
 
   // An address that names a city, a search or a place opens there, and Back goes through them.
-  const openAddressed = () => { const next = addressed(); if (next && next === mode) spots.start(next); else if (next) setMode(next); };
+  const openAddressed = () => { const next = addressed(); if (next && next === mode) spots.start(next); else if (next) return setMode(next); };
   window.addEventListener("popstate", () => {
     if (streets?.isFullCityOpen() || landing) return;
     if (addressed()) openAddressed();
@@ -2594,6 +2620,11 @@ function setupFestivalFireworks({
 
     function cyclePlaceholder() {
       if (!placeholderEl || document.querySelector(".opening")) return;
+      if (mode === "nearest" && place?.city && document.querySelector(".pl-page")) {
+        placeholderEl.textContent = place.city;
+        updateCursorPosition();
+        return;
+      }
       placeholderEl.classList.add("is-fading");
       if (cursorEl) cursorEl.classList.add("is-hidden");
       setTimeout(() => {

@@ -290,6 +290,12 @@ input {
   transition: opacity 340ms ease;
   overflow: hidden;
 }
+.opening[data-place] .loading-example {
+  max-width: min(88vw, 34em);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .opening.is-leaving { opacity: 0; pointer-events: none; }
 .loading-example {
   grid-area: 1 / 1;
@@ -1879,10 +1885,23 @@ input {
   left: var(--map-left);
   isolation: isolate;
 }
-.viewport.in-places:has(> .is-result-map.map-ready) :is(.stage,.zoom,.bottom-bar) { visibility: hidden; }
+.viewport.in-places:has(> .is-result-map, .pl-page .sw-preview:not(.as-preview)) :is(.stage,.zoom,.bottom-bar) { visibility: hidden; }
+.viewport.in-places:has(.pl-page .as-preview) :is(#stage,.bottom-bar,.sources) { visibility: visible; }
+/* Keep the map's space while slower tiles arrive. The reading column
+   and panorama stay put when photos, weather and geometry finish. */
+.viewport.in-places:has(.pl-page .sw-preview:not(.as-preview)) { background: #fcfbf8; }
+.viewport.in-places:has(> .is-result-map:not(.map-ready), .pl-page .sw-preview.requested:not(.ready,.as-preview))::before {
+  inset: 0 0 0 var(--map-left);
+  display: grid;
+  place-items: center;
+  content: "Loading map…";
+  color: var(--pl-soft);
+  background: #edf0f3;
+  font: 400 17px var(--type);
+}
 @media (min-width: 901px) {
-  .viewport.in-places:has(> .is-result-map) .pl-page { width: 100%; }
-  .viewport.in-places:has(> .is-result-map) :is(.festival-info, .search-container, .fi-detail, .fi-top-list) {
+  .viewport.in-places:has(.sw-preview:not(.as-preview)) .pl-page { width: 100%; }
+  .viewport.in-places:has(> .is-result-map, .pl-page .sw-preview:not(.as-preview)) :is(.festival-info, .search-container, .fi-detail, .fi-top-list) {
     width: calc(var(--map-left) - 2 * var(--pl-edge));
     padding-right: 0;
   }
@@ -1907,7 +1926,6 @@ input {
     margin: .5rem 0 1rem;
   }
   .in-places:has(.sw-preview) .pl-page .pl-shot img { height: auto; max-height: 48dvh; }
-  .viewport.in-places:has(.pl-page .as-preview) :is(.stage,.bottom-bar,.sources) { visibility: visible; }
   .in-places:has(> .is-result-map.map-ready) .pl-peek figcaption {
     padding: 5px;
     background: #fcfbf8;
@@ -1922,7 +1940,11 @@ input {
     inset: var(--map-top) 0 auto;
     height: var(--map-height);
   }
-  .viewport.in-places:has(> .is-result-map) #festival-info {
+  .viewport.in-places:has(> .is-result-map:not(.map-ready), .pl-page .sw-preview.requested:not(.ready,.as-preview))::before {
+    inset: var(--map-top) 0 auto;
+    height: var(--map-height);
+  }
+  .viewport.in-places:has(> .is-result-map, .pl-page .sw-preview.requested:not(.as-preview)) #festival-info {
     top: calc(var(--map-top) + var(--map-height) + 10px);
     max-height: none;
     bottom: 0;
