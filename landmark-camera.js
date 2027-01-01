@@ -264,6 +264,7 @@ export function framing(sel) {
     const { lat, lng, facing, high } = sel.outlook;
     return { at: [lat, lng], facing, rise: .36, distance: Math.min(2200, Math.max(1250, high * 6)) };
   }
+  let checkContext = false;
   let shot = landmark && landmarkShots.get(landmark.name);
   if (!shot) {
     // A consistent approach for the same place, even on a different tour.
@@ -277,11 +278,49 @@ export function framing(sel) {
     else if (/park\b|palace|complex|ruins|stadium|fortress|national mall|gardens|acropolis|great wall/i.test(name)) shot = [facing, .63, Math.max(780, h * 4)];
     else if (h >= 150) shot = [facing, .18, h * 2.4];
     else if (h >= 30) shot = [facing, .33, Math.max(225, h * 3.1)];
-    else shot = [facing, .68, sel.coordPrecision === "site" ? 420 : 235];
+    else {
+      shot = [facing, .68, sel.coordPrecision === "site" ? 420 : 235];
+      checkContext = !landmark;
+    }
   }
   // On a hill a shot may say how far above the ground it aims.
   const [facing, rise, distance, height] = shot;
-  return { at: [landmark?.lat ?? lat, landmark?.lng ?? lng], facing, rise, distance, ...(height != null && { height }) };
+  return { at: [landmark?.lat ?? lat, landmark?.lng ?? lng], facing, rise, distance, ...(height != null && { height }), ...(checkContext && { checkContext }) };
+}
+
+// Measure detail across the whole white map. One busy cluster on a bare
+// field should count less than streets and roofs spread across the frame.
+export function contextZoomOut(frame, updating, name = "") {
+  // Before geometry loads, only identifiable open-air grounds warrant
+  // a wider shot. A dense city block can still be waiting for its roofs.
+  const fallback = /\b(?:mini[ -]?golf|golf (?:club|course)|driving range|sports grounds?|playing fields?|athletics track|racecourse|airfield|fairgrounds?|campground|baseball field|soccer field|tennis courts?)\b/i.test(name) ? 1.25 : 0;
+  if (!frame) return fallback;
+  const { data, width, height } = frame;
+  if (width < 32 || height < 32 || data.length !== width * height * 4) return fallback;
+  let occupied = 0, edges = 0;
+  for (let row = 0; row < 8; row++) {
+    const top = Math.floor(row * (height - 1) / 8);
+    const bottom = Math.floor((row + 1) * (height - 1) / 8);
+    for (let col = 0; col < 8; col++) {
+      const left = Math.floor(col * (width - 1) / 8);
+      const right = Math.floor((col + 1) * (width - 1) / 8);
+      let count = 0;
+      for (let y = top; y < bottom; y++) {
+        for (let x = left; x < right; x++) {
+          // Green approximates brightness on this near-monochrome layer.
+          const i = (y * width + x) * 4 + 1;
+          if (data[i + 2] < 255) return fallback;
+          if (Math.abs(data[i] - data[i + 4]) >= 11 || Math.abs(data[i] - data[i + 4 * width]) >= 11) count++;
+        }
+      }
+      edges += count;
+      if (count >= .06 * (right - left) * (bottom - top)) occupied++;
+    }
+  }
+  // Terrain can arrive before any buildings. Don't infer emptiness from it.
+  if (edges < width * height * (updating ? .06 : .005)) return fallback;
+  if (occupied >= 44) return 0;
+  return Math.min(1.4, (44 - occupied) / 10);
 }
 
 export function regionalFraming(pose, height = 1100) {

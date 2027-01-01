@@ -7,7 +7,7 @@
 // - In full screen the page's own column lies over the map: there is no second card and no scene controls.
 
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
-import { skylineBearing, courtyardView, landmarkFor, framing, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2027.47";
+import { skylineBearing, courtyardView, landmarkFor, framing, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2027.51";
 import { dayIndex } from "./calendar.js?v=2027.25";
 import { dayRankScore } from "./event-rank.js?v=2027.25";
 import { fetchEvents } from "./events.js?v=2027.25";
@@ -1083,7 +1083,31 @@ function finishArrival() {
   applyEnvironment();
 }
 
-async function arrive(camera, { lat, lng, flight }, token) {
+// One bounded correction while the preview is still covered. Never move an
+// interactive view or wait indefinitely for a slow GPU to read back pixels.
+async function frameContext(camera, current) {
+  const covered = () => current() && browserView && !browserView.ready && !browserView.full && !view.interacting && !view.animation;
+  if (!covered()) return;
+  let timer;
+  try {
+    const loading = view.updating;
+    const sample = await Promise.race([
+      view.takeScreenshot({ width: Math.max(1, Math.min(200, Math.round(200 * view.width / view.height))) }).catch(() => null),
+      new Promise(resolve => { timer = setTimeout(resolve, 500); }),
+    ]);
+    if (!covered()) return;
+    const name = currentSelection.venue || currentSelection.building || currentSelection.name;
+    const delta = contextZoomOut(sample?.data, loading || view.updating, name);
+    if (!delta) return;
+    const zoom = camera.zoom - delta;
+    await view.goTo({ ...camera, zoom }, { animate: false });
+    return zoom;
+  } catch {
+    // A missing frame or cancelled camera move leaves the original pose.
+  } finally { clearTimeout(timer); }
+}
+
+async function arrive(camera, { lat, lng, flight, checkContext }, token) {
   const current = () => token === requestToken && isLocalCityOpen();
   if (flight && !flight.reduced) {
     view.camera = overhead(lat, lng, flight.altitude);
@@ -1131,7 +1155,9 @@ async function arrive(camera, { lat, lng, flight }, token) {
       stable = view.updating ? 0 : stable + 1;
       if (stable >= 3 && elapsed >= 250 || elapsed >= 5000) break;
     }
+    const contextZoom = checkContext ? await frameContext(camera, current) : undefined;
     if (current()) browserReady(token);
+    return contextZoom;
   }
   if (!current() || !flight) return;
   if (flight.reduced) await flight.join(view.camera.fov, () => {}, true);
@@ -1321,10 +1347,11 @@ export async function openLocalCity(selection = {}) {
 
   applyEnvironment();
   const initialPrecision = selection.coordPrecision || (selection.building || selection.venue ? "building" : "city");
-  const immediateCam = regionalFraming(framing({ ...currentSelection, coordPrecision: initialPrecision }));
+  const pose = framing({ ...currentSelection, coordPrecision: initialPrecision });
+  const immediateCam = regionalFraming(pose);
 
   const pending = overlayEl.classList.contains("is-arriving") ? flight : null;
-  const initialFlight = arrive(immediateCam, { lat, lng, flight: pending }, token);
+  const initialFlight = arrive(immediateCam, { lat, lng, flight: pending, checkContext: pose.checkContext }, token);
 
   // 2. Run building polygon + weather + nearby skyline pins in parallel
   const bldgQuery = selection.venue || selection.building || (!["city", "district"].includes(selection.coordPrecision) ? selection.name : "") || "";
@@ -1337,7 +1364,7 @@ export async function openLocalCity(selection = {}) {
     if (currentSelection && token === requestToken) populateNearbySkylinePins(currentSelection, token);
   }, () => {});
 
-  const [, candidate, weatherInfo] = await Promise.all([
+  const [contextZoom, candidate, weatherInfo] = await Promise.all([
     initialFlight,
     bldgPath ? fetchFromLookups(bldgPath, { timeoutMs: 4000 }).then((r) => (r.ok ? r.json() : { found: false })).catch(() => ({ found: false })) : Promise.resolve({ found: false }),
     fetchPointWeatherWithFallback(lat, lng, currentDateIso),
@@ -1361,6 +1388,7 @@ export async function openLocalCity(selection = {}) {
   // 3. Refine camera subtly only when unsaved and building lookup improved coords or height
   if (!currentSelection.landmark && bldgInfo?.found && bldgInfo?.nameMatched) {
     const refinedCam = regionalFraming(framing({ ...currentSelection, lat: targetLat, lng: targetLng, coordPrecision: "building" }));
+    if (contextZoom != null) refinedCam.zoom = Math.min(contextZoom, refinedCam.zoom);
     const movedMeters = haversineKm(lat, lng, targetLat, targetLng) * 1000;
     if (movedMeters > 12 || (bldgInfo.height && !selection.height)) {
       await view.goTo(refinedCam, flight?.reduced ? { animate: false } : { duration: 750 }).catch(() => {});
