@@ -232,12 +232,12 @@
 }
 
 .pl-kind-far {
-  flex: none;
+  flex: 0 1 9rem; /* beside a long name it gets narrower, so the list stays inside its column */
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-self: center;
-  width: 9rem;
   height: 0; /* two small lines beside a large one */
   margin-left: 0.8rem;
   font-size: 12px;
