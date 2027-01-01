@@ -2,7 +2,7 @@
 // Plan combines the same source-weighted venues as Places with its existing city coverage.
 import { city, kmBetween } from "./nicetime.js?v=2027.93";
 import { placeTypes, placeTypeNames } from "./plan-place-types.js";
-import { rankPlaceWorth, personalPlaceMultiplier } from "./place-rank.js?v=2028.07";
+import { rankPlaceWorth, personalPlaceMultiplier } from "./place-rank.js?v=2028.03";
 import { reach } from "./lookups.js?v=2027.70";
 import { weighByGoogle } from "./city-ratings.js?v=2028.37";
 

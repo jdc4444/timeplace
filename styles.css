@@ -1818,7 +1818,7 @@ input {
 .sw-preview.ready > .fi-street::before {
   filter: none;
 }
-.sw-preview.ready:has(> :is(.on-dark, .is-detailed)) > .fi-street::before { filter: brightness(0) invert(1); }
+.sw-preview.ready:has(> :is(.on-dark, .is-dark-top, .is-detailed)) > .fi-street::before { filter: brightness(0) invert(1); }
 /* Phosphor Light "arrows-out", the full-screen icon of SuperModal. */
 .sw-preview > .fi-street::before {
   content: "";
@@ -1908,7 +1908,7 @@ input {
 }
 /* The map is a picture with clean edges and ends where the words begin. Only the globe softens into the page. */
 /* The credit sits on the picture as it is: white on a dark one, black on a light one. Nothing behind it. A detailed city is dark by day too: roofs, trees and streets. */
-#local-city-stage:is(.on-dark, .is-detailed) .sw-city-scene :is(.sw-credit-links, .sw-credit-toggle) { color: #fff !important; }
+#local-city-stage:is(.on-dark, .is-dark-foot, .is-detailed) .sw-city-scene :is(.sw-credit-links, .sw-credit-toggle) { color: #fff !important; }
 #local-city-stage.is-embedded:not(.is-result-map) :is(.sw-detailed canvas, .esri-view-surface) { border-radius: 12px; }
 /* Names OpenCities writes on its map */
 .sw-detailed :is(span, button, a, div) { font-family: var(--type) !important; text-shadow: none !important; }
@@ -1990,7 +1990,7 @@ input {
 /* Small and faint, until someone comes to it */
 :is(.sw-city-larger, .sw-city-exit, .sw-preview > .fi-street):is(:hover, :focus-visible) { opacity: 1; }
 .sw-city-larger:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-:is(.on-dark, .is-detailed) > .sw-city-larger { color: #fff; }
+:is(.on-dark, .is-dark-top, .is-detailed) > .sw-city-larger { color: #fff; }
 @media (max-width: 640px) { .is-result-map.map-ready > .sw-city-larger { display: block; } }
 /* The globe stays until the map is there, then the map stands in its place, beside the words. */
 #local-city-stage.is-result-map { background: none; transition: opacity .5s ease; }
