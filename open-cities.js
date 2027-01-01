@@ -263,7 +263,7 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
       setCamera: city.setCamera && (pose => { height = pose.height; city.setCamera(pose); moved(pose); }),
       getCamera: city.gaze && (() => ({ ...orbitFromGaze(city.gaze().cam), height })),
       goTo: (to, meters) => city.goTo([to.lat, to.lng], meters),
-      // One dot over a place, or none. The provider keeps it in place as the camera turns.
+      // One light over a place, or none. The provider keeps it in place as the camera turns.
       mark(to) {
         if (!city.point || !city.gaze || !city.adopt) return;
         const key = to && [to.lat, to.lng].join();

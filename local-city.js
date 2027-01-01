@@ -3,7 +3,7 @@
 //   Esri 3D Terrain & Trees WebScene (fa4dd90d0bfd470fb0dc9e32eab0bfef)
 // - Instant target framing (zero Paris flash), retryable SDK loader, per-place 24h solar reset,
 //   reliable Escape key, visible Esri + OpenStreetMap attribution, responsive phone layout
-// - The building of the page has an outline, any other exact place one dot. A building or sight that is pressed opens its own page.
+// - The building of the page has an outline, any other exact place one light. A building or sight that is pressed opens its own page.
 // - In full screen the page's own column lies over the map: there is no second card and no scene controls.
 
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
@@ -12,7 +12,7 @@ import { isoDay, today } from "./calendar.js?v=2027.25";
 import { dayAir, readAir, stain, thickness } from "./air.js?v=2028.11";
 import { fetchFromLookups } from "./lookups.js?v=2027.70";
 import { dress } from "./city-look.js?v=2027.65";
-import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.11";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.20";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.93";
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 
@@ -697,7 +697,7 @@ let outlined = null; // { layerView, ids, outline, fill }
 function outline(layerView, ids) {
   clearOutline();
   outlined = { layerView, ids, outline: layerView.highlight(ids, { name: "default" }), fill: null };
-  pinsLayer?.removeAll(); // the outline says it, so no dot
+  pinsLayer?.removeAll(); // the outline says it, so no light
 }
 function fillBuilding(on) {
   if (!outlined || Boolean(outlined.fill) === on) return;
@@ -710,7 +710,20 @@ function clearOutline() {
   outlined = null;
 }
 
-// ── One dot, where the page's own place is. A whole city and a list of places need none. ──
+// ── One light, floating over the page's own place. A whole city and a list of places need none. ──
+// The same picture as .sw-dot in styles.css. On the pale map by day white shows only in a warm halo.
+const lights = {};
+const WHITE = [[0, "255,255,255,.9"], [.08, "255,255,255,.9"], [.16, "255,252,244,.66"], [.3, "255,248,232,.36"], [.56, "255,244,222,.14"], [1, "255,242,216,0"]];
+const WARM = [[0, "255,255,255,.9"], [.08, "255,255,255,.9"], [.17, "255,226,150,.8"], [.32, "255,196,92,.42"], [.58, "255,184,80,.14"], [1, "255,180,76,0"]];
+function lightPicture(dark) {
+  if (lights[dark]) return lights[dark];
+  const canvas = document.createElement("canvas"), side = canvas.width = canvas.height = 204, pen = canvas.getContext("2d");
+  const glow = pen.createRadialGradient(side / 2, side / 2, 0, side / 2, side / 2, side / 2);
+  for (const [at, color] of dark ? WHITE : WARM) glow.addColorStop(at, `rgba(${color})`);
+  pen.fillStyle = glow;
+  pen.fillRect(0, 0, side, side);
+  return lights[dark] = canvas.toDataURL();
+}
 function markPlace({ lat, lng, coordPrecision, building, venue }) {
   pinsLayer.removeAll();
   if (["city", "district", "region", "country"].includes(coordPrecision || (building || venue ? "building" : "city"))) return;
@@ -719,7 +732,8 @@ function markPlace({ lat, lng, coordPrecision, building, venue }) {
     geometry: new Point({ longitude: lng, latitude: lat, spatialReference: { wkid: 4326 } }),
     symbol: {
       type: "point-3d",
-      symbolLayers: [{ type: "icon", size: 10, resource: { primitive: "circle" }, material: { color: hereInk() }, outline: { color: [255, 255, 255], size: 1.5 } }],
+      // Its middle hangs half its height above the place
+      symbolLayers: [{ type: "icon", size: "68px", resource: { href: lightPicture(overlayEl.classList.contains("on-dark")) }, anchor: "bottom" }],
     },
   }));
 }
@@ -1342,7 +1356,7 @@ async function openDetailedCity(place, selection, token) {
   const building = matchedBuilding(selection, candidate);
   applyEnvironment();
   if (!saved && !exact && building && !currentSelection.landmark) detailed.goTo(building, 480);
-  // Here nothing can be outlined, so a dot stands over the place. A landmark is known by its look.
+  // Here nothing can be outlined, so a light floats over the place. A landmark is known by its look.
   detailed.mark(exact && !currentSelection.landmark ? { name, lat: building?.lat ?? lat, lng: building?.lng ?? lng } : null);
   return true;
 }

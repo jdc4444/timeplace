@@ -6,12 +6,12 @@ import { sourceNote } from "./source-note.js?v=2027.84";
 // text set large that ends on a whole line and opens where it stands. Short of room, the facts fold before the text.
 import { venueContext } from "./place-events.js?v=2027.84";
 import { statusLabel, timeLine } from "./events.js?v=2027.84";
-import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2028.11";
+import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2028.20";
 import { distance } from "./units.js?v=2027.84";
-import { heart } from "./nicetime-view.js?v=2028.11";
-import { allWays, button, creditsOf, fitted, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2028.19";
+import { heart } from "./nicetime-view.js?v=2028.20";
+import { allWays, button, creditsOf, fitted, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2028.20";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
-import { reviewed, reviewsOf, without } from "./reviews.js?v=2028.14";
+import { reviewed, reviewsOf, without } from "./reviews.js?v=2028.20";
 
 // Called once places.css is in, because this one comes after it.
 export function dress() {
