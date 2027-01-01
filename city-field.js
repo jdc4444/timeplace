@@ -1,5 +1,6 @@
 // Both “near” views use the same offline city index and accessible controls.
-import { city, findCities } from "./nicetime.js?v=2027.48";
+import { cityOfConnection } from "./lookups.js?v=2027.25";
+import { city, cityFor, findCities } from "./nicetime.js?v=2027.48";
 
 export function locationButton(onLocate) {
   const button = document.createElement("button");
@@ -60,6 +61,18 @@ export function cityField(select, locate, findPlace) {
     const buttons = [input, ...options.children];
     buttons[(buttons.indexOf(e.target) + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length].focus();
   });
-  box.append(input, locationButton(locate), options);
+  // Only after someone asked for their location and the browser gave none.
+  box.guess = async () => {
+    const there = await cityOfConnection();
+    if (!there || !box.isConnected || input.value.trim()) return;
+    const i = cityFor(there), p = city(i), row = document.createElement("button"), how = document.createElement("span");
+    row.type = "button";
+    how.className = "city-guess";
+    how.textContent = "a guess from your internet connection";
+    row.append([p.city, p.state, p.country].filter(Boolean).join(", "), how);
+    row.onclick = () => select(i);
+    options.replaceChildren(row);
+  };
+  box.append(input, locationButton(() => locate(box.guess)), options);
   return box;
 }

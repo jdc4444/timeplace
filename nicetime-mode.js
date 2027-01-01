@@ -213,9 +213,9 @@ export function createNicetimeMode(globe) {
     if (!home) {
       const message = note("");
       message.setAttribute("role", "status");
-      globe.showPage(listHeader("Near where?"), cityField(showCity, () => {
+      globe.showPage(listHeader("Near where?"), cityField(showCity, (guess) => {
         message.textContent = "Finding your location…";
-        locate(showAround, (error) => { message.textContent = `${whyNoLocation(error)} Try a city instead.`; });
+        locate(showAround, (error) => { message.textContent = `${whyNoLocation(error)} Try a city instead.`; guess(); });
       }), message);
       paint(nicetime.nicest());
       return;

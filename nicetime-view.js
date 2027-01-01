@@ -87,7 +87,7 @@ export function choices(label, items, isOn, onPick) {
     b.setAttribute("aria-pressed", String(isOn(value)));
     b.addEventListener("click", () => {
       onPick(value);
-      for (const [k, other] of [...row.children].entries()) other.setAttribute("aria-pressed", String(isOn(items[k][0])));
+      for (const [k, [each]] of items.entries()) row.children[k].setAttribute("aria-pressed", String(isOn(each))); // other buttons may follow
     });
     row.append(b);
   }

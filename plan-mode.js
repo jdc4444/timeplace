@@ -272,7 +272,7 @@ export async function createPlanMode(globe) {
     b.addEventListener("keydown", (e) => e.stopPropagation());
     return b;
   }
-  const locate = (then) => () => globe.locate(then);
+  const locate = (then) => (guess) => globe.locate(then, guess);
   function add(i) { kept.add(placeName(i)); dates = null; draw(); fly(); }
   function fly() { const t = kept.trip(); if (t.stops.length) globe.turnTo(t.stops); }
 

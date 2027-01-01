@@ -106,7 +106,7 @@ export async function createGo(globe) {
       choices("When", [["this weekend", "This weekend"], ["next week", "Next week"], ["next month", "Next month"]], () => false, (when) => ask({ when })),
       choices("Month", MONTHS.map((m, k) => [m, m.slice(0, 3), k]).filter(([, , k]) => k >= new Date().getMonth()), (m) => daysInWords(q.from, q.to) === m, (m) => ask({ when: `in ${m}` }))]);
     part(q.near ? `${q.within ? `Within ${distance(q.within)} of` : "Near"} ${q.near.name}` : q.region?.name ?? "Anywhere", () => [
-      cityField((i) => ask({ where: `near ${placeName(i)}` }), () => globe.locate((i) => ask({ where: `near ${placeName(i)}` }))),
+      cityField((i) => ask({ where: `near ${placeName(i)}` }), (guess) => globe.locate((i) => ask({ where: `near ${placeName(i)}` }), guess)),
       choices("Where", [["anywhere", "Anywhere"], ...REGIONS.map((r) => [`in ${r}`, r])], (w) => (q.region ? w === `in ${q.region.name}` : !q.near && w === "anywhere"), (where) => ask({ where }))]);
     part(q.run ? "Races" : q.categories.join(", ") || "Anything", () => [
       choices("What", [["", "Anything"], ...KINDS.map((k) => [k.toLowerCase(), k])], (k) => (k ? q.categories.some((c) => c.toLowerCase() === k) : !q.categories.length && !q.run), (kind) => ask({ kind }))]);

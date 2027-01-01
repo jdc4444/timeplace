@@ -250,6 +250,7 @@ export function createPlacesMode(globe) {
       ...(typeof why === "string" ? [note(why)] : []), field, textRow("The whole world", "", showWorld),
       ...(rows.length ? [heading, ...rows] : []), ...savedRows());
     field.querySelector("input").focus({ preventScroll: true });
+    if (typeof why === "string") field.guess();
     globe.spots([]);
   }
 

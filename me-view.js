@@ -162,9 +162,9 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
         now.append(el("span", "me-said", home.name), el("span", "fi-date", home.country), button("fi-link", "Remove", () => { weather.setHome(null); question(q); }));
         box.append(now);
       }
-      box.append(cityField((i) => { weather.setHome(i); question(q); }, () => {
+      box.append(cityField((i) => { weather.setHome(i); question(q); }, (guess) => {
         message.textContent = "Finding your location…";
-        weather.locate(() => { if (box.isConnected) question(q); }, (error) => { message.textContent = `${whyNoLocation(error)} Try a city instead.`; });
+        weather.locate(() => { if (box.isConnected) question(q); }, (error) => { message.textContent = `${whyNoLocation(error)} Try a city instead.`; guess(); });
       }), message);
     },
 

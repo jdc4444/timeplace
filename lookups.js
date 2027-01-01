@@ -40,6 +40,15 @@ export async function reach(path, { fetchImpl = globalThis.fetch, ...init } = {}
   try { return told(await Promise.race([first, waiting])); } finally { clearTimeout(timer); first.catch(() => {}); }
 }
 
+/** The city this connection seems to be in, or null. A guess: a VPN or a phone network can put it somewhere else. */
+export async function cityOfConnection({ fetchImpl = globalThis.fetch } = {}) {
+  if (!second) return null;
+  try {
+    const r = await fetchImpl(`${second}/api/where`, { signal: AbortSignal.timeout(5000) });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+
 export function resetLookupsCircuit() {
   pcDownUntil = 0;
 }
