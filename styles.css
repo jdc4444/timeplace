@@ -1881,6 +1881,7 @@ input {
 }
 .viewport.in-places:has(> .is-result-map.map-ready) :is(.stage,.zoom,.bottom-bar) { visibility: hidden; }
 @media (min-width: 901px) {
+  .viewport.in-places:has(> .is-result-map) .pl-page { width: 100%; }
   .viewport.in-places:has(> .is-result-map) :is(.festival-info, .search-container, .fi-detail, .fi-top-list) {
     width: calc(var(--map-left) - 2 * var(--pl-edge));
     padding-right: 0;
