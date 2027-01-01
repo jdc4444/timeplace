@@ -43,9 +43,10 @@ export const VALID_KINDS = new Set(["umbrella", "session", "associated"]);
 export const VALID_ROLES = new Set(["venue_stage", "key_moment", "fan_zone", "public_viewing", "collateral"]);
 
 export const ACCESS_LABELS = {
-  public: "Open public",
+  public: "Free admission",
+  mixed: "Free & ticketed",
   ticketed: "Ticketed",
-  lottery: "Advance lottery / sells out early",
+  lottery: "Ticketed · lottery / sells out early",
   accreditation: "Accreditation / invite only",
   permit: "Pilgrim permit required",
 };
@@ -69,7 +70,19 @@ const GATED_OR_PAID_ENTRY_RE =
   /\b(?:flower\s+show|dog\s+show|stock\s+show|state\s+fair|horticultural\s+expo|green\s*[×x]\s*expo|expo\s+izmir|marathon|half\s+marathon|cycle\s+tour|gala\s+inaugural|convention\s+cent(?:er|re)|exhibition\s+cent(?:er|re))\b/i;
 
 const OPEN_PUBLIC_RE =
-  /\b(?:total\s+solar\s+eclipse|annular\s+solar\s+eclipse|parade|procession|street\s+carnival|notting\s+hill\s+carnival|carnaval\s+de\s+barranquilla|carnaval\s+de\s+binche|carnaval\s+de\s+negros|mardi\s+gras|las\s+fallas|san\s+ferm[ií]n|gion\s+matsuri|awa\s+odori|nebuta|songkran|loy\s+krathong|krampus|christkindl|christmas\s+market|winter\s+light|light\s+festival|f[eê]te\s+de\s+la\s+musique|nuit\s+blanche|open\s+house|fuorisalone|polar\s+bear\s+(?:swim|plunge)|new\s+year[^.;]*fireworks|countdown\s+fireworks|pride\s+parade|pilgrimage|kumbh\s+mela|magh\s+mela|timkat|meskel|urbi\s+et\s+orbi|simbang\s+gabi|posadas|noche\s+de\s+r[aá]banos)\b/i;
+  /\b(?:total\s+solar\s+eclipse|annular\s+solar\s+eclipse|lunar\s+eclipse|parade|procession|street\s+carnival|notting\s+hill\s+carnival|carnaval\s+de\s+barranquilla|carnaval\s+de\s+binche|carnaval\s+de\s+negros|mardi\s+gras|las\s+fallas|san\s+ferm[ií]n|gion\s+matsuri|awa\s+odori|nebuta|songkran|loy\s+krathong|krampus|christkindl|christmas\s+market|weihnachtsmarkt|winter\s+light|light\s+festival|f[eê]te\s+de\s+la\s+musique|nuit\s+blanche|open\s+house|doors\s+open|tag\s+der\s+architektur|journ[eé]es\s+(?:nationales\s+de\s+l['’]architecture|europ[eé]ennes\s+du\s+patrimoine)|gallery\s+weekend|art\s+weekend|fuorisalone|polar\s+bear\s+(?:swim|plunge)|new\s+year[^.;]*fireworks|countdown\s+fireworks|pride\s+parade|pilgrimage|kumbh\s+mela|magh\s+mela|timkat|meskel|urbi\s+et\s+orbi|simbang\s+gabi|posadas|noche\s+de\s+r[aá]banos|sculpture\s+by\s+the\s+sea|fourth\s+plinth|high\s+line\s+plinth|skulptur\s+projekte|serpentine\s+pavilion|fosdem\b|photoville\b|visa\s+pour\s+l['’]image)\b/i;
+
+const FREE_INSTITUTION_RE =
+  /\b(?:hammer\s+museum|museum\s+at\s+fit\b|moma\s+ps1\b|amon\s+carter\s+museum|henry\s+art\s+gallery|palacio\s+de\s+vel[aá]zquez|ilham\s+gallery|getty\s+(?:center|villa)|ulster\s+museum|smithsonian\s+(?:american\s+art|national)|hirshhorn\s+museum|national\s+portrait\s+gallery\s+washington|national\s+air\s+and\s+space\s+museum|letterform\s+archive|ginza\s+graphic\s+gallery|socrates\s+sculpture\s+park)\b/i;
+
+const MIXED_ACCESS_PROSE_RE =
+  /\b(?:free\s+(?:and|&)\s+ticketed|ticketed\s+(?:and|&)\s+free|pairs?\s+ticketed\b[^.]{0,90}\bwith\s+free\b|pairs?\s+free\b[^.]{0,90}\bwith\s+(?:marquee\s+)?ticketed\b|free\s+(?:outdoor|open[- ]air|daytime|public|citywide|harbourside|street)\b[^.]{0,90}\bticketed\b|\bticketed\b[^.]{0,90}\bfree\s+(?:admission|outdoor|open[- ]air|public|stages?|shows?|spectacles?|events?|concerts?|walks?|installations?|exhibitions?|zones?|market))\b/i;
+
+const FREE_ACCESS_PROSE_RE =
+  /\b(?:free[- ]admission|free\s+(?:public\s+|daily\s+|general\s+|spectator\s+)?(?:admission|entry|access)|without\s+admission\s+fees?|no\s+admission\s+fee|non[- ]ticketed|donation[- ]based\s+rather\s+than\s+ticketed|free\s+to\s+the\s+public|open\s+and\s+free|entree\s+libre|entr[eé]e\s+gratuite|entrada\s+gratuita|eintritt\s+frei)\b/i;
+
+const PAID_ACCESS_PROSE_RE =
+  /\b(?:ticketed|box\s+office|day\s+pass(?:es)?|festival\s+pass(?:es)?|general[- ]admission\s+(?:ticket|session|pass)|vip\s+preview[^.]{0,60}public\s+admission)\b/i;
 
 const httpUrl = (value) => {
   try {
@@ -102,6 +115,9 @@ export function problem(e) {
   if (e.kind && !VALID_KINDS.has(e.kind)) return `unknown kind ${e.kind}`;
   if (e.role && !VALID_ROLES.has(e.role)) return `unknown role ${e.role}`;
   if (e.access && !(e.access in ACCESS_LABELS)) return `unknown access ${e.access}`;
+  if (e.price != null && (typeof e.price !== "string" || !e.price.trim() || e.price.length > 80 || /[\r\n\t]/.test(e.price))) {
+    return "bad price";
+  }
   if (e.basis && !(e.basis in BASIS_LABELS)) return `unknown basis ${e.basis}`;
   if (!Number.isFinite(e.lat) || Math.abs(e.lat) > 90 || !Number.isFinite(e.lng) || Math.abs(e.lng) > 180) {
     return "bad coordinates";
@@ -175,19 +191,32 @@ export function inferAccess(e) {
   if (e?.access && e.access in ACCESS_LABELS) return e.access;
   const titleText = `${e?.name || ""} ${Array.isArray(e?.aliases) ? e.aliases.join(" ") : ""}`;
   const titleVenue = `${titleText} ${e?.venue || ""}`;
-  const text = `${titleVenue} ${e?.desc || ""}`;
+  const prose = `${e?.desc || ""} ${e?.details || ""}`;
+  const text = `${titleVenue} ${prose}`;
   if (e?.cat === "Religious" && /\b(?:hajj(?!\s+terminal)|umrah)\b/i.test(titleVenue)) {
     return "permit";
   }
   if (
     ACCREDITATION_ONLY_RE.test(titleText) ||
-    /\b(?:invite[- ]only|trade[- ]only\s+visitors|trade\s+visitors\s+only|industry[- ]accredited\s+only|b2b\s+trade\s+(?:fair|show))\b/i.test(e?.desc || "")
+    /\b(?:invite[- ]only|trade[- ]only\s+visitors|trade\s+visitors\s+only|industry[- ]accredited\s+only|b2b\s+trade\s+(?:fair|show))\b/i.test(prose)
   ) {
     return "accreditation";
   }
   if (LOTTERY_OR_EARLY_SELLOUT_RE.test(titleText)) return "lottery";
-  if (e?.role === "fan_zone" || e?.role === "public_viewing" || OPEN_PUBLIC_RE.test(text)) return "public";
-  if (["Carnival", "Holiday", "National", "Folk", "Nature"].includes(e?.cat) && !e?.room && !GATED_OR_PAID_ENTRY_RE.test(titleVenue)) {
+  if (e?.role === "fan_zone" || e?.role === "public_viewing") return "public";
+  if (MIXED_ACCESS_PROSE_RE.test(prose)) return "mixed";
+  if (FREE_ACCESS_PROSE_RE.test(prose) && !PAID_ACCESS_PROSE_RE.test(prose)) return "public";
+  if (FREE_INSTITUTION_RE.test(titleVenue) && !PAID_ACCESS_PROSE_RE.test(prose)) return "public";
+  if (OPEN_PUBLIC_RE.test(titleVenue) || (OPEN_PUBLIC_RE.test(text) && !GATED_OR_PAID_ENTRY_RE.test(titleVenue) && !PAID_ACCESS_PROSE_RE.test(prose))) {
+    return "public";
+  }
+  if (
+    ["Carnival", "Holiday", "National", "Folk", "Nature", "Religious", "Heritage"].includes(e?.cat) &&
+    !e?.room &&
+    !GATED_OR_PAID_ENTRY_RE.test(titleVenue) &&
+    !PAID_ACCESS_PROSE_RE.test(prose) &&
+    !/\b(?:conference|congress|symposium|summit|museum|gallery|opera|concert\s+hall|theat(?:er|re)|arena|stadium)\b/i.test(titleVenue)
+  ) {
     return "public";
   }
   return "ticketed";
@@ -199,6 +228,14 @@ export function accessLabel(e) {
     return ACCESS_LABELS.permit;
   }
   return ACCESS_LABELS[kind] || ACCESS_LABELS.public;
+}
+
+export function accessLine(e) {
+  const base = accessLabel(e);
+  const price = typeof e?.price === "string" ? e.price.trim() : "";
+  if (!price) return base;
+  if (base.toLowerCase().includes(price.toLowerCase())) return base;
+  return `${base} · ${price}`;
 }
 
 export function unclampedDurationDays(e) {

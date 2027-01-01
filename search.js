@@ -3,7 +3,7 @@
 
 import { YEAR } from "./calendar.js?v=2027.25";
 import { HOLIDAYS } from "./holidays.js?v=2027.25";
-import { certaintyRank } from "./events.js?v=2027.25";
+import { certaintyRank, inferAccess } from "./events.js?v=2027.25";
 import {
   COUNTRY_REGIONS,
   SUBREGION_ALIASES,
@@ -41,7 +41,7 @@ const CATEGORY_NAMES = new Set([
   "Gospel", "Flamenco", "Fado", "Hip-Hop",
   "Wine", "Beer", "Coffee", "Chocolate", "Cheese", "Seafood", "Gastronomy",
   "Whisky", "Sake", "Truffle", "BBQ", "Oyster",
-  "Biennale", "Biennial", "Triennial", "Sculpture", "Photography", "Graffiti",
+  "Biennale", "Biennial", "Triennial", "Sculpture", "Photography", "Typography", "Graffiti",
   "Ceramics", "Documentary", "Animation", "Ballet", "Puppet", "Circus",
   "Comedy", "Poetry", "Cabaret",
   "Eclipse", "Solstice", "Pilgrimage", "Lantern", "Fireworks", "Snow", "Kite",
@@ -260,7 +260,7 @@ for (const w of ["festival", "festivals", "music", "art", "culture", "food", "fi
   // Time/date keywords — must be recognized so spell-check doesn't mangle them
   "today", "now", "tonight", "tomorrow", "soon", "upcoming", "coming", "anytime", "whenever",
   "this", "next", "week", "month", "weekend", "year", "early", "mid", "late",
-  "through", "thru", "until"]) {
+  "through", "thru", "until", "free", "paid", "ticketed", "admission"]) {
   _addWord(w, w);
 }
 
@@ -398,6 +398,9 @@ export function parseSearchQuery(query) {
 
   // Pass 3: Extract categories
   remaining = extractCategories(remaining, result);
+
+  // Pass 3.5: Extract Free vs Paid / Ticketed admission filter
+  remaining = extractAccess(remaining, result);
 
   // Pass 4: Whatever remains is the name search
   const nameClean = remaining
@@ -800,6 +803,7 @@ function extractCategories(text, result) {
     "musical": "Music", "artistic": "Art", "literary": "Literary",
     "cultural": "Culture", "religious": "Religious", "historical": "Historical",
     "educational": "Education", "scientific": "Science", "technological": "Technology",
+    "tech": "Technology", "typographic": "Design",
     "culinary": "Food", "gastronomic": "Food", "sporting": "Sports",
   };
   for (const [adj, cat] of Object.entries(adjectives)) {
@@ -811,6 +815,20 @@ function extractCategories(text, result) {
   }
 
   if (categories.length > 0) result.categories = categories;
+  return remaining;
+}
+
+function extractAccess(text, result) {
+  let remaining = text;
+  const freeRe = /\b(?:free\s+(?:public\s+)?(?:admission|entry)|admission[- ]free|free)\b/i;
+  const paidRe = /\b(?:ticketed|paid\s+(?:admission|entry)|paid)\b/i;
+  if (freeRe.test(remaining) && !/\bvisa[- ]?free\b/i.test(remaining)) {
+    result.access = "free";
+    remaining = remaining.replace(freeRe, " ");
+  } else if (paidRe.test(remaining)) {
+    result.access = "paid";
+    remaining = remaining.replace(paidRe, " ");
+  }
   return remaining;
 }
 
@@ -870,7 +888,7 @@ function resolveSeason(result) {
  */
 function hasSearchCriteria(parsed) {
   return parsed.name || parsed.cities || parsed.countries ||
-    parsed.subregions || parsed.categories || parsed.dateRange || parsed.months;
+    parsed.subregions || parsed.categories || parsed.dateRange || parsed.months || parsed.access;
 }
 
 export function searchFestivals(festivals, parsed) {
@@ -933,6 +951,19 @@ function scoreFestival(festival, parsed) {
     const cScore = categoryScore(festival, parsed);
     if (cScore === 0 && !parsed.name) return 0; // hard filter only without name
     score += cScore; // soft bonus when name search is active
+  }
+
+  // 5.5. Free vs Paid admission filter (0–15)
+  if (parsed.access) {
+    hasAnyFilter = true;
+    const kind = inferAccess(festival);
+    if (parsed.access === "free") {
+      if (kind !== "public" && kind !== "mixed") return 0;
+      score += kind === "public" ? 15 : 10;
+    } else if (parsed.access === "paid") {
+      if (kind !== "ticketed" && kind !== "lottery") return 0;
+      score += 12;
+    }
   }
 
   if (!hasAnyFilter) return 0;

@@ -4,7 +4,7 @@ import { canPreload } from "./city-preload.js?v=2027.77";
 // as HTML, because names and descriptions come from outside sources.
 import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.25";
 import { rarityBadge } from "./event-rank.js?v=2027.25";
-import { ACCESS_LABELS, placeLine, statusLabel, showLine, timeLine } from "./events.js?v=2027.25";
+import { ACCESS_LABELS, accessLine, placeLine, statusLabel, showLine, timeLine } from "./events.js?v=2027.25";
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -28,8 +28,8 @@ const whenLine = (e, context) => [dateLine(e), timeLine(e, context)].filter(Bool
 const cityLine = (e) => [e.city, e.country].filter(Boolean).join(", ");
 
 const certainty = (e) => statusLabel(e, civilDay(new Date()));
-// Who can come, only where the listing itself says so.
-const access = (e) => ACCESS_LABELS[e.access] ?? "";
+// Who can come, and whether entry is free or ticketed (with price where published).
+const access = (e) => (e.access || e.price ? accessLine(e) : "");
 const shortDay = (iso, k, all) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", k && all[k - 1].slice(0, 7) === iso.slice(0, 7) ? { day: "numeric" } : { month: "long", day: "numeric" });
 function peakLine(e) {
   const days = [...(e.peaks ?? [])].sort().map(shortDay);

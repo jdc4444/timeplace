@@ -90,6 +90,7 @@ const FILL = new RegExp(`\\b(?:${SUPER}|${PLACES}|${THINGS}|where|which|what|wha
 const WARM = /\b(?:warm|warmest|hot|hottest|sunny|sunniest|sun|sunshine|beach|tropical)\b/, WEATHER = /\b(?:weather|climate|warm|warmest|hot|hottest|sunny|sunniest|sun|sunshine|cool|coolest|mild|dry|driest|beach|tropical)\b/;
 const RUN = /\b(?:marathons?|triathlons?|running|run|races?|cycling|sports?|ironman)\b/;
 const VISA_FREE = /\b(?:visa[- ]?free|without\s+a\s+visa|no\s+visa(?:\s+needed|\s+required)?)\b/;
+const FREE_ADMISSION = /\b(?:free(?:\s+admission|\s+entry)?|without\s+tickets?)\b/;
 
 // For Plan, where any words are a question: "Art in Asia in March" asks for the cities. Null when nothing in them was read.
 export function readWish(text, options) {
@@ -99,7 +100,7 @@ export function readWish(text, options) {
   const near = text.replace(new RegExp(`\\b(?:in|at)\\s+(?!(?:the\\s+)?(?:early|mid|late|summer|winter|spring|autumn|fall|${MONTH})\\b)`, "i"), "near ");
   options = { ...options, sure: true };
   const q = readQuestion(`where should I go ${text}`, options) ?? readQuestion(`where should I go ${near === text ? `near ${text}` : near}`, options);
-  return q && (q.categories.length || q.kinds.length || q.run || q.weather || q.visaFree || q.region || !q.open || (q.near && !q.fromHome)) ? q : null;
+  return q && (q.categories.length || q.kinds.length || q.run || q.weather || q.visaFree || q.free || q.region || !q.open || (q.near && !q.fromHome)) ? q : null;
 }
 
 // Miami Beach is a city, and so is Surf City after "in"; a "warm beach" is not the village of that name.
@@ -128,9 +129,13 @@ export function readQuestion(text, { now = new Date(), home = null, here = home,
 
   const { kinds, rest: others } = takeKinds(rest, isCity);
   rest = others;
-  const tone = { weather: WEATHER.test(rest), warm: WARM.test(rest), run: RUN.test(rest), visaFree: VISA_FREE.test(rest) };
+  const tone = { weather: WEATHER.test(rest), warm: WARM.test(rest), run: RUN.test(rest), visaFree: VISA_FREE.test(rest), free: false };
   if (tone.visaFree) rest = rest.replace(new RegExp(VISA_FREE, "g"), " ");
-  tone.event = !tone.weather && new RegExp(`\\b(?:${THINGS}|interesting|happening)\\b`).test(rest);
+  if (FREE_ADMISSION.test(rest)) {
+    tone.free = true;
+    rest = rest.replace(new RegExp(FREE_ADMISSION, "g"), " ");
+  }
+  tone.event = !tone.weather && (tone.free || new RegExp(`\\b(?:${THINGS}|interesting|happening)\\b`).test(rest));
 
   let days = when(rest, now);
   if (days) rest = days.rest;
@@ -141,7 +146,7 @@ export function readQuestion(text, { now = new Date(), home = null, here = home,
   for (const a of rest.matchAll(/\b(?:in|to|across)\s+([a-z ]+)/g)) {
     const list = a[1].trim().split(" ");
     for (let n = Math.min(3, list.length); n && !state; n--) {
-      const name = list.slice(0, n).join(" "), hit = nicetime.findAreas(name).find((x) => x.state && x.name.toLowerCase() === name);
+      const name = list.slice(0, n).join(" "), hit = nicetime.isLoaded() ? nicetime.findAreas(name).find((x) => x.state && x.name.toLowerCase() === name) : null;
       if (hit && !/^(?:georgia|washington|new york)$/.test(name)) { state = hit.name; rest = rest.replace(name, " "); }
     }
   }
@@ -170,7 +175,7 @@ export function readQuestion(text, { now = new Date(), home = null, here = home,
   const anywhere = /\b(?:anywhere|worldwide|in\s+the\s+world)\b/.test(all);
   const fromHome = !near && !region && !anywhere && home && !missing;
   return { from, to, open, over, near: fromHome ? home : near, fromHome: !!fromHome, missing, within, region, categories, kinds,
-    weather: tone.weather, warm: tone.warm, event: tone.event || (!tone.weather && categories.length > 0), run: tone.run, visaFree: tone.visaFree, unread };
+    weather: tone.weather, warm: tone.warm, event: tone.event || (!tone.weather && categories.length > 0), run: tone.run, visaFree: tone.visaFree, free: tone.free, unread };
 }
 const CONTINENTS = ["southeast asia", "south east asia", "east asia", "south asia", "central asia", "middle east", "northern europe", "western europe", "eastern europe", "southern europe", "north america", "south america", "central america", "latin america", "north africa", "west africa", "east africa", "southern africa", "central africa", "europe", "africa", "asia", "oceania", "caribbean", "scandinavia", "balkans", "americas"];
 const capital = (s) => s.replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
@@ -225,6 +230,7 @@ function candidates(events, q) {
     if (end < q.from || start > q.to || isOff(e) || !Number.isFinite(e.lat)) return false;
     if (e.parentId ? !spread.has(e.parentId) : spread.has(e.id)) return false;
     if (["accreditation", "permit"].includes(inferAccess(e)) || (MEETING.test(e.name) && !/festival/i.test(e.name))) return false;
+    if (q.free && !["public", "mixed"].includes(inferAccess(e))) return false;
     if (q.run && !TAKES_PART.test(e.name) && !/\b(?:race|rally|grand prix|regatta|tour|cycling|run|ski)\b/i.test(e.name)) return false;
     if ((kind && !kind.has(e.id)) || (broad.length && !broad.includes(e.cat))) return false;
     return true;

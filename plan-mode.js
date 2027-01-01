@@ -159,7 +159,10 @@ export async function createPlanMode(globe) {
     for (const { event, bestDay } of list.slice(0, all ? undefined : 3)) {
       const row = openable(el("div", "plan-event"), () => globe.openEvent(event, dayIndex(bestDay)));
       const a = Math.max(s.a, dayIndex(event.start)), b = Math.min(s.b, dayIndex(event.end || event.start));
-      row.append(el("span", "plan-event-name", event.name), el("span", "fi-date", a <= s.a && b >= s.b ? "All those days" : daysInWords(a, b)));
+      const when = a <= s.a && b >= s.b ? "All those days" : daysInWords(a, b);
+      const kind = inferAccess(event);
+      const fee = event.price || (kind === "public" ? "Free" : kind === "mixed" ? "Free & ticketed" : "");
+      row.append(el("span", "plan-event-name", event.name), el("span", "fi-date", [when, fee].filter(Boolean).join(" · ")));
       box.append(row);
     }
     if (!all && list.length > 3) box.append(press("fi-link plan-press", `${list.length - 3} more`, () => { opened.add(key); draw(); }));
