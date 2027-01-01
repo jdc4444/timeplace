@@ -1,3 +1,4 @@
+import { fillAir, watchCanvases } from "./air.js?v=2027.71";
 import { orbitFromGaze } from "./landmark-camera.js?v=2027.47";
 // OpenCities (opencities.dev): real cities in fine detail, made by many hands. Where it has a spot, the
 // 3D view opens there. Code MIT, data ODbL: the credit in the corner of its map has to stay readable.
@@ -13,6 +14,7 @@ const listed = () => places ??= fetch("./data/open-cities.json", { signal: Abort
   .catch(() => { places = null; return []; });
 
 function loadKit() {
+  watchCanvases();
   return kit ??= import(`${SITE}/opencities.js`).catch(error => { kit = null; throw error; });
 }
 
@@ -104,11 +106,6 @@ export function sunAt(date, { lat, lng }) {
     height: Math.asin(Math.sin(lat * RAD) * Math.sin(dec) + Math.cos(lat * RAD) * Math.cos(dec) * Math.cos(hour)) / RAD, rising: Math.sin(hour) < 0,
   };
 }
-export function lightAt(date, at) {
-  const { height, rising } = sunAt(date, at);
-  return height < -4 ? "night" : height < 9 ? (rising ? "sunrise" : "sunset") : height < 35 && !rising ? "afternoon" : "noon";
-}
-
 // One parked renderer, only for an explicit selection. Cancel on another
 // city, tab hide or inactivity. Never pin a running render loop off screen.
 let staged = null;
@@ -186,8 +183,9 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
   holder.className = "sw-detailed";
   holder.style.cssText = "position:absolute;inset:0";
   box.append(holder);
-  let remove = null, light = "", sky, timer, abort, watch;
+  let remove = null, sky = "", turn = 0, looking, timer, abort, watch;
   const close = () => {
+    clearTimeout(looking);
     try { watch?.disconnect(); remove?.(); }
     finally { remove = null; holder.remove(); }
   };
@@ -246,11 +244,18 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
         city.point(name, [to.lat, to.lng], previous.goal.distance);
         city.adopt(previous);
       },
-      environment(date, spot, weather) {
-        const now = lightAt(date, spot);
-        if (now !== light) city.time(light = now);
-        // The second value is how much of the sky the clouds cover. The more, the thicker the air.
-        if (weather !== sky) city.weather(...({ rainy: ["rain"], snowy: ["snow"], cloudy: [null, .95], foggy: [null, 1] }[sky = weather] ?? [null]));
+      // The sun and the moon stand where they stand at that moment, in the air that is there
+      environment(date, spot, air) {
+        city.time(date);
+        const see = () => fillAir(holder.querySelector("canvas"), air, sunAt(date, spot).height, city.gaze?.().goal.distance ?? 1500);
+        see();
+        holder.onwheel = holder.onpointerup = () => { clearTimeout(looking); looking = setTimeout(see, 200); };
+        const key = JSON.stringify(air);
+        if (key === sky) return;
+        sky = key;
+        // How much of the sky is covered. High thin cloud darkens nothing. The last digits only tell it to draw the sky anew.
+        const cover = air ? 1 - (1 - air.low) * (1 - air.mid) : null;
+        city.weather(air?.rain ? "rain" : air?.snow ? "snow" : null, cover == null ? null : cover * .9999 + (turn = (turn + 1) % 9) * 1e-6);
       },
       close,
     };
