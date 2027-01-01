@@ -56,6 +56,16 @@ function pack(commit) {
   return { id, three };
 }
 
+// The owner's hard rule (AGENTS.md): nothing fades, glows or casts a shadow behind words. A new one stops the release.
+for (const name of git("ls-files", "*.css", "index.html").toString().trim().split("\n")) {
+  const css = readFileSync(name, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const [, selector, rule] of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    const at = `${name}: ${selector.trim().slice(0, 90)}`;
+    assert(!/mask(?:-image)?\s*:[^;]*gradient/.test(rule), `${at} fades a picture behind words. See AGENTS.md`);
+    assert(!/text-shadow\s*:\s*(?!none|inherit|initial|unset)\S/.test(rule), `${at} puts a shadow on text. See AGENTS.md`);
+  }
+}
+
 rmSync("r", { recursive: true, force: true });
 const head = git("rev-parse", "HEAD").toString().trim(), now = pack(head), kept = new Set([now.id]);
 // The release before this one stays, however old it is, and so does everything since yesterday.

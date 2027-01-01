@@ -270,6 +270,6 @@
   .viewport.in-places .festival-info:has(.pl-tall) { max-height: none; bottom: 0; padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
   /* Read in full, the words have the screen and the date waits. */
   .in-places:is(.nt-list-open, :has(.pl-tall)) :is(.bottom-bar, .corner) { opacity: 0; pointer-events: none; }
-  .viewport.in-places:has(.festival-info .pl-tall) .stage { opacity: 0.16; mask-image: none; }
+  .viewport.in-places:has(.festival-info .pl-tall) .stage { opacity: 0.16; }
 }
 @media (prefers-reduced-motion: reduce) { .pl-shot { transition: none; } }

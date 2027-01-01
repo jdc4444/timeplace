@@ -15,7 +15,7 @@ import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.63", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.65", import.meta.url).href;
 document.head.append(looks);
 
 // Travellers first; the catalog itself starts with car dealers.

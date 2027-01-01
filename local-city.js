@@ -8,11 +8,11 @@
 
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
 import { skylineBearing, courtyardView, landmarkFor, framing, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2027.47";
-import { dayIndex } from "./calendar.js?v=2027.25";
+import { dayIndex, isoDay, today } from "./calendar.js?v=2027.25";
 import { dayRankScore } from "./event-rank.js?v=2027.25";
 import { fetchEvents } from "./events.js?v=2027.25";
 import { fetchFromLookups } from "./lookups.js?v=2027.25";
-import { dress } from "./city-look.js?v=2027.50";
+import { dress } from "./city-look.js?v=2027.65";
 import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.57";
 import { queryNearest } from "./places-client.js?v=2027.25";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.25";
@@ -95,7 +95,7 @@ function ensureStylesheets(withArc = false) {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2027.63";
+    link.href = "./local-city.css?v=2027.65";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }
@@ -340,6 +340,19 @@ async function fetchPointWeatherWithFallback(lat, lng, isoDate) {
   return lookupStaticGridWeather(lat, lng, isoDate);
 }
 
+// What it is like there at this moment, or that day's forecast when nobody can say
+async function weatherNow(lat, lng) {
+  const q = new URLSearchParams({ latitude: Number(lat).toFixed(2), longitude: Number(lng).toFixed(2), current: "weather_code,cloud_cover,precipitation,snowfall" });
+  const resp = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`, { signal: AbortSignal.timeout(4500) });
+  const now = resp.ok ? (await resp.json()).current : null;
+  if (!Number.isFinite(now?.weather_code)) return null;
+  return { atmosphere: [45, 48].includes(now.weather_code) ? "foggy" : classifyOpenMeteoAtmosphere({ code: now.weather_code, cloudMean: now.cloud_cover }) };
+}
+const weatherFor = async (lat, lng, day) => (isNow() && await weatherNow(lat, lng).catch(() => null)) || fetchPointWeatherWithFallback(lat, lng, day);
+
+// Today is shown as it is right now. Another day is shown by daylight, and an event at its own hour.
+const isNow = () => currentDateIso === isoDay(today()) && parseHourString(currentSelection?.time) === null;
+
 function pickInitialLocalHour(isoDate, { lat, lng, zone }) {
   const defaultDate = computeSolarUtcDate(isoDate, 14.5, { zone, lng });
   if (sunAt(defaultDate, { lat, lng }).height >= 10) return 14.5;
@@ -357,7 +370,8 @@ function pickInitialLocalHour(isoDate, { lat, lng, zone }) {
 
 function applyEnvironment() {
   if (!view && !detailed) return;
-  const solarDate = computeSolarUtcDate(currentDateIso, currentLocalHour, {
+  const now = isNow();
+  const solarDate = now ? new Date() : computeSolarUtcDate(currentDateIso, currentLocalHour, {
     zone: currentSelection?.zone,
     lng: currentSelection?.lng,
   });
@@ -368,24 +382,32 @@ function applyEnvironment() {
     : currentAutoAtmosphere;
 
   const sunElev = currentSelection ? sunAt(solarDate, currentSelection).height : 25;
-  const needsWinterLightFloor = !currentSelection?.time && sunElev < 8;
+  const needsWinterLightFloor = !now && !currentSelection?.time && sunElev < 8;
+  const night = !needsWinterLightFloor && sunElev < 0;
 
   if (detailed) {
     const effectiveDate = needsWinterLightFloor
       ? computeSolarUtcDate("2027-03-20", 13.5, { zone: currentSelection?.zone, lng: currentSelection?.lng })
       : solarDate;
     detailed.environment(effectiveDate, currentSelection, activeWeather);
+    overlayEl.classList.toggle("on-dark", night);
     stir();
-    return;
+    return night;
   }
 
-  const look = autoTerrainSatelliteActive ? "satellite" : "white";
+  const look = autoTerrainSatelliteActive ? "satellite" : night ? "night" : "white";
+  sceneContainerEl.classList.toggle("is-night", night && look === "satellite");
+  overlayEl.classList.toggle("on-dark", night || look === "satellite"); // the credit is white on these
   dress(view, look, regionalBuildings, arcModules).catch(() => {});
 
-  // After dark the real sun would leave only murky grey, so the map keeps an even light
-  const dark = needsWinterLightFloor || sunElev < 4;
+  // A dark sky too. The daytime haze would turn the whole night pale.
+  view.environment.atmosphereEnabled = !night;
+  view.environment.starsEnabled = false;
+  view.environment.background = { type: "color", color: night ? "#0f131c" : "#eef1f5" };
+  // After dark the real sun would leave only murky grey, so an even light falls on a map in night colors
+  const dark = needsWinterLightFloor || night;
   view.environment.lighting = dark
-    ? { type: "virtual", directShadowsEnabled: !arriving && !needsWinterLightFloor }
+    ? { type: "virtual", directShadowsEnabled: false }
     : {
         type: "sun",
         date: solarDate,
@@ -521,13 +543,13 @@ async function createScene(initialLat, initialLng, flight) {
     elevationInfo: { mode: "relative-to-scene" },
   });
 
-  const initialSolarDate = computeSolarUtcDate(currentDateIso, currentLocalHour, {
+  const initialSolarDate = isNow() ? new Date() : computeSolarUtcDate(currentDateIso, currentLocalHour, {
     zone: currentSelection?.zone,
     lng: initialLng,
   });
   const initialElev = sunAt(initialSolarDate, { lat: initialLat, lng: initialLng }).height;
   const initialLighting =
-    !currentSelection?.time && initialElev < 8
+    initialElev < (currentSelection?.time || isNow() ? 0 : 8)
       ? { type: "virtual", directShadowsEnabled: false }
       : {
           type: "sun",
@@ -1025,12 +1047,25 @@ function changeDay(day) {
   applyEnvironment();
   clearTimeout(dayTimer);
   dayTimer = setTimeout(async () => {
-    const weather = await fetchPointWeatherWithFallback(lat, lng, day).catch(() => null);
+    const weather = await weatherFor(lat, lng, day).catch(() => null);
     if (token !== requestToken || day !== currentDateIso || !weather?.atmosphere) return;
     currentAutoAtmosphere = weather.atmosphere;
     applyEnvironment();
   }, 250);
 }
+
+/** The date moved while a map is open. */
+export const showDay = (day) => { if (browserView) changeDay(day); };
+
+// A map left open follows the clock
+setInterval(async () => {
+  if (document.hidden || !currentSelection || !isLocalCityOpen() || !isNow()) return;
+  applyEnvironment();
+  const token = requestToken, weather = await weatherNow(currentSelection.lat, currentSelection.lng).catch(() => null);
+  if (token !== requestToken || !weather || !isNow()) return;
+  currentAutoAtmosphere = weather.atmosphere;
+  applyEnvironment();
+}, 600000);
 
 export async function browseCity(host, full, selection) {
   const key = [selection.lat, selection.lng, selection.name].join("|");
@@ -1081,7 +1116,7 @@ function creditNames(source, regional) {
 }
 function fillCredits(links, source, regional) {
   links.replaceChildren(...creditNames(source, regional).flatMap(({ name, href, full }, k) => {
-    const node = el(href ? "a" : "span", "", name);
+    const node = el(href ? "a" : "span", "", name.replace(/\s*\([^)]*$/, "")); // a name cut inside its brackets
     if (href) Object.assign(node, { href, target: "_blank", rel: "noopener noreferrer" });
     node.title = full.join("\n");
     return k ? ["\u00a0· ", node] : [node];
@@ -1309,6 +1344,9 @@ async function openDetailedCity(place, selection, token) {
       }
       pendingDetail = null;
       detailed = opened;
+      // It opens in daylight and night falls over a second: that is waited for, not shown
+      if (applyEnvironment() && !flight) await new Promise((done) => setTimeout(done, 1200));
+      if (token !== requestToken || !isLocalCityOpen()) return true;
     } catch (error) {
       if (token !== requestToken) return true;
       loadingEl.textContent = "Switching to the regional map…";
@@ -1354,7 +1392,7 @@ async function openDetailedCity(place, selection, token) {
     name
       ? fetchFromLookups(`/api/building-polygon?q=${encodeURIComponent(name)}&city=${encodeURIComponent(selection.city || "")}&lat=${lat}&lng=${lng}`, { timeoutMs: 4000 }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
       : null,
-    fetchPointWeatherWithFallback(lat, lng, currentDateIso),
+    weatherFor(lat, lng, currentDateIso),
   ]);
   if (token !== requestToken || !detailed) return true;
   if (weather?.atmosphere) currentAutoAtmosphere = weather.atmosphere;
@@ -1461,7 +1499,7 @@ export async function openLocalCity(selection = {}) {
   const [contextZoom, candidate, weatherInfo] = await Promise.all([
     initialFlight,
     bldgPath ? fetchFromLookups(bldgPath, { timeoutMs: 4000 }).then((r) => (r.ok ? r.json() : { found: false })).catch(() => ({ found: false })) : Promise.resolve({ found: false }),
-    fetchPointWeatherWithFallback(lat, lng, currentDateIso),
+    weatherFor(lat, lng, currentDateIso),
   ]);
 
   if (token !== requestToken || !isLocalCityOpen()) return;
