@@ -1,4 +1,4 @@
-import { cityField, locationButton, whereIAm, whyNoLocation } from "./city-field.js?v=2027.60";
+import { cityField, locationButton, whereIAm, whyNoLocation } from "./city-field.js?v=2027.64";
 // Places: what is open, and what each press leads to.
 // All map results come from open data. Google's own card runs separately, on demand.
 import { eventsAt } from "./place-events.js?v=2027.25";

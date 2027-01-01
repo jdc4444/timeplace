@@ -15,7 +15,7 @@ export function locationButton(onLocate) {
 
 // A browser may refuse, not know, or take too long; each asks something else of the visitor.
 export const whyNoLocation = (error) => !error || error.code === 1 ? "This browser isn't sharing your location."
-  : error.code === 3 ? "Finding your location took too long." : "This device couldn't find your location.";
+  : error.code === 3 ? "Finding your location took too long." : "The browser got no location from this device. Check that Location Services is on for your browser in the device's settings.";
 
 // Where someone is: what the browser knew in the last minutes comes at once, a precise answer replaces it when it is there.
 export function whereIAm(here, no) {

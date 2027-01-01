@@ -27,13 +27,13 @@ import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v
 import { setupSheet, setupSources } from "./sources.js?v=2027.63";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
 import * as trips from "./trips.js?v=2027.48";
-import { whyNoLocation } from "./city-field.js?v=2027.60";
+import { whyNoLocation } from "./city-field.js?v=2027.64";
 import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.60";
 import { createCountries, paintBorders } from "./countries.js?v=2027.48";
 import * as nicetime from "./nicetime.js?v=2027.48";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.63";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.64";
 import { heart } from "./nicetime-view.js?v=2027.63";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.63";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.64";
 import {
   besideParent,
   parentEvent,
@@ -1603,7 +1603,7 @@ function setupFestivalFireworks({
     if (!plan) {
       showRows("", [], () => null, [note("Loading…")]);
       try {
-        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.63"), import("./trip-line.js?v=2027.48")]);
+        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.64"), import("./trip-line.js?v=2027.48")]);
         tripLine ??= createTripLine(globeGroup);
         plan ??= await createPlanMode(forPlan);
       } catch (error) {
@@ -1724,7 +1724,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.63"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.64"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
