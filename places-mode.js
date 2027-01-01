@@ -7,7 +7,7 @@ import * as you from "./about-you.js?v=2028.03";
 import { listsForKind, matchAcclaimedClient, mergeAcclaimedNear, searchAcclaimedWorldwide } from "./acclaimed-client.js?v=2028.03";
 import { cityCosts, loadCosts } from "./costs.js?v=2028.03";
 import { hasPersonalPlacesPrefs, orderGroupsForMe, personalPlaceMultiplier, rankPlaceWorth } from "./place-rank.js?v=2028.03";
-import { weighByGoogle } from "./city-ratings.js?v=2028.10";
+import { weighByGoogle } from "./city-ratings.js?v=2028.13";
 import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
 import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
@@ -696,9 +696,12 @@ export function createPlacesMode(globe) {
       if (visited.size > 64) visited.delete(visited.keys().next().value);
       const pool = list.alternatives ? Promise.resolve(list.alternatives) :
         ask("kind", { ...spotAt(from), type: p.type, limit: 20, openOnly: true }).then(r=>r.places);
-      pool.then(places => {
+      pool.then(async places => {
         if (mine !== asked) return;
-        const others = rankForViewer(unseenPlaces(places,p,seen), from).slice(0,5);
+        const unseen = unseenPlaces(places, p, seen);
+        await weighByGoogle(unseen, from, p.type);
+        if (mine !== asked) return;
+        const others = rankForViewer(unseen, from).slice(0,5);
         const every = () => showKind(p.type, from, { back });
         const rows = others.map((x, n) => placeRow(x, () => { list = { title: `${p.kind} near ${nameOf(from)}`, places: others, alternatives:places, from, again: every }; open(n); }, { kind: false, how: how() }));
         const all = openable(el("div", "pl-act", `See the list near ${nameOf(from)}`), every);
@@ -850,6 +853,8 @@ export function createPlacesMode(globe) {
         const same = the && found.places.find((p) => nicetime.kmBetween(p, the) < 0.4 && simple(p.name).includes(simple(what)));
         const rawPlaces = the ? [same ?? the, ...found.places.filter((p) => p !== same && !simple(p.name).startsWith(simple(what)))] : found.places;
         const merged = await mergeAcclaimedNear(rawPlaces, here, { q: what, subkind, limit: 20 });
+        await weighByGoogle(merged, here, kind?.type);
+        if (mine !== asked) return;
         const places = rankForViewer(merged, here);
         if (mine !== asked) return;
         if (!places.length && found.partial) { failed(`Couldn't look for “${what}” near ${nameOf(here)}`, () => run(text)); return; }

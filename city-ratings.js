@@ -19,7 +19,9 @@ function same(mine, g) {
   if (!a.size || !b.size) return false;
   let both = 0; for (const w of a) if (b.has(w)) both++;
   if (both / Math.min(a.size, b.size) < 0.6) return false;
-  const y = (mine.lat - g.lat) * 111, x = (mine.lng - g.lng) * 111 * Math.cos((mine.lat * Math.PI) / 180);
+  const mlat = Number(mine.lat), mlng = Number(mine.lng), glat = Number(g.lat), glng = Number(g.lng); // coords can arrive as strings
+  if (![mlat, mlng, glat, glng].every(Number.isFinite)) return false;
+  const y = (mlat - glat) * 111, x = (mlng - glng) * 111 * Math.cos((mlat * Math.PI) / 180);
   return Math.hypot(x, y) < 0.4;
 }
 
@@ -39,8 +41,9 @@ export function ratingsNear(here, type) {
 
 /** Put a Google rating on the places we already have, by name and place, so the ranking can fold it in. Returns how many matched. */
 export async function weighByGoogle(places, here, type) {
-  if (!ratedOn || !places?.length || !Number.isFinite(here?.lat)) return 0;
-  const rated = await ratingsNear(here, type);
+  const lat = Number(here?.lat), lng = Number(here?.lng); // the resolved place can carry its coords as strings
+  if (!ratedOn || !places?.length || !Number.isFinite(lat) || !Number.isFinite(lng)) return 0;
+  const rated = await ratingsNear({ lat, lng }, type);
   if (!rated.length) return 0;
   let n = 0;
   for (const p of places) {
