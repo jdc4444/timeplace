@@ -1,4 +1,5 @@
 // The air over a city: how much rain, snow, cloud, mist and smoke there really is, for both 3D maps.
+import { holdGround } from "./ground.js?v=2028.11";
 const ask = async (host, path, at, when, names) => {
   const q = new URLSearchParams({ latitude: at.lat.toFixed(2), longitude: at.lng.toFixed(2) });
   if (when) { const hour = when.toISOString().slice(0, 13) + ":00"; q.set("start_hour", hour); q.set("end_hour", hour); }
@@ -111,7 +112,7 @@ export function watchCanvases() {
     // Its last picture is kept, so that it can fade when the page moves on.
     if (kind === "webgl2" && rest[0]?.antialias && this.closest(".sw-detailed")) rest[0] = { ...rest[0], antialias: false, preserveDrawingBuffer: true };
     const gl = real.call(this, kind, ...rest);
-    if (gl && kind === "webgl2" && !held.has(this) && this.closest(".sw-detailed")) held.set(this, takeHold(gl));
+    if (gl && kind === "webgl2" && !held.has(this) && this.closest(".sw-detailed")) { held.set(this, takeHold(gl)); holdGround(this, gl); }
     return gl;
   };
   proto.getContext.sw = true;

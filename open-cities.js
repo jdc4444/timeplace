@@ -1,4 +1,5 @@
-import { fillAir, watchCanvases } from "./air.js?v=2028.07";
+import { groundPhoto, layGround } from "./ground.js?v=2028.11";
+import { fillAir, watchCanvases } from "./air.js?v=2028.11";
 import { orbitFromGaze } from "./landmark-camera.js?v=2028.05";
 // OpenCities (opencities.dev): real cities in fine detail, made by many hands. Where it has a spot, the
 // 3D view opens there. Code MIT, data ODbL: the credit in the corner of its map has to stay readable.
@@ -28,8 +29,8 @@ function readScene(id, opts) {
     if (!r.ok) throw new Error("City metadata unavailable");
     return r.json();
   });
-  const entry = backdrop = { id, scene: result.then(({ view, squares }) => ({
-    view, squares: { spots: (squares?.spots || []).map(({ key, high }) => ({ key, high })) },
+  const entry = backdrop = { id, scene: result.then(({ view, squares, center, photos, photoSpots }) => ({
+    view, ground: { id, center, photos, sharpest: photoSpots?.near }, squares: { spots: (squares?.spots || []).map(({ key, high }) => ({ key, high })) },
   })).catch(() => {
     if (backdrop === entry) backdrop = null;
     return null;
@@ -183,9 +184,16 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
   holder.className = "sw-detailed";
   holder.style.cssText = "position:absolute;inset:0";
   box.append(holder);
-  let remove = null, sky = "", turn = 0, looking, timer, abort, watch;
+  const leaving = new AbortController();
+  // The sharp photo of its ground is fetched while the city is built
+  const photoAt = ([lat, lng]) => cityBackdrop(place.id).then((scene) => scene && groundPhoto(scene.ground, { lat, lng }, leaving.signal));
+  const photo = photoAt(camera.at);
+  photo.catch(() => {});
+  let remove = null, sky = "", turn = 0, looking, timer, abort, watch, waiting;
   const close = () => {
     clearTimeout(looking);
+    clearTimeout(waiting);
+    leaving.abort();
     try { watch?.disconnect(); remove?.(); }
     finally { remove = null; holder.remove(); }
   };
@@ -213,11 +221,30 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
     watch = credit && new ResizeObserver(() => onCredit?.(credit.offsetHeight));
     watch?.observe(credit);
     let height = camera.height, dotted = null;
+    let still = false, near = camera.at;
+    const rest = (on) => { still = on; city.rest?.(on); };
+    // The sharp ground fades in once the city stands. A small preview that already rests is woken for it.
+    const sharpen = async (coming) => {
+      const mine = near, [photo, scene] = await Promise.all([coming, cityBackdrop(place.id)]);
+      if (!photo || mine !== near || leaving.signal.aborted) return;
+      if (credit && ![...credit.querySelectorAll("a")].some((a) => a.textContent === photo.name))
+        credit.append(" ", Object.assign(document.createElement("a"), { href: photo.href, textContent: photo.name }));
+      await layGround(holder.querySelector("canvas"), {
+        photo, center: scene.ground.center,
+        redraw: (going) => { if (still) city.rest?.(!going); if (city.gaze) city.adopt?.(city.gaze()); },
+      });
+    };
+    // Another place in the same city gets its own ground, once the camera has come to it
+    const moved = ({ at }) => {
+      clearTimeout(waiting);
+      if (Math.hypot(at[0] - near[0], at[1] - near[1]) * 111320 > 60) waiting = setTimeout(() => { near = at; sharpen(photoAt(at)).catch(() => {}); }, 400);
+    };
+    sharpen(photo).catch(() => {});
     return {
       id: place.id,
       park() {
         if (!city.rest || !city.setCamera) return false;
-        city.rest(true);
+        rest(true);
         return true;
       },
       attach(target, options) {
@@ -226,14 +253,14 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
         onPick = options.onPick;
         onCredit = options.onCredit;
         target.append(holder);
-        city.rest?.(false);
+        rest(false);
         this.setCamera(options.camera);
         if (credit) onCredit?.(credit.offsetHeight);
         return true;
       },
       // Resting keeps the last picture and draws nothing.
-      rest: on => city.rest?.(on),
-      setCamera: city.setCamera && (pose => { height = pose.height; city.setCamera(pose); }),
+      rest,
+      setCamera: city.setCamera && (pose => { height = pose.height; city.setCamera(pose); moved(pose); }),
       getCamera: city.gaze && (() => ({ ...orbitFromGaze(city.gaze().cam), height })),
       goTo: (to, meters) => city.goTo([to.lat, to.lng], meters),
       // One dot over a place, or none. The provider keeps it in place as the camera turns.

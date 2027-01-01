@@ -28,3 +28,7 @@ This does not change the design of the site. The globe softens into the page bes
 5. A narrow screen steps back until the whole width fits.
 
 The 167 landmarks have a chosen view each in `landmark-camera.js`. Listed venues have a measured one in `data/place-views.json`. Everything else follows the general rules in `landmark-camera.js`.
+
+## The ground in 3D
+
+OpenCities lays one aerial photo over a whole city, so away from its middle a pixel is 3 to 6 meters wide. `ground.js` gives the land within 300 m of the place its own sharp photo (the country's open survey, or `data/ground/` for listed US places, public domain), in the colors the city already has. Elsewhere the smear is evened and gets a fine grain. The photo fades in after the city has opened and must never delay it. Each survey is named in the map's credit.
