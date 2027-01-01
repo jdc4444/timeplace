@@ -1,4 +1,4 @@
-import { cityField, whyNoLocation } from "./city-field.js?v=2027.64";
+import { cityField, whereIAm, whyNoLocation } from "./city-field.js?v=2027.67";
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
 import * as nicetime from "./nicetime.js?v=2027.48";
@@ -247,12 +247,13 @@ export function createNicetimeMode(globe) {
   // Only when asked, and kept in this browser alone.
   function locate(then, failed) {
     const mine = ++asked;
-    if (!navigator.geolocation) { failed(); return; }
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
-      if (mine !== asked) return;
-      setHome(nicetime.cityFor({ lat: coords.latitude, lng: coords.longitude }));
+    let done = false; // the first answer is good enough for a city
+    whereIAm((spot) => {
+      if (mine !== asked || done) return;
+      done = true;
+      setHome(nicetime.cityFor(spot));
       then();
-    }, (error) => { if (mine === asked) failed(error); }, { timeout: 10000 });
+    }, (error) => { if (mine === asked) failed(error); });
   }
 
   // ── Saved, and preferences ──
