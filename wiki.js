@@ -39,10 +39,43 @@ async function article(p) {
   return { title: a.title, host: title ? link[1] : "en", image: a.pageimage, q: a.pageprops?.wikibase_item, text: tidy(a.extract) };
 }
 
-// The opening of an article as running text, without how its name is pronounced.
+// Wikipedia introduces other spellings with a language label. Match the label,
+// not the alphabet of the name, and leave factual notes like (height: 82 m) alone.
+const nameLabels = new Set((
+  "Abkhazian|Afar|Afrikaans|Akan|Albanian|Amharic|Arabic|Aragonese|Aramaic|Armenian|Assamese|Asturian|Avaric|" +
+  "Avestan|Aymara|Azerbaijani|Bambara|Bangla|Bashkir|Basque|Belarusian|Bengali|Bhojpuri|Bislama|Bosnian|Brazilian Portuguese|" +
+  "Breton|Bulgarian|Burmese|Cantonese|Catalan|Cebuano|Chamorro|Chechen|Chinese|Church Slavic|Chuvash|Coptic|" +
+  "Cornish|Corsican|Cree|Croatian|Czech|Danish|Divehi|Dutch|Dzongkha|Egyptian Arabic|English|Esperanto|Estonian|" +
+  "Ewe|Faroese|Fijian|Filipino|Finnish|French|Frisian|Fula|Gaelic|Galician|Ganda|Georgian|German|Greek|Guarani|" +
+  "Gujarati|Haitian Creole|Hangul|Hanja|Hanyu Pinyin|Hausa|Hawaiian|Hebrew|Hepburn|Herero|Hindi|Hiri Motu|Hokkien|" +
+  "Hungarian|Icelandic|Ido|Igbo|Indonesian|Interlingua|Interlingue|Inuktitut|Inupiaq|Irish|Italian|Japanese|" +
+  "Javanese|Kalaallisut|Kanji|Kannada|Kanuri|Kashmiri|Kazakh|Khmer|Kikuyu|Kinyarwanda|Komi|Kongo|Korean|Kuanyama|" +
+  "Kurdish|Kyrgyz|Lao|Latin|Latvian|Limburgish|Lingala|Lithuanian|Lombard|Low German|Luba-Katanga|Luxembourgish|" +
+  "Macedonian|Malagasy|Malay|Malayalam|Maltese|Mandarin|Manx|Maori|Marathi|Marshallese|Min Nan|Mongolian|Māori|" +
+  "Nahuatl|Native name|Nauru|Navajo|Ndonga|Neapolitan|Nepali|Norse|North Ndebele|Northern Sami|Norwegian|Norwegian Bokmål|" +
+  "Norwegian Nynorsk|Nyanja|Occitan|Odia|Ojibwa|Old Norse|Oromo|Ossetic|Pali|Pashto|Persian|Pinyin|Polish|Portuguese|" +
+  "Punjabi|Quechua|RTGS|Romanian|Romanised|Romanized|Romansh|Rundi|Russian|Samoan|Sango|Sanskrit|Sardinian|Scots|" +
+  "Scottish Gaelic|Serbian|Shanghainese|Shona|Sichuan Yi|Sicilian|Sindhi|Sinhala|Slovak|Slovenian|Somali|South Ndebele|" +
+  "Southern Sotho|Spanish|Sundanese|Swahili|Swati|Swedish|Tagalog|Tahitian|Tajik|Tamil|Tatar|Telugu|Thai|Tibetan|" +
+  "Tigrinya|Tongan|Transliteration|Tsonga|Tswana|Turkish|Turkmen|Ukrainian|Urdu|Uyghur|Uzbek|Venda|Venetian|" +
+  "Vietnamese|Volapük|Walloon|Welsh|Western Frisian|Wolof|Wu|Xhosa|Yiddish|Yoruba|Yue|Zhuang|Zulu"
+).toLowerCase().split("|"));
+function nameNote(note) {
+  const label = note.match(/^\s*(?:(?:simplified|traditional|ancient|modern|standard|old|classical|mandarin)\s+)?([\p{L} -]+?)\s*[:：]/iu)?.[1];
+  return !!label && nameLabels.has(label.toLowerCase());
+}
+
+// Only strip marked pronunciation guides. Slashes and hyphens also occur in real names.
 export function tidy(text) {
-  const spoken = /[\u0250-\u02af\u02c8\u02cc\u02d0]|pronunciation|\blit\./; // how a name sounds, in signs few can read
-  return String(text || "").replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)/g, (m) => (spoken.test(m) ? "" : m)).replace(/\s*\n+\s*/g, "\n").trim();
+  const ipa = /[\u0250-\u02af\u02c8\u02cc\u02d0]/;
+  const spoken = /\bpronunciation\b|^\s*(?:pronounced\b|IPA\s*[:\[/]|listen\s*$)|\blit\./i;
+  return String(text || "")
+    .replace(/\(([^()\n]*(?:\([^()\n]*\)[^()\n]*)*)\)|\[([^\]\n]*)\]/g, (all, paren, bracket) => {
+      const note = paren ?? bracket;
+      return ipa.test(note) || spoken.test(note) || nameNote(note) ? " " : all;
+    })
+    .replace(/(^|\s)\/([^/\n]+)\//g, (all, space, guide) => ipa.test(guide) ? " " : all)
+    .replace(/[^\S\n]+/g, " ").replace(/ +([,;.!?])/g, "$1").replace(/ *\n[ \n]*/g, "\n").trim();
 }
 
 // Its first sentences, up to about 600 letters.

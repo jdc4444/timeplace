@@ -32,7 +32,7 @@ import { createCountries, paintBorders } from "./countries.js?v=2027.48";
 import * as nicetime from "./nicetime.js?v=2027.48";
 import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.53";
 import { heart } from "./nicetime-view.js?v=2027.49";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.55";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.56";
 import {
   besideParent,
   parentEvent,

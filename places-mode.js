@@ -6,7 +6,7 @@ import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
 import { reach, whyNoAnswer } from "./lookups.js?v=2027.25";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.25";
-import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.48";
+import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.56";
 import * as nicetime from "./nicetime.js?v=2027.48";
 import { choices } from "./nicetime-view.js?v=2027.49";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.48";
@@ -420,6 +420,7 @@ export function createPlacesMode(globe) {
 
   function showPlace(k, { zoom = true } = {}) {
     const mine = ++asked, p = list.places[k], same = el("div", "pl-same");
+    const initial = p.summary ? { ...p, ...told(p.story, p.summary) } : p;
     at = k;
     address("place", `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, p.type || "-", p.name, p.id || "");
     shot.show(null);
@@ -436,7 +437,7 @@ export function createPlacesMode(globe) {
       const scroll = globe.scroll();
       const more = known();
       const venue = { ...p, local: more?.local ?? p.local, names: more?.names ?? p.names };
-      globe.showPage(placePage(p, {
+      globe.showPage(placePage(initial, {
         eventDay: schedule.day, eventNow, events: eventsAt(venue, schedule.events, schedule.day, eventNow), onEvent: globe.openEvent,
         onNear: () => globe.nearPlace({ ...globe.place(), name: p.name }),
         up: { name: list.title, go: backToList }, today, from: list.from && (list.from.name ?? `the middle of ${list.from.city}`), more, loading, weather,
