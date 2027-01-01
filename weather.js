@@ -2,9 +2,9 @@
 //   1. forecast: live 16-day ECMWF IFS 0.25° (or NOAA GFS), matched by exact ISO date, auto-expiring at 48h
 //   2. seasonal: ECMWF SEAS5 ~7-month ensemble outlook
 //   3. normals:  20-year ERA5 daily climatology (2006–2026) with tau=90 anomaly decay
-import { isoDay } from "./calendar.js?v=2027.16";
-import { fetchFromLookups } from "./lookups.js?v=2027.16";
-import { NUM_LNG, NUM_POINTS } from "./thermal-render.js?v=2027.16";
+import { isoDay } from "./calendar.js?v=2027.17";
+import { fetchFromLookups } from "./lookups.js?v=2027.17";
+import { NUM_LNG, NUM_POINTS } from "./thermal-render.js?v=2027.17";
 
 const MAX_AGE = 48 * 3600000;
 const ALLOWED_FORECAST_MODELS = new Set(["ECMWF IFS 0.25°", "ECMWF IFS", "NOAA GFS", "Open-Meteo IFS"]);

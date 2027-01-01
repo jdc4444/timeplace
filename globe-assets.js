@@ -200,7 +200,7 @@ function preloadImage(href) {
   document.head.appendChild(link);
 }
 // Begin the calendar transfer without waiting for the renderer or city modules.
-import("./events.js?v=2027.16").then(({ fetchEvents }) => fetchEvents()).catch(() => {});
+import("./events.js?v=2027.17").then(({ fetchEvents }) => fetchEvents()).catch(() => {});
 preloadImage(resolveHeightMapSources(profile.textureWidth)[0]);
 const lines = (sources, timeoutMs = profile.geoTimeoutMs) => fetchJsonWithFallback(sources, { timeoutMs });
 export const outlines = Promise.all([

@@ -1,5 +1,5 @@
 // What Nicetime shows beside the globe. Everything is set as text, never as HTML.
-import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2027.16";
+import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2027.17";
 
 // ── Figures ──
 
@@ -10,7 +10,7 @@ export const degrees = (f) => (unit === "c" ? `${celsius(f)} °C` : unit === "f"
 // In miles for who reads °F, in kilometres for who reads °C, and for who reads both as `miles` says.
 export const distance = (km, miles = false) => {
   const mi = unit === "f" || (unit === "both" && miles), n = Math.max(0.1, mi ? km * 0.6214 : km);
-  return `${n < 10 ? n.toFixed(1) : Math.round(n).toLocaleString("en-US")} ${mi ? "mi" : "km"}`;
+  return `${n < 10 ? n.toFixed(1) : Math.round(n).toLocaleString("en-US")}\u00a0${mi ? "mi" : "km"}`;
 };
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const rgb = (c) => `rgb(${c.join(",")})`;

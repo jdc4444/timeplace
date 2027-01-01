@@ -1,10 +1,10 @@
-import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.16";
-import { browser, profile, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.16";
-import { eventSlot } from "./event-time.js?v=2027.16";
-import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.16";
-import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.16";
+import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.17";
+import { browser, profile, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.17";
+import { eventSlot } from "./event-time.js?v=2027.17";
+import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.17";
+import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.17";
 import * as THREE from "./vendor/three.module.js";
-import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.16";
+import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.17";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import {
   createForecastTexture,
@@ -16,17 +16,17 @@ import {
   setAtlasDay,
   setLandMask,
   startAtlasBuild,
-} from "./thermal-layer.js?v=2027.16";
-import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.16";
-import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.16";
-import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.16";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.16";
-import { setupSources } from "./sources.js?v=2027.16";
-import { createCountries, paintBorders } from "./countries.js?v=2027.16";
-import * as nicetime from "./nicetime.js?v=2027.16";
-import { createNicetimeMode } from "./nicetime-mode.js?v=2027.16";
-import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.16";
-import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.16";
+} from "./thermal-layer.js?v=2027.17";
+import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.17";
+import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.17";
+import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.17";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.17";
+import { setupSources } from "./sources.js?v=2027.17";
+import { createCountries, paintBorders } from "./countries.js?v=2027.17";
+import * as nicetime from "./nicetime.js?v=2027.17";
+import { createNicetimeMode } from "./nicetime-mode.js?v=2027.17";
+import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.17";
+import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.17";
 import {
   besideParent,
   parentEvent,
@@ -44,15 +44,15 @@ import {
   setVisibilityFilter,
   setSearchResults as setFireworksSearchResults,
   setMaxParticles,
-} from "./festival-fireworks.js?v=2027.16";
+} from "./festival-fireworks.js?v=2027.17";
 import {
   createLabelSystem,
   updateLabels,
   setLabelPlaces,
   setLabelTerrainExag,
   updateLabelVisibility,
-} from "./festival-labels.js?v=2027.16";
-import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.16";
+} from "./festival-labels.js?v=2027.17";
+import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.17";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
@@ -614,7 +614,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async at => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.16");
+  const city = await import("./local-city.js?v=2027.17");
   if (!landing) await city.prepareCity(at);
 });
 
@@ -1648,7 +1648,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.16");
+      streets ??= await import("./local-city.js?v=2027.17");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,

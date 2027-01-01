@@ -3,7 +3,7 @@
 // Safe by default: connects to /api/places/{anywhere,nearest,resolve} and /api/quota/status
 // (strict open-only $0.00 default unless guarded Pro-tier Google Places is explicitly enabled).
 
-import { lookups } from "./lookups.js?v=2027.16";
+import { lookups } from "./lookups.js?v=2027.17";
 
 export const CURATED_NEAREST_GROUPS = [
   { id: "culture", label: "Art & Museums", types: ["art_museum", "museum", "art_gallery", "sculpture"] },
@@ -71,8 +71,8 @@ export async function fetchQuotaStatus() {
 
 export function formatDistance(meters) {
   if (!Number.isFinite(meters)) return "";
-  if (meters < 950) return `${Math.max(10, Math.round(meters / 10) * 10)} m`;
-  return `${(meters / 1000).toFixed(1)} km`;
+  if (meters < 950) return `${Math.max(10, Math.round(meters / 10) * 10)}\u00a0m`;
+  return `${(meters / 1000).toFixed(1)}\u00a0km`;
 }
 
 export function formatSourceBadge(source) {
