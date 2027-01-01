@@ -1,4 +1,4 @@
-import { canPreload } from "./city-preload.js?v=2028.05";
+import { canPreload } from "./city-preload.js?v=2028.07";
 
 export function connectBrowser(host, at, open) {
   const title = at.venue || at.building || at.name || at.city || "this place";
@@ -61,10 +61,13 @@ export function connectBrowser(host, at, open) {
 if (globalThis.customElements && !customElements.get("sw-city-browser")) {
   customElements.define("sw-city-browser", class extends HTMLElement {
     disconnectedCallback() {
-      // The same place can redraw when weather or photos arrive.
+      // The same place can redraw when weather or photos arrive. Where nothing more is shown of it, its map goes at once.
+      const gone = () => { if (!this.isConnected) { this.stopObserving?.(); this.release?.(); } };
+      const spot = (host) => JSON.parse(host.previewKey ?? "[]").slice(1, 3).join();
       setTimeout(() => {
-        if (!this.isConnected) { this.stopObserving?.(); this.release?.(); }
-      }, 250);
+        if ([...document.querySelectorAll("sw-city-browser")].some((host) => spot(host) === spot(this))) setTimeout(gone, 250);
+        else gone();
+      });
     }
   });
 }

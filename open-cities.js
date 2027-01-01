@@ -1,4 +1,4 @@
-import { fillAir, watchCanvases } from "./air.js?v=2027.99";
+import { fillAir, watchCanvases } from "./air.js?v=2028.07";
 import { orbitFromGaze } from "./landmark-camera.js?v=2028.05";
 // OpenCities (opencities.dev): real cities in fine detail, made by many hands. Where it has a spot, the
 // 3D view opens there. Code MIT, data ODbL: the credit in the corner of its map has to stay readable.

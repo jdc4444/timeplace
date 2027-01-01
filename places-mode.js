@@ -13,11 +13,11 @@ import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
 import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.93";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { choices } from "./nicetime-view.js?v=2028.03";
+import { choices } from "./nicetime-view.js?v=2028.07";
 import { distance, height, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.03";
-import * as venuePage from "./place-draft.js?v=2028.03";
-import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, placePage, placeRow, titleLine } from "./places-view.js?v=2028.03";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.07";
+import * as venuePage from "./place-draft.js?v=2028.07";
+import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, placePage, placeRow, titleLine } from "./places-view.js?v=2028.07";
 
 let redraw = () => {};
 
@@ -367,7 +367,9 @@ export function createPlacesMode(globe) {
   // Around where someone is. Anything they press meanwhile wins over an answer that comes later.
   function atMe(no) {
     let mine = ++asked;
-    globe.showPage(bigTitle(tr("Finding where you are…")));
+    // Mostly the answer is there at once, and then there is nothing to say
+    const turn = mine;
+    setTimeout(() => { if (turn === asked) globe.showPage(bigTitle(tr("Finding where you are…"))); }, 400);
     whereIAm((spot) => {
       if (mine !== asked) return;
       showNear({ ...cityOf(nicetime.cityFor(spot)), ...spot, name: "you" }, { zoom: true, quiet: true });
@@ -762,15 +764,25 @@ export function createPlacesMode(globe) {
     globe.showPage(page);
   }
 
+  // What comes late opens, rather than pushing the list down in one go.
+  function unfold(box) {
+    if (!box.isConnected || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    box.style.overflow = "clip";
+    box.animate([{ height: 0, opacity: 0 }, { height: `${box.offsetHeight}px` }], { duration: 420, easing: "cubic-bezier(.22, .7, .2, 1)" })
+      .finished.catch(() => {}).then(() => { box.style.overflow = ""; });
+  }
+
   // The practical guide of the city: outright on a city's own page, behind a small book beside the title
   // around one of its places. Without facts there is neither.
   function goodToKnow(at, isCurrent, city = false) {
     const slot = el("div"), notes = city ? slot : el("div", "pl-guide-notes"), book = city ? null : bookButton(notes);
+    const began = performance.now();
     slot.hidden = true;
     if (!city) notes.append(slot);
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.06").then(async (m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.07").then(async (m) => {
       const i = nicetime.cityFor(at);
       const brief = await m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
+      if (city && !slot.hidden && performance.now() - began > 60) unfold(slot);
       if (book && !slot.hidden) book.show(brief?.city ?? brief?.country);
     }).catch((error) => console.warn("No facts about this city", error));
     return { notes, book };

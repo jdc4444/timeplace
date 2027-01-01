@@ -9,10 +9,10 @@
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
 import { skylineBearing, courtyardView, landmarkFor, framing, viewFor, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2028.05";
 import { isoDay, today } from "./calendar.js?v=2027.25";
-import { dayAir, readAir, stain, thickness } from "./air.js?v=2027.99";
+import { dayAir, readAir, stain, thickness } from "./air.js?v=2028.07";
 import { fetchFromLookups } from "./lookups.js?v=2027.70";
 import { dress } from "./city-look.js?v=2027.65";
-import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.05";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.07";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.93";
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 
@@ -841,6 +841,23 @@ export function isResultMapOpen() {
   return isLocalCityOpen() && overlayEl.classList.contains("is-result-map");
 }
 
+// The globe draws until the map has come up over it.
+export const isResultMapReady = () => isResultMapOpen() && overlayEl.classList.contains("map-ready");
+
+/** What the map beside the words shows now, as a still in its place, to fade over what comes next. */
+export function mapPicture() {
+  const live = isResultMapReady() && overlayEl.closest(".viewport.in-places") && detailed && detailSceneEl.querySelector("canvas");
+  const at = live && live.getBoundingClientRect();
+  if (!at?.width || !live.width || matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  const shot = document.createElement("canvas");
+  shot.width = live.width; shot.height = live.height;
+  shot.getContext("2d").drawImage(live, 0, 0);
+  shot.className = "stage-ghost";
+  shot.setAttribute("aria-hidden", "true");
+  Object.assign(shot.style, { left: `${at.left}px`, top: `${at.top}px`, width: `${at.width}px`, height: `${at.height}px` });
+  return shot;
+}
+
 // A small preview only turns. Where the map has the room, what is on it can be pressed.
 const pressable = () => !overlayEl.classList.contains("is-embedded") || overlayEl.classList.contains("is-result-map");
 
@@ -926,7 +943,7 @@ function letGo(host) {
   if (browserView?.host !== host) return;
   if (!browserView.full) { closeLocalCity(); return; }
   clearTimeout(leaving);
-  leaving = setTimeout(() => { if (browserView?.host === host && !host.isConnected) closeLocalCity(); }, 2500);
+  leaving = setTimeout(() => { if (browserView?.host === host && !host.isConnected) closeLocalCity(); }, document.querySelector(".viewport:is(.in-places, .in-nicetime)") ? 2500 : 300); // Events and Plan have their page at once
 }
 
 // Another day at the same place: the map stays, its light and weather change.
@@ -984,6 +1001,9 @@ export async function browseCity(host, full, selection) {
   const entry = browserView = { host, key, ready: Boolean(before?.full && before.ready), full };
   placeViewer(full);
   try {
+    // Starting the renderer holds everything for a moment: not while the globe or the last picture is still gliding
+    for (let turn = 0; turn < 10 && (document.querySelector(".stage-ghost") || document.querySelector("#stage").getAnimations().length); turn++) await new Promise((go) => setTimeout(go, 60));
+    if (entry !== browserView) return;
     await openLocalCity(selection);
   } catch (error) {
     if (entry !== browserView) return;
@@ -1491,6 +1511,12 @@ export async function openLocalCity(selection = {}) {
 
 export function closeLocalCity() {
   requestToken++;
+  const shot = mapPicture();
+  if (shot) {
+    document.querySelector("#stage").after(shot);
+    // On a phone the next words stand where the map was, so it is out of their way sooner
+    shot.animate([{}, { opacity: 0 }], { duration: matchMedia("(max-width: 640px)").matches ? 140 : 420, easing: "cubic-bezier(.3, 0, .2, 1)", fill: "forwards" }).finished.catch(() => {}).then(() => shot.remove());
+  }
   if (browserView) {
     browserView = null;
     overlayEl.hidden = true;

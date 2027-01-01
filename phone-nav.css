@@ -59,8 +59,9 @@
   }
   .viewport.in-places:not(.is-landing):has(#festival-info:not([style*="display: none"])) #stage {visibility:hidden}
   /* While a place's 3D map loads, the globe turns there in the map's own room; the map then comes up over it */
-  .viewport.in-places:not(.is-landing):has(> .is-result-map) #stage.stage {top:var(--map-top);bottom:auto;height:var(--map-height)}
-  .viewport.in-places:not(.is-landing):has(> .is-result-map:not(.map-ready)):has(#festival-info) #stage.stage {visibility:visible}
+  .viewport.in-places:not(.is-landing):has(> .is-result-map, #festival-info[style*="display: none"], .pl-front .sw-preview-play[hidden]) #stage.stage {top:var(--map-top);bottom:auto;height:var(--map-height)}
+  .viewport.in-places:not(.is-landing):has(> .is-result-map:not(.map-ready)):has(#festival-info) #stage.stage,
+  .viewport.in-places:not(.is-landing,:has(> .is-result-map)):has(.pl-front .sw-preview-play[hidden]) #stage.stage {visibility:visible}
   .viewport:not(.in-places,.map-full):has(#festival-info .sw-preview) #festival-info {
     max-height:calc(100dvh - var(--content) - var(--foot) - 8px)
   }

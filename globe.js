@@ -2,9 +2,9 @@ import { language, locale, t as tr } from "./app-language.js?v=2028.03";
 import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.25";
 import { coversLand } from "./terrain-pack.js?v=2027.25";
 import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.25";
-import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2028.05";
+import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2028.07";
 import { eventSlot } from "./event-time.js?v=2027.25";
-import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2028.05";
+import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2028.07";
 import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.25";
 import * as THREE from "./vendor/three.module.js";
 import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.25";
@@ -25,22 +25,22 @@ import {
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay, eventScene } from "./events.js?v=2027.84";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.25";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.03";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.07";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.84";
 import { tileRelief } from "./relief-tiles.js?v=2027.93";
 import { breaths, createClouds } from "./clouds.js?v=2027.93";
-import { setupSheet, setupSources } from "./sources.js?v=2028.03";
+import { setupSheet, setupSources } from "./sources.js?v=2028.07";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2028.03";
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2028.04";
 import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.93";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2027.93";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.06";
-import { heart } from "./nicetime-view.js?v=2028.03";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.07";
+import { heart } from "./nicetime-view.js?v=2028.07";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.06";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.07";
 import {
   besideParent,
   parentEvent,
@@ -681,7 +681,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async (at, selected) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2028.05");
+  const city = await import("./local-city.js?v=2028.07");
   if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected);
 });
 
@@ -1206,7 +1206,7 @@ async function boot() {
     // nobody sees the globe under a picture that covers it
     const covered = openingReady && viewportEl.querySelector(".pl-page.is-new") && viewportEl.querySelector(".pd-stand .pl-shot.is-on");
     if (!landing && (waitingForPlace || covered || streets?.isFullCityOpen() ||
-        (drewGlobe && streets?.isResultMapOpen()))) {
+        (drewGlobe && streets?.isResultMapReady()))) {
       renderFrameId = requestAnimationFrame(render);
       return;
     }
@@ -1592,7 +1592,7 @@ function setupFestivalFireworks({
       const warmTabs = () => {
         if (document.hidden || mode !== "events") return;
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
-          import("./plan-mode.js?v=2028.04"), import("./trip-line.js?v=2027.48")]);
+          import("./plan-mode.js?v=2028.07"), import("./trip-line.js?v=2027.48")]);
       };
       if (window.requestIdleCallback) window.requestIdleCallback(warmTabs, { timeout: 1500 });
       else setTimeout(warmTabs, 600);
@@ -1789,7 +1789,7 @@ function setupFestivalFireworks({
     if (!plan) {
       showRows("", [], () => null, [note("Loading…")]);
       try {
-        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.04"), import("./trip-line.js?v=2027.48")]);
+        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.07"), import("./trip-line.js?v=2027.48")]);
         tripLine ??= createTripLine(globeGroup);
         plan ??= await createPlanMode(forPlan);
       } catch (error) {
@@ -1929,7 +1929,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.04"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.07"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -2105,7 +2105,11 @@ function setupFestivalFireworks({
     if (landing || matchMedia("(prefers-reduced-motion: reduce)").matches || document.querySelector(".viewport").classList.contains("is-loading")) return () => {};
     const seen = look.visibility === "visible" && Number(look.opacity) > 0 && from.width > 0;
     let shot;
-    if (seen) {
+    const map = streets?.mapPicture(); // beside the words in Places, in place of the globe
+    if (map) {
+      shot = ghost = map;
+      stage.after(shot);
+    } else if (seen) {
       shot = ghost = document.createElement("canvas");
       const live = renderer.domElement;
       shot.width = live.width; shot.height = live.height;
@@ -2122,10 +2126,10 @@ function setupFestivalFireworks({
       const to = stage.getBoundingClientRect(), there = getComputedStyle(stage).visibility === "visible" && to.width > 0;
       const dx = to.left + to.width / 2 - from.left - from.width / 2, dy = to.top + to.height / 2 - from.top - from.height / 2;
       const moved = seen && there && Math.hypot(dx, dy) > 1;
-      if (there && !seen) stage.animate([{ opacity: 0 }, {}], { duration: ms, easing: "ease-out" });
+      if (there && !seen && (!map || onPhone())) stage.animate([{ opacity: 0 }, {}], { duration: ms, easing: "ease-out" });
       if (moved) stage.animate([{ transform: `translate(${-dx}px, ${-dy}px)` }, { transform: "none" }], { duration: ms, easing: ease });
       if (!shot) return;
-      shot.animate([{}, { opacity: 0, transform: moved ? `translate(${dx}px, ${dy}px)` : "none" }], { duration: ms, easing: ease, fill: "forwards" })
+      shot.animate([{}, { opacity: 0, transform: moved ? `translate(${dx}px, ${dy}px)` : "none" }], { duration: map && onPhone() ? 140 : ms, easing: ease, fill: "forwards" })
         .finished.catch(() => {}).then(() => { shot.remove(); if (ghost === shot) ghost = null; });
     });
   }
@@ -2233,7 +2237,7 @@ function setupFestivalFireworks({
   // Ahead of any intent: what every regional map needs. A phone waits for a first touch.
   function warmRegional() {
     document.removeEventListener("pointerdown", warmRegional, true);
-    if (canPreload(navigator) && !document.hidden) import("./local-city.js?v=2028.05").then(m => m.prepareRegional()).catch(() => {});
+    if (canPreload(navigator) && !document.hidden) import("./local-city.js?v=2028.07").then(m => m.prepareRegional()).catch(() => {});
   }
   document.addEventListener("pointerdown", warmRegional, true);
   if (matchMedia("(hover: hover)").matches) setTimeout(() => (window.requestIdleCallback ?? setTimeout)(warmRegional), 2500);
@@ -2247,7 +2251,7 @@ function setupFestivalFireworks({
 
   async function openStreets(sel, host, full = false) {
     if (host) {
-      streets ??= await import("./local-city.js?v=2028.05");
+      streets ??= await import("./local-city.js?v=2028.07");
       if (landing || !host.isConnected) return;
       return streets.browseCity(host, full, {
         date: mapDay(), ...sel, name: sel.name || sel.city,
@@ -2283,7 +2287,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2028.05");
+      streets ??= await import("./local-city.js?v=2028.07");
       await streets.openLocalCity({
         date: mapDay(),
         ...sel,
