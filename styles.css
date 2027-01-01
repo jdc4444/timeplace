@@ -1880,14 +1880,16 @@ input {
   overflow-wrap: break-word;
   transition: opacity .24s ease, transform .35s cubic-bezier(.2,.75,.2,1);
 }
-/* Large, the map softens into the page beside the list and under the search, as the globe does. Its lower edge, where the credit is, stays plain. */
-#local-city-stage { --side: linear-gradient(#000, #000); --top: linear-gradient(#000, #000); }
-#local-city-stage :is(.sw-detailed canvas, .esri-view-surface) { mask-image: var(--side), var(--top); mask-composite: intersect; }
+/* The map is a picture with clean edges and ends where the words begin. Only the globe softens into the page. */
 /* The credit sits on the picture as it is: white on a dark one, black on a light one. Nothing behind it. A detailed city is dark by day too: roofs, trees and streets. */
 #local-city-stage:is(.on-dark, .is-detailed) .sw-city-scene :is(.sw-credit-links, .sw-credit-toggle) { color: #fff !important; }
 #local-city-stage.is-embedded:not(.is-result-map) :is(.sw-detailed canvas, .esri-view-surface) { border-radius: 12px; }
 /* Names OpenCities writes on its map */
 .sw-detailed :is(span, button, a, div) { font-family: var(--type) !important; text-shadow: none !important; }
+/* The one dot over a place. Its name is there for screen readers; the page shows it. */
+.sw-detailed .sw-dot { box-sizing: border-box; width: 13px; height: 13px; padding: 0 !important; border: 2px solid #fff !important; border-radius: 50% !important; background: #182230 !important; box-shadow: none !important; font-size: 0 !important; }
+.on-dark .sw-detailed .sw-dot { background: #fff !important; }
+.sw-detailed .sw-dot.is-gone { display: none; }
 .sw-credit-toggle { cursor: pointer; min-height: 36px; }
 .sw-credit-links { min-height: 36px; max-width: min(480px, 100%); box-sizing: border-box; align-content: end; line-height: 1.6 !important; text-wrap: balance; }
 .sw-credit-links a { color: inherit; text-decoration: none; }
@@ -1964,23 +1966,20 @@ input {
   color: white;
   filter: drop-shadow(0 1px 2px #000b) drop-shadow(0 0 1px #0009); /* as on the full-screen icon */
 }
-/* The globe stays until the map is there, then the map stands in its place, faded the same way. */
+/* The globe stays until the map is there, then the map stands in its place, beside the words. */
 #local-city-stage.is-result-map { background: none; transition: opacity .5s ease; }
 #local-city-stage.is-result-map:not(.map-ready) { opacity: 0; pointer-events: none; }
 .viewport.in-places > #local-city-stage.is-result-map { isolation: isolate; }
 .viewport.in-places:has(> .is-result-map.map-ready) :is(.stage, .zoom, .bottom-bar) { visibility: hidden; }
 @media (min-width: 641px) {
-  .viewport.in-places > #local-city-stage.is-result-map {
-    --side: linear-gradient(to left, rgba(0, 0, 0, 0.05) min(390px, 41vw), rgba(0, 0, 0, 0.45) min(510px, 53vw), #000 min(680px, 70vw));
-    --top: linear-gradient(to bottom, rgba(0, 0, 0, 0.14) 48px, #000 150px);
-  }
+  .viewport.in-places > #local-city-stage.is-result-map { inset: 96px min(440px, 45vw) 0 0; }
   /* The credit keeps clear of the words */
   #local-city-stage:is(.is-result-map, .is-expanded) .sw-city-scene :is(.sw-credit-links, .sw-credit-toggle) { left: 0; right: auto; text-align: left; padding-left: clamp(16px, 3vw, 40px) !important; }
   .viewport.in-places:has(> .is-result-map.map-ready) .festival-info { max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 3.8rem - 60px); }
 }
 @media (max-width: 640px) {
   .viewport.in-places { --map-top: calc(var(--pl-above) + 5.2rem); --map-height: 35dvh; }
-  .viewport.in-places > #local-city-stage.is-result-map { inset: var(--map-top) 0 auto; height: var(--map-height); --top: linear-gradient(to bottom, transparent, #000 40px); }
+  .viewport.in-places > #local-city-stage.is-result-map { inset: var(--map-top) 0 auto; height: var(--map-height); }
   .viewport.in-places:not(.map-full):has(> .is-result-map, .pl-page .sw-preview.requested:not(.as-preview)) #festival-info {
     top: calc(var(--map-top) + var(--map-height) + 6px);
     max-height: none;

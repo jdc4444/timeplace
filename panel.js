@@ -1,5 +1,5 @@
 import { eventSlot } from "./event-time.js?v=2027.25";
-import { canPreload } from "./city-preload.js?v=2027.71";
+import { canPreload } from "./city-preload.js?v=2027.77";
 // Event list rows and the single-event view. Everything is set as text, never
 // as HTML, because names and descriptions come from outside sources.
 import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.25";
@@ -61,7 +61,7 @@ export function anticipateMap(row, selected) {
   const start = () => {
     cancel();
     hoverTimer = setTimeout(() => {
-      if (row.isConnected && canPreload(navigator)) import("./open-cities.js?v=2027.71").then(m => m.prepareDetailed(selected())).catch(() => {});
+      if (row.isConnected && canPreload(navigator)) import("./open-cities.js?v=2027.77").then(m => m.prepareDetailed(selected())).catch(() => {});
     }, 250);
   };
   row.addEventListener("pointerenter", start);
@@ -112,7 +112,7 @@ export function streetLink(what, onStreet, place) {
   host.append(play, button);
   if (globalThis.customElements) {
     button.onclick = () => host.openStreet();
-    import("./city-browser.js?v=2027.71").then(({ connectBrowser }) => {
+    import("./city-browser.js?v=2027.77").then(({ connectBrowser }) => {
       if (host.isConnected) connectBrowser(host, { ...place, ...(what === "City" ? {coordPrecision:"city"} : {}) }, (...args) => host.openStreet(...args));
     }).catch(() => { button.textContent = "↗"; });
   }

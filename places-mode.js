@@ -8,14 +8,14 @@ import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
 import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.70";
 import * as nicetime from "./nicetime.js?v=2027.70";
-import { choices } from "./nicetime-view.js?v=2027.71";
+import { choices } from "./nicetime-view.js?v=2027.77";
 import { distance, height, units } from "./units.js?v=2027.49";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.71";
-import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.74";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.77";
+import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.77";
 
 // The owner's draft of a new place page, beside this one: only where the address says ?draft=place.
 let trial = null, redraw = () => {};
-if (new URLSearchParams(location.search).get("draft") === "place") import("./place-draft.js?v=2027.75").then((m) => { trial = m; m.addSwitch(() => redraw()); }).catch((error) => console.warn("Draft:", error));
+if (new URLSearchParams(location.search).get("draft") === "place") import("./place-draft.js?v=2027.77").then((m) => { trial = m; m.addSwitch(() => redraw()); }).catch((error) => console.warn("Draft:", error));
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
@@ -240,10 +240,7 @@ export function createPlacesMode(globe) {
     globe.showPage(bigTitle(what), note(whyNoAnswer()), textRow("Try again", "", again));
   }
 
-  // What is listed also stands in the 3D city.
-  const pins = (places, but) => places.filter((p) => p !== but && nicetime.kmBetween(p, but ?? here) < 8).slice(0, 20)
-    .map((p) => ({ id: p.id, kind: "place", name: p.name, subtitle: p.kind, city: p.city ?? here?.city, country: here?.country, lat: p.lat, lng: p.lng, coordPrecision: "building" }));
-  const inThe3dCity = (h, places) => streetLink("City", (host, full) => globe.openStreets({ ...h, name: nameOf(h), coordPrecision: h.name && h.name !== "you" && h.name !== h.city ? "building" : "city", nearby: pins(places, h) }, host, full), h);
+  const inThe3dCity = (h) => streetLink("City", (host, full) => globe.openStreets({ ...h, name: nameOf(h), coordPrecision: h.name && h.name !== "you" && h.name !== h.city ? "building" : "city" }, host, full), h);
 
   // ── Nearest: the best place of every kind around one point ──
 
@@ -484,7 +481,7 @@ export function createPlacesMode(globe) {
         onNear: () => globe.nearPlace({ ...globe.place(), name: p.name, back: { name: `Back to ${p.name}`, go: backHere } }),
         up: { name: list.title, go: backToList }, today, from: list.from && (list.from.name ?? `the middle of ${list.from.city}`), more, loading, weather,
         at: k - span(k)[0], of: span(k)[1] - span(k)[0], onStep: step, onBack: ahead > 0, onClose: backToList, saved: isSaved(p), onSave: () => toggle(p),
-        onStreet: (host, full) => globe.openStreets({ ...globe.place(), venue: p.name, coordPrecision: "building", source: p.credit?.href, nearby: pins(list.places, p) }, host, full),
+        onStreet: (host, full) => globe.openStreets({ ...globe.place(), venue: p.name, coordPrecision: "building", source: p.credit?.href }, host, full),
       }), same);
       globe.scroll(scroll);
     };
@@ -586,7 +583,7 @@ export function createPlacesMode(globe) {
   function goodToKnow(at, isCurrent) {
     const slot = el("div");
     slot.hidden = true;
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.71").then((m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.77").then((m) => {
       const i = nicetime.cityFor(at);
       return m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
     }).catch((error) => console.warn("No facts about this city", error));

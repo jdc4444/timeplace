@@ -4,10 +4,10 @@
 // text set large that ends on a whole line and opens where it stands. Short of room, the facts fold before the text.
 import { venueContext } from "./place-events.js?v=2027.25";
 import { statusLabel, timeLine } from "./events.js?v=2027.25";
-import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2027.71";
+import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2027.77";
 import { distance } from "./units.js?v=2027.49";
-import { heart } from "./nicetime-view.js?v=2027.71";
-import { allWays, button, creditsOf, fitted, link, photos, web, week } from "./places-view.js?v=2027.74";
+import { heart } from "./nicetime-view.js?v=2027.77";
+import { allWays, button, creditsOf, fitted, link, photos, web, week } from "./places-view.js?v=2027.77";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
 
 const looks = document.createElement("link");

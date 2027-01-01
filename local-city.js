@@ -3,19 +3,16 @@
 //   Esri 3D Terrain & Trees WebScene (fa4dd90d0bfd470fb0dc9e32eab0bfef)
 // - Instant target framing (zero Paris flash), retryable SDK loader, per-place 24h solar reset,
 //   reliable Escape key, visible Esri + OpenStreetMap attribution, responsive phone layout
-// - Nearby event and place pins. A building, sight or pin that is pressed opens its own page.
+// - The building of the page has an outline, any other exact place one dot. A building or sight that is pressed opens its own page.
 // - In full screen the page's own column lies over the map: there is no second card and no scene controls.
 
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
 import { skylineBearing, courtyardView, landmarkFor, framing, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2027.47";
-import { dayIndex, isoDay, today } from "./calendar.js?v=2027.25";
-import { dayRankScore } from "./event-rank.js?v=2027.25";
-import { fetchEvents } from "./events.js?v=2027.25";
+import { isoDay, today } from "./calendar.js?v=2027.25";
 import { dayAir, readAir, stain, thickness } from "./air.js?v=2027.71";
 import { fetchFromLookups } from "./lookups.js?v=2027.70";
 import { dress } from "./city-look.js?v=2027.65";
-import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.71";
-import { queryNearest } from "./places-client.js?v=2027.70";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.77";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.25";
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.70";
 
@@ -32,7 +29,6 @@ let buildingsLayer = null;
 let regionalBuildings = []; // both building layers, so either can wear the look
 let footprintLayer = null;
 let pinsLayer = null;
-let activeHighlight = null;
 
 // DOM references
 let overlayEl = null;
@@ -49,7 +45,6 @@ let currentLocalHour = 14.5;
 let autoTerrainSatelliteActive = false;
 let currentAir = null; // what is in the air there, see air.js
 let onBackCallback = null;
-let onOpenEventCallback = null;
 let onOpenPlaceCallback = null;
 let requestToken = 0;
 
@@ -96,7 +91,7 @@ function ensureStylesheets(withArc = false) {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2027.72";
+    link.href = "./local-city.css?v=2027.77";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }
@@ -146,13 +141,6 @@ function parseHourString(hhmm) {
   if (!hhmm || !/^([01]\d|2[0-3]):([0-5]\d)$/.test(hhmm)) return null;
   const [h, m] = hhmm.split(":").map(Number);
   return h + m / 60;
-}
-
-function formatPlainMonthDay(isoDate) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate || "");
-  if (!m) return isoDate || "";
-  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(dt);
 }
 
 /**
@@ -231,13 +219,6 @@ async function ensureLandmarks() {
   }
   return landmarksPromise;
 }
-
-function ensureEventsCorpus() {
-  return fetchEvents().catch(() => []);
-}
-
-
-
 
 // ── Static Shipped Grid Weather Fallback ──
 async function lookupStaticGridWeather(lat, lng, isoDate) {
@@ -400,6 +381,7 @@ function applyEnvironment() {
   const look = autoTerrainSatelliteActive ? "satellite" : night ? "night" : "white";
   sceneContainerEl.classList.toggle("is-night", night && look === "satellite");
   overlayEl.classList.toggle("on-dark", night || look === "satellite"); // the credit is white on these
+  inkPlace();
   dress(view, look, regionalBuildings, arcModules).catch(() => {});
 
   // A dark sky too. The daytime haze would turn the whole night pale.
@@ -544,7 +526,7 @@ async function createScene(initialLat, initialLng, flight) {
 
   footprintLayer = new GraphicsLayer({ title: "Building footprints" });
   pinsLayer = new GraphicsLayer({
-    title: "Nearby pins",
+    title: "The place",
     elevationInfo: { mode: "relative-to-scene" },
   });
 
@@ -582,12 +564,8 @@ async function createScene(initialLat, initialLng, flight) {
     },
   });
 
-  createdView.highlightOptions = {
-    color: [230, 57, 70],
-    haloColor: [230, 57, 70],
-    haloOpacity: 0.92,
-    fillOpacity: 0.82,
-  };
+  const here = { color: hereInk(), haloColor: hereInk(), haloOpacity: 1, haloWidth: 1.5, shadowOpacity: 0 };
+  createdView.highlights = [{ name: "default", ...here, fillOpacity: 0 }, { name: "colored", ...here, fillOpacity: 0.5 }];
   createdView.popup.autoOpenEnabled = false;
 
   try {
@@ -635,14 +613,24 @@ async function createScene(initialLat, initialLng, flight) {
   scene.add(pinsLayer);
 
   // An event, a place or a named building that is pressed opens its own page
+  const buildingAt = async (event) => (await view.hitTest(event, { include: [buildingsLayer] })).results?.find((r) => r.graphic?.layer === buildingsLayer);
+  const isOutlined = (hit) => Boolean(hit && outlined?.ids.includes(hit.graphic.getObjectId()));
+  let looking = false;
+  view.on("pointer-move", async (event) => {
+    if (!outlined || looking || event.native?.pointerType === "touch") return;
+    looking = true;
+    try { fillBuilding(isOutlined(await buildingAt(event))); } catch { /* the map is still loading there */ }
+    looking = false;
+  });
+  view.on("pointer-leave", (event) => { if (event.native?.pointerType !== "touch") fillBuilding(false); });
   view.on("click", async (event) => {
-    const include = [pinsLayer, buildingsLayer].filter(Boolean);
-    if (!include.length || !pressable()) return;
-    const { results = [] } = await view.hitTest(event, { include });
-    const pin = results.find((r) => r.graphic?.layer === pinsLayer && r.graphic?.attributes?.pinKind)?.graphic.attributes;
-    if (pin?.pinKind === "event") { onOpenEventCallback?.(pin.id); return; }
-    if (pin) { openPage(pin.name, pin); return; }
-    const hit = results.find((r) => r.graphic?.layer === buildingsLayer);
+    if (!buildingsLayer || (!outlined && !pressable())) return;
+    const hit = await buildingAt(event);
+    if (isOutlined(hit)) {
+      if (event.native?.pointerType !== "mouse") fillBuilding(!outlined.fill);
+      return;
+    }
+    if (!pressable()) return;
     if (!hit?.mapPoint) return;
     let name = hit.graphic.attributes?.name;
     if (!name && typeof buildingsLayer.queryFeatures === "function") {
@@ -655,229 +643,126 @@ async function createScene(initialLat, initialLng, flight) {
   return view;
 }
 
-function renderMultiPolygonFootprint(rings, pathCoords = null) {
+// The route of a parade or a race
+function drawRoute(path) {
   if (!footprintLayer || !arcModules) return;
   footprintLayer.removeAll();
-
-  const { Graphic, Polygon, Polyline } = arcModules;
-  if (Array.isArray(rings) && rings.length) {
-    const polygon = new Polygon({
-      rings,
-      spatialReference: { wkid: 4326 },
-    });
-
-    const outlineGraphic = new Graphic({
-      geometry: polygon,
-      symbol: {
-        type: "simple-fill",
-        color: [230, 57, 70, 0.14],
-        outline: {
-          color: [230, 57, 70, 0.95],
-          width: 2.2,
-        },
-      },
-    });
-    footprintLayer.add(outlineGraphic);
-  }
-
-  if (Polyline && Array.isArray(pathCoords) && pathCoords.length >= 2) {
-    const polyline = new Polyline({
-      paths: [pathCoords],
-      spatialReference: { wkid: 4326 },
-    });
-    footprintLayer.add(
-      new Graphic({
-        geometry: polyline,
-        symbol: {
-          type: "simple-line",
-          color: [178, 34, 48, 0.86],
-          width: 1.8,
-        },
-      })
-    );
-  }
+  if (!Array.isArray(path) || path.length < 2) return;
+  const { Graphic, Polyline } = arcModules;
+  footprintLayer.add(new Graphic({
+    geometry: new Polyline({ paths: [path], spatialReference: { wkid: 4326 } }),
+    symbol: { type: "simple-line", color: [...hereInk(), 0.9], width: 1.8 },
+  }));
 }
 
-// ── Nearby 2027 Events & Open Places 3D Skyline Pins (#12) ──
-async function populateNearbySkylinePins(sel, token) {
-  if (!pinsLayer || !arcModules) return;
+// One ink says "here", on every map: dark on a light picture, white on a dark one.
+const hereInk = () => (overlayEl?.classList.contains("on-dark") ? [255, 255, 255] : [24, 34, 48]);
+function inkPlace() {
+  for (const h of view?.highlights ?? []) {
+    h.color = hereInk();
+    h.haloColor = hereInk();
+  }
+  drawRoute(currentSelection?.path);
+  if (pinsLayer?.graphics.length) markPlace(currentSelection);
+}
+
+// The building of the page has an outline and keeps its own look. Pointing at it or pressing it colors it.
+let outlined = null; // { layerView, ids, outline, fill }
+function outline(layerView, ids) {
+  clearOutline();
+  outlined = { layerView, ids, outline: layerView.highlight(ids, { name: "default" }), fill: null };
+  pinsLayer?.removeAll(); // the outline says it, so no dot
+}
+function fillBuilding(on) {
+  if (!outlined || Boolean(outlined.fill) === on) return;
+  outlined.fill?.remove();
+  outlined.fill = on ? outlined.layerView.highlight(outlined.ids, { name: "colored" }) : null;
+}
+function clearOutline() {
+  fillBuilding(false);
+  outlined?.outline.remove();
+  outlined = null;
+}
+
+// ── One dot, where the page's own place is. A whole city and a list of places need none. ──
+function markPlace({ lat, lng, coordPrecision, building, venue }) {
   pinsLayer.removeAll();
-  if (!Number.isFinite(sel?.lat) || !Number.isFinite(sel?.lng)) return;
-
+  if (["city", "district", "region", "country"].includes(coordPrecision || (building || venue ? "building" : "city"))) return;
   const { Graphic, Point } = arcModules;
-  const pins = [];
-  const seenKeys = new Set([`${sel.lat.toFixed(4)},${sel.lng.toFixed(4)}`]);
-
-  // 1. Caller-supplied pins if provided
-  if (Array.isArray(sel.nearby)) {
-    for (const item of sel.nearby.slice(0, 20)) {
-      const pLat = Number(item.lat);
-      const pLng = Number(item.lng);
-      if (!Number.isFinite(pLat) || !Number.isFinite(pLng)) continue;
-      const ck = `${pLat.toFixed(4)},${pLng.toFixed(4)}`;
-      if (seenKeys.has(ck)) continue;
-      seenKeys.add(ck);
-      pins.push({
-        pinKind: item.kind === "event" ? "event" : "place",
-        ...item,
-        lat: pLat,
-        lng: pLng,
-      });
-    }
-  }
-
-  // 2. Nearby 2027 Events within 22 km (prioritizing sub-city venue pins & dates close to currentDateIso)
-  const [allEvents, nearestPlaces] = await Promise.all([
-    ensureEventsCorpus(),
-    pins.length < 14
-      ? queryNearest({ lat: sel.lat, lng: sel.lng, radiusMeters: 9000, openOnly: true }).catch(() => ({ items: [] }))
-      : Promise.resolve({ items: [] }),
-  ]);
-
-  if (token !== requestToken || !isLocalCityOpen()) return;
-
-  const targetMs = Date.parse(`${currentDateIso}T00:00:00Z`) || Date.parse("2027-01-01T00:00:00Z");
-  const targetDayIdx = dayIndex(currentDateIso);
-  const nearbyEvents = allEvents
-    .filter((e) => !e.parentId && e.id !== sel.id && Number.isFinite(e.lat) && Number.isFinite(e.lng))
-    .map((e) => {
-      const km = haversineKm(sel.lat, sel.lng, e.lat, e.lng);
-      const sMs = Date.parse(`${e.start}T00:00:00Z`) || targetMs;
-      const eMs = Date.parse(`${e.end || e.start}T00:00:00Z`) || sMs;
-      const daysAway = targetMs >= sMs && targetMs <= eMs ? 0 : Math.min(Math.abs(targetMs - sMs), Math.abs(targetMs - eMs)) / 86400000;
-      return { e, km, daysAway, rScore: dayRankScore(e, targetDayIdx) };
-    })
-    .filter(({ km, daysAway }) => km > 0.04 && km <= 22 && daysAway <= 28)
-    .sort((a, b) => {
-      const aUtility = a.rScore - a.daysAway * 0.9 - a.km * 0.7 + (a.e.coordPrecision !== "city" ? 8 : 0);
-      const bUtility = b.rScore - b.daysAway * 0.9 - b.km * 0.7 + (b.e.coordPrecision !== "city" ? 8 : 0);
-      return bUtility - aUtility;
-    })
-    .slice(0, 14);
-
-  for (const { e, daysAway } of nearbyEvents) {
-    const ck = `${e.lat.toFixed(4)},${e.lng.toFixed(4)}`;
-    if (seenKeys.has(ck)) continue;
-    seenKeys.add(ck);
-    const dateSuffix = daysAway > 0 ? ` · ${formatPlainMonthDay(e.start)}` : "";
-    pins.push({
-      pinKind: "event",
-      id: e.id,
-      name: e.name,
-      pinLabel: `${e.name.length > 22 ? `${e.name.slice(0, 21)}…` : e.name}${dateSuffix}`,
-      venue: e.venue || "",
-      building: e.building || "",
-      room: e.room || "",
-      city: e.city || "",
-      country: e.country || "",
-      lat: e.lat,
-      lng: e.lng,
-      coordPrecision: e.coordPrecision,
-      start: e.start,
-      time: e.time || "",
-      zone: e.zone || "",
-      source: e.source || "",
-    });
-  }
-
-  for (const p of (nearestPlaces?.items || []).slice(0, 12)) {
-    const pLat = Number(p.lat);
-    const pLng = Number(p.lng);
-    if (!Number.isFinite(pLat) || !Number.isFinite(pLng)) continue;
-    const ck = `${pLat.toFixed(4)},${pLng.toFixed(4)}`;
-    if (seenKeys.has(ck)) continue;
-    seenKeys.add(ck);
-    pins.push({
-      pinKind: "place",
-      id: p.id || p.name,
-      name: p.name,
-      venue: p.name,
-      city: p.city || sel.city || "",
-      country: sel.country || "",
-      lat: pLat,
-      lng: pLng,
-      coordPrecision: "building",
-    });
-  }
-
-  // Enforce >=180m minimum spacing between skyline labels so neighbouring buildings never cover each other's names,
-  // and stagger callout screen height (24px vs 42px) whenever two pins sit within 480m.
-  const placedCoords = [{ lat: sel.lat, lng: sel.lng }];
-  const declutteredPins = [];
-  for (const cand of pins) {
-    if (declutteredPins.length >= 18) break;
-    const tooClose = placedCoords.some((p) => haversineKm(p.lat, p.lng, cand.lat, cand.lng) < 0.18);
-    if (tooClose) continue;
-    const nearExisting = placedCoords.some((p) => haversineKm(p.lat, p.lng, cand.lat, cand.lng) < 0.48);
-    cand._calloutScreenLen = nearExisting && declutteredPins.length % 2 === 1 ? 42 : 24;
-    placedCoords.push({ lat: cand.lat, lng: cand.lng });
-    declutteredPins.push(cand);
-  }
-
-  for (const pin of declutteredPins) {
-    const isEvent = pin.pinKind === "event";
-    const shortLabel = pin.pinLabel || (pin.name.length > 26 ? `${pin.name.slice(0, 25)}…` : pin.name);
-    const pt = new Point({
-      longitude: pin.lng,
-      latitude: pin.lat,
-      z: 18,
-      spatialReference: { wkid: 4326 },
-    });
-
-    // Crisp porcelain/crimson or slate marker dot + zero-halo Raleway pill tag
-    pinsLayer.add(
-      new Graphic({
-        geometry: pt,
-        attributes: pin,
-        symbol: {
-          type: "point-3d",
-          symbolLayers: [
-            {
-              type: "icon",
-              size: 9,
-              resource: { primitive: "circle" },
-              material: { color: isEvent ? [214, 45, 58, 0.96] : [24, 34, 48, 0.92] },
-              outline: { color: [255, 255, 255, 0.95], size: 1.5 },
-            },
-            {
-              type: "text",
-              text: shortLabel,
-              material: { color: isEvent ? [154, 24, 36, 1] : [24, 34, 48, 0.94] },
-              background: { color: [248, 250, 253, 0.92] },
-              halo: { size: 0 },
-              font: {
-                family: "Raleway, Helvetica Neue, Arial, sans-serif",
-                size: 10,
-                weight: "normal",
-              },
-              verticalAlignment: "bottom",
-              horizontalAlignment: "center",
-            },
-          ],
-          verticalOffset: {
-            screenLength: pin._calloutScreenLen || 24,
-            maxWorldLength: 140,
-            minWorldLength: 16,
-          },
-          callout: {
-            type: "line",
-            size: 1.2,
-            color: isEvent ? [214, 45, 58, 0.72] : [24, 34, 48, 0.52],
-          },
-        },
-      })
-    );
-  }
+  pinsLayer.add(new Graphic({
+    geometry: new Point({ longitude: lng, latitude: lat, spatialReference: { wkid: 4326 } }),
+    symbol: {
+      type: "point-3d",
+      symbolLayers: [{ type: "icon", size: 10, resource: { primitive: "circle" }, material: { color: hereInk() }, outline: { color: [255, 255, 255], size: 1.5 } }],
+    },
+  }));
 }
 
-async function highlightBuildingWithin50m(lat, lng, token, rings) {
-  if (activeHighlight) {
-    activeHighlight.remove();
-    activeHighlight = null;
-  }
-  if (!view || !buildingsLayer) return 0;
+// On a shape, or within a street's width of its edge
+function standsOn({ lat, lng }, rings) {
+  const point = { longitude: lng, latitude: lat };
+  if (insideFootprint(point, rings)) return true;
+  const kx = 111320 * Math.cos((lat * Math.PI) / 180), ky = 111320;
+  return rings.some((ring) => ring.some(([x1, y1], i) => {
+    const [x2, y2] = ring[(i + 1) % ring.length];
+    const ax = (x1 - lng) * kx, ay = (y1 - lat) * ky, dx = (x2 - x1) * kx, dy = (y2 - y1) * ky;
+    const s = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(ax + s * dx, ay + s * dy) < 20;
+  }));
+}
 
-  const layerView = await view.whenLayerView(buildingsLayer);
+// Spots spread over the ground a building stands on
+function spotsInside(rings) {
+  const xs = rings.flat().map((p) => p[0]), ys = rings.flat().map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const spots = [], n = 9;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const at = { longitude: x0 + ((i + 0.5) / n) * (x1 - x0), latitude: y0 + ((j + 0.5) / n) * (y1 - y0) };
+    if (insideFootprint(at, rings)) spots.push(at);
+  }
+  return spots;
+}
+
+// Finds the page's building among the loaded ones and outlines it. Its parts can be separate models.
+async function outlineBuilding(rings, token) {
+  const spots = spotsInside(rings), here = () => token === requestToken && isLocalCityOpen() && view;
+  let quiet = 0;
+  for (let attempt = 0; attempt < 30 && quiet < 3; attempt++) {
+    await new Promise((done) => setTimeout(done, 700));
+    if (!here() || !buildingsLayer) return 0;
+    const layer = buildingsLayer;
+    try {
+      const layerView = await view.whenLayerView(layer);
+      if (!here()) return 0;
+      if (!view.stationary) continue;
+      const ids = new Set();
+      for (const { longitude, latitude } of spots) {
+        // Aim at the real ground: the land may lie well above the sea
+        const ground = new arcModules.Point({ longitude, latitude, spatialReference: { wkid: 4326 } });
+        const z = view.groundView?.elevationSampler?.queryElevation(ground)?.z ?? 0;
+        const at = view.toScreen(new arcModules.Point({ longitude, latitude, z: (z || 0) + 1, spatialReference: { wkid: 4326 } }));
+        if (!at || at.x < 0 || at.y < 0 || at.x > view.width || at.y > view.height) continue;
+        const { results = [] } = await view.hitTest(at, { include: [layer] });
+        const hit = results.find((h) => h.graphic?.layer === layer);
+        if (hit && insideFootprint(hit.mapPoint, rings)) ids.add(hit.graphic.getObjectId());
+      }
+      if (!here()) return 0;
+      if (ids.size && layer === buildingsLayer) {
+        outline(layerView, [...ids]);
+        if (!layerView.updating) return ids.size;
+      }
+      quiet = layerView.updating ? 0 : quiet + 1;
+    } catch { /* still loading there */ }
+  }
+  return outlined?.ids.length ?? 0;
+}
+
+async function buildingsStandAt(lat, lng, token, rings) {
+  clearOutline();
+  if (!view || !buildingsLayer) return 0;
+  if (rings?.length) return outlineBuilding(rings, token);
+
+  await view.whenLayerView(buildingsLayer);
   const offsets = [
     [0, 0], [-14, 0], [14, 0], [0, -14], [0, 14],
     [-14, -14], [14, -14], [-14, 14], [14, 14],
@@ -892,41 +777,18 @@ async function highlightBuildingWithin50m(lat, lng, token, rings) {
       const screenPt = view.toScreen({ x: lng, y: lat, spatialReference: { wkid: 4326 } });
       if (!screenPt) continue;
 
-      const candidates = new Map();
       let sawMesh = false;
       for (const [dx, dy] of offsets) {
         const hit = await view.hitTest({ x: screenPt.x + dx, y: screenPt.y + dy }, { include: [buildingsLayer] });
         for (const r of hit.results || []) {
           if (r.graphic?.layer !== buildingsLayer) continue;
-          const oid = r.graphic.getObjectId();
-          if (oid == null) continue;
           sawMesh = true;
-          const mp = r.mapPoint;
-          if (!insideFootprint(mp, rings)) continue;
-          let dist = 0;
-          if (mp) {
-            const dLat = (mp.latitude - lat) * 111320;
-            const dLng = (mp.longitude - lng) * 111320 * Math.cos((lat * Math.PI) / 180);
-            dist = Math.sqrt(dLat * dLat + dLng * dLng);
-          }
-          if (!candidates.has(oid) || dist < candidates.get(oid)) {
-            candidates.set(oid, dist);
-          }
         }
       }
-
-      const nearbyOids = [...candidates.entries()]
-        .filter(([, dist]) => dist < 50)
-        .map(([oid]) => oid);
-
       if (token !== requestToken || !isLocalCityOpen()) return 0;
-      if (sawMesh && !rings?.length) return 1; // Terrain probe only, no identified footprint.
-      if (nearbyOids.length) {
-        activeHighlight = layerView.highlight(nearbyOids);
-        return nearbyOids.length;
-      }
+      if (sawMesh) return 1;
       // If no 3D buildings exist within 200m on attempt 1 (e.g. desert playa, beach, mountain, ocean), stop early
-      if (attempt >= 1 && candidates.size === 0) {
+      if (attempt >= 1) {
         return 0;
       }
     } catch {
@@ -1081,7 +943,6 @@ export async function browseCity(host, full, selection) {
   clearTimeout(leaving);
   if (before?.key === key) {
     before.host = host;
-    if (currentSelection && selection.nearby) currentSelection.nearby = selection.nearby;
     placeViewer(full);
     changeDay(selection.date || selection.start);
     return;
@@ -1405,6 +1266,8 @@ async function openDetailedCity(place, selection, token) {
   const building = matchedBuilding(selection, candidate);
   applyEnvironment();
   if (!exact && building && !currentSelection.landmark) detailed.goTo(building, 480);
+  // Here nothing can be outlined, so a dot stands over the place. A landmark is known by its look.
+  detailed.mark(exact && !currentSelection.landmark ? { name, lat: building?.lat ?? lat, lng: building?.lng ?? lng } : null);
   return true;
 }
 
@@ -1421,7 +1284,6 @@ export async function openLocalCity(selection = {}) {
   currentSelection = { ...details, lat, lng, skyline: null };
   onBackCallback = typeof selection.onBack === "function" ? selection.onBack : null;
   onOpenPlaceCallback = selection.onOpenPlace ?? onOpenPlaceCallback;
-  onOpenEventCallback = selection.onOpenEvent ?? null;
 
   if (selection.date && /^\d{4}-\d{2}-\d{2}$/.test(selection.date)) {
     currentDateIso = selection.date;
@@ -1491,7 +1353,7 @@ export async function openLocalCity(selection = {}) {
   const pending = overlayEl.classList.contains("is-arriving") ? flight : null;
   const initialFlight = arrive(immediateCam, { lat, lng, flight: pending, checkContext: pose.checkContext }, token);
 
-  // 2. Run building polygon + weather + nearby skyline pins in parallel
+  // 2. Run building polygon + weather in parallel, then mark the place
   const bldgQuery = selection.venue || selection.building || (!["city", "district"].includes(selection.coordPrecision) ? selection.name : "") || "";
   const cityParam = selection.city || "";
   const bldgPath = bldgQuery
@@ -1499,7 +1361,7 @@ export async function openLocalCity(selection = {}) {
     : null;
 
   initialFlight.then(() => {
-    if (currentSelection && token === requestToken) populateNearbySkylinePins(currentSelection, token);
+    if (currentSelection && token === requestToken) markPlace(currentSelection);
   }, () => {});
 
   const [contextZoom, candidate, weatherInfo] = await Promise.all([
@@ -1513,7 +1375,9 @@ export async function openLocalCity(selection = {}) {
   if (weatherInfo) {
     currentAir = weatherInfo;
   }
-  const bldgInfo = matchedBuilding(selection, candidate);
+  let bldgInfo = matchedBuilding(selection, candidate);
+  // A shape beside the event's own surveyed point is another one: a whole wharf for the hall on it
+  if (bldgInfo?.rings?.length && ["building", "entrance"].includes(selection.coordPrecision) && !standsOn({ lat, lng }, bldgInfo.rings)) bldgInfo = null;
   if (bldgInfo?.height && !currentSelection.height) {
     currentSelection.height = bldgInfo.height;
   }
@@ -1521,7 +1385,7 @@ export async function openLocalCity(selection = {}) {
 
   const targetLat = bldgInfo?.lat ?? lat;
   const targetLng = bldgInfo?.lng ?? lng;
-  renderMultiPolygonFootprint(bldgInfo?.rings || [], selection.path || null);
+  drawRoute(selection.path);
 
   // 3. Refine camera subtly only when unsaved and building lookup improved coords or height
   if (!currentSelection.landmark && bldgInfo?.found && bldgInfo?.nameMatched) {
@@ -1542,7 +1406,7 @@ export async function openLocalCity(selection = {}) {
       `${currentSelection?.name || ""} ${currentSelection?.venue || ""}`
     );
   if (bldgInfo || initialPrecision === "site" || (initialPrecision === "city" && wildernessCandidate)) {
-    const highlightedCount = await highlightBuildingWithin50m(targetLat, targetLng, token, bldgInfo?.rings);
+    const highlightedCount = await buildingsStandAt(targetLat, targetLng, token, bldgInfo?.rings);
     // Wilderness / marine / desert fallback: when no 3D building meshes exist nearby, switch from blank
     // vector plane to Satellite + 3D Terrain framing so playas, beaches, craters & mountains show real relief.
     if (
@@ -1558,10 +1422,7 @@ export async function openLocalCity(selection = {}) {
         view.goTo({ target: [targetLng, targetLat], zoom: 15.6, heading: 18, tilt: 62 }, flight?.reduced ? { animate: false } : { duration: 900 }).catch(() => {});
       }
     }
-  } else if (activeHighlight) {
-    activeHighlight.remove();
-    activeHighlight = null;
-  }
+  } else clearOutline();
 }
 
 export function closeLocalCity() {
@@ -1575,12 +1436,9 @@ export function closeLocalCity() {
   }
   clearTimeout(leaving);
   document.querySelector(".viewport.map-full")?.classList.remove("map-full");
-  onOpenPlaceCallback = onOpenEventCallback = null;
+  onOpenPlaceCallback = null;
   dropDetailed();
-  if (activeHighlight) {
-    activeHighlight.remove();
-    activeHighlight = null;
-  }
+  clearOutline();
   if (footprintLayer) footprintLayer.removeAll();
   if (pinsLayer) pinsLayer.removeAll();
   view?.animation?.stop();

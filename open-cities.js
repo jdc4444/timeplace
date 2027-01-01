@@ -212,7 +212,7 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
     const credit = holder.querySelector('a[href*="opencities"]')?.parentElement;
     watch = credit && new ResizeObserver(() => onCredit?.(credit.offsetHeight));
     watch?.observe(credit);
-    let height = camera.height;
+    let height = camera.height, dotted = null;
     return {
       id: place.id,
       park() {
@@ -236,13 +236,20 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
       setCamera: city.setCamera && (pose => { height = pose.height; city.setCamera(pose); }),
       getCamera: city.gaze && (() => ({ ...orbitFromGaze(city.gaze().cam), height })),
       goTo: (to, meters) => city.goTo([to.lat, to.lng], meters),
-      mark(name, to) {
-        // point() also changes the orbit goal. Keep the pin but restore both
-        // the live eye and its goal, including any drag during a slow lookup.
+      // One dot over a place, or none. The provider keeps it in place as the camera turns.
+      mark(to) {
         if (!city.point || !city.gaze || !city.adopt) return;
+        const key = to && [to.lat, to.lng].join();
+        if (key === dotted) return;
+        dotted = key;
+        holder.querySelectorAll(".sw-dot").forEach((e) => e.classList.add("is-gone"));
+        if (!to) return;
+        const before = new Set(holder.querySelectorAll("span"));
+        // point() also turns the camera to the place. Put back both the live eye and its goal.
         const previous = city.gaze();
-        city.point(name, [to.lat, to.lng], previous.goal.distance);
+        city.point(to.name || "Here", [to.lat, to.lng], previous.goal.distance);
         city.adopt(previous);
+        [...holder.querySelectorAll("span")].filter((e) => !before.has(e)).at(-1)?.classList.add("sw-dot");
       },
       // The sun and the moon stand where they stand at that moment, in the air that is there
       environment(date, spot, air) {

@@ -2,9 +2,9 @@
 import { daysInWords, kindsNeeded, shareOf, suggest, ADVICE } from "./go.js?v=2027.70";
 import { kindOf, KINDS as PLACES, loadKinds, sayPlaces } from "./place-kinds.js?v=2027.70";
 import { cityField } from "./city-field.js?v=2027.70";
-import { choices, scoreBar } from "./nicetime-view.js?v=2027.71";
+import { choices, scoreBar } from "./nicetime-view.js?v=2027.77";
 import { degrees, distance, within } from "./units.js?v=2027.49";
-import { el, listHeader, note, openable } from "./panel.js?v=2027.71";
+import { el, listHeader, note, openable } from "./panel.js?v=2027.77";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2027.70";
 import { formatVisaShort, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
