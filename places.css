@@ -75,15 +75,16 @@
 .pl-book[aria-expanded="true"] svg { border-color: currentColor; }
 .pl-book:focus-visible { outline: none; }
 .pl-book:focus-visible svg { outline: 1px solid currentColor; outline-offset: -1px; border-color: transparent; } /* inside, where the column cannot clip it */
-.pl-from { margin: 0.35rem 0 0.9rem; }
-.pl-from[hidden] { display: none; }
-.pl-from .nt-choices { margin: 0; }
-.pl-from .city-field { margin: 0.1rem 0 0; }
-.pl-from .city-locate { place-items: center end; border-radius: 0; }
-.pl-from .city-locate:hover { background: none; color: #000; }
-.pl-from .city-field input { font-weight: 400; font-size: 16px; }
-.pl-from > .fi-note { margin: 0.3rem 0 0; }
-.pl-from > .fi-note:empty { display: none; }
+/* Moving the starting point of a list: the place in the title is typed over, with one line of suggestions, only whole names. */
+.pl-type { max-width: 100%; field-sizing: content; appearance: none; border-radius: 0; border-bottom: 1px solid var(--pl-line); cursor: text; pointer-events: auto; }
+.pl-type::placeholder { color: inherit; opacity: 0.4; }
+.in-places .pl-title-line .pl-type, .in-places .pl-title-line .pl-type:focus-visible { outline: none; box-shadow: none; text-decoration: none; border-radius: 0; }
+.pl-type:focus { border-bottom-color: currentColor; }
+.pl-title-line .city-locate { flex: none; margin: -10px 0; place-items: center end; border-radius: 0; color: var(--pl-soft); }
+.pl-title-line .city-locate:hover { background: none; color: #000; }
+.pl-hints { display: flex; flex-wrap: wrap; gap: 0 0.95rem; height: 1.75rem; margin: 0.1rem 0 0.2rem; overflow: hidden; font: 400 13px/1.75rem var(--type); color: var(--pl-soft); pointer-events: auto; }
+.pl-hints[hidden] { display: none; }
+.pl-hints .nt-choice { height: 1.75rem; padding: 0; font: inherit; }
 .pl-guide-notes .cb-box { margin: 0.6rem 0 1rem; }
 .pl-front > .pl-bar { margin-bottom: 0.1rem; }
 .pl-front > .pl-bar .city-locate { margin: -10px 0; }

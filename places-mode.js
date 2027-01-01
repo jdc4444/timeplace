@@ -24,7 +24,7 @@ let redraw = () => {};
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2028.14", import.meta.url).href;
+looks.href = new URL("./places.css?v=2028.16", import.meta.url).href;
 document.head.append(looks);
 venuePage.dress();
 // The page before stays one press away for the owner, where the address says ?draft=place.
@@ -289,8 +289,8 @@ export function createPlacesMode(globe) {
   const nameOf = (h) => h.name || h.city;
   // A city is its own title. Only around a landmark, or around you, are places "near" something.
   const isCity = (h) => !h.name || h.name === h.city;
-  // Distances in a list start at one point. Around a city that is its middle, so the title says so.
-  const pointOf = (h) => (isCity(h) ? `central ${nameOf(h)}` : nameOf(h));
+  // "in Paris", but "near" a landmark, and near a town whose places are mostly out of town.
+  const inOrNear = (h, places = []) => (isCity(h) && !(places.length && places.filter((p) => p.km > 15).length * 2 > places.length) ? "in" : "near");
   const frontTitle = (h) => (isCity(h) ? nameOf(h) : `${tr("Places near")} ${nameOf(h)}`);
   function address(...parts) {
     const next = `#${parts.map((s) => encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3A/g, ":")).join("/")}`, step = next.startsWith("#place/") && location.hash.startsWith("#place/");
@@ -532,54 +532,87 @@ export function createPlacesMode(globe) {
     return nodes;
   }
 
-  // The title of a list, "Museums near central Paris". Its last words and the pin both open the other points it can start from:
-  // the middle of the city, its landmarks, where you are, or anything typed. `move` asks for the same list around that point.
+  // The title of a list: "Museums in Paris", or "Museums near Eiffel Tower" once its starting point is moved. Pressing the
+  // place, or the pin, makes those words the field where another point is typed, over one line of suggestions, and turns the
+  // pin into "where I am". `move` asks for the same list around the new point.
   function movableTitle(word, h, move) {
-    const box = el("div", "pl-from"), pin = pinButton(() => toggle());
-    box.hidden = true;
-    box.id = "pl-from";
-    pin.setAttribute("aria-controls", box.id);
-    const title = bigTitle(word, pointOf(h), () => toggle());
-    title.querySelector(".pl-where").setAttribute("aria-label", `${pointOf(h)}. Change the starting point`);
-    const say = note("");
-    say.setAttribute("aria-live", "polite");
-    const go = (spot) => { if (!box.isConnected) return; if (spot.name !== "you") globe.write(nameOf(spot)); globe.zoomTo(spot); move(spot); };
-    function toggle() {
-      box.hidden = !box.hidden;
-      pin.setAttribute("aria-expanded", String(!box.hidden));
-      if (!box.hidden && !box.childElementCount) fill();
+    const pin = pinButton(() => open()), title = bigTitle(word, nameOf(h), () => open()), name = title.querySelector(".pl-where");
+    const line = titleLine(title, pin), hints = el("div", "pl-hints");
+    name.setAttribute("aria-label", `${nameOf(h)}. Change the starting point`);
+    hints.hidden = true;
+    hints.setAttribute("aria-live", "polite");
+    const say = (text) => hints.replaceChildren(text);
+    const go = (spot) => { if (!line.isConnected) return; close(); if (spot.name !== "you") globe.write(nameOf(spot)); globe.zoomTo(spot); move(spot); };
+    const outside = (e) => { if (!line.contains(e.target) && !hints.contains(e.target)) close(); };
+    let input = null, me = null;
+    function close(back = false) {
+      document.removeEventListener("pointerdown", outside, true);
+      if (!input) return;
+      input.replaceWith(name);
+      me.replaceWith(pin);
+      input = me = null;
+      hints.hidden = true;
+      if (back) name.focus({ preventScroll: true });
     }
-    async function fill() {
+    async function open() {
       const same = nicetime.findCities(h.city).find((c) => c.exact && nicetime.kmBetween(cityOf(c.i), h) < 60);
       const center = cityOf(same ? same.i : nicetime.cityFor(h));
-      const field = cityField((i) => go(cityOf(i)), () => {
-        say.textContent = "Finding where you are…";
-        whereIAm((spot) => go({ ...cityOf(nicetime.cityFor(spot)), ...spot, name: "you" }), () => { say.textContent = "Couldn't tell where you are."; });
-      }, async (text) => {
-        say.textContent = `Looking for ${text}…`;
-        const spot = (await called(text, center)) ?? (await findWhere(text))?.city;
-        if (spot) go({ ...center, state: undefined, ...spot }); else say.textContent = `Nothing called ${text}.`;
+      const field = input = el("input", "pl-where pl-type");
+      Object.assign(field, { type: "text", autocomplete: "off", enterKeyHint: "search", placeholder: nameOf(h), size: Math.max(12, nameOf(h).length) });
+      field.setAttribute("aria-label", "Start from a landmark, an address or a city");
+      me = locationButton(() => {
+        say("Finding where you are…");
+        whereIAm((spot) => go({ ...cityOf(nicetime.cityFor(spot)), ...spot, name: "you" }), () => say("Couldn't tell where you are."));
       });
-      const points = [{ ...center, label: "City center" }];
-      if (!isCity(h) && h.name !== "you") points.push({ ...h, label: h.name });
-      const draw = () => choices("Start from", points.map((p, k) => [k, p.label]), (k) => nicetime.kmBetween(points[k], h) < 0.02, (k) => { const { label, ...spot } = points[k]; go(spot); });
-      let row = draw();
-      box.append(row, field, say);
-      const known = (await allLandmarks()).filter((p) => nicetime.kmBetween(p, center) < 20 && !points.some((q) => q.label === p.name));
-      points.push(...known.map((p) => ({ ...center, name: p.name, lat: p.lat, lng: p.lng, label: p.name })));
-      if (known.length) { const next = draw(); row.replaceWith(next); row = next; }
+      name.replaceWith(field);
+      pin.replaceWith(me);
+      const apart = (p) => nicetime.kmBetween(p, h) > 0.05;
+      let near = [], found = [];
+      const hint = () => {
+        const q = simple(field.value);
+        const landmark = (p) => ({ label: p.name, spot: { ...center, name: p.name, lat: p.lat, lng: p.lng } });
+        found = q ? [...near.filter((p) => simple(p.name).includes(q)).map(landmark),
+          ...nicetime.findCities(field.value).slice(0, 3).map(({ i }) => cityOf(i)).map((c) => ({ label: `${c.city}, ${c.country}`, spot: c, name: c.city }))]
+          : [...(apart(center) ? [{ label: "City center", spot: center }] : []), ...near.filter(apart).map(landmark)];
+        hints.replaceChildren(...found.map(({ label, spot }) => {
+          const b = el("button", "nt-choice", label);
+          b.type = "button";
+          b.onclick = () => go(spot);
+          return b;
+        }));
+      };
+      field.addEventListener("input", hint);
+      field.addEventListener("keydown", async (e) => {
+        if (e.key === "Escape") { e.stopPropagation(); close(true); return; }
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        const text = field.value.trim(), hit = found.find((f) => simple(f.name ?? f.label) === simple(text));
+        if (!text) { close(true); return; }
+        if (hit) { go(hit.spot); return; }
+        say(`Looking for ${text}…`);
+        const spot = (await called(text, center)) ?? (await findWhere(text))?.city;
+        if (input !== field) return;
+        if (spot) go({ ...center, state: undefined, ...spot }); else say(`Nothing called ${text}.`);
+      });
+      hints.hidden = false;
+      hint();
+      document.addEventListener("pointerdown", outside, true);
+      if (matchMedia("(pointer: fine)").matches) field.focus({ preventScroll: true }); // on a phone the keyboard waits for a press
+      near = (await allLandmarks()).filter((p) => nicetime.kmBetween(p, center) < 15);
+      if (input === field && !field.value) hint();
     }
-    return [titleLine(title, pin), box];
+    return [line, hints];
   }
 
   async function showKind(type, h, { back = null, zoom = false, limit = 20, subkind = null, labelOverride = null } = {}) {
     const mine = ++asked, kind = labelOverride ?? many(kindOf.get(type) ?? type), again = () => showKind(type, h, { back, limit, subkind, labelOverride }), move = (spot) => showKind(type, spot, { back, limit, subkind, labelOverride });
+    const titled = (places) => { const word = `${places.length ? kind : `No ${kind.toLowerCase()} found`} ${inOrNear(h, places)}`; return { word, title: `${word} ${nameOf(h)}` }; };
     here = h;
     globe.setPlace(h);
     globe.spots([]);
     if (zoom) globe.zoomTo(h);
     remember(h);
-    globe.showPage(...upTo(back), ...movableTitle(`${kind} near`, h, move), note("Looking…"));
+    globe.showPage(...upTo(back), ...movableTitle(`${kind} ${inOrNear(h)}`, h, move), note("Looking…"));
     const metaPromise = listsForKind(type, subkind);
     try {
       const still = () => mine === asked;
@@ -591,7 +624,7 @@ export function createPlacesMode(globe) {
         const ordered = rankForViewer(merged, h);
         const standards = await metaPromise;
         if (!still()) return;
-        showList({ title: ordered.length ? `${kind} near ${pointOf(h)}` : `No ${kind.toLowerCase()} found near ${pointOf(h)}`, word: ordered.length ? `${kind} near` : `No ${kind.toLowerCase()} found near`, move, places: ordered, from: h, back,
+        showList({ ...titled(ordered), move, places: ordered, from: h, back,
           after: [...(partial ? [note("Some sources didn’t answer. These results are partial.")] : []), ...renderStandardsFooter(standards)] });
       }, still);
     } catch (error) {
@@ -602,9 +635,9 @@ export function createPlacesMode(globe) {
       if (mine === asked) {
         if (fallback.length) {
           const ordered = rankForViewer(fallback, h);
-          showList({ title: `${kind} near ${pointOf(h)}`, word: `${kind} near`, move, places: ordered, from: h, back, after: renderStandardsFooter(standards) });
+          showList({ ...titled(ordered), move, places: ordered, from: h, back, after: renderStandardsFooter(standards) });
         } else {
-          failed(`Couldn't look for ${kind.toLowerCase()} near ${pointOf(h)}`, again);
+          failed(`Couldn't look for ${kind.toLowerCase()} ${inOrNear(h)} ${nameOf(h)}`, again);
         }
       }
     }
@@ -748,8 +781,8 @@ export function createPlacesMode(globe) {
         if (mine !== asked) return;
         const others = rankForViewer(unseen, from).slice(0,5);
         const every = () => showKind(p.type, from, { back });
-        const rows = others.map((x, n) => placeRow(x, () => { list = { title: `${many(p.kind)} near ${pointOf(from)}`, places: others, alternatives:places, from, again: every }; open(n); }, { kind: false, how: how() }));
-        const all = openable(el("div", "pl-act", `See the list near ${pointOf(from)}`), every);
+        const rows = others.map((x, n) => placeRow(x, () => { list = { title: `${many(p.kind)} ${inOrNear(from)} ${nameOf(from)}`, places: others, alternatives:places, from, again: every }; open(n); }, { kind: false, how: how() }));
+        const all = openable(el("div", "pl-act", `See the list ${inOrNear(from)} ${nameOf(from)}`), every);
         same.replaceChildren(...(rows.length ? [el("h3", "pl-group", "Another choice"), ...rows] : []),all);
         venuePage.resettle();
         rows.forEach((row, n) => row.setShot(leadOf(others[n])));
