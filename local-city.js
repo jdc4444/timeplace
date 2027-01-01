@@ -16,7 +16,7 @@ import { dress } from "./city-look.js?v=2027.40";
 import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.47";
 import { queryNearest } from "./places-client.js?v=2027.25";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.25";
-import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.25";
+import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.49";
 
 const ARCGIS_CSS_URL = "https://js.arcgis.com/4.34/esri/themes/light/main.css";
 const ARCGIS_BASE = "https://js.arcgis.com/4.34/@arcgis/core";

@@ -84,4 +84,3 @@ export function tempAt(temps, lat, lng) {
   return Number.isFinite(t) ? t : null;
 }
 
-export const degrees = (c) => `${Math.round(c)} °C / ${Math.round((c * 9) / 5 + 32)} °F`;

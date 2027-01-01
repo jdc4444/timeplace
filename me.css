@@ -71,7 +71,7 @@
 
 .me-home { display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.9rem; }
 .me-home .fi-link { margin-left: auto; padding: 0; border: 0; background: none; cursor: pointer; }
-.me-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 1.4rem; }
+.me-foot { display: flex; align-items: center; gap: 1.2rem; margin-top: 1.4rem; }
 .me-foot .me-go { margin-left: auto; }
 .me-back, .me-forget { padding: 0.4rem 0; border: 0; background: none; font: 400 13px/1.4 var(--type); cursor: pointer; text-align: left; }
 .me-forget { margin: 0.4rem 0 1.2rem; }

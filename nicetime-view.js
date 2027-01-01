@@ -1,17 +1,9 @@
 // What Nicetime shows beside the globe. Everything is set as text, never as HTML.
+import { degrees, figure, setUnits, shown, speed, SYSTEMS, units, wetness } from "./units.js?v=2027.49";
 import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2027.48";
 
 // ── Figures ──
 
-let unit = "both"; // "both" | "c" | "f"
-export const setUnit = (u) => { unit = u; };
-const celsius = (f) => Math.round(((f - 32) * 5) / 9);
-export const degrees = (f) => (unit === "c" ? `${celsius(f)} °C` : unit === "f" ? `${Math.round(f)} °F` : `${celsius(f)} °C / ${Math.round(f)} °F`);
-// In miles for who reads °F, in kilometres for who reads °C, and for who reads both as `miles` says.
-export const distance = (km, miles = false) => {
-  const mi = unit === "f" || (unit === "both" && miles), n = Math.max(0.1, mi ? km * 0.6214 : km);
-  return `${n < 10 ? n.toFixed(1) : Math.round(n).toLocaleString("en-US")}\u00a0${mi ? "mi" : "km"}`;
-};
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const rgb = (c) => `rgb(${c.join(",")})`;
 
@@ -145,7 +137,6 @@ export function yearTable(year, month, onMonth) {
   const table = el("table"), head = el("tr");
   for (const t of ["", "Nice", "Day", "Night", "Sunny", "Wet"]) head.append(el("th", "", t));
   table.append(head);
-  const brief = (f) => (unit === "both" ? `${celsius(f)}° / ${Math.round(f)}°` : `${unit === "c" ? celsius(f) : Math.round(f)}°`);
   year.forEach((y, m) => {
     const row = openable(el("tr", m === month ? "is-now" : ""), () => onMonth(m));
     const dot = el("i");
@@ -153,7 +144,7 @@ export function yearTable(year, month, onMonth) {
     const name = el("td", "", monthName(m).slice(0, 3));
     const nice = el("td", "", String(Math.round(y.score)));
     nice.prepend(dot);
-    row.append(name, nice, ...[brief(y.day), brief(y.night), Math.round(y.sunny), Math.round(y.wet)].map((t) => el("td", "", String(t))));
+    row.append(name, nice, ...[figure(y.day), figure(y.night), Math.round(y.sunny), Math.round(y.wet)].map((t) => el("td", "", String(t))));
     table.append(row);
   });
   box.append(table);
@@ -224,11 +215,7 @@ function skyRow(codes, dates) {
 }
 
 const top = (values, step) => Math.max(step, Math.ceil(Math.max(...values.filter((v) => v != null)) / step) * step);
-const F = (c) => (c * 9) / 5 + 32;
-const shown = (c) => (unit === "f" ? F(c) : c);
 const t = (c) => `${Math.round(shown(c))}°`;
-const speed = (v) => (unit === "f" ? `${Math.round(v * 0.6214)} mph` : `${Math.round(v)} km/h`);
-const wetness = (mm) => (unit === "f" ? `${(mm / 25.4).toFixed(2)} in` : `${mm < 10 ? mm.toFixed(1) : Math.round(mm)} mm`);
 
 // All the charts of a year or a forecast, read together: one pointer, one day.
 // `days` is { sunny, wet, other } a month for the year, or null; `scored` is a score and colour for each day of a forecast.
@@ -317,7 +304,7 @@ export function prefsView(state, { onChange, onReset, onClose }) {
   const view = document.createDocumentFragment();
   const title = openable(el("h2", "fi-name", "Preferences"), onClose);
   view.append(title);
-  view.append(heading("Temperatures in"), choices("Temperatures in", [["both", "°C and °F"], ["c", "°C"], ["f", "°F"]], (u) => state.unit === u, (u) => { state.unit = u; onChange("unit"); labels(); }));
+  view.append(heading("Units"), choices("Units", SYSTEMS, (u) => units() === u, (u) => { setUnits(u); onChange("unit"); labels(); }));
 
   view.append(heading("What feels right"));
   const track = el("div", "nt-profile"), base = el("div", "nt-profile-track"), tags = el("div", "nt-tags");

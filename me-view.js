@@ -2,11 +2,12 @@
 // It opens over any mode like Sources does, and closing it leaves the mode, the place and the day as they were.
 import * as you from "./about-you.js?v=2027.41";
 import { cityField } from "./city-field.js?v=2027.48";
-import { choices, degrees, heart } from "./nicetime-view.js?v=2027.48";
+import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.49";
+import { choices, heart } from "./nicetime-view.js?v=2027.49";
 import { el, listHeader, openable } from "./panel.js?v=2027.48";
 
 const TITLE = "Me";
-const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.41", import.meta.url).href });
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.49", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
 document.head.append(looks);
 
@@ -54,9 +55,9 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     show(TITLE,
       el("p", none ? "fi-note" : "me-words", none ? "A few questions about how you like to travel. Skip any of them." : words),
       open.length ? button("me-go", none ? "Start" : "Continue", () => { alone = false; question(open[0]); }) : null,
+      listHeader("Units"), choices("Units", SYSTEMS, (u) => units() === u, (u) => { setUnits(u); front(); }),
       ...(none ? [] : [listHeader("Your answers"), ...rows]),
       ...saved(),
-      listHeader("Temperatures in"), choices("Temperatures in", [["both", "°C and °F"], ["c", "°C"], ["f", "°F"]], (u) => weather.unit() === u, (u) => { weather.setUnit(u); front(); }),
       el("p", "fi-note", "All of this stays in this browser."),
       none ? null : forget());
   }
@@ -96,14 +97,16 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
   function question(q) {
     const questions = you.asked(), k = questions.findIndex((x) => x.id === q.id), body = el("div", "me-body"), foot = el("div", "me-foot");
     const go = (step) => { const next = you.asked()[you.asked().findIndex((x) => x.id === q.id) + step]; if (alone || !next) front(); else question(next); };
-    const next = button("me-go", "", () => go(1)), count = el("div", "fi-date");
+    const slider = SHOWN[q.id]; // what a slider shows is an answer when it is left as it is
+    const next = button("me-go", "", () => { if (slider && !has(q)) slider(); go(1); }), count = el("div", "fi-date");
     // Choosing art adds a page about art, so the count follows the presses.
     const tell = () => {
       const now = you.asked(), last = now.at(-1).id === q.id;
-      next.textContent = alone || (last && has(q)) ? "Done" : has(q) ? "Next" : last ? "Finish" : "Skip";
+      next.textContent = alone || (last && (slider || has(q))) ? "Done" : slider || has(q) ? "Next" : last ? "Finish" : "Skip";
       count.textContent = alone ? "" : `${now.findIndex((x) => x.id === q.id) + 1} of ${now.length}`;
     };
     if (!alone) foot.append(button("fi-link me-back", k ? "Back" : "Overview", () => (k ? go(-1) : front())));
+    if (slider && !has(q)) foot.append(button("fi-link me-back", alone ? "Leave unanswered" : "Skip", () => go(1)));
     foot.append(next);
     (BODY[q.id] ?? pick)(body, q, tell);
     tell();
@@ -130,6 +133,8 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     box.append(el("p", "fi-date", "As many as you like, the most important first."), row);
   }
   const pick = (box, q, tell) => dots(box, q, q.of, tell);
+
+  const SHOWN = { temperature: () => weather.setTemperature(weather.usual()), energy: () => you.setEnergy(you.answer("energy") ?? 50) };
 
   const BODY = {
     home(box, q, tell) {
@@ -187,7 +192,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
         const [low, high] = inputs.map((i) => Number(i.value)), at = (f) => `${((f - 30) / 80) * 100}%`;
         line.style.background = `linear-gradient(90deg, #0a84ff ${at(low - 10)}, #ffba00 ${at(low)}, #ffba00 ${at(high)}, #ff3b30 ${at(high + 10)})`;
         inputs.forEach((i) => i.setAttribute("aria-valuetext", degrees(Number(i.value))));
-        words.textContent = `${degrees(low)} to ${degrees(high)}${weather.temperature() ? "" : ", the usual"}`;
+        words.textContent = `${degrees(low)} to ${degrees(high)}`;
       };
       draw();
       box.append(words, track);
@@ -196,7 +201,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     energy(box, q, tell) {
       const words = el("p", "me-words"), input = Object.assign(el("input", "nt-weight"), { type: "range", min: 0, max: 100, step: 1, value: you.answer("energy") ?? 50 });
       input.setAttribute("aria-label", "From sleepy to bustling");
-      const draw = () => { const n = you.answer("energy"); words.textContent = n == null ? "Move the slider" : you.energyName(n); input.setAttribute("aria-valuetext", words.textContent); };
+      const draw = () => { words.textContent = you.energyName(Number(input.value)); input.setAttribute("aria-valuetext", words.textContent); };
       input.addEventListener("input", () => { you.setEnergy(Number(input.value)); draw(); tell(); });
       const ends = el("div", "nt-ends");
       ends.append(el("span", "", "Sleepy"), el("span", "", "Bustling"));

@@ -1,5 +1,6 @@
 // Good to know about a city: languages, getting around, paying, meals. Made from Wikivoyage, GeoNames and the IEC's list of plugs.
 // Each city's facts are fetched when it is opened. What is true of the whole country is shown as the country's.
+import { height } from "./units.js?v=2027.49";
 import { el } from "./panel.js?v=2027.48";
 
 const BASE = "./data/city-briefs/";
@@ -9,8 +10,8 @@ let index = null, looks = null;
 const load = (file) => fetch(BASE + file).then((r) => { if (!r.ok) throw new Error(`${file}: ${r.status}`); return r.json(); });
 const once = (file) => { if (!kept.has(file)) { const wait = load(file); kept.set(file, wait); wait.catch(() => kept.delete(file)); } return kept.get(file); };
 
-export function resolveBriefFile(list, { cityIndex, country } = {}) {
-  const mapped = list?.cities?.[String(cityIndex)], code = String(list?.countryByName?.[String(country ?? "").trim()] ?? "").toLowerCase();
+export function resolveBriefFile(list, { cityIndex, country, cc } = {}) {
+  const mapped = list?.cities?.[String(cityIndex)], code = String(cc ?? list?.countryByName?.[String(country ?? "").trim()] ?? "").toLowerCase();
   return Number.isInteger(mapped) ? `city-${mapped}.json` : code && list.countries?.includes(code) ? `country-${code}.json` : null;
 }
 
@@ -19,7 +20,8 @@ const page = (field) => decodeURIComponent(address(field?.source)?.pathname.spli
 // Said of the country: its own page, the list of countries, or the list of plugs.
 const ofCountry = (field, brief) => !brief.city || page(field).toLowerCase() === brief.country.toLowerCase() || /geonames\.org\/countries|iec\.ch/.test(field.source ?? "");
 const FIELDS = [["setting", "Setting"], ["language", "Languages"], ["transit", "Getting around"], ["taxi", "Taxis"], ["rideshare", "Ride apps"], ["payment", "Money"], ["meals", "Meals"], ["essentials", "Driving and plugs"]];
-const say = (field) => (field?.value === "Island" ? [] : Array.isArray(field?.items) ? field.items.filter((m) => m?.what).map((m) => `${[m.meal, m.hours && `(${m.hours})`].filter(Boolean).join(" ")}: ${m.what}`.replace(/^: /, "")) : typeof field?.value === "string" && field.value.trim() ? [field.value.trim()] : []);
+const inUnits = (text) => text.replace(/\(([\d,]+) m\)/, (_, m) => `(${height(Number(m.replaceAll(",", "")))})`);
+const say = (field) => (field?.value === "Island" ? [] : Array.isArray(field?.items) ? field.items.filter((m) => m?.what).map((m) => `${[m.meal, m.hours && `(${m.hours})`].filter(Boolean).join(" ")}: ${m.what}`.replace(/^: /, "")) : typeof field?.value === "string" && field.value.trim() ? [inUnits(field.value.trim())] : []);
 
 function credit(fields) {
   const line = el("p", "cb-credit"), by = new Map();

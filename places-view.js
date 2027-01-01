@@ -3,7 +3,8 @@ import { venueContext } from "./place-events.js?v=2027.25";
 import { showGoogle } from "./places-kit.js?v=2027.25";
 import { statusLabel, timeLine } from "./events.js?v=2027.25";
 import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.48";
-import { distance, heart } from "./nicetime-view.js?v=2027.48";
+import { distance } from "./units.js?v=2027.49";
+import { heart } from "./nicetime-view.js?v=2027.49";
 
 const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);
@@ -28,12 +29,7 @@ const BY = { walk: [4.8, 1.25], bike: [15, 1.3], car: [28, 1.4] };
 const minutes = (m) => (m < 60 ? `${Math.max(1, Math.round(m))} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`);
 const lasts = (km, how) => minutes((km * BY[how][1] * 60) / BY[how][0]);
 export const HOW = [[null, "Distance"], ["walk", "Walk"], ["bike", "Bike"], ["car", "Car"]];
-// The countries whose roads are signed in miles.
-const MILES = new Set(["United States", "United Kingdom", "Puerto Rico", "Liberia"]);
-let miles = false;
-export const inMilesAt = (country) => { miles = MILES.has(country); };
-const far = (km) => distance(km, miles);
-export const reach = (km, how) => (how ? lasts(km, how) : far(km));
+export const reach = (km, how) => (how ? lasts(km, how) : distance(km));
 const allWays = (km) => [["walk", 12], ["bike", 60], ["car", Infinity]].filter(([, most]) => km < most)
   .map(([how, ]) => `${lasts(km, how)} ${{ walk: "on foot", bike: "by bike", car: "by car" }[how]}`).join(" · ");
 
@@ -292,7 +288,7 @@ export function placePage(p, { up, from, mode, eventDay, eventNow, events = [], 
   // One line for each fact, hairlines between.
   const facts = el("div", "pl-facts");
   const fact = (...nodes) => { const kept = nodes.filter(Boolean); if (!kept.length) return; const d = el("div", "pl-fact"); d.append(...kept.map((n) => (typeof n === "string" ? el("span", "", n) : n))); facts.append(d); };
-  fact(full.kind && el("strong", "", full.kind), p.km != null && from && `${far(p.km)} from ${from}`, p.city && !from && p.city);
+  fact(full.kind && el("strong", "", full.kind), p.km != null && from && `${distance(p.km)} from ${from}`, p.city && !from && p.city);
   if (p.km != null && from) fact(...allWays(p.km).split(" · "));
   fact(full.address);
   const site = web(full.website), phone = full.phone && link(full.phone, `tel:${full.phone.replace(/[^+\d]/g, "")}`);

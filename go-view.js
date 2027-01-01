@@ -1,7 +1,8 @@
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
 import { daysInWords, shareOf, suggest, ADVICE } from "./go.js?v=2027.48";
 import { cityField } from "./city-field.js?v=2027.48";
-import { choices, degrees, distance, scoreBar } from "./nicetime-view.js?v=2027.48";
+import { choices, scoreBar } from "./nicetime-view.js?v=2027.49";
+import { degrees, distance, within } from "./units.js?v=2027.49";
 import { el, listHeader, note, openable } from "./panel.js?v=2027.48";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2027.48";
@@ -21,7 +22,7 @@ export function inWords(q, { when, where, kind } = {}) {
   const start = q.warm ? "where is it warm" : q.weather ? "where is the nicest weather" : "where should I go";
   const a = daysInWords(q.from, q.from), b = daysInWords(q.to, q.to);
   const days = when ?? (q.open ? "" : a === b ? `on ${a}` : MONTHS.includes(daysInWords(q.from, q.to)) ? `in ${daysInWords(q.from, q.to)}` : `${a} to ${a.split(" ")[0] === b.split(" ")[0] ? b.split(" ")[1] : b}`);
-  const place = where ?? (q.near && !q.fromHome ? (q.within ? `within ${Math.round(q.within)} km of ${q.near.name}` : `near ${q.near.name}`) : q.region ? `in ${q.region.name}` : q.fromHome || q.missing ? "" : "anywhere");
+  const place = where ?? (q.near && !q.fromHome ? (q.within ? `within ${within(q.within)} of ${q.near.name}` : `near ${q.near.name}`) : q.region ? `in ${q.region.name}` : q.fromHome || q.missing ? "" : "anywhere");
   const what = kind ?? (q.run ? "a marathon or race" : q.categories.map((c) => c.toLowerCase()).join(" or "));
   return [start, what && `for ${what}`, days, place].filter(Boolean).join(" ");
 }

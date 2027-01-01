@@ -2,11 +2,11 @@ import { cityField } from "./city-field.js?v=2027.48";
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
 import * as nicetime from "./nicetime.js?v=2027.48";
-import { areaRow, charts, choices, niceRow, pageHead, prefsView, setUnit, yearBars, yearTable } from "./nicetime-view.js?v=2027.48";
+import { areaRow, charts, choices, niceRow, pageHead, prefsView, yearBars, yearTable } from "./nicetime-view.js?v=2027.49";
 import { anticipateMap, listHeader, monthName, note, openable, textRow } from "./panel.js?v=2027.48";
 
 const KEEP = "small-world.nicetime";
-const FRESH = { unit: "both", prefs: { ...nicetime.STANDARD }, lines: true, fill: false, dots: true, wire: false, alone: false, every: false, saved: [], home: null };
+const FRESH = { said: false, prefs: { ...nicetime.STANDARD }, lines: true, fill: false, dots: true, wire: false, alone: false, every: false, saved: [], home: null };
 
 function recall() {
   try {
@@ -169,7 +169,7 @@ export function createNicetimeMode(globe) {
       pageHead(p, { name: p.city, up: parent, month: month(), saved: isSaved(key), onSave: () => toggle(key), onClose: back, plan: globe.planLink?.({ name: p.city, country: p.country, lat: p.lat, lng: p.lng }), onStreet: (host, full) => globe.openStreets({ ...globe.place(), coordPrecision: "city" }, host, full) }),
       yearBars(year, month(), globe.goToMonth), yearTable(year, month(), globe.goToMonth), box, brief,
       listHeader(near.length ? `Really nice in ${monthName(month())}, nearest first` : `No really nice city in ${monthName(month())}`), ...near.map((c) => cityRow(c)));
-    import("./city-briefs.js?v=2027.48").then((m) => m.fillCityBrief(brief, { cityIndex: i, country: p.country }, () => mine === asked, { open: true })).catch((error) => console.warn("No facts about this city", error));
+    import("./city-briefs.js?v=2027.49").then((m) => m.fillCityBrief(brief, { cityIndex: i, country: p.country }, () => mine === asked, { open: true })).catch((error) => console.warn("No facts about this city", error));
     drawCharts(i, box, year, mine);
     paint(near.map((c) => c.i));
     globe.tintMonths(year);
@@ -284,14 +284,13 @@ export function createNicetimeMode(globe) {
     let queued = 0;
     const apply = (what) => {
       keep();
-      if (what === "unit") setUnit(state.unit);
       if (what === "prefs") nicetime.setPrefs({ ...state.prefs });
       cancelAnimationFrame(queued);
       queued = requestAnimationFrame(() => { refresh(); paint(nicetime.nicest()); });
     };
     globe.showPage(prefsView(state, {
       onChange: apply, onClose: back,
-      onReset: () => { Object.assign(state.prefs, nicetime.STANDARD); apply("prefs"); },
+      onReset: () => { Object.assign(state.prefs, nicetime.STANDARD); state.said = false; apply("prefs"); },
     }), preview);
     refresh();
   }
@@ -312,17 +311,17 @@ export function createNicetimeMode(globe) {
     setHome(i) { if (i == null) { state.home = null; keep(); } else setHome(i); },
     locate,
     usual: () => ({ low: nicetime.STANDARD.night, high: nicetime.STANDARD.day }),
-    temperature: () => (STEPS.every((k) => state.prefs[k] === nicetime.STANDARD[k]) ? null : { low: state.prefs.night, high: state.prefs.day }),
+    // Someone who looked at the usual temperatures and left them has answered too: `said`.
+    temperature: () => (!state.said && STEPS.every((k) => state.prefs[k] === nicetime.STANDARD[k]) ? null : { low: state.prefs.night, high: state.prefs.day }),
     // Too cold and too hot move along, as far away as they were.
     setTemperature({ low, high }) {
+      state.said = true;
       const { cold, night, day, hot } = state.prefs;
       Object.assign(state.prefs, { cold: Math.max(30, Math.min(low - 1, low - (night - cold))), night: low, day: high, hot: Math.min(110, Math.max(high + 1, high + (hot - day))) });
       nicetime.setPrefs({ ...state.prefs });
       keep();
     },
-    clear() { state.home = null; for (const k of STEPS) state.prefs[k] = nicetime.STANDARD[k]; nicetime.setPrefs({ ...state.prefs }); keep(); },
-    unit: () => state.unit,
-    setUnit(u) { state.unit = u; setUnit(u); keep(); },
+    clear() { state.home = null; state.said = false; for (const k of STEPS) state.prefs[k] = nicetime.STANDARD[k]; nicetime.setPrefs({ ...state.prefs }); keep(); },
     saved: () => state.saved,
     toggle,
   };
@@ -337,13 +336,11 @@ export function createNicetimeMode(globe) {
     globe.scroll(scroll);
   }
 
-  setUnit(state.unit);
   nicetime.setPrefs({ ...state.prefs });
   return {
     about, redraw,
     openSaved(s) { if (s.kind === "city") showCity(nicetime.cityFor({ ...s, city: s.name })); else showList(whereOf(s), { fly: true }); },
     start() {
-      setUnit(state.unit);
       nicetime.setPrefs({ ...state.prefs });
       nicetime.setMonth(month());
       // A phone has no room beside the globe, so there the globe comes first and the list on request.

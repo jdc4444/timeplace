@@ -8,9 +8,9 @@ import { reach, whyNoAnswer } from "./lookups.js?v=2027.25";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.25";
 import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.48";
 import * as nicetime from "./nicetime.js?v=2027.48";
-import { choices } from "./nicetime-view.js?v=2027.48";
+import { choices } from "./nicetime-view.js?v=2027.49";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.48";
-import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.48";
+import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.49";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
@@ -163,11 +163,6 @@ export function createPlacesMode(globe) {
   const today = (new Date().getDay() + 6) % 7;
 
   const nameOf = (h) => h.name || h.city;
-  // Distances are written the way the country they are in writes them.
-  const measure = (...spots) => {
-    const h = spots.find(Boolean);
-    inMilesAt(h && (h.country || nicetime.city(nicetime.cityFor(h))?.country));
-  };
   function address(...parts) {
     const next = `#${parts.map((s) => encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3A/g, ":")).join("/")}`, step = next.startsWith("#place/") && location.hash.startsWith("#place/");
     if (next !== location.hash) history[step ? "replaceState" : "pushState"](null, "", next); // the arrows don't fill the history
@@ -288,7 +283,6 @@ export function createPlacesMode(globe) {
   // Every chosen kind at once, each with its nearest place as soon as that is known.
   function drawFront() {
     const mine = asked, now = front;
-    measure(now.here);
     if (here.name === "you") address("nearest"); // where someone stands isn't put in an address
     else address("nearest", `${spotAt(here).lat},${spotAt(here).lng}`, nameOf(here));
     at = -1;
@@ -375,7 +369,6 @@ export function createPlacesMode(globe) {
   function showList(next) {
     list = { ...next, again: next.again ?? (() => showList(next)), left: 0 };
     at = -1;
-    measure(next.from, next.places[0]);
     globe.setPlace(next.from);
     globe.spots(next.from ? [] : next.places);
     shot.show(null);
@@ -407,7 +400,6 @@ export function createPlacesMode(globe) {
 
   function showPlace(k, { zoom = true } = {}) {
     const mine = ++asked, p = list.places[k], same = el("div", "pl-same");
-    measure(list.from, p);
     at = k;
     address("place", `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, p.type || "-", p.name, p.id || "");
     shot.show(null);
@@ -521,7 +513,7 @@ export function createPlacesMode(globe) {
   function goodToKnow(at, isCurrent) {
     const slot = el("div");
     slot.hidden = true;
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.48").then((m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.49").then((m) => {
       const i = nicetime.cityFor(at);
       return m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
     }).catch((error) => console.warn("No facts about this city", error));
@@ -737,6 +729,14 @@ export function createPlacesMode(globe) {
       else suggest(text);
     },
     restart: start,
+    // The same page again, where it was: the units have changed.
+    redraw() {
+      const y = globe.scroll();
+      if (at >= 0) showPlace(at, { zoom: false });
+      else if (list?.front && list.front === front) front.fill();
+      else if (list?.from) list.again?.();
+      globe.scroll(y);
+    },
     kept: { saved: () => kept.saved, toggle }, // for the Me page
     openSaved(p) { address("place", `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, p.type || "-", p.name, p.id || ""); },
     pickedCity: pickCity,
