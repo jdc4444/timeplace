@@ -59,5 +59,5 @@ export function placeFromHash(hash) {
 
 export const linkedPlace = placeFromHash(globalThis.location?.hash);
 if (linkedPlace && canPreload(navigator) && !document.hidden) {
-  import("./open-cities.js?v=2028.26").then(city => city.prepareDetailed(linkedPlace)).catch(() => {});
+  import("./open-cities.js?v=2028.33").then(city => city.prepareDetailed(linkedPlace)).catch(() => {});
 }

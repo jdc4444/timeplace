@@ -2,6 +2,7 @@
 // pixel is 3 to 6 meters wide, and near the ground that is a smear. Here the land round the place gets
 // its own sharp aerial photo from the country's open survey, in the colors the city already has.
 // Without one the smear is evened out, and grass and soil get a fine grain. Nothing here delays the city.
+import { drawnIn } from "./drawn-ground.js?v=2028.33";
 const METERS = 111320, HALF = 280;
 const held = new WeakMap();
 
@@ -136,6 +137,10 @@ const ABOVE = /* glsl */ `
   vec3 fromAbove(vec2 at) { return swAbove(at, 1.0); }
 `;
 const patch = (text) => {
+  const t = photoIn(text);
+  return t === text ? text : drawnIn(t);
+};
+const photoIn = (text) => {
   if (!text.includes("vec3 fromAbove(vec2 at)")) return text;
   let t = text.replace("vec3 fromAbove(vec2 at) { return texture2D(uPhotoTile, onTile(at)).rgb; }", "vec3 swPlain(vec2 at, float less) { return texture2D(uPhotoTile, onTile(at), less).rgb; }");
   t = t.replace(/vec3 fromAbove\(vec2 at\) \{\n[\s\S]*?\n {2}\}\n/, (all) => all.replace("fromAbove(vec2 at)", "swPlain(vec2 at, float less)")
@@ -151,7 +156,7 @@ const patch = (text) => {
 /** Before the city's first program is built. */
 export function holdGround(canvas, gl) {
   if (held.has(canvas)) return;
-  const state = { box: [0, 0, HALF, 0], cast: [1, 1, 1], texture: null, turn: 1, gl }, seen = new WeakMap(), unit = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS) - 3; // the renderer uploads its own through the last one
+  const state = { box: [0, 0, HALF, 0], cast: [1, 1, 1], texture: null, turn: 1, gl, near: [0, 0, 1, 0], mid: [0, 0, 1, 0], colors: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], shapes: null }, seen = new WeakMap(), unit = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS) - 3; // the renderer uploads its own through the last one
   held.set(canvas, state);
   const source = gl.shaderSource, use = gl.useProgram, attach = gl.attachShader, ours = new WeakSet(), programs = new WeakSet();
   gl.shaderSource = function (shader, text) { const t = patch(text); if (t !== text) ours.add(shader); return source.call(gl, shader, t); };
@@ -168,14 +173,39 @@ export function holdGround(canvas, gl) {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, times); gl.pixelStorei(gl.UNPACK_ALIGNMENT, align); gl.activeTexture(was);
   };
   state.fill(state.empty, new ImageData(1, 1));
+  // The drawn shapes, close and wide, in one texture of two layers
+  state.shape = (images) => {
+    const size = images?.[0].width ?? 1, was = gl.getParameter(gl.ACTIVE_TEXTURE), kept = [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, gl.UNPACK_ALIGNMENT].map((k) => [k, gl.getParameter(k)]);
+    gl.activeTexture(gl.TEXTURE0 + unit - 1);
+    if (state.size !== size) {
+      gl.deleteTexture(state.shapes); state.size = size;
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, state.shapes = gl.createTexture());
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(size) + 1, gl.RGBA8, size, size, 2);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const e = gl.getExtension("EXT_texture_filter_anisotropic"); if (e) gl.texParameteri(gl.TEXTURE_2D_ARRAY, e.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    } else gl.bindTexture(gl.TEXTURE_2D_ARRAY, state.shapes);
+    if (images) {
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      images.forEach((image, k) => { gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, k, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, image); image.close(); });
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    }
+    for (const [k, v] of kept) gl.pixelStorei(k, v);
+    gl.activeTexture(was);
+  };
+  state.shape(null);
   gl.useProgram = function (program) {
     use.call(gl, program);
     if (!program || !programs.has(program)) return;
     let one = seen.get(program);
-    if (!one) { seen.set(program, one = { box: gl.getUniformLocation(program, "swBox"), cast: gl.getUniformLocation(program, "swCast"), turn: 0 }); const s = gl.getUniformLocation(program, "swGround"); if (s) gl.uniform1i(s, unit); }
+    if (!one) { seen.set(program, one = { box: gl.getUniformLocation(program, "swBox"), cast: gl.getUniformLocation(program, "swCast"), turn: 0 }); const s = gl.getUniformLocation(program, "swGround"); if (s) gl.uniform1i(s, unit);
+      for (const name of ["swShapes", "swNear", "swMid", "swLand", "swStreet", "swLawn"]) one[name] = gl.getUniformLocation(program, name);
+      if (one.swShapes) gl.uniform1i(one.swShapes, unit - 1); }
     if (one.turn === state.turn) return;
     one.turn = state.turn;
     gl.uniform4f(one.box, ...state.box); gl.uniform3f(one.cast, ...state.cast);
+    if (!one.swShapes) return;
+    gl.uniform4f(one.swNear, ...state.near); gl.uniform4f(one.swMid, ...state.mid);
+    ["swLand", "swStreet", "swLawn"].forEach((name, i) => gl.uniform3f(one[name], ...state.colors[i]));
   };
 }
 
@@ -191,6 +221,23 @@ export async function layGround(canvas, { photo, center, redraw }) {
     if (state.now !== mine || state.gl.isContextLost()) return done();
     const part = Math.min(1, (performance.now() - start) / 700);
     state.box = [...at, photo.half, part * part * (3 - 2 * part)];
+    state.turn++;
+    redraw(part < 1);
+    part < 1 ? requestAnimationFrame(step) : done();
+  })());
+}
+
+/** Puts the drawn shapes under a city and fades them in the first time. Later ones, round another spot, take their place at once. */
+export async function layShapes(canvas, { at, boxes, images, colors }, redraw) {
+  const state = held.get(canvas);
+  if (!state || state.gl.isContextLost()) return;
+  const first = !state.near[3], start = performance.now();
+  state.shape(images);
+  state.colors = colors;
+  await new Promise((done) => (function step() {
+    if (state.gl.isContextLost()) return done();
+    const part = first ? Math.min(1, (performance.now() - start) / 600) : 1, on = part * part * (3 - 2 * part);
+    [state.near, state.mid] = boxes.map((half) => [...at, half, on]);
     state.turn++;
     redraw(part < 1);
     part < 1 ? requestAnimationFrame(step) : done();

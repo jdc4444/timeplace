@@ -1,5 +1,6 @@
-import { groundPhoto, layGround } from "./ground.js?v=2028.26";
-import { fillAir, watchCanvases } from "./air.js?v=2028.26";
+import { groundShapes } from "./drawn-ground.js?v=2028.33";
+import { groundPhoto, layGround, layShapes } from "./ground.js?v=2028.33";
+import { fillAir, watchCanvases } from "./air.js?v=2028.33";
 import { orbitFromGaze } from "./landmark-camera.js?v=2028.05";
 // OpenCities (opencities.dev): real cities in fine detail, made by many hands. Where it has a spot, the
 // 3D view opens there. Code MIT, data ODbL: the credit in the corner of its map has to stay readable.
@@ -29,8 +30,8 @@ function readScene(id, opts) {
     if (!r.ok) throw new Error("City metadata unavailable");
     return r.json();
   });
-  const entry = backdrop = { id, scene: result.then(({ view, squares, center, photos, photoSpots }) => ({
-    view, ground: { id, center, photos, sharpest: photoSpots?.near }, squares: { spots: (squares?.spots || []).map(({ key, high }) => ({ key, high })) },
+  const entry = backdrop = { id, scene: result.then(({ view, squares, center, photos, photoSpots, files, look, style }) => ({
+    view, ground: { id, center, photos, sharpest: photoSpots?.near, look, style, map: baseAsset({ files, squares }, id) }, squares: { spots: (squares?.spots || []).map(({ key, high }) => ({ key, high })) },
   })).catch(() => {
     if (backdrop === entry) backdrop = null;
     return null;
@@ -50,7 +51,7 @@ export function baseAsset(manifest, id) {
   if (!files || !squares || !/^[a-zA-Z0-9_-]+$/.test(squares.made)) return null;
   const base = new URL(files);
   if (base.origin !== "https://maps.opencities.dev" || !base.pathname.startsWith("/" + id + "/")) return null;
-  return `${files}/squares/${squares.made}/${squares.packed ? "base-packed" : "base"}.json`;
+  return `${files}/squares/${squares.made}/${squares.floorSteps ? "base-steps" : squares.packed ? "base-packed" : "base"}.json`;
 }
 
 export async function prepareDetailed(at) {
@@ -237,9 +238,19 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
     // Another place in the same city gets its own ground, once the camera has come to it
     const moved = ({ at }) => {
       clearTimeout(waiting);
-      if (Math.hypot(at[0] - near[0], at[1] - near[1]) * 111320 > 60) waiting = setTimeout(() => { near = at; sharpen(photoAt(at)).catch(() => {}); }, 400);
+      if (Math.hypot(at[0] - near[0], at[1] - near[1]) * 111320 > 60) waiting = setTimeout(() => { near = at; draw(at).catch(() => {}); sharpen(photoAt(at)).catch(() => {}); }, 400);
     };
     sharpen(photo).catch(() => {});
+    // The drawn ground follows the eye: once it has come to rest away from the last spot, the shapes are painted again there
+    let drawn = null;
+    const redraw = (going) => { if (still) city.rest?.(!going); if (city.gaze) city.adopt?.(city.gaze()); };
+    const draw = async ([lat, lng]) => {
+      if (drawn && Math.hypot(lat - drawn[0], (lng - drawn[1]) * Math.cos(lat * RAD)) * 111320 < 90) return;
+      const mine = drawn = [lat, lng], scene = await cityBackdrop(place.id), shapes = scene && await groundShapes(scene.ground, { lat, lng });
+      if (!shapes || mine !== drawn || leaving.signal.aborted) return;
+      await layShapes(holder.querySelector("canvas"), shapes, redraw);
+    };
+    draw(camera.at).catch(() => {});
     return {
       id: place.id,
       park() {
@@ -283,7 +294,7 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
         city.time(date);
         const see = () => fillAir(holder.querySelector("canvas"), air, sunAt(date, spot).height, city.gaze?.().goal.distance ?? 1500);
         see();
-        holder.onwheel = holder.onpointerup = () => { clearTimeout(looking); looking = setTimeout(see, 200); };
+        holder.onwheel = holder.onpointerup = () => { clearTimeout(looking); looking = setTimeout(() => { see(); const at = city.gaze?.() && orbitFromGaze(city.gaze().cam).at; if (at) draw(at).catch(() => {}); }, 200); };
         const key = JSON.stringify(air);
         if (key === sky) return;
         sky = key;

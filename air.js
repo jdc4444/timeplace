@@ -1,5 +1,5 @@
 // The air over a city: how much rain, snow, cloud, mist and smoke there really is, for both 3D maps.
-import { holdGround } from "./ground.js?v=2028.26";
+import { holdGround } from "./ground.js?v=2028.33";
 const ask = async (host, path, at, when, names) => {
   const q = new URLSearchParams({ latitude: at.lat.toFixed(2), longitude: at.lng.toFixed(2) });
   if (when) { const hour = when.toISOString().slice(0, 13) + ":00"; q.set("start_hour", hour); q.set("end_hour", hour); }
