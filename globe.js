@@ -617,7 +617,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async (at, selected) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.40");
+  const city = await import("./local-city.js?v=2027.43");
   if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected);
 });
 
@@ -1059,7 +1059,7 @@ async function boot() {
     if (graphicsUnavailable) return;
     const dt = Math.min(0.05, (now - previous) * 0.001);
     previous = now;
-    if (streets?.isFullCityOpen() && !landing) { // it covers the globe, which waits as it was
+    if ((streets?.isFullCityOpen() || (drewGlobe && streets?.isResultMapOpen())) && !landing) { // it covers the globe, which waits as it was
       renderFrameId = requestAnimationFrame(render);
       return;
     }
@@ -1778,7 +1778,7 @@ function setupFestivalFireworks({
 
   async function openStreets(sel, host, full = false) {
     if (host) {
-      streets ??= await import("./local-city.js?v=2027.40");
+      streets ??= await import("./local-city.js?v=2027.43");
       if (landing || !host.isConnected) return;
       return streets.browseCity(host, full, {
         date: isoDay(thermalDay), ...sel, name: sel.name || sel.city,
@@ -1817,7 +1817,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.40");
+      streets ??= await import("./local-city.js?v=2027.43");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,

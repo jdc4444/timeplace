@@ -20,6 +20,9 @@ export function connectBrowser(host, at, open) {
   };
   expand.onclick = () => start(true);
   play.onclick = () => start(false);
+  // In Places the map occupies the viewport even when its expand button
+  // is below the fold. Only inline previews wait for the button itself.
+  const observed = host.closest(".in-places :is(.pl-list, .pl-front, .pl-page)") || host;
   const observer = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting || document.hidden || !host.isConnected) return;
     observer.disconnect();
@@ -27,11 +30,11 @@ export function connectBrowser(host, at, open) {
     if (canPreload(navigator)) start(false);
     else play.hidden = false;
   });
-  observer.observe(host);
+  observer.observe(observed);
   const resume = () => {
     if (document.hidden || host.classList.contains("requested")) return;
     observer.disconnect();
-    observer.observe(host);
+    observer.observe(observed);
   };
   document.addEventListener("visibilitychange", resume);
   host.stopObserving = () => {

@@ -1727,27 +1727,18 @@ input {
   color: #182230;
   border: 0;
 }
-/* While the map loads, a thin ring turns around the expand button. */
-.sw-preview.requested:not(.ready) > .fi-street::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 1px solid transparent;
-  border-top-color: #182230;
-  border-radius: 50%;
-  animation: preview-spin .9s linear infinite;
-}
-@keyframes preview-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .sw-preview.requested:not(.ready) > .fi-street::after { animation: none; }
-}
 .sw-preview > .fi-street {
-  top: 8px;
-  right: 8px;
+  top: 0;
+  right: 0;
   margin: 0;
-  width: 34px;
-  height: 34px;
-  padding: 7px;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  background: transparent;
+  border-radius: 0;
+}
+.sw-preview.ready > .fi-street::before {
+  filter: brightness(0) invert(1) drop-shadow(0 1px 2px #000b) drop-shadow(0 0 1px #0009);
 }
 /* Phosphor Light "arrows-out", the full-screen icon of SuperModal. */
 .sw-preview > .fi-street::before {
@@ -1758,7 +1749,7 @@ input {
   background: center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%23182230' d='M214 48v48a6 6 0 0 1-12 0V62.48l-45.76 45.76a6 6 0 0 1-8.48-8.48L193.52 54H160a6 6 0 0 1 0-12h48a6 6 0 0 1 6 6M99.76 147.76L54 193.52V160a6 6 0 0 0-12 0v48a6 6 0 0 0 6 6h48a6 6 0 0 0 0-12H62.48l45.76-45.76a6 6 0 0 0-8.48-8.48M208 154a6 6 0 0 0-6 6v33.52l-45.76-45.76a6 6 0 0 0-8.48 8.48L193.52 202H160a6 6 0 0 0 0 12h48a6 6 0 0 0 6-6v-48a6 6 0 0 0-6-6M62.48 54H96a6 6 0 0 0 0-12H48a6 6 0 0 0-6 6v48a6 6 0 0 0 12 0V62.48l45.76 45.76a6 6 0 0 0 8.48-8.48Z'/%3E%3C/svg%3E");
 }
 .sw-preview-play { left: 50%; top: 50%; transform: translate(-50%,-50%); padding: 10px 14px; cursor: pointer; }
-.sw-preview > button:hover { background: white; }
+.sw-preview-play:hover { background: white; }
 .sw-preview > button:focus-visible { outline: 2px solid #182230; outline-offset: 2px; }
 #local-city-stage.is-embedded {
   position: absolute;
@@ -1806,3 +1797,138 @@ input {
 .city-options button { display: block; width: 100%; text-align: left; padding: .4rem 0; }
 .city-locate:hover, .city-options button:hover { background: #fff6; }
 .city-field :focus-visible, .city-locate:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+
+
+/* The same linked provider credit, with no plate behind the lettering. */
+#local-city-stage .sw-detailed :is(.sw-credit-links, .sw-credit-toggle) {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 6px 10px max(6px, env(safe-area-inset-bottom)) !important;
+  border: 0;
+  background: transparent !important;
+  color: white !important;
+  font: 500 11px/1.35 system-ui, sans-serif !important;
+  text-align: right;
+  overflow-wrap: anywhere;
+  filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 2px #000a);
+  transition: opacity .24s ease, transform .35s cubic-bezier(.2,.75,.2,1);
+}
+.sw-credit-toggle { cursor: pointer; min-height: 36px; }
+.sw-credit-links { min-height: 36px; align-content: end; }
+.sw-credit-links a:hover { text-decoration: underline !important; }
+.sw-credit-toggle[aria-expanded="true"], .sw-credit-links[inert] {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(3px);
+}
+.sw-credit-toggle[aria-expanded="false"], .sw-credit-links:not([inert]) {
+  transition-delay: .12s !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #local-city-stage .sw-detailed :is(.sw-credit-links, .sw-credit-toggle) { transition: none !important; }
+}
+
+/* A city result uses the map as its canvas. The link in the reading
+   column still expands it, or puts it back beside the globe. */
+.in-places :is(.pl-front, .pl-list, .pl-page) .sw-preview:not(.as-preview) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: end;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 92px;
+  aspect-ratio: auto;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+}
+.in-places .pl-bar .sw-preview:not(.as-preview) { margin-left: auto; }
+.sw-map-toggle {
+  cursor: pointer;
+  font: 500 13px var(--type);
+  padding: 0 4px;
+  height: 44px;
+  color: #182230;
+  border: none;
+  background: none;
+}
+.sw-map-toggle:hover { text-decoration: underline; text-underline-offset: 4px; }
+.in-places .sw-preview:not(.as-preview) > :is(.fi-street,.sw-preview-play) {
+  position: static;
+  transform: none;
+  background: transparent;
+}
+.in-places .sw-preview:not(.as-preview) > .fi-street { order: 2; }
+.in-places .sw-preview:not(.as-preview) > .fi-street::before { filter: none; }
+.sw-preview.as-preview .sw-map-toggle {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  z-index: 3;
+  color: white;
+  text-shadow: 0 1px 3px #000, 0 0 2px #000;
+}
+#local-city-stage.is-result-map:not(.map-ready) { opacity: 0; pointer-events: none; }
+.viewport.in-places:has(> .is-result-map) { background: #fcfbf8; }
+.viewport.in-places { --map-left: clamp(360px, 38vw, 568px); }
+.viewport.in-places > #local-city-stage.is-result-map {
+  left: var(--map-left);
+  isolation: isolate;
+}
+.viewport.in-places:has(> .is-result-map.map-ready) :is(.stage,.zoom,.bottom-bar) { visibility: hidden; }
+@media (min-width: 901px) {
+  .viewport.in-places:has(> .is-result-map) :is(.festival-info, .search-container, .fi-detail, .fi-top-list) {
+    width: calc(var(--map-left) - 2 * var(--pl-edge));
+    padding-right: 0;
+  }
+  .viewport.in-places:has(> .is-result-map.map-ready) .festival-info { bottom: 52px; }
+  .viewport.in-places:has(> .is-result-map.map-ready) .corner {
+    left: var(--pl-edge);
+    right: auto;
+    bottom: 12px;
+  }
+  .viewport.in-places:has(> .is-result-map.map-ready) .corner .sources { visibility: visible; opacity: 1; }
+  .is-result-map::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(var(--pl-above) + 68px);
+    background: linear-gradient(#fcfbf8f5, #fcfbf8c9 55%, transparent);
+    pointer-events: none;
+  }
+  .in-places:has(.sw-preview) .pl-page .pl-shot {
+    position: relative;
+    inset: auto;
+    margin: .5rem 0 1rem;
+  }
+  .in-places:has(.sw-preview) .pl-page .pl-shot img { height: auto; max-height: 48dvh; }
+  .viewport.in-places:has(.pl-page .as-preview) :is(.stage,.bottom-bar,.sources) { visibility: visible; }
+  .in-places:has(> .is-result-map.map-ready) .pl-peek figcaption {
+    padding: 5px;
+    background: #fcfbf8;
+  }
+}
+@media (max-width: 900px) {
+  .viewport.in-places {
+    --map-top: calc(var(--pl-above) + 4rem);
+    --map-height: 35dvh;
+  }
+  .viewport.in-places > #local-city-stage.is-result-map {
+    inset: var(--map-top) 0 auto;
+    height: var(--map-height);
+  }
+  .viewport.in-places:has(> .is-result-map) #festival-info {
+    top: calc(var(--map-top) + var(--map-height) + 10px);
+    max-height: none;
+    bottom: 0;
+  }
+  .viewport.in-places:has(> .is-result-map.map-ready) .corner { visibility: hidden; }
+  #local-city-stage.is-result-map .sw-detailed :is(.sw-credit-toggle, .sw-credit-links) { padding-bottom: 6px !important; }
+}
+@media (max-width: 640px) {
+  .viewport.in-places { --map-top: calc(var(--pl-above) + 6rem); }
+}
