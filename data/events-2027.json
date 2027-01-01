@@ -2964,7 +2964,7 @@
   },
   {
     "id": "a-sea-for-borrowed-time-2027-n011-18",
-    "rank": 44,
+    "rank": 46,
     "name": "A Sea for Borrowed Time",
     "city": "Dublin",
     "country": "Ireland",
@@ -2978,13 +2978,16 @@
     "checked": "2026-12-30",
     "zone": "Europe/Dublin",
     "venue": "Irish Museum of Modern Art",
+    "building": "Royal Hospital Kilmainham",
+    "room": "House Galleries",
     "coordPrecision": "site",
     "desc": "Dublin’s Irish Museum of Modern Art partners with Sharjah Art Foundation for a landmark survey of contemporary Palestinian art spanning photography, film, and sculpture.",
     "details": "Taking its title from a verse by poet Mahmoud Darwish and co-curated by Hoor Al Qasimi and Seán Kissane inside the 17th-century Royal Hospital Kilmainham galleries, the exhibition gathers multigenerational works from Sharjah’s collection. Pieces by Tarek Al-Ghoussein, Basma Al Sharif, Simone Fattal, Khalil Rabah, and peers trace memory, displacement, and resilience.",
     "verified": {
       "dates": "2026-12-30",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "interior": "2027-01-01"
     }
   },
   {
@@ -14236,6 +14239,33 @@
       "dates": "2026-12-30",
       "venue": "2026-12-30",
       "point": "2026-12-30"
+    }
+  },
+  {
+    "id": "vianda-de-sant-antoni-2027-r0006",
+    "rank": 48,
+    "name": "Vianda de Sant Antoni",
+    "city": "Canillo",
+    "country": "Andorra",
+    "cat": "Food",
+    "lat": 42.5660954,
+    "lng": 1.6010794,
+    "start": "2027-01-17",
+    "end": "2027-01-17",
+    "status": "confirmed",
+    "source": "https://visitandorra.com/en/events/popular-escudelles/",
+    "checked": "2027-01-01",
+    "zone": "Europe/Andorra",
+    "time": "13:00",
+    "venue": "Plaça del Telecabina",
+    "coordPrecision": "site",
+    "desc": "Canillo marks Saint Anthony’s day with its traditional auction and a shared winter stew, the vianda, in Plaça del Telecabina.",
+    "details": "The auction starts at 1 pm and the stew is served from 1:30 pm. It opens Andorra’s round of popular escudelles, the communal stews that several parishes hold in January for Sant Antoni and Sant Sebastià.",
+    "verified": {
+      "dates": "2027-01-01",
+      "clock": "2027-01-01",
+      "venue": "2027-01-01",
+      "point": "2027-01-01"
     }
   },
   {
