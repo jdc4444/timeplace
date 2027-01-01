@@ -1584,8 +1584,6 @@ function setupFestivalFireworks({
         if (!me) {
           mePanel.textContent = "Loading…";
           const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.40"), nicetime.loadNicetime()]);
-          nicetime.createCities(globeGroup);
-          nicetime.showCities(mode === "nicetime" || mode === "nearest", { plain: mode === "nearest" });
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
