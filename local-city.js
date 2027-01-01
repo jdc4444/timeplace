@@ -427,26 +427,44 @@ function setWikiSheetState(nextState) {
   }
 }
 
-async function openWikipediaArticle(rawTitle, { metaText = "", initialState = "peek" } = {}) {
+// Places without an article: the sheet stays closed for them, and their card has no Wikipedia button
+const withoutArticle = new Set();
+
+function noArticle(rawTitle) {
+  withoutArticle.add(rawTitle);
+  for (const b of actionsEl?.querySelectorAll("[data-wiki]") || []) if (b.dataset.wiki === rawTitle) b.remove();
+  setWikiSheetState("collapsed");
+  return false;
+}
+
+// The sheet opens once there is something to read. `asked`: someone pressed for it, so a failed connection is told.
+// `switching`: another language for the open article, so the sheet stays and the way back with it.
+async function openWikipediaArticle(rawTitle, { metaText = "", initialState = "peek", asked = false, switching = false } = {}) {
   if (!rawTitle || !wikiSheetEl) return false;
+  if (!switching && withoutArticle.has(rawTitle)) return noArticle(rawTitle);
   wikiSubject = { rawTitle, metaText };
   const requested = wikiLanguageEl.value;
   let cleanTitle = /^[a-z]{2,3}:/i.test(rawTitle) ? "Wikipedia" : rawTitle;
   const myLock = ++wikiRequestLock;
-  if (browserView && !browserView.full) placeViewer(true);
+  const show = () => {
+    if (browserView && !browserView.full) placeViewer(true);
+    if (wikiState === "collapsed") setWikiSheetState(initialState);
+  };
   currentWikiTitle = cleanTitle;
   wikiTitleEl.textContent = cleanTitle;
   wikiMetaEl.textContent = metaText || "Wikipedia";
   wikiThumbEl.hidden = true;
   wikiBodyEl.replaceChildren(el("p", "", "Loading Wikipedia article…"));
-  setWikiSheetState(initialState);
+  if (wikiState !== "collapsed") setWikiSheetState(initialState);
   if (wikiInnerEl) wikiInnerEl.scrollTop = 0;
 
   try {
     const signal = AbortSignal.timeout(8500);
     const article = await localizedArticle(rawTitle, requested, signal);
     if (myLock !== wikiRequestLock) return false;
+    if (!switching && (article === undefined || (article === null && requested === "en"))) return noArticle(rawTitle);
     if (!article) {
+      show(); // the language menu is in the sheet
       wikiBodyEl.replaceChildren(el("p", "", "This article is unavailable in the selected language."));
       return false;
     }
@@ -457,10 +475,11 @@ async function openWikipediaArticle(rawTitle, { metaText = "", initialState = "p
     url.searchParams.set("action", "query");
     url.searchParams.set("titles", cleanTitle);
     url.searchParams.set("redirects", "1");
-    url.searchParams.set("prop", "extracts|pageimages|info");
+    url.searchParams.set("prop", "extracts|pageimages|info|pageprops");
     url.searchParams.set("explaintext", "1");
     url.searchParams.set("exsectionformat", "wiki");
     url.searchParams.set("inprop", "url");
+    url.searchParams.set("ppprop", "disambiguation");
     url.searchParams.set("piprop", "thumbnail");
     url.searchParams.set("pithumbsize", "640");
     url.searchParams.set("format", "json");
@@ -472,7 +491,10 @@ async function openWikipediaArticle(rawTitle, { metaText = "", initialState = "p
     if (myLock !== wikiRequestLock) return false;
 
     const page = Object.values(data?.query?.pages || {})[0];
-    if (!page || page.missing != null) {
+    const nothing = !page || page.missing != null || page.invalid != null || !page.extract?.trim();
+    // A list of things that share the name is not about this place
+    if (!switching && (nothing || page.pageprops?.disambiguation != null)) return noArticle(rawTitle);
+    if (nothing) {
       wikiBodyEl.replaceChildren(el("p", "", `No Wikipedia entry found for "${cleanTitle}".`));
       return false;
     }
@@ -507,9 +529,12 @@ async function openWikipediaArticle(rawTitle, { metaText = "", initialState = "p
     frag.append(extLink);
 
     wikiBodyEl.replaceChildren(frag);
+    show();
     return true;
   } catch {
-    if (myLock === wikiRequestLock) {
+    if (myLock === wikiRequestLock && wikiState === "collapsed" && !asked) setWikiSheetState("collapsed");
+    else if (myLock === wikiRequestLock) {
+      show();
       wikiBodyEl.replaceChildren(el("p", "", "Wikipedia article unavailable right now."));
     }
     return false;
@@ -896,7 +921,7 @@ function buildDom(hostContainer = document.body) {
   wikiLanguageEl.addEventListener("change", () => {
     try { localStorage.setItem("sw-wiki-language", wikiLanguageEl.value); } catch {}
     if (wikiSubject) openWikipediaArticle(wikiSubject.rawTitle, {
-      metaText: wikiSubject.metaText, initialState: wikiState === "full" ? "full" : "peek",
+      metaText: wikiSubject.metaText, initialState: wikiState === "full" ? "full" : "peek", switching: true,
     });
   });
   wikiExpandBtn = el("button", "sw-wiki-btn", "Expand");
@@ -1972,16 +1997,17 @@ function updateCard(sel, bldgInfo, weatherInfo, { keepWeatherLine = false } = {}
 
   actionsEl.replaceChildren();
   const wikiCandidate = articleFor(sel, bldgInfo);
-  if (wikiCandidate) {
+  if (wikiCandidate && !withoutArticle.has(wikiCandidate)) {
     const wikiBtn = el("button", "sw-place-btn", "Wikipedia");
     wikiBtn.type = "button";
+    wikiBtn.dataset.wiki = wikiCandidate;
     wikiBtn.addEventListener("click", () => {
       const metaBits = [
         displayHeight ? `${Math.round(displayHeight)} m` : null,
         sel.city || null,
         sel.country || null,
       ].filter(Boolean);
-      openWikipediaArticle(wikiCandidate, { metaText: metaBits.join(" · "), initialState: "peek" });
+      openWikipediaArticle(wikiCandidate, { metaText: metaBits.join(" · "), initialState: "peek", asked: true });
     });
     actionsEl.append(wikiBtn);
   }

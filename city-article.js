@@ -8,6 +8,7 @@ export function articleFor(sel, hit) {
     || sel.name || sel.city || explicit || hit?.wikipedia;
 }
 
+// undefined: there is no such article. null: there is one, but not in this language.
 export async function localizedArticle(rawTitle, language, signal) {
   const prefix = /^([a-z]{2,3}):(.+)$/i.exec(rawTitle);
   const source = prefix?.[1].toLowerCase() || "en";
@@ -20,7 +21,9 @@ export async function localizedArticle(rawTitle, language, signal) {
     const response = await fetch(url, { signal });
     if (!response.ok) throw new Error("Wikipedia language lookup failed");
     const data = await response.json();
-    title = Object.values(data.query?.pages || {})[0]?.langlinks?.find(l => l.lang === target)?.["*"];
+    const page = Object.values(data.query?.pages || {})[0];
+    if (!page || page.missing != null || page.invalid != null) return undefined;
+    title = page.langlinks?.find(l => l.lang === target)?.["*"];
     if (!title) return null;
   }
   return { title, language: target };
