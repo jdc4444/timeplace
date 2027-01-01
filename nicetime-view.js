@@ -1,8 +1,8 @@
-import { t as tr, locale } from "./app-language.js?v=2028.23";
+import { t as tr, locale } from "./app-language.js?v=2028.24";
 import { forecastFactors } from "./nicetime.js?v=2027.93";
 // What Nicetime shows beside the globe. Everything is set as text, never as HTML.
 import { degrees, distance, figure, setUnits, shown, speed, SYSTEMS, units, wetness } from "./units.js?v=2027.84";
-import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2028.23";
+import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2028.24";
 
 // ── Figures ──
 
@@ -33,16 +33,20 @@ export function scoreBar(p) {
   return bar;
 }
 
-function figures(p) {
-  const row = el("div", "nt-figures");
+function figures(p, all = false) {
+  const row = el("div", all ? "nt-figures is-all" : "nt-figures");
   const one = (text, label, color) => {
     const f = el("div");
     const n = el("div", "nt-figure", text);
-    n.style.color = inked(color);
+    if (color) n.style.color = inked(color);
     f.append(n, el("div", "nt-unit", tr(label)));
     return f;
   };
   row.append(one(degrees(p.day), "Day", tempColor(p.day)), one(String(Math.round(p.sunny)), "Sunny days", sunColor(p.sunny)));
+  if (all) {
+    row.children[0].after(one(degrees(p.night), "Night"));
+    row.append(one(String(Math.round(p.wet)), "Wet days"), one(`${Math.round(p.light)} h`, "Daylight"));
+  }
   return row;
 }
 
@@ -100,15 +104,19 @@ export function choices(label, items, isOn, onPick) {
 
 export function pageHead(p, { name, up, month, saved, onSave, onClose, onStreet, plan }) {
   const view = document.createDocumentFragment();
-  if (up) view.append(openable(el("div", "fi-link nt-up", up.name), up.go));
+  if (up || plan) {
+    const over = el("div", "nt-top nt-over");
+    if (up) over.append(openable(el("div", "fi-link nt-up", up.name), up.go));
+    if (plan) over.append(plan);
+    view.append(over);
+  }
   const title = el("div", "nt-top");
   const h = openable(el("h2", "fi-name", name), onClose);
   h.setAttribute("aria-label", `${name}. Back to the list`);
   title.append(h, heart(name, saved, onSave));
   const now = el("div", "nt-top nt-now");
   now.append(el("div", "fi-date", monthName(month)), scoreBar(p));
-  view.append(title, now, figures(p), el("div", "fi-date", more(p)));
-  if (plan) view.append(plan);
+  view.append(title, now, figures(p, true));
   if (onStreet) view.append(streetLink("City", onStreet, p));
   return view;
 }

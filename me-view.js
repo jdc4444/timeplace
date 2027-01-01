@@ -1,5 +1,5 @@
 import { refreshSources } from "./source-note.js?v=2027.84";
-import { t as tr, language, languages, setLanguage, locale } from "./app-language.js?v=2028.23";
+import { t as tr, language, languages, setLanguage, locale } from "./app-language.js?v=2028.24";
 // The Me page: a few questions that unfurl under each other, what they say together, and everything kept with ♡.
 // It opens over any mode like Sources does, and closing it leaves the mode, the place and the day as they were.
 import * as you from "./about-you.js?v=2028.03";
@@ -9,8 +9,8 @@ import { cityField, NOT_PLACED } from "./city-field.js?v=2028.04";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
 import { city, cityFor } from "./nicetime.js?v=2027.93";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
-import { choices, heart } from "./nicetime-view.js?v=2028.20";
-import { el, openable } from "./panel.js?v=2028.23";
+import { choices, heart } from "./nicetime-view.js?v=2028.24";
+import { el, openable } from "./panel.js?v=2028.24";
 
 const listHeader = text => el("h3", "me-section", tr(text));
 const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.98", import.meta.url).href });

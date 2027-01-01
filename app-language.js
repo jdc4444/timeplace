@@ -45,6 +45,8 @@ const copy = {
   "Anything": ["Todo","Tout","不限类别"],
   "Day": ["Día","Jour","白天"],
   "Night": ["Noche","Nuit","夜间"],
+  "Wet days": ["Días de lluvia","Jours de pluie","雨天数"],
+  "Daylight": ["Luz","Lumière","日照"],
   "Sunny days": ["Días soleados","Jours ensoleillés","晴天数"],
   "wet day": ["día de lluvia","jour de pluie","个雨天"],
   "wet days": ["días de lluvia","jours de pluie","个雨天"],
