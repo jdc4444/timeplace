@@ -77,9 +77,7 @@ export function createLayer(THREE, parent, radius, today, { name, fragment, chan
     };
     moving = requestAnimationFrame(step);
   }
-  async function load(key, day) {
-    const map = await read(day, wide);
-    if (wanted !== key) return;
+  function draw(key, map) {
     const texture = new THREE.DataTexture(map.data, map.width, map.height, channels === 2 ? THREE.RGFormat : THREE.RedFormat);
     texture.wrapS = THREE.RepeatWrapping;
     texture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -101,14 +99,23 @@ export function createLayer(THREE, parent, radius, today, { name, fragment, chan
     asked = key;
     fade();
   }
-  let waiting;
-  /** Shown on a day that has been seen: this one, or an earlier one. Nobody has seen tomorrow's. */
-  return function show(on, day) {
+  let waiting, turn = 0, loading = null;
+  /** Shown on a day that has been seen: this one, or an earlier one. Nobody has seen tomorrow's.
+      `early` fetches the newest before anyone looks, so that it is there at once. */
+  return function show(on, day, early) {
     const now = today(), key = day > now ? null : day === now ? `now ${Math.floor(Date.now() / 6e4 / minutes)}` : day;
-    if (on === shown && key === wanted) return;
+    const changed = on !== shown || key !== wanted;
     shown = on; wanted = key;
+    if (changed) fade();
+    if (!key || key === asked || key === loading || !(on || (early && !asked && isNow(key)))) return;
     clearTimeout(waiting);
-    fade();
-    if (on && key && key !== asked) waiting = setTimeout(() => load(key, day === now ? "" : day).catch((error) => { console.warn(name + ":", error.message); if (wanted === key) wanted = null; /* asked again later */ }), 300);
+    const mine = ++turn;
+    loading = key;
+    waiting = setTimeout(async () => {
+      const put = (map) => { if (mine === turn) draw(key, map); };
+      try { put(await read(day === now ? "" : day, wide, put)); }
+      catch (error) { console.warn(name + ":", error.message); } // asked again later
+      if (mine === turn) loading = null;
+    }, isNow(key) ? 0 : 300); // the slider passes many days on its way to one
   };
 }

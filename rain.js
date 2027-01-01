@@ -1,7 +1,7 @@
 // The rain and snow falling now, over the Weather globe. Where radars stand, as they measured it about ten minutes ago
 // (RainViewer). Everywhere else, as NASA's satellites last saw it (IMERG), a few hours ago. Both come as colored pictures;
 // their own color keys turn them back into millimeters an hour, so that one look does for both.
-import { createLayer } from "./clouds.js?v=2027.76";
+import { createLayer } from "./clouds.js?v=2027.82";
 
 const NASA = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=IMERG_Precipitation_Rate_30min&SRS=EPSG:4326&BBOX=-180,-90,180,90&FORMAT=image/png&TRANSPARENT=true";
 const RADAR = "https://api.rainviewer.com/public/weather-maps.json";
@@ -65,9 +65,20 @@ async function radars(wide) {
 
 const read = (data, at, map) => data[at + 3] < 255 ? 0 : map.get(data[at] << 16 | data[at + 1] << 8 | data[at + 2]) ?? 0;
 
-async function picture(day, wide, credit) {
-  const [nasa, radar] = await Promise.all([satellites(day, wide), day ? null : radars(wide)].map((p) => Promise.resolve(p).catch((error) => { console.warn("Rain:", error.message); return null; })));
+// The radars answer first. Their part shows at once, and the satellites' joins it.
+async function picture(day, wide, credit, put) {
+  const safe = (p) => p.catch((error) => { console.warn("Rain:", error.message); return null; });
+  const sky = safe(satellites(day, wide)), ground = day ? null : safe(radars(wide));
+  if (ground) {
+    const first = await Promise.race([sky.then(() => null), ground]);
+    if (first) put(joined(null, first, wide, credit));
+  }
+  const [nasa, radar] = await Promise.all([sky, ground]);
   if (!nasa && !radar) throw new Error("No rain picture");
+  return joined(nasa, radar, wide, credit);
+}
+
+function joined(nasa, radar, wide, credit) {
   const width = wide, height = wide / 2, data = new Uint8Array(width * height * 2);
   for (let y = 0; y < height; y++) {
     const lat = Math.PI * (.5 - (y + .5) / height), m = radar && Math.floor(radar.size * (.5 - Math.asinh(Math.tan(lat)) / (2 * Math.PI)));
@@ -101,5 +112,5 @@ void main() {
 }`;
 
 export const createRain = (THREE, parent, radius, today, credit) => createLayer(THREE, parent, radius, today, {
-  name: "Rain", fragment: FRAGMENT, channels: 2, minutes: 10, order: 2.2, read: (day, wide) => picture(day, wide, credit),
+  name: "Rain", fragment: FRAGMENT, channels: 2, minutes: 10, order: 2.2, read: (day, wide, put) => picture(day, wide, credit, put),
 });
