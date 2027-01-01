@@ -1,4 +1,4 @@
-import { canPreload } from "./city-preload.js?v=2027.24";
+import { canPreload } from "./city-preload.js?v=2027.25";
 
 let catalog;
 const directory = "./data/city-posters/";

@@ -1,9 +1,9 @@
-import { venueContext } from "./place-events.js?v=2027.24";
+import { venueContext } from "./place-events.js?v=2027.25";
 // What Nearest and Anywhere show beside the globe. Everything is set as text, never as HTML.
-import { showGoogle } from "./places-kit.js?v=2027.24";
-import { statusLabel, timeLine } from "./events.js?v=2027.24";
-import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.24";
-import { distance, heart } from "./nicetime-view.js?v=2027.24";
+import { showGoogle } from "./places-kit.js?v=2027.25";
+import { statusLabel, timeLine } from "./events.js?v=2027.25";
+import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.25";
+import { distance, heart } from "./nicetime-view.js?v=2027.25";
 
 const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);

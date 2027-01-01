@@ -60,10 +60,10 @@ export function placeFromHash(hash) {
 export const linkedPlace = placeFromHash(globalThis.location?.hash);
 if (linkedPlace && canPreload(navigator) && !document.hidden) {
   const hash = location.hash;
-  import("./city-browser.js?v=2027.24").then(({ preparePoster }) => {
+  import("./city-browser.js?v=2027.25").then(({ preparePoster }) => {
     if (hash !== location.hash) return;
     const [, , kind, name] = hash.split("/");
     return preparePoster({ ...linkedPlace, name: decodeURIComponent(name || ""), coordPrecision: kind });
   }).catch(() => {});
-  import("./open-cities.js?v=2027.24").then(city => city.prepareDetailed(linkedPlace)).catch(() => {});
+  import("./open-cities.js?v=2027.25").then(city => city.prepareDetailed(linkedPlace)).catch(() => {});
 }

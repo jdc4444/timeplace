@@ -1,12 +1,12 @@
-import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.24";
-import { coversLand } from "./terrain-pack.js?v=2027.24";
-import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.24";
-import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.24";
-import { eventSlot } from "./event-time.js?v=2027.24";
-import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2027.24";
-import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.24";
+import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.25";
+import { coversLand } from "./terrain-pack.js?v=2027.25";
+import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.25";
+import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.25";
+import { eventSlot } from "./event-time.js?v=2027.25";
+import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2027.25";
+import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.25";
 import * as THREE from "./vendor/three.module.js";
-import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.24";
+import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.25";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import {
   createForecastTexture,
@@ -18,17 +18,17 @@ import {
   setAtlasDay,
   setLandMask,
   startAtlasBuild,
-} from "./thermal-layer.js?v=2027.24";
-import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.24";
-import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.24";
-import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.24";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.24";
-import { setupSources } from "./sources.js?v=2027.24";
-import { createCountries, paintBorders } from "./countries.js?v=2027.24";
-import * as nicetime from "./nicetime.js?v=2027.24";
-import { createNicetimeMode } from "./nicetime-mode.js?v=2027.24";
-import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.24";
-import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.24";
+} from "./thermal-layer.js?v=2027.25";
+import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.25";
+import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.25";
+import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.25";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.25";
+import { setupSources } from "./sources.js?v=2027.25";
+import { createCountries, paintBorders } from "./countries.js?v=2027.25";
+import * as nicetime from "./nicetime.js?v=2027.25";
+import { createNicetimeMode } from "./nicetime-mode.js?v=2027.25";
+import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.25";
+import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.25";
 import {
   besideParent,
   parentEvent,
@@ -46,15 +46,15 @@ import {
   setVisibilityFilter,
   setSearchResults as setFireworksSearchResults,
   setMaxParticles,
-} from "./festival-fireworks.js?v=2027.24";
+} from "./festival-fireworks.js?v=2027.25";
 import {
   createLabelSystem,
   updateLabels,
   setLabelPlaces,
   setLabelTerrainExag,
   updateLabelVisibility,
-} from "./festival-labels.js?v=2027.24";
-import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.24";
+} from "./festival-labels.js?v=2027.25";
+import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.25";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
@@ -616,7 +616,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async (at, selected) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.24");
+  const city = await import("./local-city.js?v=2027.25");
   if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected);
 });
 
@@ -1669,7 +1669,7 @@ function setupFestivalFireworks({
 
   async function openStreets(sel, host, full = false) {
     if (host) {
-      streets ??= await import("./local-city.js?v=2027.24");
+      streets ??= await import("./local-city.js?v=2027.25");
       if (landing || !host.isConnected) return;
       return streets.browseCity(host, full, {
         date: isoDay(thermalDay), ...sel, name: sel.name || sel.city,
@@ -1708,7 +1708,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.24");
+      streets ??= await import("./local-city.js?v=2027.25");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,

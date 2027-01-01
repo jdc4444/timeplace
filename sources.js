@@ -1,5 +1,5 @@
 // Where everything on the page comes from. One page of words that opens over any mode and changes nothing else.
-import { el } from "./panel.js?v=2027.24";
+import { el } from "./panel.js?v=2027.25";
 
 const LIST = [
   ["Temperatures", [
@@ -36,7 +36,7 @@ export function setupSources(button, panel) {
   const back = el("button", "fi-link src-back", "Close");
   back.type = "button";
   back.addEventListener("click", () => show(false));
-  panel.append(back, el("div", "fi-name", "Sources"));
+  panel.prepend(back, el("div", "fi-name", "Sources"));
   for (const [what, parts] of LIST) {
     const line = el("div", "fi-date");
     for (const [name, url, after] of parts) {

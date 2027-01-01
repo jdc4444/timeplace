@@ -7,17 +7,17 @@
 //   map styles (Light/Dark/Streets/Satellite), Zoom/Tilt/Bearing sliders, 3D Buildings & Pins toggles,
 //   saved per-place cameras, click-any-building OSM/Wikipedia inspector, and nearby event/place skyline pins.
 
-import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.24";
-import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, regionalFraming, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.24";
-import { articleFor, localizedArticle } from "./city-article.js?v=2027.24";
-import { dayIndex } from "./calendar.js?v=2027.24";
-import { dayRankScore } from "./event-rank.js?v=2027.24";
-import { fetchEvents, COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js?v=2027.24";
-import { fetchFromLookups, lookups } from "./lookups.js?v=2027.24";
-import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.24";
-import { queryNearest, resolvePlace } from "./places-client.js?v=2027.24";
-import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.24";
-import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.24";
+import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
+import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, regionalFraming, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.25";
+import { articleFor, localizedArticle } from "./city-article.js?v=2027.25";
+import { dayIndex } from "./calendar.js?v=2027.25";
+import { dayRankScore } from "./event-rank.js?v=2027.25";
+import { fetchEvents, COORD_PRECISION, accessLabel, placeHierarchy } from "./events.js?v=2027.25";
+import { fetchFromLookups, lookups } from "./lookups.js?v=2027.25";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.25";
+import { queryNearest, resolvePlace } from "./places-client.js?v=2027.25";
+import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.25";
+import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.25";
 
 const ARCGIS_CSS_URL = "https://js.arcgis.com/4.34/esri/themes/light/main.css";
 const ARCGIS_BASE = "https://js.arcgis.com/4.34/@arcgis/core";
@@ -151,7 +151,7 @@ function ensureStylesheets(withArc = false) {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2027.24";
+    link.href = "./local-city.css?v=2027.25";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }
@@ -1300,9 +1300,9 @@ async function createScene(initialLat, initialLng, flight) {
   const scene = regionalScene ?? new WebScene({ portalItem: { id: OSM_3D_WEBSCENE_ID } });
   regionalScene = null;
 
-  footprintLayer = new GraphicsLayer({ title: "Small World Building Footprints" });
+  footprintLayer = new GraphicsLayer({ title: "Building footprints" });
   pinsLayer = new GraphicsLayer({
-    title: "Small World Nearby Pins",
+    title: "Nearby pins",
     elevationInfo: { mode: "relative-to-scene" },
     visible: currentPinsOn,
   });
