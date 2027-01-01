@@ -7,7 +7,7 @@ export function locationButton(onLocate) {
   button.className = "city-locate";
   button.title = "Use my location";
   button.setAttribute("aria-label", button.title);
-  button.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.8" fill="currentColor" stroke="none"/><path d="M12 1.5v3m0 15v3M1.5 12h3m15 0h3"/></svg>';
+  button.innerHTML = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><circle cx="10" cy="10" r="1.4" fill="currentColor" stroke="none"/><path d="M10 1.5V4m0 12v2.5M1.5 10H4m12 0h2.5"/></svg>';
   button.addEventListener("click", onLocate);
   return button;
 }

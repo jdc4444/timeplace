@@ -2,6 +2,7 @@
 .plan-name { margin-top: 0.2rem; }
 .plan-start, .plan-from { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; margin: 0.6rem 0; font: 400 14px/1.5 var(--type); font-variant-numeric: lining-nums; color: rgba(24, 34, 48, 0.78); pointer-events: auto; }
 .plan-start input { padding: 0.15rem 0; border: 0; border-bottom: 1px solid rgba(35, 53, 77, 0.44); border-radius: 0; background: none; font: 500 14px/1.4 var(--type); font-variant-numeric: lining-nums tabular-nums; color: rgba(17, 24, 34, 0.94); }
+.plan-start input:focus-visible { outline: none; border-bottom-color: currentColor; }
 .plan-press { padding: 0.2rem 0; border: 0; background: none; font: 400 13px/1.4 var(--type); font-variant-numeric: lining-nums; text-align: left; cursor: pointer; pointer-events: auto; }
 .plan-hint { margin: 0.4rem 0 0.2rem; font: 400 13px/1.45 var(--type); color: rgba(24, 34, 48, 0.72); }
 .plan-order { display: block; }
@@ -18,5 +19,5 @@
 .plan-tool { padding: 0.25rem 0; border: 0; background: none; font: 400 13px/1.4 var(--type); color: rgba(24, 34, 48, 0.66); cursor: pointer; pointer-events: auto; }
 .plan-tool:hover, .plan-step:hover { color: #000; }
 .plan-forget { margin: 1rem 0 0.5rem; }
-:is(.plan-press, .plan-tool, .plan-step, .plan-start input, .plan-event):focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
+:is(.plan-press, .plan-tool, .plan-step, .plan-event):focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
 .in-plan .festival-info .nt-choices { margin-bottom: 0.6rem; pointer-events: auto; }

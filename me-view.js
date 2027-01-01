@@ -1,13 +1,13 @@
 // The Me page: a few questions, one to a page, what they say together, and everything kept with ♡.
 // It opens over any mode like Sources does, and closing it leaves the mode, the place and the day as they were.
 import * as you from "./about-you.js?v=2027.41";
-import { cityField } from "./city-field.js?v=2027.48";
+import { cityField } from "./city-field.js?v=2027.53";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.49";
 import { choices, heart } from "./nicetime-view.js?v=2027.49";
 import { el, listHeader, openable } from "./panel.js?v=2027.48";
 
 const TITLE = "Me";
-const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.49", import.meta.url).href });
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.53", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
 document.head.append(looks);
 

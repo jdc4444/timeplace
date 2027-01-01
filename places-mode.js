@@ -1,4 +1,4 @@
-import { cityField, locationButton } from "./city-field.js?v=2027.48";
+import { cityField, locationButton } from "./city-field.js?v=2027.53";
 // The Nearest and Anywhere modes: what is open, and what each press leads to.
 // All map results come from open data. Places UI Kit runs separately, on demand.
 import { eventsAt } from "./place-events.js?v=2027.25";

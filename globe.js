@@ -30,9 +30,9 @@ import * as trips from "./trips.js?v=2027.48";
 import { asksWhere, readQuestion } from "./go.js?v=2027.48";
 import { createCountries, paintBorders } from "./countries.js?v=2027.48";
 import * as nicetime from "./nicetime.js?v=2027.48";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.49";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.53";
 import { heart } from "./nicetime-view.js?v=2027.49";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.49";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.53";
 import {
   besideParent,
   parentEvent,
@@ -1601,7 +1601,7 @@ function setupFestivalFireworks({
     if (!plan) {
       showRows("", [], () => null, [note("Loading…")]);
       try {
-        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.49"), import("./trip-line.js?v=2027.48")]);
+        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.53"), import("./trip-line.js?v=2027.48")]);
         tripLine ??= createTripLine(globeGroup);
         plan ??= await createPlanMode(forPlan);
       } catch (error) {
@@ -1624,11 +1624,11 @@ function setupFestivalFireworks({
       setLabelPlaces(stops.map((s) => ({ ...s, city: s.name })), { dots: stops.length > 0 });
       updateLabels();
     },
-    clearSearch: () => { _leaveSearch(); plan.redraw(); },
+    clearSearch: () => { _leaveSearch(); plan.asked(); plan.redraw(); },
     openEvent: async (e, day) => { await setMode("events"); if (mode === "events") showFestivalInfo(e, { zoom: true, context: { day } }); },
     async openCity(s) { await setMode("nicetime"); if (mode === "nicetime") nice.openSaved({ kind: "city", name: s.name, country: s.country, lat: s.lat, lng: s.lng }); },
     locate: (then) => nice.about.locate(() => then(nicetime.cityFor(nice.about.home())), () => setStatus("Your location isn't available. Type a city instead.", "warn")),
-    async ask(near) { await setMode("events"); if (mode === "events") _searchFor(near ? `where should I go near ${near.name}` : "where should I go"); },
+    get forGo() { return forGo; },
   };
   // "Add to plan", wherever a city or an event is shown. Once it is in, the same link opens the plan.
   function planLink(where, stay = () => ({})) {
@@ -1694,7 +1694,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.49"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.53"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -2894,7 +2894,7 @@ function setupFestivalFireworks({
       if (!nicetime.isLoaded() || !go) {
         showList("Loading cities…", []);
         try {
-          const [{ createGo }] = await Promise.all([import("./go-view.js?v=2027.49"), nicetime.loadNicetime()]);
+          const [{ createGo }] = await Promise.all([import("./go-view.js?v=2027.53"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime); // it knows home and what feels right
           go ??= await createGo(forGo);
         } catch (error) {
@@ -2921,7 +2921,7 @@ function setupFestivalFireworks({
         return;
       }
       if (mode !== "events") {
-        if (!asksWhere(query) || !readQuestion(query)) { searchPlaces(query, final); return; }
+        if (mode === "plan" || !asksWhere(query) || !readQuestion(query)) { searchPlaces(query, final); return; }
         const typing = !final && document.activeElement === input; // the answer is in Events, whatever mode it was asked in
         setMode("events", { keepSearch: true });
         if (typing) input.focus();
@@ -3241,7 +3241,7 @@ function setupFestivalFireworks({
         if (!searchActive) return;
         searchActive = false;
         if (mode === "nicetime") nice.back();
-        else if (mode === "plan") plan?.redraw();
+        else if (mode === "plan") { plan?.asked(); plan?.redraw(); }
         else spots.restart();
         // Nearest can keep showing its surroundings, but an explicit clear
         // must not refill the box with that city on the next tab.

@@ -79,4 +79,4 @@
 .me-panel :is(button, .me-row, input):focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
 .me-panel .me-go:focus-visible { border-radius: 999px; }
 @media (prefers-reduced-motion: reduce) { .me-dot i { transition: none; } }
-.me-panel .city-field input:focus-visible { outline-offset: -2px; } /* the panel cuts off what sticks out */
+.me-panel .city-field input:focus-visible { outline: none; border-bottom-color: currentColor; border-radius: 0; }

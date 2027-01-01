@@ -1,6 +1,6 @@
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
 import { daysInWords, shareOf, suggest, ADVICE } from "./go.js?v=2027.48";
-import { cityField } from "./city-field.js?v=2027.48";
+import { cityField } from "./city-field.js?v=2027.53";
 import { choices, scoreBar } from "./nicetime-view.js?v=2027.49";
 import { degrees, distance, within } from "./units.js?v=2027.49";
 import { el, listHeader, note, openable } from "./panel.js?v=2027.48";
@@ -14,7 +14,7 @@ document.head.append(looks);
 const KEEP = "small-world.go";
 const FIRST = 6; // rows before "More"
 const KINDS = ["Music", "Art", "Food", "Film", "Carnival", "Folk", "Religious", "Sports", "Nature", "Theater", "Architecture", "Literary"];
-const REGIONS = ["Europe", "Asia", "Southeast Asia", "Africa", "North America", "South America", "Caribbean", "Oceania"];
+const REGIONS = ["Europe", "Asia", "East Asia", "Southeast Asia", "South Asia", "Central Asia", "Middle East", "Africa", "North America", "South America", "Caribbean", "Oceania"];
 const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2027, m, 1).toLocaleDateString("en-US", { month: "long" }));
 
 // The question in the words the search bar takes, with one part changed.
@@ -38,7 +38,11 @@ export async function createGo(globe) {
   let q = null, page = null, share = 0, all = false, answer = null, turn = 0, languages = null, scroll = 0;
   const forecasts = new Map(); // city → its fifteen days, or null while they come
 
-  const think = () => suggest(q, { events: globe.events(), me: globe.me(), share, languages, forecastFor: (i) => forecasts.get(i) ?? null });
+  const think = () => {
+    const found = suggest(q, { events: globe.events(), me: globe.me(), share, languages, forecastFor: (i) => forecasts.get(i) ?? null });
+    if (globe.skip) for (const k of ["picks", "more", "further", "sun"]) found[k] = found[k].filter((c) => !globe.skip(c.where)); // already in the trip
+    return found;
+  };
 
   function row(c, why) {
     const { where, weather, event } = c;
@@ -82,7 +86,7 @@ export async function createGo(globe) {
     part(q.near ? `${q.within ? `Within ${distance(q.within)} of` : "Near"} ${q.near.name}` : q.region?.name ?? "Anywhere", () => [
       cityField((i) => ask({ where: `near ${placeName(i)}` }), () => globe.locate((i) => ask({ where: `near ${placeName(i)}` }))),
       choices("Where", [["anywhere", "Anywhere"], ...REGIONS.map((r) => [`in ${r}`, r])], (w) => (q.region ? w === `in ${q.region.name}` : !q.near && w === "anywhere"), (where) => ask({ where }))]);
-    part(q.run ? "Races" : q.categories.join(", ") || "Any event", () => [
+    part(q.run ? "Races" : q.categories.join(", ") || "Anything", () => [
       choices("What", [["", "Anything"], ...KINDS.map((k) => [k.toLowerCase(), k])], (k) => (k ? q.categories.some((c) => c.toLowerCase() === k) : !q.categories.length && !q.run), (kind) => ask({ kind }))]);
     return [line, edit];
   }

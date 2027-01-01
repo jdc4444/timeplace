@@ -1,17 +1,18 @@
 // Plan: a trip of several stops, with the days in each, the weather and events of those days and the way between.
 // The travel times are in plan.js, what is kept is in trips.js, and the globe comes in as `globe`.
 import { buildPlan, estimateTravel, formatDuration } from "./plan.js?v=2027.48";
-import { daysInWords, stays } from "./go.js?v=2027.48";
+import { daysInWords, readQuestion, stays } from "./go.js?v=2027.48";
 import * as kept from "./trips.js?v=2027.48";
-import { cityField } from "./city-field.js?v=2027.48";
+import { createGo } from "./go-view.js?v=2027.53";
+import { cityField } from "./city-field.js?v=2027.53";
 import { choices, scoreBar } from "./nicetime-view.js?v=2027.49";
-import { degrees, distance } from "./units.js?v=2027.49";
+import { degrees, distance, units } from "./units.js?v=2027.49";
 import { el, listHeader, note, openable } from "./panel.js?v=2027.48";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { inferAccess } from "./events.js?v=2027.25";
 import * as nicetime from "./nicetime.js?v=2027.48";
 
-const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./plan.css?v=2027.48", import.meta.url).href });
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./plan.css?v=2027.53", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
 document.head.append(looks);
 
@@ -150,8 +151,8 @@ export async function createPlanMode(globe) {
   function draw() {
     const mine = ++turn, t = kept.trip(), scroll = globe.scroll();
     const plan = work(t), page = [], all = kept.trips();
-    page.push(el("h2", "fi-name plan-name", kept.nameOf(t)));
     if (t.stops.length) {
+      page.push(el("h2", "fi-name plan-name", kept.nameOf(t)));
       const end = plan.end == null ? null : Math.min(LAST, plan.end);
       page.push(el("div", "fi-location", [end != null && daysInWords(dayIndex(t.start), end), count(nights(t), "night", "nights"), plan.km > 0 && distance(plan.km)].filter(Boolean).join(" · ")), startView(t));
       if (dates) {
@@ -160,7 +161,7 @@ export async function createPlanMode(globe) {
       }
       const order = shorter(t);
       if (order) page.push(press("fi-link plan-press plan-order", `Another order saves about ${formatDuration(order.saves).replace("~", "")}`, () => change((trip) => { trip.stops = order.order; })));
-    } else page.push(note("Add the places you want to go. You see the weather and what is on for your days, and how long the way is."));
+    }
 
     // Where it leaves from
     const from = el("div", "plan-from");
@@ -171,7 +172,7 @@ export async function createPlanMode(globe) {
       if (home) from.append(press("fi-link plan-press", `Start from ${home.name}`, () => change((trip) => { trip.origin = home; })), " ");
       from.append(press("fi-link plan-press", home ? "or another city" : "Add where you start from", () => { from.replaceChildren(cityField((i) => change((trip) => { trip.origin = placeName(i); }), locate((i) => change((trip) => { trip.origin = placeName(i); })))); from.querySelector("input").focus(); }));
     }
-    page.push(from);
+    if (from.childNodes.length) page.push(from);
 
     let leg = 0;
     plan.stops.forEach((s, k) => {
@@ -184,9 +185,9 @@ export async function createPlanMode(globe) {
       home.append(press("plan-tool", t.back ? "One way" : "Go back", () => change((trip) => { trip.back = !trip.back; })));
       page.push(home);
     }
-    page.push(listHeader(t.stops.length ? "Add a stop" : "First stop"), cityField((i) => add(i), locate((i) => add(i))));
-    page.push(press("fi-link plan-press", "Or ask where to go", () => globe.ask(t.stops.at(-1))));
     if (plan.legs.length) page.push(note("Travel times are estimates, without a timetable and without the way to the station or airport."));
+    if (t.stops.length) page.push(listHeader("Where to next?"));
+    page.push(next);
     if (t.stops.length) {
       let sure = false;
       const gone = press("plan-tool plan-forget", "Delete this trip", () => { if (!sure) { sure = true; gone.textContent = "Press again to delete it"; return; } kept.forget(); dates = null; draw(); fly(); });
@@ -197,6 +198,7 @@ export async function createPlanMode(globe) {
     if (t.stops.length) page.push(press("fi-link plan-press plan-order", "New trip", go(kept.begin)));
     globe.show(page);
     globe.scroll(scroll);
+    whereNext();
     globe.route([...(t.origin ? [t.origin] : []), ...t.stops], plan.legs.map((l) => ({ from: l.from, to: l.to, air: l.arc === "air" })));
 
     // The coming days by forecast, as soon as it is here
@@ -206,17 +208,42 @@ export async function createPlanMode(globe) {
       nicetime.loadForecastFor(nicetime.city(s.i)).then((f) => { forecasts.set(s.i, f); if (mine === turn && globe.isOpen()) draw(); }, () => {});
     }
   }
+  // ── Where to next: the page of "Where should I go?" itself, for the days after the last stop ──
+
+  const next = el("div", "plan-next");
+  let go = null, wish = null, asked = "";
+  const planned = (w) => kept.trip().stops.some((s) => nicetime.kmBetween(s, w) < 40);
+  async function whereNext() {
+    go ??= createGo({ ...globe.forGo, show: (nodes) => next.replaceChildren(...nodes), scroll: () => 0, pins() {}, skip: planned,
+      turnTo: (places) => { if (!kept.trip().stops.length && globe.isOpen()) globe.turnTo(places); }, planLink: addButton });
+    const t = kept.trip(), last = t.stops.at(-1), end = t.start && last ? Math.max(today(), dayIndex(t.start) + nights(t)) : null;
+    const q = { ...(wish ?? readQuestion("where should I go", { home: globe.home() })) };
+    if (last && (q.fromHome || q.missing || !wish)) Object.assign(q, { near: last, fromHome: false, missing: false });
+    if (q.open && end != null && end < LAST) Object.assign(q, { from: end, to: Math.min(LAST, end + 30), open: false });
+    const page = await go, key = JSON.stringify([q, globe.forGo.me(), t.stops.map((s) => [s.lat, s.lng]), globe.events().length, units()]);
+    if (key === asked || !globe.isOpen()) return;
+    asked = key;
+    page.open(q);
+  }
+  function addButton(where, stay) {
+    const b = press("fi-link plan-add", "Add to plan", (e) => { e.stopPropagation(); kept.add(where, stay()); wish = null; dates = null; globe.clearSearch(); globe.scroll(0); fly(); }, `Add ${where.name} to your plan`);
+    b.addEventListener("keydown", (e) => e.stopPropagation());
+    return b;
+  }
   const locate = (then) => () => globe.locate(then);
   function add(i) { kept.add(placeName(i)); dates = null; draw(); fly(); }
   function fly() { const t = kept.trip(); if (t.stops.length) globe.turnTo(t.stops); }
 
   return {
-    start() { draw(); fly(); const t = kept.trip(); if (t.start) globe.day(dayIndex(t.start)); },
+    start() { wish = null; draw(); fly(); const t = kept.trip(); if (t.start) globe.day(dayIndex(t.start)); },
     stop() { turn++; },
     redraw: draw,
+    asked() { wish = null; },
     places: () => kept.trip().stops,
     // A city typed in the search bar: Enter adds it, and until then the list shows what it could be.
     find(text, final) {
+      const q = readQuestion(text, { home: globe.home() });
+      if (q) { wish = q; draw(); if (kept.trip().stops.length) next.scrollIntoView({ block: "start" }); return false; }
       const hits = nicetime.findCities(text);
       if (final && hits.length) { add(hits[0].i); return true; }
       globe.show([listHeader(hits.length ? "Add to the trip" : "No such city"), ...hits.slice(0, 12).map(({ i }) => {
