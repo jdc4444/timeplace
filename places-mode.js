@@ -170,7 +170,7 @@ function recall() {
   const fresh = { recent: [], asked: [], saved: [], how: null };
   try {
     const value = { ...fresh, ...JSON.parse(localStorage.getItem(KEEP)) };
-    if (value.historyEnabled !== true) { value.asked = []; value.recent = []; }
+    if (value.historyEnabled === false) { value.asked = []; value.recent = []; }
     return value;
   } catch { return fresh; }
 }
@@ -269,7 +269,7 @@ export function createPlacesMode(globe) {
   }
 
   function remember(h) {
-    if (!kept.historyEnabled || h.name === "you") return;
+    if (kept.historyEnabled === false || h.name === "you") return;
     const mini = { name: h.name, city: h.city, country: h.country, state: h.state, lat: h.lat, lng: h.lng };
     kept.recent = [mini, ...kept.recent.filter((r) => nameOf(r) !== nameOf(h) || r.country !== h.country)].slice(0, 8);
     keep();
@@ -706,7 +706,7 @@ export function createPlacesMode(globe) {
     list = null;
     at = -1;
     address("anywhere", text);
-    if (kept.historyEnabled) {
+    if (kept.historyEnabled !== false) {
       kept.asked = [text, ...kept.asked.filter((q) => simple(q) !== simple(text))].slice(0, 6);
       keep();
     }
@@ -918,7 +918,7 @@ export function createPlacesMode(globe) {
       globe.scroll(y);
     },
     kept: { saved: () => kept.saved, toggle,
-      historyEnabled: () => kept.historyEnabled === true,
+      historyEnabled: () => kept.historyEnabled !== false, // on until someone turns it off
       setHistory(on) {
         kept.historyEnabled = on;
         if (!on) { kept.recent = []; kept.asked = []; }

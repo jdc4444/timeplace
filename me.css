@@ -112,7 +112,6 @@
 .me-home { display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.9rem; }
 .me-home .fi-link { margin-left: auto; padding: 0; border: 0; background: none; cursor: pointer; }
 .me-foot { display: flex; align-items: center; gap: 1.2rem; margin-top: 1.4rem; }
-.me-foot .me-go { margin-left: auto; }
 .me-back, .me-forget { padding: 0.4rem 0; border: 0; background: none; font: 400 13px/1.4 var(--type); cursor: pointer; text-align: left; }
 .me-forget { margin: 0.4rem 0 1.2rem; }
 
@@ -121,4 +120,23 @@
 @media (prefers-reduced-motion: reduce) { .me-dot i { transition: none; } }
 .me-panel .city-field input:focus-visible { outline: none; border-bottom-color: currentColor; border-radius: 0; }
 
-.me-cameras > button { display: block; margin-block: .7rem; }
+/* The open question. It unfurls where the last one ended, and its answers come up one after another. */
+.me-deck { margin: 0.6rem 0 1.4rem; }
+.me-card { display: grid; grid-template-rows: 1fr; border-top: 1px solid rgba(36, 48, 64, 0.1); }
+.me-deck > :first-child { border-top: 0; }
+.me-card-in { min-height: 0; padding: 0.9rem 0 1.2rem; }
+.me-ask { margin: 0.15rem 0 0; font: 500 20px/1.25 var(--type); letter-spacing: -0.02em; color: #172637; outline: none; scroll-margin-top: 3.2rem; }
+.me-card .me-body { margin-top: 0.8rem; }
+.me-card.is-new { animation: me-unfurl 0.42s cubic-bezier(0.22, 0.7, 0.2, 1); }
+.me-card.is-new .me-card-in { overflow: clip; overflow-clip-margin: 4px; animation: me-rise 0.42s cubic-bezier(0.22, 0.7, 0.2, 1); }
+.me-card.is-new .me-dot { animation: me-pop 0.34s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; animation-delay: calc(0.1s + min(var(--k, 0), 24) * 18ms); }
+@keyframes me-unfurl { from { grid-template-rows: 0fr; } }
+@keyframes me-rise { from { opacity: 0; } }
+@keyframes me-pop { from { opacity: 0; transform: scale(0.6); } }
+@media (prefers-reduced-motion: reduce) { .me-card.is-new, .me-card.is-new * { animation: none !important; } }
+
+/* What this browser remembers, quietly under what is saved */
+.me-quiet { margin: 0.9rem 0 1.2rem; font: 400 13px/1.4 var(--type); color: rgba(24, 34, 48, 0.72); }
+.me-quiet .me-history { min-height: 36px; }
+.me-quiet .me-history input { appearance: none; display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid currentColor; border-radius: 4px; background: none; cursor: pointer; }
+.me-quiet .me-history input:checked::before { content: ""; width: 4px; height: 8px; margin-top: -2px; border: solid currentColor; border-width: 0 1.3px 1.3px 0; transform: rotate(45deg); }
