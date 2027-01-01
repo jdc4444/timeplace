@@ -7,6 +7,7 @@ import { inferAccess, isOff, VALID_CATEGORIES } from "./events.js?v=2027.25";
 import { parseSearchQuery, searchFestivals } from "./search.js?v=2027.37";
 import { lookupRegion, countryMatches } from "./data/un-subregions.js";
 import * as nicetime from "./nicetime.js?v=2027.48";
+import { bestVisaFor, isNoAdvanceVisa } from "./visas.js?v=2027.55";
 
 const clamp = (low, high, v) => Math.max(low, Math.min(high, v));
 const km = nicetime.kmBetween;
@@ -87,6 +88,7 @@ function placeAt(words, here) {
 const FILL = new RegExp(`\\b(?:${SUPER}|${PLACES}|${THINGS}|where|which|what|whats|what's|is|are|it|its|it's|has|have|the|a|an|i|we|you|me|my|us|should|could|can|do|does|did|would|will|shall|might|to|go|goes|going|travel|traveling|travelling|visit|fly|head|be|think|recommend|suggest|for|of|at|on|in|during|around|about|and|or|with|weather|climate|somewhere|someplace|some|anywhere|worldwide|world|whole|there|that|this|take|send|week|weeks|days?|weekend|long|short|nice|good|great|best|part|from|by|during|please|worth|see|happening|really|very|trip|year)\\b`, "g");
 const WARM = /\b(?:warm|warmest|hot|hottest|sunny|sunniest|sun|sunshine|beach|tropical)\b/, WEATHER = /\b(?:weather|climate|warm|warmest|hot|hottest|sunny|sunniest|sun|sunshine|cool|coolest|mild|dry|driest|beach|tropical)\b/;
 const RUN = /\b(?:marathons?|triathlons?|running|run|races?|cycling|sports?|ironman)\b/;
+const VISA_FREE = /\b(?:visa[- ]?free|without\s+a\s+visa|no\s+visa(?:\s+needed|\s+required)?)\b/;
 
 // Null when it is an ordinary search. `here` is what "near me" and no place at all mean: home, if it is known.
 export function readQuestion(text, { now = new Date(), home = null, here = home } = {}) {
@@ -106,7 +108,8 @@ export function readQuestion(text, { now = new Date(), home = null, here = home 
     }
   }
 
-  const tone = { weather: WEATHER.test(rest), warm: WARM.test(rest), run: RUN.test(rest) };
+  const tone = { weather: WEATHER.test(rest), warm: WARM.test(rest), run: RUN.test(rest), visaFree: VISA_FREE.test(rest) };
+  if (tone.visaFree) rest = rest.replace(new RegExp(VISA_FREE, "g"), " ");
   tone.event = !tone.weather && new RegExp(`\\b(?:${THINGS}|interesting|happening)\\b`).test(rest);
 
   let days = when(rest, now);
@@ -144,7 +147,7 @@ export function readQuestion(text, { now = new Date(), home = null, here = home 
   const anywhere = /\b(?:anywhere|worldwide|in\s+the\s+world)\b/.test(all);
   const fromHome = !near && !region && !anywhere && home && !missing;
   return { from, to, open, over, near: fromHome ? home : near, fromHome: !!fromHome, missing, within, region, categories,
-    weather: tone.weather, warm: tone.warm, event: tone.event || (!tone.weather && categories.length > 0), run: tone.run, unread };
+    weather: tone.weather, warm: tone.warm, event: tone.event || (!tone.weather && categories.length > 0), run: tone.run, visaFree: tone.visaFree, unread };
 }
 const CONTINENTS = ["southeast asia", "south east asia", "east asia", "south asia", "central asia", "middle east", "northern europe", "western europe", "eastern europe", "southern europe", "north america", "south america", "central america", "latin america", "north africa", "west africa", "east africa", "southern africa", "central africa", "europe", "africa", "asia", "oceania", "caribbean", "scandinavia", "balkans", "americas"];
 const capital = (s) => s.replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
@@ -247,14 +250,15 @@ function weatherOn(i, day, forecast) {
 
 const LIKES = { art: ["Art", "Design"], sport: ["Sports", "Adventure"], history: ["Historical", "Heritage"], nature: ["Nature"], music: ["Music"], food: ["Food"], architecture: ["Architecture"], theater: ["Theater", "Dance"], spiritual: ["Religious"], party: ["Carnival"] };
 const place = (k) => 0.72 ** k; // the first answer counts most
-export const USED = new Set(["home", "temperature", "languages", "getAround", "vibe", "interests", "energy"]); // the questions that reach this file
+export const USED = new Set(["home", "passports", "temperature", "languages", "getAround", "vibe", "interests", "caution", "energy"]); // the questions that reach this file
 const firstOf = (list, test) => { const k = list.findIndex(test); return k < 0 ? 0 : place(k); };
-function personal(me, q, event, where, languages, transitSets) {
+function personal(me, q, event, where, languages, transitSets, visa) {
   if (!me) return 1;
   let by = 1;
   if (event && !q.categories.length && !q.run && me.interests?.length) by *= 1 + 0.14 * firstOf(me.interests, (x) => LIKES[x]?.includes(event.cat));
   if (languages && me.languages?.length) by *= 1 + 0.04 * firstOf(me.languages, (l) => languages[where.code]?.includes(l));
   if (transitSets && me.getAround?.length) by *= 1 + 0.06 * firstOf(me.getAround, (m) => (m === "metro" ? transitSets.metro.has(where.i) : m === "bus" ? transitSets.bus.has(where.i) : false));
+  if (visa) by *= visa.s === "home" || visa.s === "free_movement" || visa.s === "visa_free" ? 1.04 : visa.s === "eta" || visa.s === "voa" ? 1.02 : visa.s === "visa_required" ? 0.95 : visa.s === "restricted" ? 0.88 : 1;
   if (me.vibe?.length) by *= 1 + 0.1 * firstOf(me.vibe, (v) => (v === "metropolis" ? where.pop >= 1e6 : v === "countryside" ? where.pop < 5e4 : false));
   if (me.energy != null) by *= 1 + 0.08 * ((me.energy - 50) / 50) * clamp(-1, 1, (Math.log10(Math.max(2e4, where.pop)) - 5.4) / 1.3);
   return clamp(0.88, 1.22, by);
@@ -267,7 +271,7 @@ export const EVENTS_SHARE = 0.55; // what events count for, and weather the rest
 export const shareOf = (q, usual = EVENTS_SHARE) => (q.weather ? 0.3 : q.event || q.run ? 0.75 : usual);
 
 // { picks, further, more, others }: the picks, best first. `forecastFor(i)` may give a city's fifteen days.
-export function suggest(q, { events, me = null, share = shareOf(q), forecastFor = () => null, languages = null, transit = null } = {}) {
+export function suggest(q, { events, me = null, share = shareOf(q), forecastFor = () => null, languages = null, transit = null, visas = null, advisories = null } = {}) {
   const transitSets = transit ? { metro: new Set(transit.metro ?? []), bus: new Set(transit.bus ?? []) } : null;
   const cities = new Map();
   for (const e of candidates(events, q)) {
@@ -276,14 +280,27 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
     cities.get(where).push(e);
   }
   const limit = q.within ?? Infinity, named = (c) => q.region?.countries?.some((x) => countryMatches(country(c), x));
+  const caution = me?.caution ?? "4";
+  const blockedByAdvisory = (w) => {
+    if (caution === "all") return false;
+    const advLevel = advisories?.[w.code]?.l;
+    if (caution === "3") return advLevel != null ? advLevel >= 3 : warned(country(w.country));
+    return advLevel != null ? advLevel >= 4 : warned(country(w.country));
+  };
+  const visaOf = (w) => (visas?.length && w.code ? bestVisaFor(w.code, visas) : null);
   const from = (c) => ({ ...c, km: q.near ? km(q.near, c) : null });
-  const allowed = (w) => (w.km ?? 0) <= limit && inRegion(w, q.region) && (!warned(country(w.country)) || named(w.country));
+  const allowed = (w, v = visaOf(w)) =>
+    (w.km ?? 0) <= limit &&
+    inRegion(w, q.region) &&
+    (!blockedByAdvisory(w) || named(w.country)) &&
+    (!v || v.s !== "restricted" || named(w.country)) &&
+    (!q.visaFree || !visas?.length || isNoAdvanceVisa(v));
   const scoreOf = (weather, thing) => Math.max(15, weather) ** (1 - share) * Math.max(15, thing) ** share;
 
   const found = [];
   for (const [at, list] of cities) {
-    const where = from(at), { i } = where;
-    if (!allowed(where)) continue;
+    const where = from(at), { i } = where, visa = visaOf(where);
+    if (!allowed(where, visa)) continue;
     const forecast = forecastFor(i);
     let best = null;
     for (let day = q.from; day <= q.to; day++) {
@@ -291,14 +308,14 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
       if (!today.length) continue;
       const weather = weatherOn(i, day, forecast), inside = indoors(today[0].e), thing = Math.min(100, today[0].v + 0.18 * (today[1]?.v ?? 0) + 0.08 * (today[2]?.v ?? 0));
       const felt = weather.score + inside * (Math.max(weather.score, 62) - weather.score);
-      const score = scoreOf(felt, thing) * personal(me, q, today[0].e, where, languages, transitSets);
+      const score = scoreOf(felt, thing) * personal(me, q, today[0].e, where, languages, transitSets, visa);
       if (!best || score > best.score + 1e-9) best = { score, day, weather, event: today[0].e, others: today.slice(1).map((t) => t.e), thing };
     }
     if (!best || (q.warm && best.weather.day < 68)) continue;
     // The days to be there: as long as it lasts, up to five, and within what was asked.
     const start = Math.max(q.from, dayIndex(best.event.start)), end = Math.min(q.to, dayIndex(best.event.end || best.event.start));
     const first = Math.max(start, Math.min(best.day, end - 4));
-    found.push({ ...best, where, from: first, to: Math.min(end, first + 4) });
+    found.push({ ...best, where, visa, advisory: advisories?.[where.code] ?? null, from: first, to: Math.min(end, first + 4) });
   }
 
   // Going outward: a city is worth it when it beats everything closer. Nearly as good will do while it is near.
@@ -324,12 +341,12 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
     const middle = Math.round((q.from + q.to) / 2), busy = new Set(found.map((c) => c.where.i));
     for (const i of nicetime.rankedCities()) {
       if (busy.has(i)) continue;
-      const where = from({ ...nicetime.city(i), code: nicetime.codeOf(i) });
+      const where = from({ ...nicetime.city(i), code: nicetime.codeOf(i) }), visa = visaOf(where);
       const beyond = (where.km ?? 0) > (q.within ?? NEAR);
-      if ((beyond && q.within) || !allowed(where)) continue;
+      if ((beyond && q.within) || !allowed(where, visa)) continue;
       const weather = weatherOn(i, middle, forecastFor(i));
       if ((q.warm && weather.day < 68) || (beyond && weather.score < 80)) continue;
-      (beyond ? away : sun).push({ where, weather, day: middle, from: Math.max(q.from, middle - 2), to: Math.min(q.to, middle + 2), event: null, others: [], score: scoreOf(weather.score, 38) * personal(me, q, null, where, languages, transitSets) });
+      (beyond ? away : sun).push({ where, visa, advisory: advisories?.[where.code] ?? null, weather, day: middle, from: Math.max(q.from, middle - 2), to: Math.min(q.to, middle + 2), event: null, others: [], score: scoreOf(weather.score, 38) * personal(me, q, null, where, languages, transitSets, visa) });
     }
     sun.sort(order);
     // None near enough: then the closest ones where it is really nice.

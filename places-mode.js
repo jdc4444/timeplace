@@ -6,7 +6,7 @@ import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
 import { reach, whyNoAnswer } from "./lookups.js?v=2027.25";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.25";
-import { findLeads, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.56";
+import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.56";
 import * as nicetime from "./nicetime.js?v=2027.48";
 import { choices } from "./nicetime-view.js?v=2027.57";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.57";
@@ -117,9 +117,9 @@ async function acrossTheWorld(text) {
   });
 }
 
-// What is told about a place: the first source that has something, as far as anyone tells it.
+// What is told about a place: the first English source that has something, as far as anyone tells it.
 function told(...texts) {
-  const all = texts.map(tidy).filter(Boolean), start = (t) => t.slice(0, 40);
+  const all = texts.map(tidy).filter((t) => t && isEnglishProse(t)), start = (t) => t.slice(0, 40);
   const story = all.filter((t) => start(t) === start(all[0])).reduce((a, b) => (b.length > a.length ? b : a), "");
   return { story, summary: shorten(story) };
 }

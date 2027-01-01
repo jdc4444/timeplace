@@ -13,11 +13,15 @@ document.head.append(looks);
 
 const COMMON = ["en", "zh", "es", "hi", "ar", "fr", "pt", "ru", "ja", "de", "ko", "it"];
 const OTHERS = "af am az be bg bn bs ca cs cy da el et eu fa fi ga gl gu he hr hu hy id is ka kk km kn lo lt lv mk ml mn mr ms mt my nb ne nl pa pl ro si sk sl so sq sr sv sw ta te th tl tr uk ur uz vi xh yo yue zu".split(" ");
+const COMMON_PASSPORTS = ["us", "gb", "in", "cn", "de", "fr", "ca", "au", "jp", "br", "kr", "mx"];
 // What an answer does today. Said on the page, so that nobody takes the trouble for an effect that isn't there.
-const DOES = { home: "Events opens with this city, and Near me in Weather starts here.", temperature: "Every city in Weather is scored by this.",
+const DOES = { home: "Events opens with this city, and Near me in Weather starts here.",
+  passports: "City pages, Plan and Where should I go show whether you need a visa, what it costs and how long it takes.",
+  temperature: "Every city in Weather is scored by this.",
   languages: "Ask the search bar where to go: countries that speak these come up a little sooner.",
   getAround: "Ask the search bar where to go: Metro and Bus lift cities known to have them. The others are kept, but not used yet.",
   interests: "Ask the search bar where to go: events of these kinds come first.",
+  caution: "U.S. Department of State travel advisories appear on city pages and in Plan. This sets what Where should I go leaves out unless you name the country.",
   energy: "Ask the search bar where to go: busy cities or quiet places come up sooner.",
   vibe: "Ask the search bar where to go: Metropolis and Countryside count. The others are kept, but not used yet." };
 const LATER = "Kept for you. Not used yet.";
@@ -33,7 +37,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
   const has = (q, a = all()) => Array.isArray(a[q.id]) ? a[q.id].length > 0 : a[q.id] != null;
   const between = () => { const t = weather.temperature(); return t ? `between ${degrees(t.low)} and ${degrees(t.high)}`.replaceAll(" °", "\u00a0°") : ""; };
   const said = (q, a) => q.id === "home" ? a.home.name : q.id === "temperature" ? `${degrees(a.temperature.low)} to ${degrees(a.temperature.high)}`
-    : q.id === "energy" ? you.energyName(a.energy) : a[q.id].map((v) => you.nameOf(q.id, v)).join(", ");
+    : q.id === "energy" ? you.energyName(a.energy) : q.id === "caution" ? you.nameOf("caution", a.caution) : a[q.id].map((v) => you.nameOf(q.id, v)).join(", ");
 
   function show(title, ...nodes) {
     const head = el("h2", "fi-name", title);
@@ -162,6 +166,48 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
         message.textContent = "Finding your location…";
         weather.locate(() => { if (box.isConnected) question(q); }, () => { message.textContent = "Location unavailable. Try a city instead."; });
       }), message);
+    },
+
+    passports(box, q, tell) {
+      const known = [...new Set([...COMMON_PASSPORTS, ...you.answer("passports")])];
+      dots(box, q, known.map((c) => [c, you.passportName(c)]), tell);
+      const more = el("input", "me-more"), found = el("div", "city-options");
+      Object.assign(more, { type: "search", placeholder: "Another country or territory", autocomplete: "off" });
+      more.setAttribute("aria-label", more.placeholder);
+      const add = (c) => { if (!you.answer("passports").includes(c)) you.press("passports", c); question(q); };
+      let hits = [];
+      more.addEventListener("input", () => {
+        const text = more.value.trim().toLowerCase();
+        hits = text
+          ? you.PASSPORTS.filter((c) => c === text || you.passportName(c).toLowerCase().includes(text))
+              .sort((a, b) => Number(b === text) - Number(a === text) || Number(you.passportName(b).toLowerCase().startsWith(text)) - Number(you.passportName(a).toLowerCase().startsWith(text)) || you.passportName(a).localeCompare(you.passportName(b)))
+              .slice(0, 6)
+          : [];
+        found.replaceChildren(...hits.map((c) => button("", you.passportName(c), () => add(c))));
+        if (text && !hits.length) found.textContent = "Not in the list";
+      });
+      more.addEventListener("keydown", (e) => { if (e.key === "Enter" && hits.length) { e.preventDefault(); add(hits[0]); } });
+      const field = el("div", "city-field");
+      field.append(more, found);
+      box.append(field);
+    },
+
+    caution(box, q, tell) {
+      const row = el("div", "me-dots");
+      row.setAttribute("role", "group");
+      row.setAttribute("aria-label", q.ask);
+      const draw = () => [...row.children].forEach((b, i) => {
+        const on = you.answer("caution") === q.of[i][0];
+        b.setAttribute("aria-pressed", String(on));
+        b.firstChild.textContent = on ? "✓" : "";
+      });
+      for (const [value, name] of q.of) {
+        const b = button("me-dot", "", () => { you.setCaution(value); draw(); tell(); });
+        b.append(el("i"), el("span", "", name));
+        row.append(b);
+      }
+      draw();
+      box.append(el("p", "fi-date", "When unanswered, Do not travel (Level 4) is left out."), row);
     },
 
     languages(box, q, tell) {

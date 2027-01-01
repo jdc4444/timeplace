@@ -24,19 +24,64 @@ async function api(host, params) {
   return answer;
 }
 
-// The article about the place: the one it is known to have, or one close by with its very name.
+// Fast check that a place summary is written in English rather than an untranslated local OSM/Wikipedia tag.
+const EN_WORDS = /\b(the|of|to|and|with|from|is|are|was|were|has|have|its|for|into|at|by|that|this|which|where|their|during|through|across|around|between|over|under|every|held|runs|opens|brings|gathers|turns|fills|stages|features|includes|houses|located|founded|built|established|known|inside|along|after|before)\b/gi;
+const NON_EN_WORDS = /\b(el|es|un|una|uno|unos|unas|al|por|para|con|como|sobre|entre|desde|hasta|pero|donde|cuando|tambi[eé]n|durante|ubicad[oa]s?|situad[oa]s?|fundad[oa]s?|inaugurad[oa]s?|dedicad[oa]s?|exposici[oó]n|colecci[oó]n|celebraci[oó]n|est[áa]n?|son|sus|le|les|des|une|est|dans|avec|pour|sur|aux|cette|sont|situ[eé]e?s?|fond[eé]e?s?|della|delle|degli|nel|nella|sono|situat[oa]|fondat[oa]|uma|dos|das|pelo|pela|s[ãa]o|der|die|das|den|dem|ein|eine|einer|und|mit|von|f[üu]r|auf|ist|sind|wurde)\b/gi;
+const ROMANCE_PARTICLES = /\b(la|del|las|los|de|en|y|du|au|di|da|do|em)\b/gi;
+
+export function isEnglishProse(text) {
+  const s = String(text || "").trim();
+  if (!s) return false;
+  const letters = (s.match(/\p{L}/gu) || []).length;
+  const latin = (s.match(/\p{Script=Latin}/gu) || []).length;
+  if (letters >= 12 && latin / letters < 0.7) return false;
+  const en = (s.match(EN_WORDS) || []).length;
+  const nonEn = (s.match(NON_EN_WORDS) || []).length;
+  if (nonEn >= 3 && nonEn > en * 2) return false;
+  if (s.length >= 45 && en === 0 && nonEn + (s.match(ROMANCE_PARTICLES) || []).length >= 2) return false;
+  return true;
+}
+
+// The article about the place: the one it is known to have (translated to English when linked to another Wikipedia), or one close by with its very name.
 async function article(p) {
   const link = /^https:\/\/([a-z-]{2,12})\.wikipedia\.org\/wiki\/([^?#]+)$/.exec(p.wikipedia || "");
+  const host = link?.[1]?.toLowerCase() || "en";
   const title = link && decodeURIComponent(link[2]).replace(/_/g, " ");
   const names = [p.name, p.local].map(fold).filter(Boolean);
   const about = { prop: "extracts|pageimages|pageprops|coordinates", exintro: "1", explaintext: "1", piprop: "name", redirects: "1" };
-  const pages = title ? (await api(`${link[1]}.wikipedia.org`, { ...about, titles: title })).query?.pages
+  if (title && host !== "en") {
+    const localPages = (await api(`${host}.wikipedia.org`, {
+      prop: "pageimages|pageprops|coordinates|langlinks", piprop: "name", lllang: "en", redirects: "1", titles: title,
+    })).query?.pages;
+    const a = (localPages || []).find((x) => !x.missing && x.pageprops?.disambiguation === undefined);
+    if (!a) return null;
+    const at = a.coordinates?.[0];
+    if (at && kmBetween(p, { lat: at.lat, lng: at.lon }) > 30) return null;
+    const enTitle = a.langlinks?.find((l) => l.lang === "en") && (a.langlinks.find((l) => l.lang === "en").title || a.langlinks.find((l) => l.lang === "en")["*"]);
+    if (enTitle) {
+      const enPages = (await api("en.wikipedia.org", { ...about, titles: enTitle })).query?.pages;
+      const en = (enPages || []).find((x) => !x.missing && x.pageprops?.disambiguation === undefined);
+      if (en) {
+        const cleanEn = tidy(en.extract);
+        return {
+          title: en.title,
+          host: "en",
+          image: en.pageimage || a.pageimage,
+          q: en.pageprops?.wikibase_item || a.pageprops?.wikibase_item,
+          text: isEnglishProse(cleanEn) ? cleanEn : "",
+        };
+      }
+    }
+    return { title: a.title, host, image: a.pageimage, q: a.pageprops?.wikibase_item, text: "" };
+  }
+  const pages = title ? (await api("en.wikipedia.org", { ...about, titles: title })).query?.pages
     : (await api("en.wikipedia.org", { ...about, generator: "geosearch", ggscoord: `${p.lat}|${p.lng}`, ggsradius: "1500", ggslimit: "20", exlimit: "20", pilimit: "20", colimit: "20" })).query?.pages;
   const a = (pages || []).find((x) => !x.missing && x.pageprops?.disambiguation === undefined && (title || names.includes(fold(x.title.replace(/\s*\(.*?\)/g, "")))));
   if (!a) return null;
   const at = a.coordinates?.[0];
   if (at && kmBetween(p, { lat: at.lat, lng: at.lon }) > 30) return null; // a namesake elsewhere
-  return { title: a.title, host: title ? link[1] : "en", image: a.pageimage, q: a.pageprops?.wikibase_item, text: tidy(a.extract) };
+  const cleanText = tidy(a.extract);
+  return { title: a.title, host: "en", image: a.pageimage, q: a.pageprops?.wikibase_item, text: isEnglishProse(cleanText) ? cleanText : "" };
 }
 
 // Wikipedia introduces other spellings with a language label. Match the label,
@@ -115,7 +160,7 @@ export async function wikiFor(p) {
   const more = rest.map(photo).filter((f) => f && !NO_PHOTO.test(f.file.replace(/_/g, " "))).sort((x, y) => named(y) - named(x) || y.wide - x.wide);
   const order = (f) => lead.indexOf(f.title);
   const photos = [...new Map([...first.sort((x, y) => order(x) - order(y)).map(photo).filter((f) => f && !NO_LEAD.test(said(f.file))), ...more].map((f) => [f.file, f])).values()].slice(0, 12);
-  return { summary: a?.text || null, wikipedia: a ? `https://${a.host}.wikipedia.org/wiki/${encodeURIComponent(a.title.replace(/ /g, "_"))}` : null, photos };
+  return { summary: a?.text || null, wikipedia: a && (a.host === "en" || a.text) ? `https://${a.host}.wikipedia.org/wiki/${encodeURIComponent(a.title.replace(/ /g, "_"))}` : null, photos };
 }
 
 // One picture each for a whole list, in a request for fifty names and one for their credits. Only an article

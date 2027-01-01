@@ -6,6 +6,7 @@ import { degrees, distance, within } from "./units.js?v=2027.49";
 import { el, listHeader, note, openable } from "./panel.js?v=2027.57";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2027.48";
+import { formatVisaShort, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
 
 const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./go.css?v=2027.48", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
@@ -24,7 +25,7 @@ export function inWords(q, { when, where, kind } = {}) {
   const days = when ?? (q.open ? "" : a === b ? `on ${a}` : MONTHS.includes(daysInWords(q.from, q.to)) ? `in ${daysInWords(q.from, q.to)}` : `${a} to ${a.split(" ")[0] === b.split(" ")[0] ? b.split(" ")[1] : b}`);
   const place = where ?? (q.near && !q.fromHome ? (q.within ? `within ${within(q.within)} of ${q.near.name}` : `near ${q.near.name}`) : q.region ? `in ${q.region.name}` : q.fromHome || q.missing ? "" : "anywhere");
   const what = kind ?? (q.run ? "a marathon or race" : q.categories.map((c) => c.toLowerCase()).join(" or "));
-  return [start, what && `for ${what}`, days, place].filter(Boolean).join(" ");
+  return [start, q.visaFree && "visa-free", what && `for ${what}`, days, place].filter(Boolean).join(" ");
 }
 
 const button = (className, text, onPress) => { const b = el("button", className, text); b.type = "button"; b.addEventListener("click", onPress); return b; };
@@ -35,11 +36,11 @@ export async function createGo(globe) {
   let usual; // the balance, once someone has set it
   try { usual = JSON.parse(localStorage.getItem(KEEP))?.share; } catch { /* not kept */ }
   if (!(usual >= 0 && usual <= 1)) usual = undefined;
-  let q = null, page = null, share = 0, all = false, answer = null, turn = 0, languages = null, transit = null, scroll = 0;
+  let q = null, page = null, share = 0, all = false, answer = null, turn = 0, languages = null, transit = null, visas = [], passportKey = "", advisories = null, scroll = 0;
   const forecasts = new Map(); // city → its fifteen days, or null while they come
 
   const think = () => {
-    const found = suggest(q, { events: globe.events(), me: globe.me(), share, languages, transit, forecastFor: (i) => forecasts.get(i) ?? null });
+    const found = suggest(q, { events: globe.events(), me: globe.me(), share, languages, transit, visas, advisories, forecastFor: (i) => forecasts.get(i) ?? null });
     if (globe.skip) for (const k of ["picks", "more", "further", "sun"]) found[k] = found[k].filter((c) => !globe.skip(c.where)); // already in the trip
     return found;
   };
@@ -49,6 +50,14 @@ export async function createGo(globe) {
     const tasks = [];
     if (me?.languages?.length && !languages) tasks.push(fetch("./data/languages.json").then((r) => (r.ok ? r.json() : null)).then((d) => { languages = d; }).catch(() => {}));
     if (me?.getAround?.some((x) => x === "metro" || x === "bus") && !transit) tasks.push(fetch("./data/transit.json").then((r) => (r.ok ? r.json() : null)).then((d) => { transit = d; }).catch(() => {}));
+    const wantPassports = (me?.passports ?? []).join(",");
+    if (wantPassports !== passportKey) {
+      passportKey = wantPassports;
+      tasks.push(wantPassports ? loadPassports(me.passports).then((docs) => { visas = docs; }).catch(() => { visas = []; }) : Promise.resolve().then(() => { visas = []; }));
+    }
+    if ((me?.caution || me?.passports?.length) && !advisories) {
+      tasks.push(loadAdvisories().then((d) => { advisories = d?.items ?? null; }).catch(() => {}));
+    }
     if (tasks.length) await Promise.all(tasks);
   }
 
@@ -64,6 +73,11 @@ export async function createGo(globe) {
     const far = el("div", "nt-top");
     far.append(el("div", "fi-location", [where.country, where.km > 20 && distance(where.km)].filter(Boolean).join(" · ")), globe.planLink({ name: where.city, country: where.country, lat: where.lat, lng: where.lng }, () => ({ from: isoDay(c.from), to: isoDay(Math.max(c.to, Math.min(LAST, c.from + 1))), ...(event && { event: event.id }) })));
     r.append(top, far, w);
+    const entryMeta = [
+      c.visa && formatVisaShort(c.visa, { multiplePassports: visas.length > 1 }),
+      c.advisory && c.advisory.l >= 3 && `U.S. State Dept Level ${c.advisory.l}`,
+    ].filter(Boolean).join(" · ");
+    if (entryMeta) r.append(el("div", "fi-date", entryMeta));
     if (event) {
       r.append(el("div", "go-event", event.name));
       if (c.others.length) r.append(el("div", "fi-date", `Also ${c.others.slice(0, 2).map((e) => e.name).join(", ")}${c.others.length > 2 ? ` and ${c.others.length - 2} more` : ""}`));
@@ -105,6 +119,7 @@ export async function createGo(globe) {
     const list = [];
     if (q.over) list.push("Those days are over. This is what was on.");
     if (q.missing) list.push("I don't know where you are. Set your home in Me, or name a city.");
+    if (q.visaFree && !globe.me()?.passports?.length) list.push("Choose your passport in Me to filter by visa-free entry.");
     if (q.unread.length) list.push(`Not understood: ${q.unread.join(", ")}`);
     const nodes = list.map(note);
     if (answer.advice) {

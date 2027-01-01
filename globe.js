@@ -1719,7 +1719,7 @@ function setupFestivalFireworks({
       if (!me) return;
       const meChanged = meNow() !== meBefore;
       meBefore = meNow();
-      if (mode === "nicetime") { if (aboutNow() !== before) nice.redraw(); return; }
+      if (mode === "nicetime") { if (meChanged || aboutNow() !== before) nice.redraw(); return; }
       const unitsChanged = units() !== measured;
       measured = units();
       if (unitsChanged) {
@@ -1729,6 +1729,7 @@ function setupFestivalFireworks({
         else if (currentSearchQuery?._go) go?.again();
       } else if (meChanged) {
         if (mode === "plan") plan?.redraw();
+        else if (mode !== "events") spots.redraw();
         else if (mode === "events" && currentSearchQuery?._go) go?.again();
       }
     },

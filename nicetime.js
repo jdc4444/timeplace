@@ -284,6 +284,34 @@ export function countryColors() {
   return new Map(rank("countries").map((c) => [c.code, only && c.name !== only ? null : c.color]));
 }
 
+const SUBDISTRICT_RE = /\b(?:city cent(?:re|er)|arrondissement|county borough|downtown|subdistrict)\b/i;
+const sibilantKey = (s) => s.replace(/[sz]h?/g, "s").replace(/ph/g, "f").replace(/ck|c(?=[aou])/g, "k").replace(/y/g, "i");
+
+function editDistance(a, b, max = 2) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => i);
+  let prevRow2 = null;
+  for (let j = 1; j <= b.length; j++) {
+    let prev = dp[0];
+    const curRow = [j];
+    let rowMin = j;
+    for (let i = 1; i <= a.length; i++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let val = Math.min(dp[i] + 1, curRow[i - 1] + 1, prev + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] && prevRow2) {
+        val = Math.min(val, prevRow2[i - 2] + 1);
+      }
+      prev = dp[i];
+      curRow[i] = val;
+      if (val < rowMin) rowMin = val;
+    }
+    if (rowMin > max) return max + 1;
+    prevRow2 = [...dp];
+    for (let i = 0; i <= a.length; i++) dp[i] = curRow[i];
+  }
+  return dp[a.length];
+}
+
 // Cities whose name starts with the words typed, exact names first, then the largest.
 // "paris, fr" and "paris france" also narrow by country, "portland, maine" by state.
 export function findCities(text) {
@@ -291,6 +319,7 @@ export function findCities(text) {
   const countryNames = data.countries.map(([c]) => plain(c));
   const stateNames = data.states.map(plain);
   const q = plain(text).replace(/\s*,\s*/g, ",").replace(/\s+/g, " ");
+  if (!q) return [];
   const hits = [];
   for (let i = 0; i < data.n; i++) {
     const name = plainNames[i];
@@ -299,7 +328,42 @@ export function findCities(text) {
     const exact = name === q || wheres.some((w) => `${name} ${w}` === q || `${name},${w}` === q);
     if (exact || name.startsWith(q) || wheres.some((w) => `${name},${w}`.startsWith(q) || `${name} ${w}`.startsWith(q))) hits.push({ i, exact, pop: data.pop[i] });
   }
-  return hits.sort((a, b) => b.exact - a.exact || b.pop - a.pop);
+  if (!hits.length && q.length >= 5 && !q.includes(",")) {
+    const qCompact = q.replace(/\s+/g, " ");
+    const qSib = sibilantKey(qCompact.replace(/\s+/g, ""));
+    for (let i = 0; i < data.n && data.pop[i] >= BIG_CITY; i++) {
+      const name = plainNames[i];
+      if (name.length < 4) continue;
+      const nNoSpace = name.replace(/\s+/g, "");
+      const qNoSpace = qCompact.replace(/\s+/g, "");
+      const d = Math.min(editDistance(qCompact, name, 2), editDistance(qNoSpace, nNoSpace, 2));
+      if (d === 1 && (qNoSpace[0] === nNoSpace[0] || qSib[0] === sibilantKey(nNoSpace)[0])) {
+        hits.push({ i, exact: false, pop: data.pop[i], fuzzy: d });
+      } else if (d <= 2 && qNoSpace.length >= 6 && sibilantKey(nNoSpace) === qSib) {
+        hits.push({ i, exact: false, pop: data.pop[i], fuzzy: d });
+      }
+    }
+    return hits.sort((a, b) => a.fuzzy - b.fuzzy || b.pop - a.pop).slice(0, 8);
+  }
+  hits.sort((a, b) => b.exact - a.exact || b.pop - a.pop);
+  const top = hits[0];
+  const unqualified = top?.exact && q === plainNames[top.i];
+  const exactBig = hits.filter((h) => h.exact && h.pop >= 250_000);
+  const seenLabels = new Set();
+  return hits.filter((h) => {
+    const labelKey = `${plainNames[h.i]}|${data.country[h.i]}|${data.state[h.i]}`;
+    if (seenLabels.has(labelKey)) return false;
+    // Drop municipal sub-districts / arrondissements / boroughs inside an already-matched parent metropolis
+    if ((!h.exact || SUBDISTRICT_RE.test(data.names[h.i])) && exactBig.some((p) => p.i !== h.i && data.country[p.i] === data.country[h.i] && p.pop >= h.pop * 5 && kmBetween({ lat: data.lat[p.i], lng: data.lng[p.i] }, { lat: data.lat[h.i], lng: data.lng[h.i] }) <= 35)) {
+      return false;
+    }
+    // On an unqualified megacity query (e.g. "shenzhen"), suppress < 10k rural village homonyms dwarfed >= 200x
+    if (unqualified && top.pop >= 1_000_000 && h.i !== top.i && h.pop < 10_000 && top.pop >= h.pop * 200) {
+      return false;
+    }
+    seenLabels.add(labelKey);
+    return true;
+  });
 }
 
 export function kmBetween(a, b) {

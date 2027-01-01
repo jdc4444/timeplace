@@ -18,6 +18,7 @@ const LIST = [
     ["Wikimedia Commons", "https://commons.wikimedia.org", ", each photo with its own credit"],
   ]],
   ["Good to know about a city", [["Wikivoyage", "https://en.wikivoyage.org", " ("], ["CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/", "), "], ["GeoNames", "https://www.geonames.org", " and "], ["IEC World Plugs", "https://www.iec.ch/world-plugs", ", shortened"]]],
+  ["Visas", [["Wikipedia", "https://en.wikipedia.org/wiki/Category:Visa_requirements_by_nationality", " ("], ["CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/", ") and official immigration sites, checked January 1, 2027. Confirm with the embassy or airline before travel"]]],
   ["Travel advice", [["U.S. Department of State", "https://travel.state.gov", ", checked January 1, 2027. What it advises not to visit isn't suggested"]]],
   ["Cities and regions", [["GeoNames", "https://www.geonames.org", " (CC BY 4.0)"]]],
   ["Borders, rivers and lakes", [["Natural Earth", "https://www.naturalearthdata.com", ""]]],

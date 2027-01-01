@@ -11,6 +11,7 @@ import { el, listHeader, note, openable } from "./panel.js?v=2027.57";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { inferAccess } from "./events.js?v=2027.25";
 import * as nicetime from "./nicetime.js?v=2027.48";
+import { bestVisaFor, formatVisaSummary, loadAdvisories, loadPassports, maxStayDays } from "./visas.js?v=2027.55";
 
 const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./plan.css?v=2027.53", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
@@ -23,7 +24,22 @@ const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export async function createPlanMode(globe) {
   await ready;
   const forecasts = new Map(), opened = new Set(); // city → its fifteen days; stops whose events are all shown
-  let dates = null, finding = false, turn = 0;
+  let dates = null, finding = false, turn = 0, visaDocs = [], advisories = null, visaKey = "";
+  function syncEntryData() {
+    const want = (globe.forGo?.me?.()?.passports ?? []).join(",");
+    if (want === visaKey && advisories !== null) return;
+    visaKey = want;
+    const codes = want ? want.split(",") : [];
+    Promise.all([
+      codes.length ? loadPassports(codes).catch(() => []) : Promise.resolve([]),
+      advisories ? Promise.resolve({ items: advisories }) : loadAdvisories().catch(() => ({ items: {} })),
+    ]).then(([docs, adv]) => {
+      const changed = docs.length !== visaDocs.length || docs.some((d, k) => d.passport !== visaDocs[k]?.passport) || !advisories;
+      visaDocs = docs;
+      advisories = adv?.items ?? {};
+      if (changed && kept.trip().stops.length && globe.isOpen()) draw();
+    });
+  }
   const today = () => Math.max(0, Math.min(LAST, civilDay(new Date())));
   const placeName = (i) => { const c = nicetime.city(i); return { name: c.city, country: c.country, lat: c.lat, lng: c.lng }; };
   const cities = new Map(), cityOf = (s) => { const key = `${s.name}|${s.lat}|${s.lng}`; if (!cities.has(key)) cities.set(key, nicetime.cityFor({ ...s, city: s.name })); return cities.get(key); };
@@ -108,6 +124,27 @@ export async function createPlanMode(globe) {
     stay.append(press("plan-step", "−", more(-1), `One night less in ${s.name}`), nightsNow, press("plan-step", "+", more(1), `One night more in ${s.name}`));
     const when = [s.a != null && s.a <= LAST && daysInWords(s.a, Math.min(LAST, s.b)), s.weather && `${s.weather.source === "forecast" ? "Forecast" : "Usually"} ${degrees(s.weather.day)}`].filter(Boolean).join(" · ");
     box.append(el("div", "fi-location", when || s.country), stay);
+    const stopCc = Number.isInteger(s.i) ? nicetime.codeOf(s.i) : "";
+    if (stopCc && visaDocs.length) {
+      const rule = bestVisaFor(stopCc, visaDocs);
+      if (rule) {
+        const vLine = el("div", "fi-date", formatVisaSummary(rule, { multiplePassports: visaDocs.length > 1 }));
+        if (rule.p && rule.s !== "home" && rule.s !== "free_movement" && rule.s !== "visa_free") {
+          vLine.append(" · ", Object.assign(el("a", "fi-link", "Official site"), { href: rule.p, target: "_blank", rel: "noopener noreferrer" }));
+        }
+        box.append(vLine);
+        const capDays = maxStayDays(rule.d);
+        if (capDays && s.nights > capDays) {
+          box.append(el("div", "fi-status", `${s.nights} nights planned — allowed stay is up to ${rule.d}`));
+        }
+      }
+    }
+    const adv = stopCc && advisories?.[stopCc];
+    if (adv && (adv.l >= 3 || (adv.l === 2 && /do not travel to/i.test(adv.n || "")))) {
+      const aLine = el("div", "fi-status", `U.S. State Dept · Level ${adv.l}: ${adv.t}${adv.n ? ` — ${adv.n}` : ""} `);
+      if (adv.u) aLine.append(Object.assign(el("a", "fi-link", "Advisory"), { href: adv.u, target: "_blank", rel: "noopener noreferrer" }));
+      box.append(aLine);
+    }
     if (s.a != null && s.b > LAST) box.append(el("div", "fi-status", "Partly after 2027, where the calendar ends"));
 
     const held = s.event && globe.events().find((e) => e.id === s.event);
@@ -149,6 +186,7 @@ export async function createPlanMode(globe) {
   }
 
   function draw() {
+    syncEntryData();
     const mine = ++turn, t = kept.trip(), scroll = globe.scroll();
     const plan = work(t), page = [], all = kept.trips();
     if (t.stops.length) {
