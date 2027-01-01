@@ -221,12 +221,8 @@ export function glance(brief, { visa = null, advisory = null, metro = false, hal
     .filter((m) => m?.meal && /^\d\d?:\d\d[–-]\d\d?:\d\d$/.test(m.hours ?? ""))
     .map((m) => ({ meal: m.meal, hours: shortHours(m.hours, half) }));
 
-  const foodItems = (b.meals?.items ?? [])
-    .filter((m) => m?.what)
-    .map((m) => ({
-      label: m.meal && m.meal !== "Local specialty" ? `${m.meal}${m.hours ? ` (${shortHours(m.hours, half)})` : ""}` : "",
-      what: m.what.trim(),
-    }));
+  // Names only, each with its Wikipedia article where there is one: [name, article]. They are kept in the city's own file.
+  const dishes = b.meals?.dishes ?? [];
 
   // Only surface U.S. State Dept advisories at Level 3 (Reconsider travel) or Level 4 (Do not travel) — never cryptic "Normal care"
   const warning =
@@ -254,7 +250,7 @@ export function glance(brief, { visa = null, advisory = null, metro = false, hal
     // Only show elevation tile when meaningfully high (>= 600 m / ~2,000 ft)
     meters: meters && meters >= 600 ? meters : null,
     meals: mealHours,
-    foodItems,
+    dishes,
     ways,
     apps: said(`${b.rideshare?.value ?? ""}; ${b.taxi?.value ?? ""}; ${b.transit?.value ?? ""}`, APPS.map((a) => [a, word(a)])).slice(0, 3),
     facts,

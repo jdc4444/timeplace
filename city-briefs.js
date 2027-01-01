@@ -7,7 +7,7 @@ import { answer as meAnswer } from "./about-you.js?v=2028.03";
 import { loadRates, money } from "./money.js?v=2028.03";
 import { budgetFit, cityCosts, loadCosts } from "./costs.js?v=2028.03";
 import { ICONS } from "./city-icons.js?v=2028.01";
-import { glance } from "./city-glance.js?v=2028.02";
+import { glance } from "./city-glance.js?v=2028.06";
 import { bestVisaFor, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
 
 const BASE = "./data/city-briefs/";
@@ -209,16 +209,18 @@ function dashboard(g, { costBands = null, dailyBudget = null } = {}) {
   return grid.children.length ? grid : null;
 }
 
-// Non-repetitive local prose below the icons: real signature dishes and anything a border or an advisory asks for.
+// Below the icons: the dishes to look for, by name, and anything a border or an advisory asks for.
 function practicalNotes(g) {
   const wrap = el("div", "cb-notes");
 
-  if (g.foodItems.length) {
-    const row = el("div", "cb-row");
-    row.append(
-      el("div", "cb-label", "Local food"),
-      ...g.foodItems.map((it) => el("div", "cb-value", it.label ? `${it.label}: ${it.what}` : it.what))
-    );
+  if (g.dishes.length) {
+    const row = el("div", "cb-row"), list = el("ul", "cb-dishes");
+    for (const [name, article] of g.dishes) {
+      const item = el("li", "", article ? "" : name);
+      if (article) item.append(Object.assign(el("a", "fi-link", name), { href: `https://en.wikipedia.org/wiki/${encodeURIComponent(article.replaceAll(" ", "_")).replace("%23", "#")}`, target: "_blank", rel: "noopener noreferrer" }));
+      list.append(item);
+    }
+    row.append(el("div", "cb-label", "Local food"), list);
     wrap.append(row);
   }
 
@@ -249,7 +251,7 @@ export function renderCityBrief(brief, { visa = null, advisory = null, metro = f
 }
 
 export async function fillCityBrief(slot, where, isCurrent = () => true, options = {}) {
-  looks ??= document.head.appendChild(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./city-briefs.css?v=2028.02", import.meta.url).href }));
+  looks ??= document.head.appendChild(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./city-briefs.css?v=2028.06", import.meta.url).href }));
   index ??= load("index.json").catch((error) => { index = null; throw error; });
   const list = await index;
   const file = resolveBriefFile(list, where);

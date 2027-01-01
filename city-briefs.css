@@ -4,6 +4,8 @@
 .cb-row { margin-bottom: 0.6rem; }
 .cb-label { font: 400 12px/1.4 var(--type); color: rgba(24, 34, 48, 0.62); }
 .cb-value { font: 400 13.5px/1.48 var(--type); font-variant-numeric: lining-nums; color: rgba(17, 24, 34, 0.9); overflow-wrap: anywhere; }
+.cb-dishes { display: flex; flex-wrap: wrap; gap: 0.15rem 0.95rem; margin: 0.15rem 0 0; padding: 0; list-style: none; font: 400 13.5px/1.48 var(--type); color: rgba(17, 24, 34, 0.9); }
+.cb-dishes .fi-link { font: inherit; color: inherit; }
 .cb-credit { margin: 0.65rem 0 0; font: 400 12px/1.5 var(--type); font-variant-numeric: lining-nums; color: rgba(24, 34, 48, 0.66); }
 .cb-credit .fi-link { font-size: inherit; }
 .cb-box :focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
