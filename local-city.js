@@ -8,7 +8,7 @@
 //   saved per-place cameras, click-any-building OSM/Wikipedia inspector, and nearby event/place skyline pins.
 
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
-import { reverseOrbit, skylineBearing, courtyardView, landmarkFor, cameraKey, framing, outlookFor, regionalFraming as regionalPose, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.43";
+import { reverseOrbit, skylineBearing, landmarkFor, cameraKey, framing, outlookFor, regionalFraming as regionalPose, eyeCamera, detailFromEye, interpolateOrbit } from "./landmark-camera.js?v=2027.40";
 import { articleFor, localizedArticle } from "./city-article.js?v=2027.25";
 import { dayIndex } from "./calendar.js?v=2027.25";
 import { dayRankScore } from "./event-rank.js?v=2027.25";
@@ -2119,39 +2119,12 @@ export function isFullCityOpen() {
   return isLocalCityOpen() && (!browserView || browserView.full);
 }
 
-// The results keep their own focus and scroll. Only the live map moves
-// out of the column, so switching views never starts another WebGL scene.
-export function isResultMapOpen() {
-  return isLocalCityOpen() && overlayEl.classList.contains("is-result-map");
-}
-
 function placeViewer(full) {
   const entry = browserView;
   if (!entry) return;
   entry.full = full;
   const { host } = entry;
-  const page = host.closest(".pl-front, .pl-list, .pl-page");
-  const viewport = page?.closest(".viewport.in-places");
-  const mapped = viewport && !entry.inline && !full;
-  const target = full ? document.body : mapped ? viewport : host;
-  overlayEl.classList.toggle("is-result-map", Boolean(mapped));
-  overlayEl.classList.toggle("map-ready", entry.ready);
-  host.classList.toggle("as-preview", Boolean(entry.inline));
-  if (viewport) {
-    let toggle = host.querySelector(".sw-map-toggle");
-    if (!toggle) {
-      toggle = el("button", "sw-map-toggle");
-      toggle.type = "button";
-      host.append(toggle);
-    }
-    toggle.hidden = !entry.ready;
-    toggle.textContent = entry.inline ? "Local map" : "Globe";
-    toggle.onclick = () => {
-      if (browserView !== entry) return;
-      entry.inline = !entry.inline;
-      placeViewer(false);
-    };
-  }
+  const target = full ? document.body : host;
   overlayEl.classList.toggle("is-embedded", !full);
   overlayEl.classList.toggle("is-expanded", full);
   if (overlayEl.parentElement !== target) target.append(overlayEl);
@@ -2167,10 +2140,6 @@ function browserReady(token) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (entry !== browserView || token !== requestToken) return;
     entry.ready = true;
-    const toggle = entry.host.querySelector(".sw-map-toggle");
-    if (toggle) toggle.hidden = false;
-    overlayEl.classList.add("map-ready");
-    presentCredit();
     entry.host.classList.add("ready");
   }));
 }
@@ -2232,67 +2201,7 @@ function reopenHere() {
   if (currentSelection) openLocalCity({ ...currentSelection, date: currentDateIso, onBack: onBackCallback }).catch(() => {});
 }
 
-// Keep the provider's original credit and every local source link. Start
-// the five seconds on the visible map, never during offscreen preloading.
-let creditController;
-function presentCredit() {
-  const links = detailSceneEl.querySelector('a[href*="opencities.dev"]')?.parentElement;
-  if (!links || links.classList.contains("sw-credit-links")) return;
-  creditController?.abort();
-  creditController = new AbortController();
-  const { signal } = creditController;
-  const button = el("button", "sw-credit-toggle", "OpenCities");
-  button.type = "button";
-  button.setAttribute("aria-label", "OpenCities map credits");
-  links.classList.add("sw-credit-links");
-  links.id = "sw-credit-links";
-  button.setAttribute("aria-controls", links.id);
-  links.before(button);
-  let timer, over = false;
-  function show(open) {
-    clearTimeout(timer);
-    button.setAttribute("aria-expanded", String(open));
-    links.inert = !open;
-    button.tabIndex = open ? -1 : 0;
-    overlayEl.style.setProperty("--credit", (open ? links : button).offsetHeight + "px");
-  }
-  function later(delay) {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (!over && !links.contains(document.activeElement)) show(false);
-    }, delay);
-  }
-  for (const node of [button, links]) {
-    node.addEventListener("pointerenter", e => {
-      if (e.pointerType !== "mouse") return;
-      over = true;
-      show(true);
-    }, { signal });
-    node.addEventListener("pointerleave", e => {
-      if (e.pointerType !== "mouse") return;
-      over = false;
-      later(320);
-    }, { signal });
-  }
-  button.addEventListener("click", e => {
-    show(true);
-    if (e.detail === 0) links.querySelector("a")?.focus({ preventScroll: true });
-    else later(5500);
-  }, { signal });
-  links.addEventListener("focusout", () => later(320), { signal });
-  links.addEventListener("keydown", e => {
-    if (e.key !== "Escape") return;
-    e.stopPropagation();
-    show(false);
-    button.focus({ preventScroll: true });
-  }, { signal });
-  signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
-  show(true);
-  later(5200);
-}
-
 function dropDetailed() {
-  creditController?.abort();
   pendingDetail?.abort();
   pendingDetail = null;
   detailed?.close();
@@ -2380,7 +2289,7 @@ async function openDetailedCity(place, selection, token) {
   const { flight } = selection;
   // Resolve the bearing in parallel with geometry. Once the camera is
   // visible a late result can offer Skyline, but must never swivel the shot.
-  let canReframe = !eye && !orbit && !currentSelection.landmark && !courtyardView(currentSelection) && exact;
+  let canReframe = !eye && !orbit && !currentSelection.landmark && exact;
   cityBackdrop(place.id).then(scene => {
     if (token !== requestToken) return;
     const bearing = skylineBearing([lat, lng], scene);
@@ -2402,10 +2311,7 @@ async function openDetailedCity(place, selection, token) {
         signal: controller.signal,
         camera: pose,
         label: `${place.name} in 3D`,
-        onCredit: (height) => {
-          const compact = detailSceneEl.querySelector('.sw-credit-toggle[aria-expanded="false"]');
-          overlayEl.style.setProperty("--credit", (compact?.offsetHeight || height) + "px");
-        },
+        onCredit: (height) => overlayEl.style.setProperty("--credit", `${height}px`),
         onPick: (picked) => {
           const name = picked?.type === "building" ? picked.facts.name : picked?.type === "sight" ? picked.sight.name : "";
           const h = picked?.facts?.height;
@@ -2453,7 +2359,6 @@ async function openDetailedCity(place, selection, token) {
   }
   sceneContainerEl.hidden = true;
   overlayEl.classList.add("is-detailed");
-  if (!browserView || browserView.ready) presentCredit();
   browserReady(token);
   viewBtnEl.parentElement.hidden = !detailed.getCamera || !detailed.setCamera;
   loadingEl.hidden = true;
@@ -2477,7 +2382,8 @@ async function openDetailedCity(place, selection, token) {
   const building = matchedBuilding(selection, candidate);
   updateCard(currentSelection, building, weather);
   applyEnvironment();
-  if (!exact && building && !eye && !orbit && !currentSelection.landmark) detailed.goTo(building, 480);
+  if (exact) detailed.mark(name, building || { lat, lng });
+  else if (building && !eye && !orbit && !currentSelection.landmark) detailed.goTo(building, 480);
   if (selection.autoPeekWiki && !wikiSubject) {
     const title = articleFor(currentSelection, building);
     if (title) openWikipediaArticle(title, { metaText: [selection.city, selection.country].filter(Boolean).join(" · "), initialState: "peek" });
@@ -2676,10 +2582,9 @@ export async function openLocalCity(selection = {}) {
 export function closeLocalCity() {
   requestToken++;
   if (browserView) {
-    browserView.host.querySelector(".sw-map-toggle")?.remove();
     browserView = null;
     overlayEl.hidden = true;
-    overlayEl.classList.remove("is-embedded", "is-expanded", "is-result-map", "map-ready");
+    overlayEl.classList.remove("is-embedded", "is-expanded");
     overlayEl.querySelector(".sw-city-header-row .sw-city-back").textContent = "← Globe";
     document.body.append(overlayEl);
   }

@@ -243,19 +243,7 @@ export function outlookFor(at, list) {
   return best && { lat: best[2], lng: best[3], facing: best[4], high: best[5] };
 }
 
-// A square can have an architectural backdrop beyond its centre. Aim at
-// the facade without moving the actual place, its directions or its events.
-export function courtyardView(sel) {
-  const name = norm(sel.venue || sel.building || sel.name);
-  if (metres(sel.lat, sel.lng, 41.89929, 12.47689) < 140 &&
-      name === "piazza della rotonda") {
-    return { at: [41.89885, 12.47682], facing: 175, rise: .31, distance: 164, height: 20 };
-  }
-}
-
 export function framing(sel) {
-  const courtyard = courtyardView(sel);
-  if (courtyard) return courtyard;
   const { lat, lng, landmark } = sel;
   const name = landmark?.name || sel.building || sel.venue || sel.name || "";
   const h = Number(landmark?.height || sel.height) || 0;
@@ -269,10 +257,6 @@ export function framing(sel) {
     // A consistent approach for the same place, even on a different tour.
     const facing = (!area && sel.skyline != null) ? sel.skyline : Math.round((lat * 1009 + lng * 997) % 360 + 360) % 360;
     if (area) shot = [facing, .53, 1500];
-    // Open foreground lets us see the skyline. Keep enough elevation to
-    // clear the opposite roofline when a square has no authored view.
-    else if (/\b(plaza|piazza|square|platz|praca|plein|maydan|zocalo)\b/.test(norm(name)) || /platz$/.test(norm(name)))
-      shot = [facing, .36, 175];
     else if (/bridge|harbour|waterfront|beach|bayfront/i.test(name)) shot = [facing, .19, Math.max(770, h * 6)];
     else if (/park\b|palace|complex|ruins|stadium|fortress|national mall|gardens|acropolis|great wall/i.test(name)) shot = [facing, .63, Math.max(780, h * 4)];
     else if (h >= 150) shot = [facing, .18, h * 2.4];

@@ -26,7 +26,7 @@ const TEMPS = [[32, [100, 116, 139]], [50, [10, 132, 255]], [64, [255, 186, 0]],
 const tempColor = (f) => TEMPS.reduce((best, [t, c]) => (f >= t ? c : best), TEMPS[0][1]);
 const sunColor = (n) => (n >= 20 ? [255, 159, 10] : n >= 12 ? [255, 186, 0] : [10, 132, 255]);
 
-function scoreBar(p) {
+export function scoreBar(p) {
   const bar = el("span", "nt-bar");
   bar.setAttribute("role", "img");
   bar.setAttribute("aria-label", `Niceness ${Math.round(p.score)} of 100`);

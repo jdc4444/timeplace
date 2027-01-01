@@ -1,0 +1,190 @@
+// "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
+import { daysInWords, shareOf, suggest, ADVICE } from "./go.js?v=2027.43";
+import { cityField } from "./city-field.js?v=2027.37";
+import { choices, degrees, distance, scoreBar } from "./nicetime-view.js?v=2027.43";
+import { el, listHeader, note, openable } from "./panel.js?v=2027.41";
+import { civilDay, dayIndex } from "./calendar.js?v=2027.25";
+import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2027.43";
+
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./go.css?v=2027.43", import.meta.url).href });
+const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
+document.head.append(looks);
+
+const KEEP = "small-world.go";
+const FIRST = 6; // rows before "More"
+const KINDS = ["Music", "Art", "Food", "Film", "Carnival", "Folk", "Religious", "Sports", "Nature", "Theater", "Architecture", "Literary"];
+const REGIONS = ["Europe", "Asia", "Southeast Asia", "Africa", "North America", "South America", "Caribbean", "Oceania"];
+const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2027, m, 1).toLocaleDateString("en-US", { month: "long" }));
+
+// The question in the words the search bar takes, with one part changed.
+export function inWords(q, { when, where, kind } = {}) {
+  const start = q.warm ? "where is it warm" : q.weather ? "where is the nicest weather" : "where should I go";
+  const a = daysInWords(q.from, q.from), b = daysInWords(q.to, q.to);
+  const days = when ?? (q.open ? "" : a === b ? `on ${a}` : MONTHS.includes(daysInWords(q.from, q.to)) ? `in ${daysInWords(q.from, q.to)}` : `${a} to ${a.split(" ")[0] === b.split(" ")[0] ? b.split(" ")[1] : b}`);
+  const place = where ?? (q.near && !q.fromHome ? (q.within ? `within ${Math.round(q.within)} km of ${q.near.name}` : `near ${q.near.name}`) : q.region ? `in ${q.region.name}` : q.fromHome || q.missing ? "" : "anywhere");
+  const what = kind ?? (q.run ? "a marathon or race" : q.categories.map((c) => c.toLowerCase()).join(" or "));
+  return [start, what && `for ${what}`, days, place].filter(Boolean).join(" ");
+}
+
+const button = (className, text, onPress) => { const b = el("button", className, text); b.type = "button"; b.addEventListener("click", onPress); return b; };
+
+// `globe` is what this page may ask of the globe: see goGlobe in globe.js.
+export async function createGo(globe) {
+  await ready;
+  let usual; // the balance, once someone has set it
+  try { usual = JSON.parse(localStorage.getItem(KEEP))?.share; } catch { /* not kept */ }
+  if (!(usual >= 0 && usual <= 1)) usual = undefined;
+  let q = null, page = null, share = 0, all = false, answer = null, turn = 0, languages = null, scroll = 0;
+  const forecasts = new Map(); // city → its fifteen days, or null while they come
+
+  const think = () => suggest(q, { events: globe.events(), me: globe.me(), share, languages, forecastFor: (i) => forecasts.get(i) ?? null });
+
+  function row(c, why) {
+    const { where, weather, event } = c;
+    const r = openable(el("div", "fi-top-entry go-row"), () => { scroll = globe.scroll(); if (event) globe.openEvent(event, c.day); else globe.openCity(where); });
+    const top = el("div", "nt-top"), w = el("div", "fi-date");
+    top.append(el("div", "fi-name", where.city), scoreBar({ score: weather.score, color: nicenessColor(weather.score, weather.day, weather.wet) }));
+    const sky = button("go-sky", `${weather.source === "forecast" ? "Forecast" : "Usually"} ${degrees(weather.day)}`, (e) => { e.stopPropagation(); scroll = globe.scroll(); globe.openCity(where); });
+    sky.setAttribute("aria-label", `${sky.textContent}. Weather in ${where.city}`);
+    sky.addEventListener("keydown", (e) => e.stopPropagation());
+    w.append(`${daysInWords(c.from, c.to)} · `, event ? sky : sky.textContent);
+    r.append(top, el("div", "fi-location", [where.country, where.km > 20 && distance(where.km)].filter(Boolean).join(" · ")), w);
+    if (event) {
+      r.append(el("div", "go-event", event.name));
+      if (c.others.length) r.append(el("div", "fi-date", `Also ${c.others.slice(0, 2).map((e) => e.name).join(", ")}${c.others.length > 2 ? ` and ${c.others.length - 2} more` : ""}`));
+      if (event.status !== "confirmed") r.append(el("div", "fi-status", "Date not confirmed yet"));
+    }
+    if (why) r.append(el("div", "fi-status", why));
+    return r;
+  }
+
+  // ── How it was read. Every part can be pressed and changed, and the search bar says the new question. ──
+
+  function read() {
+    const line = el("div", "go-read"), edit = el("div", "go-edit");
+    let open = null;
+    const part = (text, build) => {
+      const b = button("go-part", text, () => {
+        open = open === b ? null : b;
+        for (const x of line.children) x.setAttribute("aria-expanded", String(x === open));
+        edit.replaceChildren(...(open ? build() : []));
+      });
+      b.setAttribute("aria-expanded", "false");
+      line.append(b);
+    };
+    const ask = (change) => globe.ask(inWords(q, change));
+    part(q.open ? "Next 30 days" : daysInWords(q.from, q.to), () => [
+      choices("When", [["this weekend", "This weekend"], ["next week", "Next week"], ["next month", "Next month"]], () => false, (when) => ask({ when })),
+      choices("Month", MONTHS.map((m, k) => [m, m.slice(0, 3), k]).filter(([, , k]) => k >= new Date().getMonth()), (m) => daysInWords(q.from, q.to) === m, (m) => ask({ when: `in ${m}` }))]);
+    part(q.near ? `${q.within ? `Within ${distance(q.within)} of` : "Near"} ${q.near.name}` : q.region?.name ?? "Anywhere", () => [
+      cityField((i) => ask({ where: `near ${placeName(i)}` }), () => globe.locate((i) => ask({ where: `near ${placeName(i)}` }))),
+      choices("Where", [["anywhere", "Anywhere"], ...REGIONS.map((r) => [`in ${r}`, r])], (w) => (q.region ? w === `in ${q.region.name}` : !q.near && w === "anywhere"), (where) => ask({ where }))]);
+    part(q.run ? "Races" : q.categories.join(", ") || "Any event", () => [
+      choices("What", [["", "Anything"], ...KINDS.map((k) => [k.toLowerCase(), k])], (k) => (k ? q.categories.some((c) => c.toLowerCase() === k) : !q.categories.length && !q.run), (kind) => ask({ kind }))]);
+    return [line, edit];
+  }
+  // "London, Canada" when London alone would be the other one.
+  const placeName = (i) => { const c = city(i); return findCities(c.city)[0]?.i === i ? c.city : `${c.city}, ${c.state || c.country}`; };
+
+  function notes() {
+    const list = [];
+    if (q.over) list.push("Those days are over. This is what was on.");
+    if (q.missing) list.push("I don't know where you are. Set your home in Me, or name a city.");
+    if (q.unread.length) list.push(`Not understood: ${q.unread.join(", ")}`);
+    const nodes = list.map(note);
+    if (answer.advice) {
+      const n = note("The United States advises its citizens not to travel here. "), a = el("a", "fi-link", "Advice");
+      Object.assign(a, { href: ADVICE.source, target: "_blank", rel: "noopener" });
+      n.append(a, `, checked ${daysInWords(dayIndex(ADVICE.checked), dayIndex(ADVICE.checked))}`);
+      nodes.push(n);
+    }
+    return nodes;
+  }
+
+  let later = 0;
+  function draw() {
+    page = [...read(), ...notes(), slider(), results];
+    globe.show(page);
+    fill();
+  }
+
+  function slider() {
+    const box = el("div", "go-balance"), input = Object.assign(el("input"), { type: "range", min: 10, max: 90, step: 5, value: Math.round(share * 100) }), ends = el("div", "nt-ends");
+    const say = () => input.setAttribute("aria-valuetext", `Weather ${100 - Number(input.value)}, events ${input.value}`);
+    input.setAttribute("aria-label", "What counts more, weather or events");
+    let queued = 0;
+    input.addEventListener("input", () => {
+      share = usual = Number(input.value) / 100;
+      say();
+      try { localStorage.setItem(KEEP, JSON.stringify({ share })); } catch { /* lasts as long as the page */ }
+      cancelAnimationFrame(queued);
+      queued = requestAnimationFrame(() => { answer = think(); fill(); });
+    });
+    input.addEventListener("change", () => forecast());
+    say();
+    ends.append(el("span", "", "Weather"), el("span", "", "Events"));
+    box.append(input, ends);
+    return box;
+  }
+
+  // ── The places ──
+
+  const results = el("div");
+  let shown = [];
+  function fill() {
+    const { picks, more, further, sun } = answer, list = [...picks, ...more], near = all ? list : list.slice(0, FIRST);
+    shown = [...near, ...further, ...sun];
+    results.replaceChildren(
+      ...near.map((c) => row(c)),
+      ...(list.length > near.length ? [button("fi-link go-more", `${list.length - near.length} more`, () => { all = true; fill(); forecast(); })] : []),
+      ...(further.length ? [listHeader(near.length ? "Further away, but better" : "Further away"), ...further.map((c) => row(c))] : []),
+      ...(sun.length ? [listHeader("For the weather"), ...sun.map((c) => row(c, "No major event listed"))] : []),
+      ...(shown.length ? [] : [note(q.warm ? "Nowhere warm with something on. Try other days, or a wider area." : "Nothing found. Try other days, or a wider area.")]));
+    if (page?.[0].isConnected) globe.pins(shown.map((c) => c.event).filter(Boolean));
+  }
+
+  // For the next days the forecast replaces what is usual, once it is here, and the order may change with it.
+  async function forecast() {
+    if (q.from - civilDay(new Date()) > 14) return;
+    const mine = turn, want = [...new Set(shown.slice(0, 12).map((c) => c.where.i))].filter((i) => !forecasts.has(i));
+    if (!want.length) return;
+    for (const i of want) forecasts.set(i, null);
+    await Promise.all(want.map((i) => loadForecastFor(city(i)).then((f) => forecasts.set(i, f), () => {})));
+    if (mine !== turn) return;
+    answer = think();
+    fill();
+  }
+
+  return {
+    async open(question) {
+      const mine = ++turn;
+      q = question;
+      all = false;
+      share = shareOf(q, usual);
+      if (globe.me()?.languages?.length) languages ??= await fetch("./data/languages.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (mine !== turn) return;
+      answer = think();
+      draw();
+      globe.turnTo(answer.picks.length || q.region ? shown.slice(0, FIRST).map((c) => c.where) : shown.slice(0, 1).map((c) => c.where));
+      forecast();
+    },
+    // Back from an event, or a category was pressed.
+    again() {
+      if (!q || !answer) return;
+      answer = think();
+      draw();
+      globe.scroll(scroll);
+      scroll = 0;
+    },
+    // The slider was moved: the same question for other days.
+    days(from, to) {
+      if (!q || (q.from === from && q.to === to)) return;
+      q = { ...q, from, to, open: false, over: to < civilDay(new Date()) };
+      turn++;
+      scroll = 0;
+      globe.write(inWords(q));
+      clearTimeout(later);
+      later = setTimeout(forecast, 400);
+    },
+  };
+}
