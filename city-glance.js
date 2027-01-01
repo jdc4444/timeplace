@@ -1,5 +1,5 @@
 // A city at a glance: each fact in a word or two. Only what its text plainly says is said here; the rest waits under More.
-const WAYS = [["Metro", /\b(metro|subway|skytrain|mrt|underground|u-bahn|t-bane)\b/i], ["Tram", /\b(trams?|tramway|streetcars?|light rail|lrt)\b/i], ["Train", /\b(trains?|commuter rail|rail lines?|s-bahn|suburban rail|regional rail|srt rail)\b/i],
+const WAYS = [["Metro", /\b(metro|subway|skytrain|mrt|underground|u-bahn|t-bane)\b/i], ["Tram", /\b(trams?|tramway|streetcars?|light rail|lrt)\b/i], ["Train", /\b(trains?|commuter rail|rail lines?|s-bahn|suburban rail|regional rail|srt rail|transilien|rer)\b/i],
   ["Bus", /\b(bus|buses|brt|trolleybus(?:es)?|minibus(?:es)?|matatus?|marshrutkas?|jeepneys?)\b/i], ["Ferry", /\b(ferry|ferries|river boats?|water taxis?|vaporett[oi]|boats?)\b/i], ["Cable car", /\b(cable cars?|funiculars?|gondolas?|teleférico)\b/i],
   ["Tuk-tuk", /\b(tuk[- ]?tuks?|auto[- ]?rickshaws?|rickshaws?)\b/i]];
 const APPS = ["Uber", "Bolt", "Grab", "DiDi", "Lyft", "Careem", "Yango", "inDrive", "Cabify", "Ola", "Gojek", "Rapido", "FREENOW", "Yandex Go", "Waymo", "PickMe", "Pathao", "Kakao T", "Heetch", "BiTaksi", "99", "Beat", "Gett"];
@@ -48,15 +48,24 @@ function money(field) {
 }
 
 function dish(field) {
-  const what = field?.items?.find((m) => m?.what)?.what ?? "";
+  const what = field?.items?.find((m) => m?.what && !m.hours)?.what ?? "";
   const first = what.replace(/\([^)]*\)/g, "").split(/[,;:.]|\s(?:serving|and|at|in|including|such as|from|near|with|along|on)\s/)[0].replace(/\s+/g, " ").trim();
-  return first.length >= 4 && first.length <= 32 && !/^(local|traditional|street|various|fresh|cheap|casual|international|restaurants?|cafes?|food|many|central|budget|hearty|\d)|\b(dishes|restaurants?|cafes?|stalls?|food|fare|cuisine|dining|eateries|street|market)\b/i.test(first) ? first : "";
+  return first.length >= 4 && first.length <= 32 && !/^(local|traditional|street|various|fresh|cheap|casual|international|restaurants?|cafes?|food|many|central|budget|hearty|\d)|\b(dishes|restaurants?|cafes?|stalls?|food|fare|cuisine|dining|eateries|street|market|beach|vendors|outdoor grill)\b/i.test(first) ? first : "";
 }
 
 const VISA = { home: "Home", free_movement: "No visa", visa_free: "No visa", eta: "Online permit", voa: "On arrival", evisa: "e-Visa", restricted: "Restricted", visa_required: "Needed" };
 const CARE = ["", "Normal care", "Extra care", "Think twice", "Do not go"];
 
-export function glance(brief, { visa = null, advisory = null } = {}) {
+const hour = (text, half) => { const [h, m] = text.split(":").map(Number); return `${half ? h % 12 || 12 : h}${m ? `:${String(m).padStart(2, "0")}` : ""}`; };
+// 13:00–16:00 is 1–4 pm, or 13–16.
+export function shortHours(hours, half = true) {
+  const [from, to] = hours.replace("23:59", "24:00").split(/[–-]/);
+  if (!to) return hours;
+  const late = (t) => (Number(t.split(":")[0]) % 24 >= 12 ? "pm" : "am");
+  return half ? `${hour(from, true)}${late(from) === late(to) ? "" : ` ${late(from)}`}–${hour(to, true)} ${late(to)}` : `${hour(from)}–${hour(to)}`;
+}
+
+export function glance(brief, { visa = null, advisory = null, metro = false, half = true } = {}) {
   const b = brief ?? {}, basics = String(b.essentials?.value ?? "");
   const plugs = /Plugs? ([A-O](?:, [A-O])*)/.exec(basics)?.[1].split(", ") ?? [], high = /\(([\d,]+) m\)/.exec(b.setting?.value ?? "")?.[1];
   return {
@@ -65,7 +74,8 @@ export function glance(brief, { visa = null, advisory = null } = {}) {
     plugs, volts: /\((\d+) V\)/.exec(basics)?.[1] ?? "",
     side: /on the (left|right)/.exec(basics)?.[1] ?? "",
     meters: high ? Number(high.replaceAll(",", "")) : null,
-    ways: said(b.transit?.value, WAYS),
+    meals: (b.meals?.items ?? []).filter((m) => m?.meal && /^\d\d?:\d\d[–-]\d\d?:\d\d$/.test(m.hours ?? "")).map((m) => ({ meal: m.meal, hours: shortHours(m.hours, half) })),
+    ways: [...new Set([...(metro ? ["Metro"] : []), ...said(b.transit?.value, WAYS)])],
     apps: said(`${b.rideshare?.value ?? ""}; ${b.taxi?.value ?? ""}; ${b.transit?.value ?? ""}`, APPS.map((a) => [a, word(a)])).slice(0, 3),
     dish: dish(b.meals),
     visa: visa ? { word: VISA[visa.s] ?? "Needed", days: visa.s !== "home" && /^\d+ \p{L}+$/u.test(visa.d ?? "") ? visa.d : "" } : null,

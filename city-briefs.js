@@ -1,10 +1,11 @@
 import { sourceNote } from "./source-note.js?v=2027.84";
 // Good to know about a city: languages, getting around, paying, meals. Made from Wikivoyage, GeoNames and the IEC's list of plugs.
 // Each city's facts are fetched when it is opened. What is true of the whole country is shown as the country's.
-import { height } from "./units.js?v=2027.84";
+import { height, units } from "./units.js?v=2027.84";
 import { el } from "./panel.js?v=2027.84";
 import { answer as meAnswer } from "./about-you.js?v=2027.41";
-import { glance } from "./city-glance.js?v=2027.83";
+import { ICONS } from "./city-icons.js?v=2027.85";
+import { glance } from "./city-glance.js?v=2027.85";
 import { bestVisaFor, formatAdvisoryLine, formatVisaSummary, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
 
 const BASE = "./data/city-briefs/";
@@ -13,6 +14,10 @@ let index = null, looks = null;
 
 const load = (file) => fetch(BASE + file).then((r) => { if (!r.ok) throw new Error(`${file}: ${r.status}`); return r.json(); });
 const once = (file) => { if (!kept.has(file)) { const wait = load(file); kept.set(file, wait); wait.catch(() => kept.delete(file)); } return kept.get(file); };
+
+// The cities with a metro.
+let metros = null;
+const withMetro = () => (metros ??= fetch("./data/transit.json").then((r) => (r.ok ? r.json() : null)).then((d) => d?.metro ?? []).catch(() => []));
 
 export function resolveBriefFile(list, { cityIndex, country, cc } = {}) {
   const mapped = list?.cities?.[String(cityIndex)], code = String(cc ?? list?.countryByName?.[String(country ?? "").trim()] ?? "").toLowerCase();
@@ -73,48 +78,54 @@ function plug(letter) {
   return one;
 }
 
-// A few words for each fact. A long one takes two columns.
+const WAY = { Metro: "subway", Tram: "tram", Train: "train", Bus: "bus", Ferry: "boat", "Cable car": "cable-car", "Tuk-tuk": "moped" };
+const MEAL = { Breakfast: "coffee", Morning: "coffee", Lunch: "bowl-food", Afternoon: "bowl-food", Dinner: "fork-knife", Late: "moon-stars" };
+function icons(...names) {
+  const box = el("span", "cg-icons");
+  box.innerHTML = names.map((name) => `<svg viewBox="0 0 256 256" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`).join("");
+  return box;
+}
+
+// An icon or a small drawing for each fact, with a word or two under it. Its name is for screen readers and tooltips.
 function dashboard(g) {
   const grid = el("div", "cg-grid");
-  const tile = (value, caption, wide = false) => {
-    const box = el("div", "cg-tile"), top = el("div", "cg-value");
-    top.append(value);
-    if (wide || (typeof value === "string" && value.length > 13)) box.classList.add("is-wide");
-    box.append(top, el("div", "cg-name", caption));
+  const tile = (drawing, word, name, size = "") => {
+    const box = el("div", `cg-tile${size && ` is-${size}`}`), top = el("div", "cg-value");
+    box.title = name;
+    top.append(drawing);
+    box.append(top, el("span", "cg-of", `${name}: `), el("div", "cg-name", word));
     grid.append(box);
   };
   const list = (items) => items.map((w, k) => (k ? w.toLowerCase() : w)).join(", ");
-  if (g.visa) tile(g.visa.word, g.visa.days ? `Up to ${g.visa.days}` : "Visa");
+  for (const m of g.meals) tile(icons(MEAL[m.meal] ?? "fork-knife"), `${m.meal} ${m.hours}`, "Meals");
+  if (g.ways.length) tile(icons(...g.ways.slice(0, 4).map((w) => WAY[w])), list(g.ways.slice(0, 4)), "Getting around", g.ways.length > 2 ? "wide" : "");
+  if (g.apps.length) tile(icons("device-mobile"), g.apps.join(", "), "Ride apps");
+  if (g.money) tile(el("span", "cg-sign", g.money.sign), g.money.pay || g.money.name, "Money");
+  if (g.languages.length) tile(icons("translate"), g.languages.join(", "), "Language");
+  if (g.visa) tile(icons("identification-card"), g.visa.days ? `${g.visa.word}, ${g.visa.days}` : g.visa.word === "Needed" ? "Visa needed" : g.visa.word, "Visa");
   if (g.care) {
     const bar = el("span", "cg-bar");
     bar.append(...[1, 2, 3, 4].map((n) => el("i", n <= g.care.level ? "on" : "")));
-    tile(bar, g.care.word);
+    tile(bar, g.care.word, "Travel advisory");
   }
-  if (g.money) tile(g.money.sign, g.money.pay || g.money.name);
-  if (g.languages.length) tile(g.languages.join(", "), g.languages.length > 1 ? "Languages" : "Language");
-  if (g.ways.length) tile(list(g.ways.slice(0, 4)), "Getting around");
-  if (g.apps.length) tile(g.apps.join(", "), "Rides");
   if (g.plugs.length) {
     const row = el("span", "cg-plugs");
     row.append(...g.plugs.slice(0, 4).map(plug));
-    tile(row, [`${g.plugs.length > 1 ? "Plugs" : "Plug"} ${g.plugs.join(" ")}`, g.volts && `${g.volts} V`].filter(Boolean).join(" · "), g.plugs.length > 2);
+    tile(row, [g.plugs.join(" "), g.volts && `${g.volts} V`].filter(Boolean).join(" · "), "Plugs", g.plugs.length > 2 ? "wide" : "");
   }
-  if (g.side) tile(g.side === "left" ? "Left" : "Right", "Side of the road");
-  if (g.meters) tile(height(g.meters), "Above the sea");
-  if (g.dish) {
-    tile(g.dish, "To eat");
-    grid.lastChild.classList.add("is-line");
-  }
+  if (g.side) tile(icons("steering-wheel"), g.side === "left" ? "On the left" : "On the right", "Driving");
+  if (g.meters) tile(icons("mountains"), height(g.meters), "Above the sea");
+  if (g.dish) tile(icons("cooking-pot"), g.dish, "To eat", g.dish.length > 16 ? "wide" : "");
   return grid.children.length ? grid : null;
 }
 
-export function renderCityBrief(brief, { open = false, visa = null, advisory = null, multiplePassports = false } = {}) {
+export function renderCityBrief(brief, { open = false, visa = null, advisory = null, metro = false, multiplePassports = false } = {}) {
   const known = brief ? FIELDS.map(([key, label]) => ({ label, field: brief[key], lines: say(brief[key]) })).filter((x) => x.lines.length) : [];
   if (!known.length && !visa && !advisory) return null;
   const box = el("details", "cb-box");
   box.open = open;
   box.append(el("summary", "cb-title", "Good to know"));
-  const quick = dashboard(glance(brief, { visa, advisory }));
+  const quick = dashboard(glance(brief, { visa, advisory, metro, half: units() === "standard" }));
   const more = el("details", "cb-more");
   more.append(el("summary", "fi-link", "More"));
   if (quick) box.append(quick);
@@ -154,20 +165,21 @@ export function renderCityBrief(brief, { open = false, visa = null, advisory = n
 }
 
 export async function fillCityBrief(slot, where, isCurrent = () => true, options = {}) {
-  looks ??= document.head.appendChild(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./city-briefs.css?v=2027.83", import.meta.url).href }));
+  looks ??= document.head.appendChild(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./city-briefs.css?v=2027.85", import.meta.url).href }));
   index ??= load("index.json").catch((error) => { index = null; throw error; });
   const list = await index;
   const file = resolveBriefFile(list, where);
   const passports = options.passports ?? meAnswer("passports") ?? [];
-  const [brief, advDoc, loadedPassports] = await Promise.all([
+  const [brief, advDoc, loadedPassports, metro] = await Promise.all([
     file ? once(file) : Promise.resolve(null),
     loadAdvisories().catch(() => null),
     passports.length ? loadPassports(passports).catch(() => []) : Promise.resolve([]),
+    withMetro(),
   ]);
   const cc = String(brief?.cc ?? where?.cc ?? list?.countryByName?.[String(where?.country ?? "").trim()] ?? "").toUpperCase();
   const visa = cc && loadedPassports.length ? bestVisaFor(cc, loadedPassports) : null;
   const advisory = cc && advDoc?.items?.[cc] ? advDoc.items[cc] : null;
-  const node = brief || visa || advisory ? renderCityBrief(brief || { country: where?.country || cc, cc }, { ...options, visa, advisory, multiplePassports: loadedPassports.length > 1 }) : null;
+  const node = brief || visa || advisory ? renderCityBrief(brief || { country: where?.country || cc, cc }, { ...options, metro: metro.includes(where?.cityIndex), visa, advisory, multiplePassports: loadedPassports.length > 1 }) : null;
   if (!isCurrent()) return;
   slot.replaceChildren(...(node ? [node] : []));
   slot.hidden = !node;

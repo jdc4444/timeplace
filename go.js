@@ -3,10 +3,10 @@
 // the trip is on. Nothing here touches the page, and nothing is asked of any server.
 import { dayIndex, isoDay, LAST, civilDay } from "./calendar.js?v=2027.25";
 import { dayRankScore, eventDurationDays } from "./event-rank.js?v=2027.25";
-import { inferAccess, isOff, VALID_CATEGORIES } from "./events.js?v=2027.25";
-import { parseSearchQuery, searchFestivals } from "./search.js?v=2027.37";
+import { inferAccess, isOff, VALID_CATEGORIES } from "./events.js?v=2027.84";
+import { parseSearchQuery, searchFestivals } from "./search.js?v=2027.84";
 import { lookupRegion, countryMatches } from "./data/un-subregions.js";
-import * as nicetime from "./nicetime.js?v=2027.70";
+import * as nicetime from "./nicetime.js?v=2027.84";
 import { around, kindOf, kindsFor, takeKinds } from "./place-kinds.js?v=2027.70";
 import { bestVisaFor, isNoAdvanceVisa } from "./visas.js?v=2027.55";
 

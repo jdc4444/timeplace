@@ -9,7 +9,7 @@
 //   4. Certainty & Schedule Polish (0–12): primary-sourced 2027 confirmation + exact time/programme depth
 import { eventSlot, localMinute } from "./event-time.js?v=2027.25";
 import { dayIndex, civilDay } from "./calendar.js?v=2027.25";
-import { isOff, inferAccess, shouldLaunchFirework, unclampedDurationDays } from "./events.js?v=2027.25";
+import { isOff, inferAccess, shouldLaunchFirework, unclampedDurationDays } from "./events.js?v=2027.84";
 
 export { shouldLaunchFirework };
 

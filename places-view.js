@@ -37,9 +37,9 @@ export const allWays = (km) => [["walk", 12], ["bike", 60], ["car", Infinity]].f
 
 // ── The front: a large line, and the kinds ──
 
-// The place name in “Places near Bangkok” opens the location picker.
+// The place name, in “Bangkok” or “Places near Wat Pho”, opens the location picker.
 export function bigTitle(word, name, onPress) {
-  const h = el("h2", "pl-hero", name ? `${word} ` : word);
+  const h = el("h2", "pl-hero", name && word ? `${word} ` : word);
   fitted(h);
   if (name) h.append(onPress ? button("pl-where", name, onPress, `${name}. Choose another place`) : name);
   return h;

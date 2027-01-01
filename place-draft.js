@@ -8,9 +8,9 @@ import { statusLabel, timeLine } from "./events.js?v=2027.84";
 import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2027.84";
 import { distance } from "./units.js?v=2027.84";
 import { heart } from "./nicetime-view.js?v=2027.84";
-import { allWays, button, creditsOf, fitted, link, photos, web, week } from "./places-view.js?v=2027.84";
+import { allWays, button, creditsOf, fitted, link, photos, web, week } from "./places-view.js?v=2027.85";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
-import { reviewsOf, written } from "./reviews.js?v=2027.81";
+import { reviewsOf, written } from "./reviews.js?v=2027.85";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";

@@ -12,11 +12,11 @@ import * as nicetime from "./nicetime.js?v=2027.84";
 import { choices } from "./nicetime-view.js?v=2027.84";
 import { distance, height, units } from "./units.js?v=2027.84";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.84";
-import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.84";
+import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.85";
 
 // The owner's draft of a new place page, beside this one: only where the address says ?draft=place.
 let trial = null, redraw = () => {};
-if (new URLSearchParams(location.search).get("draft") === "place") import("./place-draft.js?v=2027.84").then((m) => { trial = m; m.addSwitch(() => redraw()); }).catch((error) => console.warn("Draft:", error));
+if (new URLSearchParams(location.search).get("draft") === "place") import("./place-draft.js?v=2027.85").then((m) => { trial = m; m.addSwitch(() => redraw()); }).catch((error) => console.warn("Draft:", error));
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
@@ -216,6 +216,9 @@ export function createPlacesMode(globe) {
   const today = (new Date().getDay() + 6) % 7;
 
   const nameOf = (h) => h.name || h.city;
+  // A city is its own title. Only around a landmark, or around you, are places "near" something.
+  const isCity = (h) => !h.name || h.name === h.city;
+  const frontTitle = (h) => (isCity(h) ? nameOf(h) : `${tr("Places near")} ${nameOf(h)}`);
   function address(...parts) {
     const next = `#${parts.map((s) => encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3A/g, ":")).join("/")}`, step = next.startsWith("#place/") && location.hash.startsWith("#place/");
     if (next !== location.hash) history[step ? "replaceState" : "pushState"](null, "", next); // the arrows don't fill the history
@@ -238,7 +241,7 @@ export function createPlacesMode(globe) {
     globe.leaveSearch();
     here = c;
     const feature = history.state?.hash === location.hash ? history.state.feature : undefined;
-    list = { title: `${tr("Places near")} ${c.city}`, places: [{ id, feature, name: name.slice(0, 160), type, kind: kindOf.get(type) ?? "", lat, lng, km: nicetime.kmBetween(c, { lat, lng }) }], from: c, again: toFront().go };
+    list = { title: frontTitle(c), places: [{ id, feature, name: name.slice(0, 160), type, kind: kindOf.get(type) ?? "", lat, lng, km: nicetime.kmBetween(c, { lat, lng }) }], from: c, again: toFront().go };
     open(0);
     return true;
   }
@@ -287,7 +290,7 @@ export function createPlacesMode(globe) {
     const heading = listHeader("Lately");
     const rows = kept.recent.map((r) => past(textRow(nameOf(r), whereLine(r), () => showNear(r, { zoom: true })), nameOf(r), () => heading,
       () => { kept.recent = kept.recent.filter((o) => o !== r); }));
-    globe.showPage(...(here ? upTo({ name: `${tr("Places near")} ${nameOf(here)}`, go: () => showNear(here, { quiet: true }) }) : []), bigTitle(tr("Near where?")),
+    globe.showPage(...(here ? upTo({ name: frontTitle(here), go: () => showNear(here, { quiet: true }) }) : []), bigTitle(tr("Near where?")),
       field, textRow(tr("The whole world"), "", showWorld),
       ...(rows.length ? [heading, ...rows] : []), ...savedRows());
     field.querySelector("input").focus({ preventScroll: true });
@@ -388,7 +391,7 @@ export function createPlacesMode(globe) {
     const missing = el("details", "pl-unlisted");
     missing.hidden = true;
     const searchKind = t => showKind(t.type, here, {back:toFront()});
-    page.append(...upTo(here.back), bigTitle(tr("Places near"), nameOf(here), askWhere), exactly, brief, bar, street, wait, ...groups, missing, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
+    page.append(...upTo(here.back), bigTitle(isCity(here) ? "" : tr("Places near"), nameOf(here), askWhere), exactly, brief, bar, street, wait, ...groups, missing, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
       const p = now.found.find((x) => x.type === t.type);
       if (p) open(list.places.indexOf(p)); else showKind(t.type, here, { back: toFront() });
     }, { tiny: true }));
@@ -405,7 +408,7 @@ export function createPlacesMode(globe) {
       if (open || mine === asked) list = { ...frontList(now), left: open ? list.left : 0 };
       street.replaceChildren(inThe3dCity(now.here, places));
       const n = [...rows.keys()].filter((type) => by.has(type)).length;
-      wait.textContent = !now.done ? `${n} of ${all} kinds of place. Looking ${n ? "further out for the rest" : `around ${nameOf(now.here)}`}…` : places.length ? `${n} kinds of place, the nearest of each.` : `Nothing found around ${nameOf(now.here)}.`;
+      wait.textContent = !now.done ? `${n} of ${all} kinds of place. Looking ${n ? "further out for the rest" : `around ${nameOf(now.here)}`}…` : places.length ? `${n} kinds of place, the nearest of each${isCity(now.here) ? " to the center" : ""}.` : `Nothing found around ${nameOf(now.here)}.`;
       if (now.done && now.stale) wait.textContent = "Some sources didn’t answer. These results are partial.";
       if (now.done) findLeads(places.filter((p) => chosen.has(p.type)), () => {}, () => front === now || list?.front === now);
     };
@@ -417,9 +420,9 @@ export function createPlacesMode(globe) {
   function frontList(now) {
     const by = new Map(now.found.map((p) => [p.type, p]));
     const those = (groups) => groups.flatMap((g) => g.types.map((t) => by.get(t.type)).filter(Boolean)), own = those(FRONT);
-    return { front: now, title: `${tr("Places near")} ${nameOf(now.here)}`, from: now.here, own: own.length, places: [...own, ...those(REST)], again: () => { front = now; here = now.here; drawFront(); } };
+    return { front: now, title: frontTitle(now.here), from: now.here, own: own.length, places: [...own, ...those(REST)], again: () => { front = now; here = now.here; drawFront(); } };
   }
-  const toFront = () => { const h = here; return { name: `${tr("Places near")} ${nameOf(h)}`, go: () => showNear(h, { quiet: true }) }; };
+  const toFront = () => { const h = here; return { name: frontTitle(h), go: () => showNear(h, { quiet: true }) }; };
 
   // Opens a place, and remembers how far down the list it was.
   function open(k) {
@@ -660,7 +663,7 @@ export function createPlacesMode(globe) {
     const slot = el("div");
     slot.hidden = true;
     if (city) slot.addEventListener("click", (e) => { if (e.target.closest(".cb-title")) folded = slot.querySelector("details").open; });
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.84").then((m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.85").then((m) => {
       const i = nicetime.cityFor(at);
       return m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent, { open: city && !folded });
     }).catch((error) => console.warn("No facts about this city", error));
