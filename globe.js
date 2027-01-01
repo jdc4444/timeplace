@@ -1,8 +1,10 @@
-import { eventSlot } from "./event-time.js?v=2027.15";
-import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.15";
-import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.15";
+import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.16";
+import { browser, profile, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.16";
+import { eventSlot } from "./event-time.js?v=2027.16";
+import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.16";
+import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.16";
 import * as THREE from "./vendor/three.module.js";
-import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.15";
+import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.16";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import {
   createForecastTexture,
@@ -14,21 +16,20 @@ import {
   setAtlasDay,
   setLandMask,
   startAtlasBuild,
-} from "./thermal-layer.js?v=2027.15";
-import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.15";
-import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.15";
-import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.15";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.15";
-import { setupSources } from "./sources.js?v=2027.15";
-import { createCountries, paintBorders } from "./countries.js?v=2027.15";
-import * as nicetime from "./nicetime.js?v=2027.15";
-import { createNicetimeMode } from "./nicetime-mode.js?v=2027.15";
-import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.15";
-import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.15";
+} from "./thermal-layer.js?v=2027.16";
+import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.16";
+import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.16";
+import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.16";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.16";
+import { setupSources } from "./sources.js?v=2027.16";
+import { createCountries, paintBorders } from "./countries.js?v=2027.16";
+import * as nicetime from "./nicetime.js?v=2027.16";
+import { createNicetimeMode } from "./nicetime-mode.js?v=2027.16";
+import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.16";
+import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.16";
 import {
   besideParent,
   parentEvent,
-  fetchEvents,
   loadFestivalData,
   createFireworks,
   updateFireworks,
@@ -43,94 +44,18 @@ import {
   setVisibilityFilter,
   setSearchResults as setFireworksSearchResults,
   setMaxParticles,
-} from "./festival-fireworks.js?v=2027.15";
+} from "./festival-fireworks.js?v=2027.16";
 import {
   createLabelSystem,
   updateLabels,
   setLabelPlaces,
   setLabelTerrainExag,
   updateLabelVisibility,
-} from "./festival-labels.js?v=2027.15";
-import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.15";
+} from "./festival-labels.js?v=2027.16";
+import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.16";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
-
-const ASSETS = {
-  heightMapsUltra: [
-    "./assets/etopo1_height_16384.png",
-    "./assets/etopo1_height_8192.png",
-    "./assets/etopo1_height_4096.png",
-    "./assets/earth_topography_4k.jpg",
-  ],
-  heightMapsHigh: [
-    "./assets/etopo1_height_8192.png",
-    "./assets/etopo1_height_4096.png",
-    "./assets/earth_topography_4k.jpg",
-  ],
-  heightMapsCompatible: [
-    "./assets/etopo1_height_4096.png",
-    "./assets/earth_topography_4k.jpg",
-  ],
-  countriesHigh: [
-    "./data/ne_10m_slim_admin_0_countries.geojson",
-    "./data/ne_110m_admin_0_countries.geojson"
-  ],
-  countriesCompatible: [
-    "./data/ne_10m_slim_admin_0_countries.geojson",
-    "./data/ne_110m_admin_0_countries.geojson"
-  ],
-  statesHigh: [
-    "./data/ne_10m_slim_admin_1_states_provinces_lines.geojson"
-  ],
-  statesCompatible: [
-    "./data/ne_10m_slim_admin_1_states_provinces_lines.geojson"
-  ],
-  riversHigh: [
-    "./data/ne_10m_slim_rivers_lake_centerlines.geojson",
-    "./data/ne_50m_rivers_lake_centerlines.geojson",
-    "./data/ne_110m_rivers_lake_centerlines.geojson"
-  ],
-  riversCompatible: [
-    "./data/ne_50m_rivers_lake_centerlines.geojson",
-    "./data/ne_110m_rivers_lake_centerlines.geojson"
-  ],
-  lakesHigh: [
-    "./data/ne_10m_slim_lakes.geojson",
-    "./data/ne_50m_lakes.geojson",
-    "./data/ne_110m_lakes.geojson"
-  ],
-  lakesCompatible: [
-    "./data/ne_50m_lakes.geojson",
-    "./data/ne_110m_lakes.geojson"
-  ],
-  // ── Good phone: 10m countries (quality), 50m hydro (lighter) ──
-  countriesGoodPhone: [
-    "./data/ne_10m_slim_admin_0_countries.geojson",
-    "./data/ne_110m_admin_0_countries.geojson"
-  ],
-  riversGoodPhone: [
-    "./data/ne_50m_rivers_lake_centerlines.geojson",
-    "./data/ne_110m_rivers_lake_centerlines.geojson"
-  ],
-  lakesGoodPhone: [
-    "./data/ne_50m_lakes.geojson",
-    "./data/ne_110m_lakes.geojson"
-  ],
-  // ── Budget phone: 110m everything ──
-  countriesBudget: [
-    "./data/ne_110m_admin_0_countries.geojson"
-  ],
-  riversBudget: [
-    "./data/ne_110m_rivers_lake_centerlines.geojson"
-  ],
-  lakesBudget: [
-    "./data/ne_110m_lakes.geojson"
-  ],
-  regionalDetailOverlays: [
-    "./assets/regional_detail_overlays.json"
-  ]
-};
 
 const RADIUS = 1.2;
 const AUTO_SPIN_SPEED = 0.012;
@@ -689,7 +614,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async at => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.15");
+  const city = await import("./local-city.js?v=2027.16");
   if (!landing) await city.prepareCity(at);
 });
 
@@ -708,16 +633,14 @@ async function boot() {
     }, Intl.DateTimeFormat().resolvedOptions().timeZone)).catch(() => {});
   }
   setStatus("Loading high-resolution elevation and map data...", "loading");
-  fetchEvents().catch(() => {});
-  loadForecast();
-
-  const browser = detectBrowserProfile();
-  const isCompact = window.matchMedia("(max-width: 900px)").matches;
-  const profile = selectRenderProfile({
-    browser,
-    isCompact,
-    memoryHint: Number(navigator.deviceMemory || NaN)
-  });
+  // Direct links need the city index. Ordinary globe visits still skip it.
+  if (addressed()) nicetime.loadNicetime().catch(() => {});
+  // Keep the manifest ahead of the versioned dates, but overlap both with terrain.
+  const weatherInfo = Promise.all([
+    loadWeatherManifest().then(async meta => [meta, await loadSeasonalDates()]),
+    loadForecast()
+  ]);
+  weatherInfo.catch(() => {}); // handled by the thermal layer when mounted
 
   // Apply mobile performance caps early
   if (profile.budgetPhone) {
@@ -859,13 +782,7 @@ async function boot() {
       `Loading elevation texture (${Math.round(requestedTextureWidth / 1024)}K target)...`,
       "loading"
     );
-    // The outlines are fetched alongside; states wait on a phone, until the globe is up
-    const lines = (sources, timeoutMs = profile.geoTimeoutMs) => fetchJsonWithFallback(sources, { timeoutMs });
-    const outlines = Promise.all([
-      lines(profile.countriesSources), lines(profile.riversSources), lines(profile.lakesSources),
-      profile.deferStates ? null : lines(profile.statesSources, profile.stateTimeoutMs),
-    ]);
-    outlines.catch(() => {}); // told below, where they are needed
+    const detail = regions.then(loadRegionalDetailOverlays);
     const heightTexture = await loadTextureWithFallback(heightMapSources, {
       timeoutMs: 60000 // on a slow connection waiting beats starting over
     });
@@ -907,15 +824,7 @@ async function boot() {
       }
     }
     const baseHeightSampler = createHeightSampler(heightTexture.image, textureWidth, textureHeight);
-    let regionalDetailOverlays = [];
-    if (!profile.skipRegionalOverlays) {
-      setStatus("Loading regional terrain detail overlays...", "loading");
-      regionalDetailOverlays = await loadRegionalDetailOverlays({
-        metaUrls: ASSETS.regionalDetailOverlays,
-        timeoutMs: 26000
-      });
-    }
-    const heightSampler = createCompositeHeightSampler(baseHeightSampler, regionalDetailOverlays);
+    const heightSampler = createCompositeHeightSampler(baseHeightSampler, await detail);
     if (typeof heightTexture.dispose === "function") {
       heightTexture.dispose();
     }
@@ -927,21 +836,12 @@ async function boot() {
     setStatus("Generating terrain micro-detail normals...", "loading");
     const normalMaxW = profile.budgetPhone ? 1024 : profile.isMobile ? 2048 : Math.min(4096, Math.max(2048, Math.floor(textureWidth / 2)));
     const normalMaxH = profile.budgetPhone ? 512 : profile.isMobile ? 1024 : Math.min(2048, Math.max(1024, Math.floor(textureHeight / 2)));
-    const normalHeightCanvas = buildHeightCanvasFromSampler({
-      sampler: heightSampler,
-      width: normalMaxW,
-      height: normalMaxH,
-      landMaskData,
-      landMaskWidth: textureWidth,
-      landMaskHeight: textureHeight
-    });
-    const terrainNormalMap = createNormalMapFromHeightCanvas(normalHeightCanvas, {
-      maxSize: profile.budgetPhone ? 1024 : profile.isMobile ? 2048 : (textureWidth >= 8192 ? 4096 : 2048),
+    const terrainNormalMap = createTerrainNormals({
+      sampler: heightSampler, width: normalMaxW, height: normalMaxH,
+      landMaskData, landMaskWidth: textureWidth, landMaskHeight: textureHeight,
       strength: 3.2,
       anisotropy: Math.max(1, Math.floor(renderer.capabilities.getMaxAnisotropy() * 0.75))
     });
-    normalHeightCanvas.width = 1;
-    normalHeightCanvas.height = 1;
 
     const reliefMesh = buildReliefMesh({
       radius: RADIUS,
@@ -1039,7 +939,7 @@ async function boot() {
     lightingControls.refresh();
 
     // ── Thermal Layer Integration ──
-    setupThermalLayer(globeMaterial, landMaskData, textureWidth, textureHeight, profile.downscaleAtlas);
+    setupThermalLayer(globeMaterial, landMaskData, textureWidth, textureHeight, profile.downscaleAtlas, weatherInfo);
 
     // ── Festival Fireworks Integration ──
     setupFestivalFireworks({
@@ -1213,7 +1113,7 @@ async function describeWeather(event, selectedDay = thermalDay) {
     : `Usually around ${degrees(t)} at this time of year`;
 }
 
-function setupThermalLayer(globeMaterial, landMaskData, landMaskWidth, landMaskHeight, downscaleAtlas = false) {
+function setupThermalLayer(globeMaterial, landMaskData, landMaskWidth, landMaskHeight, downscaleAtlas, weatherInfo) {
   if (!globeMaterial) return;
 
   if (landMaskData) {
@@ -1249,8 +1149,8 @@ function setupThermalLayer(globeMaterial, landMaskData, landMaskWidth, landMaskH
 
   async function loadTemperatures() {
     setStatus("Loading temperature data...", "loading");
-    manifest = await loadWeatherManifest();
-    const [dates, latest] = await Promise.all([loadSeasonalDates(), loadForecast()]);
+    const [[meta, dates], latest] = await weatherInfo;
+    manifest = meta;
     seasonalDay = seasonalIndex(dates);
     forecast = latest;
     startAtlasBuild(
@@ -1391,6 +1291,7 @@ function setupFestivalFireworks({
   countries,
   borderOverlay,
 }) {
+  let eventIdeas;
   // Auto-enable festivals on startup
   (async () => {
     setStatus("Loading events...", "loading");
@@ -1419,9 +1320,13 @@ function setupFestivalFireworks({
     updateLabels();
     showTopFestivals();
     learnEvents(getFestivals());
-    buildPlaceholders(getFestivals());
+    eventIdeas = buildPlaceholders(getFestivals());
     setStatus("Ready", "ok");
-    openAddressed();
+    if (typedEarly) {
+      const run = typedEarly;
+      typedEarly = null;
+      run();
+    } else openAddressed();
   })();
 
   // Build 4 supercategory toggle buttons (pinned, independent of list)
@@ -1743,7 +1648,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.15");
+      streets ??= await import("./local-city.js?v=2027.16");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,
@@ -2506,7 +2411,7 @@ function setupFestivalFireworks({
       setTimeout(() => {
         const ideas = mode === "events" ? SEARCH_PLACEHOLDERS : mode === "anywhere" ? examples : nicetime.bigCities().map((c) => c.city);
         phIndex = (phIndex + 1) % ideas.length;
-        placeholderEl.textContent = ideas[phIndex];
+        placeholderEl.textContent = (mode === "events" && eventIdeas?.next().value) || ideas[phIndex];
         placeholderEl.classList.remove("is-fading");
         updateCursorPosition();
         if (cursorEl) cursorEl.classList.remove("is-hidden");
@@ -2665,7 +2570,7 @@ function setupFestivalFireworks({
     };
 
     function executeSearch(query, final = false) {
-      if (wanted !== mode) {
+      if (wanted !== mode || (mode === "events" && !getFestivals())) {
         typedEarly = () => { const now = input.value.trim(); if (final) input.blur(); if (now) executeSearch(now, final && now.toLowerCase() === query.toLowerCase()); };
         return;
       }
@@ -3229,7 +3134,8 @@ function setupTerrainExaggerationControl({ materialSettings, applyTerrain, onCha
     }
   };
 
-  schedule(materialSettings.terrainExaggeration);
+  // Construction already applied this factor to the mesh and borders.
+  updateLabel(pendingFactor);
 
   if (terrainInputEl) {
     terrainInputEl.addEventListener("input", (event) => {
@@ -3547,55 +3453,12 @@ async function loadTextureWithFallback(urls, { timeoutMs = 18000 } = {}) {
   throw latestError || new Error("Unable to load texture from fallback list.");
 }
 
-async function fetchJsonOrNull(url, { timeoutMs = 12000 } = {}) {
-  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timeoutId = setTimeout(() => {
-    if (controller) {
-      controller.abort();
-    }
-  }, timeoutMs);
-
-  try {
-    const response = await fetch(url, controller ? { signal: controller.signal } : undefined);
-    if (!response.ok) {
-      throw new Error(`Request failed: ${response.status}`);
-    }
-    return await response.json();
-  } catch (error) {
-    console.warn(`Unable to load ${url}`, error);
-    return null;
-  } finally {
-    clearTimeout(timeoutId);
-  }
-}
-
-async function fetchJsonWithFallback(urls, { timeoutMs = 12000 } = {}) {
-  if (!Array.isArray(urls) || !urls.length) {
-    return null;
-  }
-
-  for (let i = 0; i < urls.length; i += 1) {
-    const data = await fetchJsonOrNull(urls[i], { timeoutMs });
-    if (data) {
-      return data;
-    }
-  }
-  return null;
-}
-
-async function loadRegionalDetailOverlays({ metaUrls, timeoutMs = 22000 } = {}) {
-  const metadata = await fetchJsonWithFallback(metaUrls, { timeoutMs });
-  const regions = Array.isArray(metadata?.regions) ? metadata.regions : [];
-  if (!regions.length) {
-    return [];
-  }
-
-  const overlays = [];
-  for (let i = 0; i < regions.length; i += 1) {
-    const region = regions[i];
+async function loadRegionalDetailOverlays(list) {
+  // Preserve compositing order even when the images arrive out of order.
+  const overlays = await Promise.all(list.map(async (region, i) => {
     const path = String(region?.path || "").trim();
     if (!path) {
-      continue;
+      return null;
     }
 
     const lonMin = Number(region.lon_min);
@@ -3603,20 +3466,20 @@ async function loadRegionalDetailOverlays({ metaUrls, timeoutMs = 22000 } = {}) 
     const latMin = Number(region.lat_min);
     const latMax = Number(region.lat_max);
     if (![lonMin, lonMax, latMin, latMax].every(Number.isFinite)) {
-      continue;
+      return null;
     }
 
     try {
       const texture = await withTimeout(
         loadTexture(path),
-        timeoutMs,
+        26000,
         `Regional overlay load timed out: ${path}`
       );
       const imageSize = getImageIntrinsicSize(texture.image);
       const width = Math.max(2, Number(region.width) || imageSize.width || 0);
       const height = Math.max(2, Number(region.height) || imageSize.height || 0);
       const sampler = createHeightSampler(texture.image, width, height);
-      overlays.push({
+      const result = {
         id: String(region.id || `region-${i + 1}`),
         sampler,
         lonMin: normalizeLon(lonMin),
@@ -3625,16 +3488,16 @@ async function loadRegionalDetailOverlays({ metaUrls, timeoutMs = 22000 } = {}) 
         latMax: clamp(Math.max(latMin, latMax), -90, 90),
         featherDeg: Math.max(0, Number(region.feather_deg) || 0),
         strength: clamp(Number(region.strength) || 1, 0, 1)
-      });
+      };
       if (typeof texture.dispose === "function") {
         texture.dispose();
       }
+      return result;
     } catch (error) {
       console.warn(`Unable to load regional detail overlay: ${path}`, error);
     }
-  }
-
-  return overlays;
+  }));
+  return overlays.filter(Boolean);
 }
 
 function createCanvasTexture(
@@ -3779,45 +3642,6 @@ function createCompositeHeightSampler(baseSampler, regionalOverlays) {
   };
 }
 
-function buildHeightCanvasFromSampler({
-  sampler,
-  width,
-  height,
-  landMaskData,
-  landMaskWidth,
-  landMaskHeight
-}) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx || !sampler || typeof sampler.sample !== "function") {
-    return canvas;
-  }
-
-  const image = ctx.createImageData(width, height);
-  const out = image.data;
-  for (let y = 0; y < height; y += 1) {
-    const v = y / Math.max(1, height - 1);
-    for (let x = 0; x < width; x += 1) {
-      const u = x / Math.max(1, width - 1);
-      let value = sampler.sample(u, v);
-      const land = sampleMaskNearest(landMaskData, landMaskWidth, landMaskHeight, u, v);
-      if (land < 0.5) {
-        value = 0.5;
-      }
-      const luma = clamp(Math.round(value * 255), 0, 255);
-      const i = (y * width + x) * 4;
-      out[i] = luma;
-      out[i + 1] = luma;
-      out[i + 2] = luma;
-      out[i + 3] = 255;
-    }
-  }
-  ctx.putImageData(image, 0, 0);
-  return canvas;
-}
-
 function extractRedChannel(rgbaData, width, height) {
   const size = width * height;
   const out = new Uint8Array(size);
@@ -3879,6 +3703,7 @@ function decodeSignedElevation(heightValue) {
 }
 
 function computeLandRelief(heightValue, landWeight = 1) {
+  if (!landWeight || heightValue <= 0.5) return 0;
   const signedElevation = decodeSignedElevation(heightValue);
   const landElevation = Math.max(0, signedElevation);
 
@@ -3892,6 +3717,7 @@ function computeLandRelief(heightValue, landWeight = 1) {
 }
 
 function computeShapedReliefDisplacement(reliefValue, exaggeration, contrast) {
+  if (reliefValue <= 0) return 0;
   const r = clamp01(reliefValue);
   const ex = clamp(Number(exaggeration) || 1, TERRAIN_EXAGGERATION_MIN, TERRAIN_EXAGGERATION_MAX);
   const ctr = clamp(Number(contrast) || 1, 0.35, 2.5);
@@ -3899,6 +3725,7 @@ function computeShapedReliefDisplacement(reliefValue, exaggeration, contrast) {
 
   // When exaggeration is low, push sharpness into high peaks only.
   const lowExBoost = clamp((1 - ex) / Math.max(1e-6, 1 - TERRAIN_EXAGGERATION_MIN), 0, 1);
+  if (r <= 0.58) return r * BASE_RELIEF.displacementScale * ex * reliefGain;
   const peakMask = smoothstep(0.58, 0.985, r);
   const ridgeMask = smoothstep(0.42, 0.9, r);
   const summitLift = Math.pow(peakMask, 2.5) * (0.02 + lowExBoost * 0.16);
@@ -3927,7 +3754,7 @@ function buildReliefMesh({
   terrainExaggeration,
   normalStrength
 }) {
-  const geometry = new THREE.SphereGeometry(radius, widthSegments, heightSegments);
+  const geometry = reliefGrid(radius, widthSegments, heightSegments);
   const positionAttr = geometry.attributes.position;
   const vertexCount = positionAttr.count;
   const positions = positionAttr.array;
@@ -3958,6 +3785,10 @@ function buildReliefMesh({
     const inferredLand = heightValue > 0.5002 ? 1 : 0;
     const sampledLand = sampleMaskNearest(landMaskData, landMaskWidth, landMaskHeight, u, v);
     const land = landMaskData ? sampledLand : inferredLand;
+    if (land === 0) {
+      colors[i3] = colors[i3 + 1] = colors[i3 + 2] = 0.992;
+      continue;
+    }
     const sampledLake = sampleMaskNearest(lakeMaskData, lakeMaskWidth, lakeMaskHeight, u, v);
     const lake = lakeMaskData ? sampledLake : 0;
     const lakeWeight = clamp01(lake * land);
@@ -4042,8 +3873,8 @@ function buildReliefMesh({
     material.sheenColor = new THREE.Color(MATERIAL_DEFAULTS.sheenColor);
   }
   material.userData.reliefState = {
-    terrainExaggeration: null,
-    normalStrength: null
+    terrainExaggeration,
+    normalStrength
   };
 
   const mesh = new THREE.Mesh(geometry, material);
@@ -4064,7 +3895,7 @@ function buildReliefMesh({
     }
 
     positionAttr.needsUpdate = true;
-    geometry.computeVertexNormals();
+    reliefNormals(geometry);
     geometry.computeBoundingSphere();
     const normalScale = BASE_RELIEF.normalScale * contrast;
     if (material.normalScale) {
@@ -4882,35 +4713,17 @@ function passesScaleRank(rawScaleRank, maxRank) {
   return rank <= maxRank;
 }
 
-function createNormalMapFromHeightCanvas(heightCanvas, { maxSize = 2048, strength = 2.6, anisotropy = 1 }) {
-  const sourceWidth = heightCanvas.width;
-  const sourceHeight = heightCanvas.height;
-  if (!sourceWidth || !sourceHeight) {
-    return null;
-  }
-
-  const scale = Math.min(1, maxSize / sourceWidth);
-  const width = Math.max(64, Math.floor(sourceWidth * scale));
-  const height = Math.max(32, Math.floor(sourceHeight * scale));
-
-  const sourceCanvas = document.createElement("canvas");
-  sourceCanvas.width = width;
-  sourceCanvas.height = height;
-  const sourceContext = sourceCanvas.getContext("2d", { willReadFrequently: true });
-  if (!sourceContext) {
-    return null;
-  }
-
-  sourceContext.imageSmoothingEnabled = true;
-  sourceContext.imageSmoothingQuality = "high";
-  sourceContext.drawImage(heightCanvas, 0, 0, width, height);
-
-  let sourceData;
-  try {
-    sourceData = sourceContext.getImageData(0, 0, width, height).data;
-  } catch (error) {
-    console.warn("Normal map synthesis skipped due canvas restrictions.", error);
-    return null;
+function createTerrainNormals({ sampler, width, height, landMaskData, landMaskWidth, landMaskHeight, strength, anisotropy }) {
+  // The source is a single 8-bit height, at the final normal map size. Keep
+  // the original byte rounding without two full-size RGBA canvas round trips.
+  const heights = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const v = y / (height - 1);
+    for (let x = 0; x < width; x++) {
+      const u = x / (width - 1);
+      const land = sampleMaskNearest(landMaskData, landMaskWidth, landMaskHeight, u, v);
+      heights[y * width + x] = land < 0.5 ? 128 : clamp(Math.round(sampler.sample(u, v) * 255), 0, 255);
+    }
   }
 
   const outCanvas = document.createElement("canvas");
@@ -4924,18 +4737,15 @@ function createNormalMapFromHeightCanvas(heightCanvas, { maxSize = 2048, strengt
   const outImage = outContext.createImageData(width, height);
   const outData = outImage.data;
 
-  const sample = (x, y) => {
-    const ix = clamp(Math.round(x), 0, width - 1);
-    const iy = clamp(Math.round(y), 0, height - 1);
-    return sourceData[(iy * width + ix) * 4] / 255;
-  };
-
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const left = sample(x - 1, y);
-      const right = sample(x + 1, y);
-      const up = sample(x, y - 1);
-      const down = sample(x, y + 1);
+  for (let y = 0; y < height; y++) {
+    const above = y === 0 ? 0 : width;
+    const below = y === height - 1 ? 0 : width;
+    for (let x = 0; x < width; x++) {
+      const at = y * width + x;
+      const left = heights[x ? at - 1 : at] / 255;
+      const right = heights[x < width - 1 ? at + 1 : at] / 255;
+      const up = heights[at - above] / 255;
+      const down = heights[at + below] / 255;
 
       const dx = (left - right) * strength;
       const dy = (up - down) * strength;
@@ -5249,73 +5059,6 @@ function resolveToneMappingFromQuery() {
   return map[requested] ?? THREE.ACESFilmicToneMapping;
 }
 
-function detectBrowserProfile() {
-  if (typeof navigator === "undefined") {
-    return { isSafari: false, isIOS: false, isMobile: false };
-  }
-
-  const ua = navigator.userAgent || "";
-  const vendor = navigator.vendor || "";
-  const isSafari =
-    /Safari/i.test(ua) &&
-    /Apple Computer/i.test(vendor) &&
-    !/Chrome|Chromium|CriOS|Edg|OPR|FxiOS|Firefox|Android/i.test(ua);
-  const isIOS =
-    /iPad|iPhone|iPod/.test(ua) ||
-    (navigator.platform === "MacIntel" && Number(navigator.maxTouchPoints || 0) > 1);
-  const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(ua);
-
-  return { isSafari, isIOS, isMobile };
-}
-
-function selectRenderProfile({ browser, isCompact, memoryHint }) {
-  const hasDeviceMemory = Number.isFinite(memoryHint);
-  // iOS Safari doesn't expose navigator.deviceMemory — assume decent phone (6 GB).
-  // Android reports actual memory. Desktop without API → assume 12 GB.
-  const inferredMemory = hasDeviceMemory ? memoryHint : (browser.isMobile ? 6 : 12);
-  const budgetPhone = browser.isMobile && inferredMemory <= 3;
-  const goodPhone = browser.isMobile && !budgetPhone;
-
-  // All mobile → 4096 textures (prevents GPU memory exhaustion).
-  // Desktop follows existing memory-based tiers.
-  const lowMemory = inferredMemory <= 4;
-  const midMemory = inferredMemory <= 8;
-  const textureWidth = browser.isMobile ? 4096
-    : lowMemory ? 4096
-    : 8192; // 16384 took Safari 25 seconds and looked the same
-
-  // GeoJSON sources: good phones get 10m countries + 50m hydro, budget gets 110m
-  const countriesSources = budgetPhone ? ASSETS.countriesBudget
-    : goodPhone ? ASSETS.countriesGoodPhone
-    : ASSETS.countriesHigh;
-  const riversSources = budgetPhone ? ASSETS.riversBudget
-    : goodPhone ? ASSETS.riversGoodPhone
-    : (textureWidth >= 8192 ? ASSETS.riversHigh : ASSETS.riversCompatible);
-  const lakesSources = budgetPhone ? ASSETS.lakesBudget
-    : goodPhone ? ASSETS.lakesGoodPhone
-    : (textureWidth >= 8192 ? ASSETS.lakesHigh : ASSETS.lakesCompatible);
-
-  return {
-    textureWidth,
-    isMobile: browser.isMobile,
-    budgetPhone,
-    maxPixelRatio: budgetPhone ? 1.5 : browser.isMobile ? 2.0 : (textureWidth >= 16384 ? 2.1 : 2.35),
-    countriesSources,
-    statesSources: ASSETS.statesHigh,
-    deferStates: browser.isMobile,         // all phones defer states
-    riversSources,
-    lakesSources,
-    borderCountryStepDeg: textureWidth >= 16384 ? 0.34 : textureWidth >= 8192 ? 0.55 : 1.05,
-    borderStateStepDeg: textureWidth >= 16384 ? 0.46 : textureWidth >= 8192 ? 0.72 : 1.3,
-    hydroRiverStepDeg: textureWidth >= 16384 ? 0.44 : textureWidth >= 8192 ? 0.66 : 1.2,
-    hydroLakeStepDeg: textureWidth >= 16384 ? 0.5 : textureWidth >= 8192 ? 0.74 : 1.3,
-    geoTimeoutMs: 60000,
-    stateTimeoutMs: 90000,
-    downscaleAtlas: browser.isMobile,      // all phones downscale atlas
-    skipRegionalOverlays: browser.isMobile // invisible at phone zoom
-  };
-}
-
 function resolveSupportedTextureWidth(requestedWidth, maxTextureSize) {
   const cap = Math.max(1024, Number(maxTextureSize) || 8192);
   const requested = Math.max(1024, Number(requestedWidth) || 4096);
@@ -5327,16 +5070,6 @@ function resolveSupportedTextureWidth(requestedWidth, maxTextureSize) {
     }
   }
   return 1024;
-}
-
-function resolveHeightMapSources(textureWidth) {
-  if (textureWidth >= 16384) {
-    return ASSETS.heightMapsUltra;
-  }
-  if (textureWidth >= 8192) {
-    return ASSETS.heightMapsHigh;
-  }
-  return ASSETS.heightMapsCompatible;
 }
 
 function resolveMeshSegments(textureWidth, mobileMode = false) {

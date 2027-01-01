@@ -1,6 +1,6 @@
 import * as THREE from "./vendor/three.module.js";
-import { LAST, civilDay, span, today } from "./calendar.js?v=2027.15";
-import { EVENTS_URL, acceptEvents, isOff, isRunning, shouldLaunchFirework } from "./events.js?v=2027.15";
+import { LAST, civilDay, span, today } from "./calendar.js?v=2027.16";
+import { fetchEvents, acceptEvents, isOff, isRunning, shouldLaunchFirework } from "./events.js?v=2027.16";
 
 // ── Constants ──
 
@@ -389,16 +389,7 @@ function launch(festivalIndex) {
 
 // ── Public API ──
 
-// Asked for as soon as the page opens, so the events arrive while the terrain is still being built
-let arriving = null;
-export function fetchEvents() {
-  arriving ??= fetch(EVENTS_URL, { cache: "no-cache" }).then((resp) => {
-    if (!resp.ok) throw new Error(`Failed to load events: ${resp.status}`);
-    return resp.json();
-  });
-  arriving.catch(() => { arriving = null; }); // the next asking tries again
-  return arriving;
-}
+export { fetchEvents };
 
 export async function loadFestivalData() {
   const { good, bad } = acceptEvents(await fetchEvents().catch(fetchEvents));

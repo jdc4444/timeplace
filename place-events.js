@@ -1,6 +1,6 @@
-import { dayIndex } from "./calendar.js?v=2027.15";
-import { eventSlot } from "./event-time.js?v=2027.15";
-import { isShowDay, localDay } from "./event-rank.js?v=2027.15";
+import { dayIndex } from "./calendar.js?v=2027.16";
+import { eventSlot } from "./event-time.js?v=2027.16";
+import { isShowDay, localDay } from "./event-rank.js?v=2027.16";
 // A point near a building alone cannot identify a venue. Match one of the
 // actual venue names AND a local point. Keep rooms and performances distinct.
 const fold = (s) => String(s || "").normalize("NFKD").toLowerCase().replace(/[\p{M}\p{P}\p{Z}]/gu, "");

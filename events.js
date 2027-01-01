@@ -2,10 +2,21 @@
 // Supports per-edition certainty (expected -> tentative -> confirmed) + contingent basis (lunar/bloom/ice/swell),
 // spatial topologies (umbrella + cross-city venue_stage / fan_zone / associated relatedId + hairline path + district),
 // climax peaks inside multi-week runs, 4-state public access disclosure, and 7-day imminent-unconfirmed guardrails.
-import { eventSlot } from "./event-time.js?v=2027.15";
-import { YEAR, dayIndex, isoDay, span } from "./calendar.js?v=2027.15";
+import { eventSlot } from "./event-time.js?v=2027.16";
+import { YEAR, dayIndex, isoDay, span } from "./calendar.js?v=2027.16";
 
 export const EVENTS_URL = `./data/events-${YEAR}.json`;
+
+// Asked for as soon as the page opens, so the events arrive while the terrain is still being built
+let arriving = null;
+export function fetchEvents() {
+  arriving ??= fetch(EVENTS_URL, { cache: "no-cache" }).then((resp) => {
+    if (!resp.ok) throw new Error(`Failed to load events: ${resp.status}`);
+    return resp.json();
+  });
+  arriving.catch(() => { arriving = null; }); // the next asking tries again
+  return arriving;
+}
 
 export const VALID_CATEGORIES = new Set([
   "Music", "Art", "Architecture", "Design", "Craft", "Film", "Literary",

@@ -1,9 +1,9 @@
 // Search engine for globesparse festival data
 // Parses natural-language queries into structured filters and matches festivals
 
-import { YEAR } from "./calendar.js?v=2027.15";
-import { HOLIDAYS } from "./holidays.js?v=2027.15";
-import { certaintyRank } from "./events.js?v=2027.15";
+import { YEAR } from "./calendar.js?v=2027.16";
+import { HOLIDAYS } from "./holidays.js?v=2027.16";
+import { certaintyRank } from "./events.js?v=2027.16";
 import {
   COUNTRY_REGIONS,
   SUBREGION_ALIASES,
@@ -850,14 +850,15 @@ function resolveSeason(result) {
 // ── Festival matching ──
 
 /**
- * Search festivals against a parsed query. Returns scored + sorted results.
+ * Keep search and the rotating suggestions on the same eligibility rules.
  */
-export function searchFestivals(festivals, parsed) {
-  if (!festivals || !parsed) return [];
-
-  const hasCriteria = parsed.name || parsed.cities || parsed.countries ||
+function hasSearchCriteria(parsed) {
+  return parsed.name || parsed.cities || parsed.countries ||
     parsed.subregions || parsed.categories || parsed.dateRange || parsed.months;
-  if (!hasCriteria) return [];
+}
+
+export function searchFestivals(festivals, parsed) {
+  if (!festivals || !parsed || !hasSearchCriteria(parsed)) return [];
 
   const scored = [];
   for (const f of festivals) {
@@ -1262,8 +1263,7 @@ export function autoCapitalize(text) {
 
 // ── Search placeholder pool ──
 // Built from actual festival data so every suggestion returns results.
-// Starts with a small static fallback; call buildPlaceholders(festivals)
-// after data loads to populate the full data-driven pool.
+// The fallback covers the short interval before the calendar arrives.
 export const SEARCH_PLACEHOLDERS = [
   "Music in Barcelona", "Carnival", "Food in Tokyo", "Art in Paris",
   "Diwali, India", "Film in Cannes", "Jazz", "Holi",
@@ -1273,9 +1273,10 @@ export const SEARCH_PLACEHOLDERS = [
 /**
  * Build a large pool of search suggestions from actual festival data.
  * Every generated query is guaranteed to return ≥1 result.
- * Mutates the SEARCH_PLACEHOLDERS array in place.
+ * Validate suggestions as they rotate into view, instead of ranking the whole
+ * calendar hundreds of times before the first frame.
  */
-export function buildPlaceholders(festivals) {
+export function* buildPlaceholders(festivals) {
   function pick(arr) { return arr[Math.random() * arr.length | 0]; }
   function shuffle(arr) {
     for (let i = arr.length - 1; i > 0; i--) {
@@ -1400,15 +1401,13 @@ export function buildPlaceholders(festivals) {
     pool.add(uniqueTriples[i]);
   }
 
-  // ── Validate, capitalize & replace SEARCH_PLACEHOLDERS ──
-  // Drop any query that doesn't return results (catches edge cases)
-  const validated = [...pool].filter(q => {
+  const validated = [];
+  for (const q of shuffle([...pool])) {
     const parsed = parseSearchQuery(q);
-    return searchFestivals(festivals, parsed).length > 0;
-  }).map(q => q.charAt(0).toUpperCase() + q.slice(1));
-
-  shuffle(validated);
-
-  SEARCH_PLACEHOLDERS.length = 0;
-  for (const q of validated) SEARCH_PLACEHOLDERS.push(q);
+    if (!hasSearchCriteria(parsed) || !festivals.some(f => scoreFestival(f, parsed) > 0)) continue;
+    const text = q.charAt(0).toUpperCase() + q.slice(1);
+    validated.push(text);
+    yield text;
+  }
+  while (validated.length) yield* validated;
 }

@@ -2,7 +2,7 @@
 // Movable dates are copied from published calendars, not computed: browser
 // calendars put Lunar New Year 2027 on Feb 7, but it is Feb 6.
 // Where countries differ by a day, the range covers both.
-import { YEAR } from "./calendar.js?v=2027.15";
+import { YEAR } from "./calendar.js?v=2027.16";
 
 const MOVABLE = {
   2027: [
