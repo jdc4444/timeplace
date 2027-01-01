@@ -12,19 +12,19 @@ import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
 import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
-import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.93";
+import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2028.28";
 import * as nicetime from "./nicetime.js?v=2027.93";
 import { choices } from "./nicetime-view.js?v=2028.26";
 import { distance, height, units } from "./units.js?v=2027.84";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.26";
-import * as venuePage from "./place-draft.js?v=2028.26";
-import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.26";
+import * as venuePage from "./place-draft.js?v=2028.28";
+import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.28";
 
 let redraw = () => {};
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2028.19", import.meta.url).href;
+looks.href = new URL("./places.css?v=2028.28", import.meta.url).href;
 document.head.append(looks);
 venuePage.dress();
 // The page before stays one press away for the owner, where the address says ?draft=place.
@@ -766,7 +766,7 @@ export function createPlacesMode(globe) {
       const show = (d) => { // what our lookup knows, and what Wikipedia adds to it
         const kept = { ...details.get(keyOf(p)), ...d };
         looking = !wiki;
-        details.set(keyOf(p), { ...kept, ...told(kept.story, kept.summary, wiki?.summary), wikipedia: wiki?.wikipedia || kept.wikipedia, photos: wiki?.photos?.length ? wiki.photos : kept.photos });
+        details.set(keyOf(p), { ...kept, ...told(kept.story, kept.summary, wiki?.summary), wikipedia: wiki?.wikipedia || kept.wikipedia, instagram: wiki?.instagram, photos: wiki?.photos?.length ? wiki.photos : kept.photos });
         draw(!wiki);
       };
       matchAcclaimedClient(p).then((acc) => {
@@ -817,7 +817,7 @@ export function createPlacesMode(globe) {
         const d = await ask("place", { id: next.id, name: next.name, ...spotAt(next), openOnly: true });
         if (d.partial || mine !== asked) return;
         const wiki = await wikiFor({ ...next, ...d, lat: next.lat, lng: next.lng });
-        if (!details.has(keyOf(next))) details.set(keyOf(next), { ...d, ...told(d.summary, wiki.summary), wikipedia: wiki.wikipedia || d.wikipedia, photos: wiki.photos?.length ? wiki.photos : d.photos });
+        if (!details.has(keyOf(next))) details.set(keyOf(next), { ...d, ...told(d.summary, wiki.summary), wikipedia: wiki.wikipedia || d.wikipedia, instagram: wiki.instagram, photos: wiki.photos?.length ? wiki.photos : d.photos });
         const first = details.get(keyOf(next)).photos?.[0];
         if (first) new Image().src = first.src;
       } catch { /* it is asked again when it is opened */ }

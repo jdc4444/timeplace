@@ -8,15 +8,15 @@ import { statusLabel, timeLine } from "./events.js?v=2027.84";
 import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2028.26";
 import { distance } from "./units.js?v=2027.84";
 import { heart } from "./nicetime-view.js?v=2028.26";
-import { allWays, button, creditsOf, fitted, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2028.26";
-import { reviewed, reviewsOf } from "./reviews.js?v=2028.26";
+import { allWays, button, creditsOf, fitted, instagramLink, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2028.28";
+import { reviewed, reviewsOf } from "./reviews.js?v=2028.28";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
 
 // Called once places.css is in, because this one comes after it.
 export function dress() {
   const looks = document.createElement("link");
   looks.rel = "stylesheet";
-  looks.href = new URL("./place-draft.css?v=2028.23", import.meta.url).href;
+  looks.href = new URL("./place-draft.css?v=2028.28", import.meta.url).href;
   document.head.append(looks);
 }
 
@@ -225,6 +225,7 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   ways.append(link(tr("Directions"), `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`));
   if (onNear) ways.append(button("fi-link", tr("Nearby"), onNear));
   if (onSave) ways.append(heart(p.name, saved, onSave));
+  if (full.instagram) ways.append(instagramLink(full.instagram, p.name));
   content.append(ways);
 
   // What is written about it, each source a text of its own.

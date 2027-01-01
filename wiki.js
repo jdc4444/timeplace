@@ -144,12 +144,14 @@ function photo(file) {
   return { file: file.title, wide: i.width > i.height, src, small: src.replace(/\/\d+px-(?=[^/]+$)/, "/330px-"), width: i.thumbwidth || i.width, height: i.thumbheight || i.height, author, licence, page };
 }
 
-/** { summary, wikipedia, photos } for a place { name, local, lat, lng, wikipedia, wikidata }; empty when nothing is surely about it. */
+/** { summary, wikipedia, instagram, photos } for a place { name, local, lat, lng, wikipedia, wikidata }; empty when nothing is surely about it. */
 export async function wikiFor(p) {
   const a = await article(p).catch((error) => { console.warn("Wikipedia:", error.message); return null; });
   const q = p.wikidata || a?.q || entryOf.get(keyOf(p));
   const claims = q ? (await api("www.wikidata.org", { action: "wbgetentities", ids: q, props: "claims" }).catch(() => null))?.entities?.[q]?.claims : null;
   const claim = (k) => (claims?.[k] ?? []).map((c) => c.mainsnak?.datavalue?.value).filter((v) => typeof v === "string");
+  // Its own account there: the preferred one, and none it has left
+  const accounts = (claims?.P2003 ?? []).filter((c) => c.rank !== "deprecated" && !c.qualifiers?.P582), account = (accounts.find((c) => c.rank === "preferred") ?? accounts[0])?.mainsnak?.datavalue?.value;
   const lead = [...new Set([a?.image, ...claim("P18")].filter(Boolean).map((f) => `File:${f.replace(/_/g, " ")}`))].slice(0, 4), category = claim("P373")[0];
   const files = async (params) => (await api("commons.wikimedia.org", { ...params, ...INFO }).catch(() => null))?.query?.pages ?? [];
   const [first, rest] = await Promise.all([
@@ -160,7 +162,7 @@ export async function wikiFor(p) {
   const more = rest.map(photo).filter((f) => f && !NO_PHOTO.test(f.file.replace(/_/g, " "))).sort((x, y) => named(y) - named(x) || y.wide - x.wide);
   const order = (f) => lead.indexOf(f.title);
   const photos = [...new Map([...first.sort((x, y) => order(x) - order(y)).map(photo).filter((f) => f && !NO_LEAD.test(said(f.file))), ...more].map((f) => [f.file, f])).values()].slice(0, 12);
-  return { summary: a?.text || null, wikipedia: a && (a.host === "en" || a.text) ? `https://${a.host}.wikipedia.org/wiki/${encodeURIComponent(a.title.replace(/ /g, "_"))}` : null, photos };
+  return { summary: a?.text || null, wikipedia: a && (a.host === "en" || a.text) ? `https://${a.host}.wikipedia.org/wiki/${encodeURIComponent(a.title.replace(/ /g, "_"))}` : null, instagram: /^[\w.]{1,30}$/.test(account) ? account : null, photos };
 }
 
 // One picture each for a whole list, in a request for fifty names and one for their credits. Only an article

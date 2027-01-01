@@ -1,7 +1,7 @@
 import { sourceNote } from "./source-note.js?v=2027.84";
 import { t as tr } from "./app-language.js?v=2028.25";
 import { venueContext } from "./place-events.js?v=2027.84";
-import { articleSections } from "./wiki.js?v=2027.93";
+import { articleSections } from "./wiki.js?v=2028.28";
 // What Places shows beside the globe. Everything is set as text, never as HTML.
 import { statusLabel, timeLine } from "./events.js?v=2027.84";
 import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2028.26";
@@ -23,6 +23,15 @@ export const button = (className, text, onPress, label) => {
   b.addEventListener("click", onPress);
   return b;
 };
+
+// The place's own Instagram, as an icon that loads nothing from there until it is pressed.
+export function instagramLink(account, name) {
+  const a = link("", `https://www.instagram.com/${encodeURIComponent(account)}/`, "pl-insta");
+  a.setAttribute("aria-label", `${name} on Instagram`);
+  a.title = `@${account}`;
+  a.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="4.8"/><circle cx="12" cy="12" r="4"/><circle cx="16.9" cy="7.1" r=".55" fill="currentColor"/></svg>';
+  return a;
+}
 
 // ── How far, in distance or in time ──
 
@@ -428,6 +437,7 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
     link("Google Maps", `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: [p.name, full.address || p.city || spot].filter(Boolean).join(", ") })}`));
   if (onNear) ways.append(button("fi-link", tr("Nearby"), onNear));
   if (onSave) ways.append(heart(p.name, saved, onSave));
+  if (full.instagram) ways.append(instagramLink(full.instagram, p.name));
   copy.append(ways, streetLink(p.type && !OUTDOORS.test(p.type) ? "Building" : "View", onStreet, p));
   if (full.photos?.length) copy.append(photos([...full.photos], p.name));
   if (events.length) {
