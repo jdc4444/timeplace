@@ -11,11 +11,15 @@ import * as nicetime from "./nicetime.js?v=2027.70";
 import { choices } from "./nicetime-view.js?v=2027.71";
 import { distance, height, units } from "./units.js?v=2027.49";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.71";
-import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.71";
+import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.74";
+
+// The owner's draft of a new place page, beside this one: only where the address says ?draft=place.
+let trial = null, redraw = () => {};
+if (new URLSearchParams(location.search).get("draft") === "place") import("./place-draft.js?v=2027.74").then((m) => { trial = m; m.addSwitch(() => redraw()); }).catch((error) => console.warn("Draft:", error));
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.70", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.74", import.meta.url).href;
 document.head.append(looks);
 
 // Travellers first; the catalog itself starts with car dealers.
@@ -456,7 +460,7 @@ export function createPlacesMode(globe) {
     address("place", `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, p.type || "-", p.name, p.id || "");
     shot.show(null);
     globe.setPlace({ name: p.name, city: here?.city ?? list.from?.city ?? nicetime.city(nicetime.cityFor(p)).city, country: (here ?? list.from)?.country ?? nicetime.city(nicetime.cityFor(p)).country, lat: p.lat, lng: p.lng });
-    let weather = "";
+    let weather = "", looking = !details.has(keyOf(p));
     // The picture the list had comes first, at once; the others join it.
     const known = () => {
       const more = details.get(keyOf(p)), first = leadOf(p);
@@ -468,7 +472,8 @@ export function createPlacesMode(globe) {
       const scroll = globe.scroll();
       const more = known();
       const venue = { ...p, local: more?.local ?? p.local, names: more?.names ?? p.names };
-      globe.showPage(placePage(initial, {
+      globe.showPage((trial?.isOn() ? trial.placePage : placePage)(initial, {
+        again: redraw, looking,
         eventDay: schedule.day, eventNow, events: eventsAt(venue, schedule.events, schedule.day, eventNow), onEvent: globe.openEvent,
         onNear: () => globe.nearPlace({ ...globe.place(), name: p.name }),
         up: { name: list.title, go: backToList }, today, from: list.from && (list.from.name ?? `the middle of ${list.from.city}`), more, loading, weather,
@@ -477,7 +482,8 @@ export function createPlacesMode(globe) {
       }), same);
       globe.scroll(scroll);
     };
-    draw(!details.has(keyOf(p)));
+    redraw = () => draw(!details.has(keyOf(p)));
+    redraw();
     globe.scroll(0);
     if (zoom) globe.zoomTo(p);
     after(k);
@@ -486,6 +492,7 @@ export function createPlacesMode(globe) {
       let wiki = null;
       const show = (d) => { // what our lookup knows, and what Wikipedia adds to it
         const kept = { ...details.get(keyOf(p)), ...d };
+        looking = !wiki;
         details.set(keyOf(p), { ...kept, ...told(kept.story, kept.summary, wiki?.summary), wikipedia: kept.wikipedia || wiki?.wikipedia, photos: wiki?.photos?.length ? wiki.photos : kept.photos });
         draw(!wiki);
       };
@@ -504,6 +511,7 @@ export function createPlacesMode(globe) {
         const every = () => showKind(p.type, from, { back });
         const rows = others.map((x, n) => placeRow(x, () => { list = { title: `${p.kind} near ${nameOf(from)}`, places: others, from, again: every }; open(n); }, { kind: false, how: how() }));
         same.replaceChildren(el("h3", "pl-group", "Another choice"), ...rows, openable(el("div", "pl-act", `Every ${p.kind.toLowerCase()} near ${nameOf(from)}`), every));
+        trial?.resettle();
         rows.forEach((row, n) => row.setShot(leadOf(others[n])));
         pictures(others, rows, mine);
       }).catch(() => {});

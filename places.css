@@ -191,6 +191,7 @@
   cursor: pointer;
 }
 .pl-ways .nt-heart { margin: 0; text-align: center; font-size: 20px; }
+.in-places .sw-preview:not(.as-preview) > .sw-preview-play { margin-left: 0; } /* the row is set out already: twice, and the edge cuts the icon */
 .pl-summary { margin: 0.9rem 0; font: 400 14px/1.55 var(--type); white-space: pre-line; color: rgba(24, 34, 48, 0.82); }
 .pl-more { font: inherit; color: var(--pl-ink); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 

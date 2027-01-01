@@ -5,15 +5,15 @@ import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } f
 import { distance } from "./units.js?v=2027.49";
 import { heart } from "./nicetime-view.js?v=2027.71";
 
-const link = (text, href, className = "fi-link") => {
+export const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);
   a.href = href;
   a.target = "_blank";
   a.rel = "noopener noreferrer";
   return a;
 };
-const web = (href) => { try { const u = new URL(href); return /^https?:$/.test(u.protocol) ? u : null; } catch { return null; } };
-const button = (className, text, onPress, label) => {
+export const web = (href) => { try { const u = new URL(href); return /^https?:$/.test(u.protocol) ? u : null; } catch { return null; } };
+export const button = (className, text, onPress, label) => {
   const b = el("button", className, text);
   b.type = "button";
   if (label) b.setAttribute("aria-label", label);
@@ -29,7 +29,7 @@ const minutes = (m) => (m < 60 ? `${Math.max(1, Math.round(m))} min` : `${Math.f
 const lasts = (km, how) => minutes((km * BY[how][1] * 60) / BY[how][0]);
 export const HOW = [[null, "Distance"], ["walk", "Walk"], ["bike", "Bike"], ["car", "Car"]];
 export const reach = (km, how) => (how ? lasts(km, how) : distance(km));
-const allWays = (km) => [["walk", 12], ["bike", 60], ["car", Infinity]].filter(([, most]) => km < most)
+export const allWays = (km) => [["walk", 12], ["bike", 60], ["car", Infinity]].filter(([, most]) => km < most)
   .map(([how, ]) => `${lasts(km, how)} ${{ walk: "on foot", bike: "by bike", car: "by car" }[how]}`).join(" · ");
 
 // ── The front: a large line, and the kinds ──
@@ -144,7 +144,7 @@ function ink(img, prev, next) {
 // All pictures of one place, one at a time. While they are the same the frame is kept, so a page
 // that is written again neither blinks nor starts over.
 let framed = null;
-function photos(shots, name) {
+export function photos(shots, name) {
   const key = [name, ...shots.map((s) => s.src)].join(" ");
   if (framed?.key === key) return framed.box;
   let k = 0;
@@ -249,7 +249,7 @@ const widths = new WeakMap();
 const fitting = typeof ResizeObserver === "function" && new ResizeObserver((seen) => {
   for (const { target, contentRect: { width } } of seen) if (width && widths.get(target) !== width) { widths.set(target, width); fit(target); }
 });
-const fitted = (title) => { if (fitting) fitting.observe(title); return title; };
+export const fitted = (title) => { if (fitting) fitting.observe(title); return title; };
 globalThis.document?.fonts?.ready.then(() => document.querySelectorAll(TITLES).forEach(fit));
 
 // ── One place ──
@@ -319,13 +319,17 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   if (full.summary) copy.append(...story(full, p.name));
   if (loading) copy.append(note(more ? "Looking for photos…" : "Looking for photos and opening hours…"));
 
+  copy.append(creditsOf(p, full));
+  return view;
+}
+
+export function creditsOf(p, full) {
   const credits = el("div", "pl-credits");
   const wiki = web(full.wikipedia);
   const seen = [[p.source, null], [full.osm && "OpenStreetMap", full.osm], [wiki && "Wikipedia", wiki?.href]].filter(([k]) => CREDITS[k]);
   [...new Map(seen).entries()].forEach(([k, href], i) => { if (i) credits.append(" · "); credits.append(link(CREDITS[k][0], web(href)?.href ?? CREDITS[k][1] ?? "https://en.wikipedia.org")); });
   if (p.credit) credits.append(p.credit.href ? link(p.credit.label, p.credit.href) : p.credit.label);
-  copy.append(credits);
-  return view;
+  return credits;
 }
 
 export { listHeader, note };
