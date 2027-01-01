@@ -1582,7 +1582,7 @@ function setupFestivalFireworks({
       const warmTabs = () => {
         if (document.hidden || mode !== "events") return;
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
-          import("./plan-mode.js?v=2028.20"), import("./trip-line.js?v=2027.48")]);
+          import("./plan-mode.js?v=2028.21"), import("./trip-line.js?v=2027.48")]);
       };
       if (window.requestIdleCallback) window.requestIdleCallback(warmTabs, { timeout: 1500 });
       else setTimeout(warmTabs, 600);
@@ -1775,18 +1775,23 @@ function setupFestivalFireworks({
   // ── Plan ──
 
   let plan = null, tripLine = null;
+  let planning = null;
+  const makePlan = () => planning ??= (async () => {
+    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.21"), import("./trip-line.js?v=2027.48")]);
+    tripLine ??= createTripLine(globeGroup);
+    plan = await createPlanMode(forPlan);
+  })().catch((error) => { planning = null; throw error; });
   async function startPlan() {
     if (!plan) {
-      showRows("", [], () => null, [note("Loading…")]);
+      showRows("", [], () => null);
+      const slow = setTimeout(() => { if (mode === "plan" && !plan) showRows("", [], () => null, [note("Loading…")]); }, 700);
       try {
-        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.20"), import("./trip-line.js?v=2027.48")]);
-        tripLine ??= createTripLine(globeGroup);
-        plan ??= await createPlanMode(forPlan);
+        await makePlan();
       } catch (error) {
         console.error("Plan unavailable", error);
         if (mode === "plan") showRows("", [], () => null, [note("This page couldn't be loaded. Check the connection and try again.")]);
         return;
-      }
+      } finally { clearTimeout(slow); }
     }
     if (mode !== "plan") return;
     plan.start();
@@ -1802,8 +1807,7 @@ function setupFestivalFireworks({
   const forPlan = {
     events: () => getFestivals() || [], isOpen: () => mode === "plan",
     home: () => nice?.about.home() ?? null,
-    // On a phone the first question is a short panel, with the globe and its fireworks under it.
-    show: (nodes) => { if (mode !== "plan") return; if (onPhone() && !trips.trip().stops.length) showPage(...nodes); else showRows("", [], () => null, nodes); },
+    show: (nodes) => { if (mode === "plan") showRows("", [], () => null, nodes); },
     scroll: forNicetime.scroll, day: (day) => _slideTo?.(day),
     turnTo: (places) => (places.length === 1 ? zoomToFestival(places[0], { dist: 4.6 }) : rotateToResults(places)),
     route(stops, legs) {
@@ -2016,6 +2020,10 @@ function setupFestivalFireworks({
     }
     await idle();
     await prepareNames(nicetime.bigCities(), camera, globeGroup.parent, breaths(4));
+    if (!canPreload(navigator)) return;
+    while (!getFestivals()?.length) await new Promise((go) => setTimeout(go, 400));
+    await idle();
+    makePlan().then(() => plan.warm()).catch(() => {}); // its first list is there when its tab is pressed
   };
   let modeRequest = 0;
   async function setMode(next, { keepSearch = false } = {}) {
@@ -2113,13 +2121,15 @@ function setupFestivalFireworks({
     }
     freezeAutoSpinUntil = Math.max(freezeAutoSpinUntil, performance.now() + ms + 400);
     return () => requestAnimationFrame(() => {
+      for (const old of document.querySelectorAll(".stage-ghost")) if (old !== shot) old.remove(); // the map's own, as it closed
       const to = stage.getBoundingClientRect(), there = getComputedStyle(stage).visibility === "visible" && to.width > 0;
       const dx = to.left + to.width / 2 - from.left - from.width / 2, dy = to.top + to.height / 2 - from.top - from.height / 2;
       const moved = seen && there && Math.hypot(dx, dy) > 1;
-      if (there && !seen && (!map || onPhone())) stage.animate([{ opacity: 0 }, {}], { duration: ms, easing: "ease-out" });
+      // A map has straight edges, so it goes first and the globe comes up after it
+      if (there && !seen) stage.animate([{ opacity: 0 }, {}], { duration: ms, delay: map ? 160 : 0, easing: "ease-out", fill: "backwards" });
       if (moved) stage.animate([{ transform: `translate(${-dx}px, ${-dy}px)` }, { transform: "none" }], { duration: ms, easing: ease });
       if (!shot) return;
-      shot.animate([{}, { opacity: 0, transform: moved ? `translate(${dx}px, ${dy}px)` : "none" }], { duration: map && onPhone() ? 140 : ms, easing: ease, fill: "forwards" })
+      shot.animate([{}, { opacity: 0, transform: moved ? `translate(${dx}px, ${dy}px)` : "none" }], { duration: map ? (onPhone() ? 140 : 220) : ms, easing: ease, fill: "forwards" })
         .finished.catch(() => {}).then(() => { shot.remove(); if (ghost === shot) ghost = null; });
     });
   }

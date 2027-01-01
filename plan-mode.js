@@ -5,7 +5,7 @@ import { buildPlan, estimateTravel, formatDuration, checkTrip, respectsDates, co
 import { daysInWords, readQuestion, readWish, stays } from "./go.js?v=2027.93";
 import * as kept from "./trips.js?v=2027.84";
 import { kindOf } from "./place-kinds.js?v=2027.93";
-import { createGo, inWords } from "./go-view.js?v=2028.20";
+import { createGo, inWords } from "./go-view.js?v=2028.21";
 import { cityField } from "./city-field.js?v=2028.04";
 import { choices, scoreBar } from "./nicetime-view.js?v=2028.20";
 import { degrees, distance, units } from "./units.js?v=2027.84";
@@ -301,11 +301,17 @@ export async function createPlanMode(globe) {
   const read = (text) => readWish(text, { home: globe.home() });
   const isCity = (text) => { const hit = nicetime.findCities(text)[0]; return hit?.exact ? hit : null; };
   const wishIn = (text) => { const q = read(text); return q && (q.categories.length || !q.open || !isCity(text) || (q.kinds.length && kindOf(q.kinds[0]).words.test(text.toLowerCase().trim()) && !/\s/.test(text.trim()))) ? { ...q, text } : null; };
-  async function whereNext() {
-    go ??= createGo({ ...globe.forGo, show: (nodes) => next.replaceChildren(...nodes), scroll: () => 0, pins: (found, cities) => globe.pins(wish ? found : null, cities), skip: planned, searchElse: globe.searchElse,
+  const firstWish = () => readQuestion("where should I go", { home: globe.home() });
+  const makeGo = () => go ??= createGo({ ...globe.forGo, show: (nodes) => {
+        const first = !next.childNodes.length;
+        next.replaceChildren(...nodes);
+        if (first && !matchMedia("(prefers-reduced-motion: reduce)").matches) next.animate([{ opacity: 0 }, {}], { duration: 320, easing: "ease-out" });
+      }, scroll: () => 0, pins: (found, cities) => globe.pins(wish ? found : null, cities), skip: planned, searchElse: globe.searchElse,
       turnTo: (places) => { if (!kept.trip().stops.length && globe.isOpen()) globe.turnTo(places); }, planLink: addButton });
+  async function whereNext() {
+    makeGo();
     const t = kept.trip(), last = t.stops.at(-1), end = t.start && last ? Math.max(today(), dayIndex(t.start) + nights(t)) : null;
-    const q = { ...(wish ?? readQuestion("where should I go", { home: globe.home() })) };
+    const q = { ...(wish ?? firstWish()) };
     if (last && (q.fromHome || q.missing || !wish)) Object.assign(q, { near: last, fromHome: false, missing: false });
     if (q.open && end != null && end < LAST) Object.assign(q, { from: end, to: Math.min(LAST, end + 30), open: false });
     const page = await go, key = keyOf(q);
@@ -325,6 +331,7 @@ export async function createPlanMode(globe) {
   return {
     start() { wish = null; draw(); fly(); const t = kept.trip(); if (t.start) globe.day(dayIndex(t.start)); },
     stop() { turn++; },
+    async warm() { await (await makeGo()).warm(firstWish()); },
     redraw: draw,
     asked() { wish = null; asked = ""; },
     // The slider was moved: the same question for those days.

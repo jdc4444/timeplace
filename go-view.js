@@ -216,6 +216,8 @@ export async function createGo(globe) {
   }
 
   return {
+    // Looks up ahead what the first question needs, a little at a time.
+    async warm(question) { await learnPlaces(question, globe.events(), breaths(4)); },
     async open(question) {
       const mine = ++turn;
       q = question;
