@@ -30,7 +30,7 @@
     <script async type="module" src="./city-preload.js?v=2027.25"></script>
     <script async type="module" src="./globe-assets.js?v=2027.25"></script>
     <link rel="modulepreload" href="./vendor/three.module.js" />
-    <link rel="modulepreload" href="./globe.js?v=2027.33" />
+    <link rel="modulepreload" href="./globe.js?v=2027.34" />
     <link rel="modulepreload" href="./places-view.js?v=2027.25" />
     <link rel="modulepreload" href="./places-kit.js?v=2027.25" />
     <!-- Start the deeper import chains with the globe instead of waiting
@@ -42,7 +42,7 @@
     <link rel="modulepreload" href="./nicetime.js?v=2027.25" />
     <link rel="modulepreload" href="./weather.js?v=2027.25" />
     <link rel="preload" href="./fonts/raleway-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=2027.33" />
+    <link rel="stylesheet" href="./styles.css?v=2027.34" />
   </head>
   <body>
     <main class="viewport is-loading in-events" aria-label="The World">
@@ -75,40 +75,38 @@
           const root = example.closest(".viewport");
           const hint = document.getElementById("search-placeholder");
           // A small set of real searches available before the calendar arrives.
-          const phrases = [
-            "Wine in Chile", "Fireworks in Bangkok", "Jazz in Montreal", "Art in Paris",
-            "Carnival in Brazil", "Snow in Japan", "Opera in Italy", "Music in Austin",
-            "Lanterns in Taiwan", "Food in Mexico", "Books in London", "Design in Milan",
-            "Coffee in Colombia", "Light in Sydney", "Diwali in India", "Art in Lagos",
-            "Film in Venice", "Winter in Norway", "Comedy in Edinburgh", "Summer in Seoul",
-            "Music in Barcelona", "Jazz in New Orleans", "Spring in Kyoto", "March in Morocco"
+          // Always show three kinds of question together, even on a fast first visit.
+          const groups = [
+            ["Fireworks in Bangkok", "Carnival in Brazil", "Diwali in India", "Lanterns in Taiwan", "Snow in Japan"],
+            ["Wine in Chile", "Jazz in Montreal", "Art in Paris", "Opera in Italy", "Music in Austin",
+             "Food in Mexico", "Books in London", "Design in Milan", "Coffee in Colombia", "Art in Lagos",
+             "Film in Venice", "Comedy in Edinburgh", "Music in Barcelona", "Jazz in New Orleans"],
+            ["Winter in Norway", "Summer in Seoul", "Spring in Kyoto", "March in Morocco", "October in France", "April in Amsterdam"]
           ];
           const seen = "small-world.search-intro";
           let previous, timer;
           try { previous = localStorage.getItem(seen); } catch {}
-          const type = !previous && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-          function showExample() {
-            const options = phrases.filter(text => text !== previous);
-            const text = options[Math.floor(Math.random() * options.length)];
-            previous = hint.textContent = text;
+          const animate = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (!previous && animate) example.classList.add("first-visit");
+          function showExamples() {
+            const rows = groups.map(group => {
+              const options = group.filter(text => !previous?.split("|").includes(text));
+              const row = document.createElement("span");
+              row.textContent = options[Math.floor(Math.random() * options.length)];
+              return row;
+            });
+            // Vary which example leads into the real search field.
+            rows.unshift(...rows.splice(Math.floor(Math.random() * rows.length)));
+            previous = rows.map(row => row.textContent).join("|");
+            hint.textContent = rows[0].textContent;
+            example.replaceChildren(...rows);
             example.classList.remove("is-fading");
-            const start = performance.now();
-            function tick() {
-              const elapsed = performance.now() - start;
-              const count = type ? 1 + Math.floor(elapsed / 65) : text.length;
-              example.textContent = text.slice(0, count);
-              if (count < text.length) {
-                timer = setTimeout(tick, count * 65 - elapsed);
-              } else {
-                timer = setTimeout(() => {
-                  example.classList.add("is-fading");
-                  timer = setTimeout(showExample, 200);
-                }, Math.max(0, 2800 - elapsed));
-              }
-            }
-            tick();
+            if (animate) timer = setTimeout(() => {
+              example.classList.add("is-fading");
+              timer = setTimeout(showExamples, 200);
+            }, 4000);
           }
-          showExample();
+          showExamples();
           const done = new MutationObserver(() => {
             if (root.classList.contains("is-loading")) return;
             clearTimeout(timer);
@@ -159,6 +157,6 @@
       </div>
 
     </main>
-    <script type="module" src="./globe.js?v=2027.33"></script>
+    <script type="module" src="./globe.js?v=2027.34"></script>
   </body>
 </html>
