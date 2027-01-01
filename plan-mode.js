@@ -1,4 +1,4 @@
-import { t as tr } from "./app-language.js?v=2028.24";
+import { t as tr } from "./app-language.js?v=2028.25";
 // Plan: a trip of several stops, with the days in each, the weather and events of those days and the way between.
 // The travel times are in plan.js, what is kept is in trips.js, and the globe comes in as `globe`.
 import { buildPlan, estimateTravel, formatDuration, checkTrip, respectsDates, connectionWarnings } from "./plan.js?v=2027.93";

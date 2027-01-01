@@ -1,4 +1,4 @@
-import { language, locale, t as tr } from "./app-language.js?v=2028.24";
+import { language, locale, t as tr } from "./app-language.js?v=2028.25";
 import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.25";
 import { coversLand } from "./terrain-pack.js?v=2027.25";
 import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.25";

@@ -1,4 +1,4 @@
-import { t as tr } from "./app-language.js?v=2028.24";
+import { t as tr } from "./app-language.js?v=2028.25";
 import { sourceNote } from "./source-note.js?v=2027.84";
 // The page of one place. It was the owner's draft until 2027-01-02 and is everyone's since. Where the address says
 // ?draft=place a switch turns between it and the page before (placePage in places-view.js) on the same place.
@@ -85,8 +85,11 @@ function addReviews(view, bar, content, place, maps, state) {
       state.expanded = !state.expanded;
       paint(found);
     });
-    const unavailable = found?.failed ? "Reviews couldn’t load." : "No reviews available here.";
-    panel.replaceChildren(el("h3", "pl-group", tr("Reviews")), reviews || note(found ? unavailable : "Loading reviews…"));
+    let status = "Loading reviews…";
+    if (found?.why === "day" || found?.why === "visitor") status = "Daily review limit reached. Try again tomorrow.";
+    else if (found?.failed) status = "Reviews couldn’t load.";
+    else if (found) status = "No reviews available here.";
+    panel.replaceChildren(el("h3", "pl-group", tr("Reviews")), reviews || note(tr(status)));
     if (focused) panel.querySelector(".pd-more")?.focus({ preventScroll: true });
   }
 

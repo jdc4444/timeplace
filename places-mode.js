@@ -1,4 +1,4 @@
-import { t as tr } from "./app-language.js?v=2028.24";
+import { t as tr } from "./app-language.js?v=2028.25";
 import { cityField, locationButton, whereIAm } from "./city-field.js?v=2028.04";
 // Places: what is open, and what each press leads to.
 // Everything here comes from open data.
@@ -17,7 +17,7 @@ import * as nicetime from "./nicetime.js?v=2027.93";
 import { choices } from "./nicetime-view.js?v=2028.24";
 import { distance, height, units } from "./units.js?v=2027.84";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.24";
-import * as venuePage from "./place-draft.js?v=2028.24";
+import * as venuePage from "./place-draft.js?v=2028.25";
 import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.24";
 
 let redraw = () => {};
