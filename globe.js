@@ -34,7 +34,7 @@ import { setupSheet, setupSources } from "./sources.js?v=2028.39";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2028.03";
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2028.04";
-import { asksWhere, readQuestion, readWish } from "./go.js?v=2028.36";
+import { asksWhere, opensPlan, readQuestion, readWish } from "./go.js?v=2028.40";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2027.93";
 import * as nicetime from "./nicetime.js?v=2027.93";
 import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.39";
@@ -1565,7 +1565,7 @@ function setupFestivalFireworks({
       const warmTabs = () => {
         if (document.hidden || mode !== "events") return;
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
-          import("./plan-mode.js?v=2028.39"), import("./trip-line.js?v=2027.48")]);
+          import("./plan-mode.js?v=2028.40"), import("./trip-line.js?v=2027.48")]);
       };
       if (window.requestIdleCallback) window.requestIdleCallback(warmTabs, { timeout: 1500 });
       else setTimeout(warmTabs, 600);
@@ -1763,7 +1763,7 @@ function setupFestivalFireworks({
   let plan = null, tripLine = null;
   let planning = null;
   const makePlan = () => planning ??= (async () => {
-    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.39"), import("./trip-line.js?v=2027.48")]);
+    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.40"), import("./trip-line.js?v=2027.48")]);
     tripLine ??= createTripLine(globeGroup);
     plan = await createPlanMode(forPlan);
   })().catch((error) => { planning = null; throw error; });
@@ -3091,7 +3091,12 @@ function setupFestivalFireworks({
 
     // ── Cycling placeholder (pre-shuffled pool from search.js) ──
     let phIndex = 0, cityIdeas = null;
-    const PLAN_IDEAS = ["Art in Asia in March", "Somewhere warm in February", "Carnival", "Near Lisbon in May", "Music in Europe in July", "Food in Mexico", "Where should I go next weekend", "Film in May", "Nicest weather in October", "A marathon in April"];
+    // Months still to come, so that an example never asks for one that is over
+    const ahead = (n) => new Date(2027, Math.min(11, new Date().getMonth() + n)).toLocaleDateString("en-US", { month: "long" });
+    // Trips are suggested on every tab: these open Plan from wherever they are typed.
+    const TRIP_IDEAS = ["Where should I go next weekend", `Plan a trip to Japan in ${ahead(3)}`, `Somewhere warm in ${ahead(1)}`, `Plan a trip near Lisbon in ${ahead(4)}`, `Nicest weather in ${ahead(5)}`, "Plan a week in Mexico"];
+    const PLAN_IDEAS = [TRIP_IDEAS[0], `Art in Asia in ${ahead(2)}`, TRIP_IDEAS[1], "Carnival", TRIP_IDEAS[2], `Music in Europe in ${ahead(6)}`, TRIP_IDEAS[3], "Food in Mexico", TRIP_IDEAS[4], `A marathon in ${ahead(3)}`, TRIP_IDEAS[5], `Film in ${ahead(4)}`];
+    let shown = 0;
     const typing = () => document.activeElement === input;
 
     // The examples keep playing until something is typed. In a chosen box the real
@@ -3113,8 +3118,12 @@ function setupFestivalFireworks({
       if (cursorEl) cursorEl.classList.add("is-hidden");
       setTimeout(() => {
         const ideas = mode === "events" ? SEARCH_PLACEHOLDERS : mode === "plan" ? PLAN_IDEAS : mode === "places" ? examples : (cityIdeas ??= nicetime.cityIdeas());
-        phIndex = (phIndex + 1) % ideas.length;
-        placeholderEl.textContent = (mode === "events" && eventIdeas?.next().value) || ideas[phIndex];
+        // Every third one is a trip
+        if (mode !== "plan" && ++shown % 3 === 0) placeholderEl.textContent = TRIP_IDEAS[(shown / 3 - 1) % TRIP_IDEAS.length];
+        else {
+          phIndex = (phIndex + 1) % ideas.length;
+          placeholderEl.textContent = (mode === "events" && eventIdeas?.next().value) || ideas[phIndex];
+        }
         placeholderEl.classList.remove("is-fading");
         showIdeas();
       }, 200);
@@ -3271,6 +3280,7 @@ function setupFestivalFireworks({
     }
 
     function executeSearch(query, final = false, ordinary = false) {
+      if (final && opensPlan(query)) { _leaveSearch(); setMode("plan"); return; }
       if (wanted !== mode || (mode === "events" && !getFestivals())) {
         typedEarly = () => { const now = input.value.trim(); if (final) input.blur(); if (now) executeSearch(now, final && now.toLowerCase() === query.toLowerCase()); };
         return;
