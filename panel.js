@@ -5,7 +5,7 @@ import { canPreload } from "./city-preload.js?v=2028.26";
 // Event list rows and the single-event view. Everything is set as text, never
 // as HTML, because names and descriptions come from outside sources.
 import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.25";
-import { rarityBadge } from "./event-rank.js?v=2027.25";
+import { rarityBadge } from "./event-rank.js?v=2028.30";
 import { sourcesOf, ACCESS_LABELS, accessLine, placeLine, statusLabel, showLine, timeLine } from "./events.js?v=2027.84";
 
 export function el(tag, className, text) {

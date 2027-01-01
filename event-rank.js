@@ -52,6 +52,9 @@ const DESC_RELOCATED_HOST_RE =
 
 // ── 2. World-Stage & UNESCO Gravitas Anchors ──
 
+// Said of the event itself in its description. The famous names below count only as the event's own name: a race that
+// falls on Día de Muertos, or a talk at Art Basel, is not Día de Muertos or Art Basel.
+const UNESCO_RE = /\bunesco(?:\s+intangible|[- ]recognized|[- ]inscribed|\s+masterpiece)\b/i;
 const TIER_S_ANCHOR_RE =
   /\b(?:unesco\s+intangible|unesco[- ]recognized|unesco[- ]inscribed|unesco\s+masterpiece|la\s+biennale\s+di\s+venezia|venice\s+architecture\s+biennale|venice\s+international\s+film\s+festival|documenta\s+16|skulptur\s+projekte|cannes\s+film\s+festival|festival\s+de\s+cannes|berlinale|sundance\s+film\s+festival|toronto\s+international\s+film\s+festival|fespaco|edinburgh\s+festival\s+fringe|edinburgh\s+international\s+festival|salzburg\s+festival|salzburger\s+festspiele|bayreuth\s+festival|bayreuther\s+festspiele|glyndebourne|bbc\s+proms|arena\s+di\s+verona|festival\s+d['’ʼ]?avignon|glastonbury\s+festival|worthy\s+farm|burning\s+man|coachella|primavera\s+sound|fuji\s+rock|roskilde\s+festival|tomorrowland|sxsw|south\s+by\s+southwest|art\s+basel|frieze\s+london|tefaf\s+maastricht|salone\s+del\s+mobile|rio\s+carnaval|carnaval\s+do\s+rio|carnaval\s+de\s+oruro|carnaval\s+de\s+barranquilla|carnaval\s+de\s+negros\s+y\s+blancos|carnevale\s+di\s+venezia|carnival\s+of\s+binche|carnaval\s+de\s+binche|mardi\s+gras\s+in\s+new\s+orleans|new\s+orleans\s+mardi\s+gras|trinidad\s+and\s+tobago\s+carnival|notting\s+hill\s+carnival|inti\s+raymi|gion\s+matsuri|awa\s+odori|aomori\s+nebuta|nebuta\s+matsuri|sapporo\s+snow\s+festival|songkran|yi\s+peng|loy\s+krathong|kumbh\s+mela|magh\s+mela|pushkar\s+camel\s+fair|hornbill\s+festival|hemis\s+festival|paro\s+tshechu|naadam|golden\s+eagle\s+festival|timkat|meskel(?!\s+square)|gerewol|f[eê]te\s+du\s+vodun|osogbo|oshogbo|d[ií]a\s+de\s+(?:los\s+)?muertos|las\s+fallas|san\s+ferm[ií]n|la\s+tomatina|patum\s+de\s+berga|palio\s+di\s+siena|palio\s+dell['’ʼ]?assunta|munich\s+oktoberfest|theresienwiese|up\s+helly\s+aa|beltane\s+fire|hajj(?!\s+terminal)\b|fifa\s+women['’ʼ]?s\s+world\s+cup|rugby\s+world\s+cup|icc\s+men['’ʼ]?s\s+cricket\s+world\s+cup|tour\s+de\s+france|giro\s+d['’ʼ]?italia|24\s+hours\s+of\s+le\s+mans|24\s+heures\s+du\s+mans|wimbledon|monaco\s+grand\s+prix|indianapolis\s+500|1000\s+miglia|mille\s+miglia|dakar\s+rally|vienna\s+philharmonic\s+new\s+year['’ʼ]?s\s+concert)\b/i;
 
@@ -161,6 +164,31 @@ export function classifyCadenceRarity(e) {
   return { points: 3, tier: "annual", badge: null };
 }
 
+const plainName = (s) => String(s ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\b(?:19|20)\d\d\b/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/**
+ * Which events carry a bigger event's name as one of their own. The reading of the carnival's decree is also listed
+ * as "Carnaval de Barranquilla", and so passed for the carnival itself. Returns id → { names, whole }: the names that
+ * are another event's own in the same country, and the event that is the whole when this one falls within its days.
+ */
+export function borrowedNames(events) {
+  const own = new Map();
+  for (const e of events) if (!e.parentId) { const k = `${plainName(e.name)}|${e.country}`; (own.get(k) ?? own.set(k, []).get(k)).push(e); }
+  const out = new Map();
+  for (const e of events) {
+    const names = [], self = plainName(e.name); let whole = null;
+    for (const a of e.aliases ?? []) {
+      if (plainName(a) === self) continue;
+      const others = (own.get(`${plainName(a)}|${e.country}`) ?? []).filter((o) => o !== e && o.id !== e.parentId);
+      if (!others.length) continue;
+      names.push(a);
+      whole ??= others.find((o) => o.city === e.city && o.start <= e.start && (e.end || e.start) <= (o.end || o.start) && eventDurationDays(o) > eventDurationDays(e)) ?? null;
+    }
+    if (names.length) out.set(e.id, { names, whole: whole?.id ?? null });
+  }
+  return out;
+}
+
 /**
  * Computes the 2027 4-pillar ranking breakdown for an event:
  *   { rank (1..100), rarity (0..28), impact (0..32), wonder (0..28), certainty (0..12), rarityBadge }
@@ -171,19 +199,23 @@ export function rankEvent(
     corroborated = Boolean(e?._corroborated ?? e?.corroborated),
     hasSessions = Boolean(e?._hasSessions),
     hasPublicSessions = Boolean(e?._hasPublicSessions),
+    reach = 0, // how widely it is known, 0–1: the Wikipedia languages with an article about it, against the best known here
+    whole = null, // the event this one is a session of: a match of the World Cup is the World Cup
+    borrowed = [], // other names it carries that are a bigger event's own name: see borrowedNames
   } = {}
 ) {
   if (typeof e?.rank === "number" && e._rankBreakdown) {
     return e._rankBreakdown;
   }
 
-  const titleText = `${e?.name || ""} ${(Array.isArray(e?.aliases) ? e.aliases.join(" ") : "")}`;
+  const ownNames = (Array.isArray(e?.aliases) ? e.aliases : []).filter((a) => !borrowed.includes(a));
+  const titleText = `${e?.name || ""} ${ownNames.join(" ")}`;
   const cleanDesc = stripComparisonClauses(e?.desc || "");
   const text = `${titleText} ${e?.venue || ""} ${e?.building || ""} ${cleanDesc}`;
   const dur = eventDurationDays(e);
-  const cadence = classifyCadenceRarity(e);
+  const cadence = classifyCadenceRarity(borrowed.length ? { ...e, aliases: ownNames } : e);
   const isMunichOktoberfest = /^oktoberfest$/i.test(String(e?.name || "").trim()) && /^munich$/i.test(String(e?.city || "").trim());
-  const isTierS = TIER_S_ANCHOR_RE.test(`${titleText} ${cleanDesc}`) || isMunichOktoberfest || cadence.tier === "eclipse_peak";
+  const isTierS = TIER_S_ANCHOR_RE.test(`${titleText} ${whole?.name ?? ""}`) || (!borrowed.length && UNESCO_RE.test(cleanDesc)) || isMunichOktoberfest || cadence.tier === "eclipse_peak";
 
   // ── Pillar 1: Rareness & Ephemerality (0–28) ──
   let ephemerality = 0.5;
@@ -197,7 +229,7 @@ export function rankEvent(
   const rarity = Math.min(28, cadence.points + ephemerality);
 
   // ── Pillar 2: Global & Cultural Impact (0–32) ──
-  let corroborationPts = corroborated || isTierS ? 8 : 3.5;
+  let corroborationPts = corroborated || isTierS || reach > 0 ? 8 : 3.5;
   if (e?.status === "confirmed" && e?.source) {
     const isAggregator = /wikipedia\.org|wikidata\.org|officeholidays|timeanddate/i.test(e.source);
     corroborationPts += isAggregator ? 2 : 4;
@@ -206,16 +238,19 @@ export function rankEvent(
   } else {
     corroborationPts += 0.5;
   }
-  if (hasSessions || (Array.isArray(e?.aliases) && e.aliases.length >= 1)) {
+  if (hasSessions || (Array.isArray(e?.aliases) && ownNames.length >= 1)) {
     corroborationPts += 2;
   }
   corroborationPts = Math.min(14, corroborationPts);
 
-  let gravitasPts = 2.5;
-  if (isTierS) gravitasPts += 12.5;
-  else if (MAJOR_INSTITUTION_RE.test(text)) gravitasPts += 7.5;
-  else if (cadence.points >= 11) gravitasPts += 7.5;
-  else if (cadence.points >= 9) gravitasPts += 5;
+  // The words below are a guess at how much an event matters, and know only the names someone thought of.
+  // How widely it is known is measured (reach), so Roland-Garros counts as much as Wimbledon. The better of the two counts.
+  let worded = 0;
+  if (isTierS) worded = 12.5;
+  else if (MAJOR_INSTITUTION_RE.test(text)) worded = 7.5;
+  else if (cadence.points >= 11) worded = 7.5;
+  else if (cadence.points >= 9) worded = 5;
+  let gravitasPts = 2.5 + Math.max(worded, 15.5 * reach);
 
   gravitasPts += editionNumberBonus(text);
   if (MASS_CROWD_RE.test(cleanDesc) || (isTierS && (BUCKET_SACRED_ANCESTRAL_RE.test(text) || BUCKET_ELEMENTAL_SPECTACLE_RE.test(text)))) {
@@ -230,7 +265,7 @@ export function rankEvent(
   if (BUCKET_SACRED_ANCESTRAL_RE.test(text)) distinctiveness += 4.5;
   if (BUCKET_ELEMENTAL_SPECTACLE_RE.test(text)) distinctiveness += 4.5;
   if (BUCKET_ARCHITECTURAL_STAGE_RE.test(text)) distinctiveness += 3.5;
-  if (isTierS) distinctiveness += 3;
+  distinctiveness += isTierS ? 3 : 3 * reach;
 
   const accessKind = inferAccess(e);
   const isSacredPilgrimage = e?.cat === "Religious" && /\b(?:hajj|pilgrimage|kumbh|magh\s+mela|umrah)\b/i.test(text);

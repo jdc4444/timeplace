@@ -3,7 +3,7 @@
 // weather (forecast within 15 days, usual climate otherwise), and overlapping
 // 2027 events out.
 import { dayIndex, isoDay, DAYS, LAST } from "./calendar.js?v=2027.25";
-import { dayRankScore } from "./event-rank.js?v=2027.25";
+import { dayRankScore } from "./event-rank.js?v=2028.30";
 import { dayLength, dayScore, niceness, nicenessColor, STANDARD } from "./nicetime.js?v=2027.93";
 
 const EARTH_KM = 6371;

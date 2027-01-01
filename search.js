@@ -3,7 +3,7 @@
 
 import { YEAR } from "./calendar.js?v=2027.25";
 import { HOLIDAYS } from "./holidays.js?v=2027.25";
-import { certaintyRank, inferAccess } from "./events.js?v=2027.84";
+import { inferAccess, isOff } from "./events.js?v=2027.84";
 import {
   COUNTRY_REGIONS,
   SUBREGION_ALIASES,
@@ -906,10 +906,20 @@ export function searchFestivals(festivals, parsed) {
     if (s > 0) scored.push({ festival: f, score: s });
   }
 
-  scored.sort((a, b) => b.score - a.score || (b.festival.rank ?? 0) - (a.festival.rank ?? 0));
+  // A tour or a talk of an event that is itself in the list comes after the events, unless a name was typed
+  if (!parsed.name) {
+    const listed = new Set(scored.map((s) => s.festival.id));
+    for (const s of scored) if (s.festival.parentId && listed.has(s.festival.parentId)) s.score -= 100;
+  }
+
+  scored.sort((a, b) => b.score - a.score || (b.festival.rank ?? 0) - (a.festival.rank ?? 0) || String(a.festival.start).localeCompare(b.festival.start));
   return scored.map(s => s.festival);
 }
 
+// How well an event answers the words typed; 0 when it does not. The score says only what was asked for:
+// this name, this place, this kind. Among the events that answer equally, the most remarkable comes first (its rank).
+// So nothing about the event itself belongs here: not its length, its category within the kind, its price or how sure
+// its dates are. The rank knows those already, and any point here would outweigh all of it.
 function scoreFestival(festival, parsed) {
   if (parsed.named && !parsed.named.has(festival.id)) return 0; // a name was typed: only what has its words
   let score = 0;
@@ -946,7 +956,7 @@ function scoreFestival(festival, parsed) {
     hasAnyFilter = true;
     const dScore = dateScore(festival, parsed);
     if (dScore === 0 && !parsed.holidayDate) return 0;
-    score += dScore;
+    if (parsed.holidayDate) score += dScore;
   }
 
   // 5. Category match (0–15)
@@ -956,7 +966,7 @@ function scoreFestival(festival, parsed) {
     hasAnyFilter = true;
     const cScore = categoryScore(festival, parsed);
     if (cScore === 0 && !parsed.name) return 0; // hard filter only without name
-    score += cScore; // soft bonus when name search is active
+    score += parsed.name ? cScore : cScore > 8 ? 1 : 0; // of this kind, before what only mentions it
   }
 
   // 5.5. Free vs Paid admission filter (0–15)
@@ -965,17 +975,15 @@ function scoreFestival(festival, parsed) {
     const kind = inferAccess(festival);
     if (parsed.access === "free") {
       if (kind !== "public" && kind !== "mixed") return 0;
-      score += kind === "public" ? 15 : 10;
     } else if (parsed.access === "paid") {
       if (kind !== "ticketed" && kind !== "lottery") return 0;
-      score += 12;
     }
   }
 
   if (!hasAnyFilter) return 0;
 
-  // 6. Surer dates win ties
-  score += certaintyRank(festival) * 4;
+  // 6. What was called off comes last
+  score += isOff(festival) ? 1 : 200;
 
   // 7. The event with exactly this name comes first
   if (parsed.exact?.has(festival.id)) score += 100;
@@ -1224,8 +1232,8 @@ function categoryScore(festival, parsed) {
     if (festCats.some(fc => fc.toLowerCase() === searchCat.toLowerCase())) return 15;
     // Supercategory match
     if (festSupers.some(fs => fs.toLowerCase() === searchCat.toLowerCase())) return 12;
-    // Other spellings in the name: "carnaval" and "carnevale" for "carnival"
-    if (searchCat.length > 5 && strictFuzzyScore(festival.name || "", searchCat) > 0) return 13;
+    // In the name, other spellings too: "ELBJAZZ" for "jazz", "carnaval" and "carnevale" for "carnival"
+    if (strictFuzzyScore(festival.name || "", searchCat) > 0) return 13;
     if (festival.highlights?.shows.some(s => s.label.toLowerCase().includes(searchCat.toLowerCase()))) return 12;
     // Text match: category word appears in name, description, or details (e.g. "orchestra" or "chamber")
     const text = ((festival.name || "") + " " + (festival.desc || "") + " " + (festival.details || "")).toLowerCase();

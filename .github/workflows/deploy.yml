@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 65 # the releases of the last day are packed too
+      - name: Check the order of search results
+        run: node .github/check-order.mjs
       # Each release in its own folder: see the script
       - name: Put this release in its own folder
         run: node .github/pack-release.mjs

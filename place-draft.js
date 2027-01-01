@@ -3,13 +3,13 @@ import { sourceNote } from "./source-note.js?v=2027.84";
 // The page of one place. It was the owner's draft until 2027-01-02 and is everyone's since. Where the address says
 // ?draft=place a switch turns between it and the page before (placePage in places-view.js) on the same place.
 // The 3D preview and the full place details share a single scroll.
-import { venueContext } from "./place-events.js?v=2027.84";
+import { venueContext } from "./place-events.js?v=2028.30";
 import { statusLabel, timeLine } from "./events.js?v=2027.84";
-import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2028.26";
+import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2028.30";
 import { distance } from "./units.js?v=2027.84";
-import { heart } from "./nicetime-view.js?v=2028.26";
-import { allWays, button, creditsOf, fitted, instagramLink, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2028.28";
-import { reviewed, reviewsOf } from "./reviews.js?v=2028.28";
+import { heart } from "./nicetime-view.js?v=2028.30";
+import { allWays, button, creditsOf, fitted, instagramLink, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2028.30";
+import { reviewed, reviewsOf } from "./reviews.js?v=2028.30";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
 
 // Called once places.css is in, because this one comes after it.
