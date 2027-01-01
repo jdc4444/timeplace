@@ -28,7 +28,7 @@ import { createCountries, paintBorders } from "./countries.js?v=2027.25";
 import * as nicetime from "./nicetime.js?v=2027.25";
 import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.37";
 import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.25";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.37";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.38";
 import {
   besideParent,
   parentEvent,

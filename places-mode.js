@@ -14,7 +14,7 @@ import { bigKind, bigTitle, inMilesAt, HOW, kindColumns, peek, placePage, placeR
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.33", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.38", import.meta.url).href;
 document.head.append(looks);
 
 // Travellers first; the catalog itself starts with car dealers.
@@ -192,6 +192,23 @@ export function createPlacesMode(globe) {
   const cityOf = (i) => { const p = nicetime.city(i); return { city: p.city, country: p.country, state: p.state, lat: p.lat, lng: p.lng }; };
   const whereLine = (h) => [h.name && h.name !== h.city ? h.city : null, h.state, h.country].filter(Boolean).join(", ");
 
+  // One entry under Lately, with its own × to forget it. The heading goes with the last one.
+  function past(node, name, heading, forget) {
+    const box = el("span", "pl-past"), x = el("button", "pl-forget", "×");
+    x.type = "button";
+    x.setAttribute("aria-label", `Remove ${name} from Lately`);
+    x.onclick = () => {
+      forget();
+      keep();
+      const others = [...box.parentElement.querySelectorAll(":scope > .pl-past")], k = others.indexOf(box);
+      (others[k + 1] ?? others[k - 1])?.querySelector(".pl-forget").focus({ preventScroll: true });
+      box.remove();
+      if (others.length === 1) heading().remove();
+    };
+    box.append(node, x);
+    return box;
+  }
+
   function remember(h) {
     const mini = { name: h.name, city: h.city, country: h.country, state: h.state, lat: h.lat, lng: h.lng };
     kept.recent = [mini, ...kept.recent.filter((r) => nameOf(r) !== nameOf(h) || r.country !== h.country)].slice(0, 8);
@@ -213,10 +230,12 @@ export function createPlacesMode(globe) {
     at = -1;
     asked++;
     globe.leaveSearch();
-    const rows = kept.recent.map((r) => textRow(nameOf(r), whereLine(r), () => showNear(r, { zoom: true })));
+    const heading = listHeader("Lately");
+    const rows = kept.recent.map((r) => past(textRow(nameOf(r), whereLine(r), () => showNear(r, { zoom: true })), nameOf(r), () => heading,
+      () => { kept.recent = kept.recent.filter((o) => o !== r); }));
     globe.showPage(...(here ? upTo({ name: `Nearest: ${nameOf(here)}`, go: () => showNear(here, { quiet: true }) }) : []), bigTitle("Nearest to where?"),
       cityField(pickCity, nearMe),
-      ...(rows.length ? [listHeader("Lately"), ...rows] : []), ...savedRows());
+      ...(rows.length ? [heading, ...rows] : []), ...savedRows());
     globe.spots([]);
   }
 
@@ -488,10 +507,12 @@ export function createPlacesMode(globe) {
     globe.setPlace(here);
     globe.spots([]);
     const pick = (t) => { if (here) inPlace(t); else run(t.kind); };
-    const page = el("article", "pl-front pl-any"), lately = kept.asked.map((q) => openable(el("div", "pl-act", q), () => globe.searchFor(q)));
+    const page = el("article", "pl-front pl-any"), lately = kept.asked.map((q) => past(openable(el("div", "pl-act", q), () => globe.searchFor(q)), q, () => bar,
+      () => { kept.asked = kept.asked.filter((o) => o !== q); }));
     const world = here && openable(el("div", "pl-act", "The whole world"), () => { globe.leaveSearch(); globe.setPlace(null); globe.zoomOut(); showKinds(); });
     const row = (label, ...nodes) => { const d = el("div", "pl-bar"); d.append(el("span", "pl-label", label), ...nodes); return d; };
-    page.append(row(here ? `In ${nameOf(here)}` : "In the whole world", ...(world ? [world] : [])), ...(here && Number.isFinite(here.lat) && Number.isFinite(here.lng) ? [inThe3dCity(here, [])] : []), ...(lately.length ? [row("Lately", ...lately)] : []), ...savedRows(),
+    const bar = lately.length && row("Lately", ...lately);
+    page.append(row(here ? `In ${nameOf(here)}` : "In the whole world", ...(world ? [world] : [])), ...(here && Number.isFinite(here.lat) && Number.isFinite(here.lng) ? [inThe3dCity(here, [])] : []), ...(bar ? [bar] : []), ...savedRows(),
       kindColumns(FRONT, pick), el("h3", "pl-group", "Every other kind"), kindColumns(REST, pick, { tiny: true }));
     globe.showPage(page);
   }

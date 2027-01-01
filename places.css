@@ -258,10 +258,54 @@
   opacity: 1;
 }
 
-.in-places :is(.pl-kind, .pl-row, .pl-act, .pl-up, .pl-name, .pl-cell, .pl-step, .pl-where):focus-visible {
+.in-places :is(.pl-forget, .pl-kind, .pl-row, .pl-act, .pl-up, .pl-name, .pl-cell, .pl-step, .pl-where):focus-visible {
   outline: 2px solid rgba(24, 36, 52, 0.55);
   outline-offset: 3px;
   border-radius: 3px;
+}
+
+/* Under Lately: each entry with the × that forgets it. */
+.pl-past {
+  display: inline-flex;
+  align-items: center;
+}
+
+.pl-forget {
+  margin: -0.4rem 0;
+  padding: 0.4rem 0.45rem;
+  border: none;
+  background: none;
+  font: 400 1rem/1 var(--type);
+  color: var(--pl-soft);
+  cursor: pointer;
+}
+
+.pl-forget:hover {
+  color: var(--pl-ink);
+}
+
+.pl-past:has(> .fi-top-entry) {
+  display: flex;
+  align-items: flex-start;
+  border-top: 1px solid var(--pl-line);
+}
+
+.pl-past > .fi-top-entry + .pl-forget {
+  margin: 0;
+  padding: 0.75rem 0.6rem;
+}
+
+.in-places .pl-past > .fi-top-entry {
+  flex: 0 1 auto;
+  min-width: 0;
+  border-top: none;
+}
+
+@media (pointer: coarse) {
+  .pl-forget {
+    margin: -0.75rem 0;
+    padding: 0.75rem 0.8rem;
+  }
 }
 
 /* Kinds in columns, a hairline over each. */
