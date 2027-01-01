@@ -95,7 +95,7 @@ function ensureStylesheets(withArc = false) {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2027.47";
+    link.href = "./local-city.css?v=2027.52";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }
@@ -432,6 +432,7 @@ function buildDom() {
   document.body.append(overlayEl);
   // Before the page hears it: the first Escape only leaves full screen
   document.addEventListener("keydown", (e) => {
+    if (e.target.closest?.(".sw-credit-links")) return;
     if (e.key !== "Escape" || !isFullCityOpen() || isTypingInTextField(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
@@ -1005,22 +1006,27 @@ export async function browseCity(host, full, selection) {
   }
 }
 
-// Keep the provider's original credit and every local source link. Start
-// the five seconds on the visible map, never during offscreen preloading.
+// Reveal the provider's actual credits so sources keep updating as the map moves.
+// OpenCities starts its five seconds on the visible map, never during preloading.
 let creditController;
 function presentCredit() {
-  const links = detailSceneEl.querySelector('a[href*="opencities.dev"]')?.parentElement;
+  const regional = detailSceneEl.hidden;
+  const provider = regional ? "Esri" : "OpenCities";
+  const links = regional ? sceneContainerEl.querySelector(".esri-attribution")
+    : detailSceneEl.querySelector('a[href*="opencities.dev"]')?.parentElement;
   if (!links || links.classList.contains("sw-credit-links")) return;
   creditController?.abort();
   creditController = new AbortController();
   const { signal } = creditController;
-  const button = el("button", "sw-credit-toggle", "OpenCities");
+  const button = el("button", "sw-credit-toggle", provider);
   button.type = "button";
-  button.setAttribute("aria-label", "OpenCities map credits");
+  button.setAttribute("aria-label", provider + " map credits");
   links.classList.add("sw-credit-links");
-  links.id = "sw-credit-links";
+  const originalId = links.id;
+  links.id ||= "sw-credit-links";
   button.setAttribute("aria-controls", links.id);
-  links.before(button);
+  if (regional) sceneContainerEl.append(button);
+  else links.before(button);
   let timer, over = false;
   function show(open) {
     clearTimeout(timer);
@@ -1059,9 +1065,15 @@ function presentCredit() {
     show(false);
     button.focus({ preventScroll: true });
   }, { signal });
-  signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
-  show(true);
-  later(5200);
+  signal.addEventListener("abort", () => {
+    clearTimeout(timer);
+    button.remove();
+    links.inert = false;
+    links.classList.remove("sw-credit-links");
+    if (!originalId) links.removeAttribute("id");
+  }, { once: true });
+  show(!regional);
+  if (!regional) later(5200);
 }
 
 function dropDetailed() {
@@ -1344,6 +1356,7 @@ export async function openLocalCity(selection = {}) {
   if (token !== requestToken || !isLocalCityOpen()) return;
 
   autoTerrainSatelliteActive = false;
+  presentCredit();
 
   applyEnvironment();
   const initialPrecision = selection.coordPrecision || (selection.building || selection.venue ? "building" : "city");
