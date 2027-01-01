@@ -1,7 +1,7 @@
 // The Me page: a few questions, one to a page, what they say together, and everything kept with ♡.
 // It opens over any mode like Sources does, and closing it leaves the mode, the place and the day as they were.
 import * as you from "./about-you.js?v=2027.41";
-import { cityField, whyNoLocation } from "./city-field.js?v=2027.67";
+import { cityField, NOT_PLACED } from "./city-field.js?v=2027.69";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.49";
 import { choices, heart } from "./nicetime-view.js?v=2027.63";
 import { el, listHeader, openable } from "./panel.js?v=2027.63";
@@ -164,9 +164,9 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
         now.append(el("span", "me-said", home.name), el("span", "fi-date", home.country), button("fi-link", "Remove", () => { weather.setHome(null); question(q); }));
         box.append(now);
       }
-      box.append(cityField((i) => { weather.setHome(i); question(q); }, (guess) => {
+      box.append(cityField((i) => { weather.setHome(i); question(q); }, () => {
         message.textContent = "Finding your location…";
-        weather.locate(() => { if (box.isConnected) question(q); }, (error) => { message.textContent = `${whyNoLocation(error)} Try a city instead.`; guess(); });
+        weather.locate(() => { if (box.isConnected) question(q); }, () => { message.textContent = NOT_PLACED; });
       }), message);
     },
 

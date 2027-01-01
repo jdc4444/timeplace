@@ -1,7 +1,7 @@
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
 import { daysInWords, kindsNeeded, shareOf, suggest, ADVICE } from "./go.js?v=2027.66";
 import { kindOf, KINDS as PLACES, loadKinds, sayPlaces } from "./place-kinds.js?v=2027.66";
-import { cityField } from "./city-field.js?v=2027.67";
+import { cityField } from "./city-field.js?v=2027.69";
 import { choices, scoreBar } from "./nicetime-view.js?v=2027.63";
 import { degrees, distance, within } from "./units.js?v=2027.49";
 import { el, listHeader, note, openable } from "./panel.js?v=2027.63";
@@ -132,7 +132,7 @@ export async function createGo(globe) {
       choices("When", [["this weekend", "This weekend"], ["next week", "Next week"], ["next month", "Next month"]], () => false, (when) => ask({ when })),
       choices("Month", MONTHS.map((m, k) => [m, m.slice(0, 3), k]).filter(([, , k]) => k >= new Date().getMonth()), (m) => daysInWords(q.from, q.to) === m, (m) => ask({ when: `in ${m}` }))]);
     part(q.near ? `${q.within ? `Within ${distance(q.within)} of` : "Near"} ${q.near.name}` : q.region?.name ?? "Anywhere", () => [
-      cityField((i) => ask({ where: `near ${placeName(i)}` }), (guess) => globe.locate((i) => ask({ where: `near ${placeName(i)}` }), guess)),
+      cityField((i) => ask({ where: `near ${placeName(i)}` }), () => globe.locate((i) => ask({ where: `near ${placeName(i)}` }))),
       choices("Where", [["anywhere", "Anywhere"], ...REGIONS.map((r) => [`in ${r}`, r])], (w) => (q.region ? w === `in ${q.region.name}` : !q.near && w === "anywhere"), (where) => ask({ where }))]);
     part(q.run ? "Races" : [...q.kinds.map((id) => kindOf(id).name), ...q.categories].join(", ") || "Anything", () => [
       choices("What", [["", "Anything"], ...KINDS.map((k) => [k.toLowerCase(), k])], (k) => (k ? q.categories.some((c) => c.toLowerCase() === k) : !q.categories.length && !q.run && !q.kinds.length), (kind) => ask({ kind })),

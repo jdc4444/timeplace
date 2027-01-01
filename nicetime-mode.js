@@ -1,4 +1,4 @@
-import { cityField, whereIAm, whyNoLocation } from "./city-field.js?v=2027.67";
+import { cityField, NOT_PLACED, whichCity } from "./city-field.js?v=2027.69";
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
 import * as nicetime from "./nicetime.js?v=2027.48";
@@ -83,7 +83,7 @@ export function createNicetimeMode(globe) {
   function tools() {
     const row = choices("Order", SORTS, (k) => k === sort, (k) => {
       sort = k;
-      if (k === "near" && !from()) locate(() => showList(list), (error) => { sort = "nice"; showList(list); globe.say(`${whyNoLocation(error)} Open a city first, or search for one.`); });
+      if (k === "near" && !from()) locate(() => showList(list), () => { sort = "nice"; showList(list); globe.say(NOT_PLACED); });
       else showList(list);
     });
     row.append(...mine().children);
@@ -213,9 +213,9 @@ export function createNicetimeMode(globe) {
     if (!home) {
       const message = note("");
       message.setAttribute("role", "status");
-      globe.showPage(listHeader("Near where?"), cityField(showCity, (guess) => {
+      globe.showPage(listHeader("Near where?"), cityField(showCity, () => {
         message.textContent = "Finding your location…";
-        locate(showAround, (error) => { message.textContent = `${whyNoLocation(error)} Try a city instead.`; guess(); });
+        locate(showAround, () => { message.textContent = NOT_PLACED; });
       }), message);
       paint(nicetime.nicest());
       return;
@@ -237,9 +237,9 @@ export function createNicetimeMode(globe) {
     globe.tintMonths(nicetime.cityYear(nicetime.cityFor({ ...home, city: home.name })));
   }
 
-  function setHome(i) {
+  function setHome(i, guess) {
     const p = nicetime.city(i);
-    state.home = { name: p.city, country: p.country, lat: p.lat, lng: p.lng };
+    state.home = { name: p.city, country: p.country, lat: p.lat, lng: p.lng, ...(guess && { guess: true }) };
     choosing = false;
     keep();
   }
@@ -248,12 +248,12 @@ export function createNicetimeMode(globe) {
   function locate(then, failed) {
     const mine = ++asked;
     let done = false; // the first answer is good enough for a city
-    whereIAm((spot) => {
+    whichCity((spot) => {
       if (mine !== asked || done) return;
       done = true;
-      setHome(nicetime.cityFor(spot));
+      setHome(nicetime.cityFor(spot), spot.guess);
       then();
-    }, (error) => { if (mine === asked) failed(error); });
+    }, () => { if (mine === asked) failed(); });
   }
 
   // ── Saved, and preferences ──

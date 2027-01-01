@@ -1856,7 +1856,6 @@ input {
 .city-options { grid-column: 1 / -1; font-size: 15px; }
 .city-options button { display: block; width: 100%; text-align: left; padding: .4rem 0; }
 .city-locate:hover, .city-options button:hover { background: #fff6; }
-.city-guess { display: block; font-size: 13px; opacity: .7; }
 .city-options button:focus-visible, .city-locate:focus-visible { outline: 1px solid currentColor; outline-offset: -4px; }
 
 

@@ -13,9 +13,8 @@ export function locationButton(onLocate) {
   return button;
 }
 
-// A browser may refuse, not know, or take too long; each asks something else of the visitor.
-export const whyNoLocation = (error) => !error || error.code === 1 ? "This browser isn't sharing your location."
-  : error.code === 3 ? "Finding your location took too long." : "The browser got no location from this device. Check that its Wi-Fi and Location Services are on.";
+// Only when neither the device nor the connection says anything. Nobody is sent to their settings.
+export const NOT_PLACED = "Couldn't tell where you are. Type a city instead.";
 
 // Where someone is: what the browser knew in the last minutes comes at once, a precise answer replaces it when it is there.
 // A Mac often answers "unavailable" at first, meaning "not yet": that alone is no reason to give up, so it is asked again
@@ -53,6 +52,15 @@ export function whereIAm(here, no, patience = 12000) {
   const quick = () => where.getCurrentPosition(found, (error) => { if (error.code !== 3) lost(error); }, { maximumAge: 300000, timeout: 10000 });
   quick();
   watch = where.watchPosition(found, lost, { enableHighAccuracy: true, maximumAge: 30000, timeout: 15000 });
+}
+
+// The same for who only needs the city: a device that doesn't answer soon is replaced by the city of the connection.
+export function whichCity(here, no) {
+  whereIAm(here, async () => {
+    const there = await cityOfConnection();
+    if (there) here({ ...there, guess: true });
+    else no();
+  }, 4000);
 }
 
 export function cityField(select, locate, findPlace) {
@@ -99,18 +107,6 @@ export function cityField(select, locate, findPlace) {
     const buttons = [input, ...options.children];
     buttons[(buttons.indexOf(e.target) + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length].focus();
   });
-  // Only after someone asked for their location and the browser gave none.
-  box.guess = async () => {
-    const there = await cityOfConnection();
-    if (!there || !box.isConnected || input.value.trim()) return;
-    const i = cityFor(there), p = city(i), row = document.createElement("button"), how = document.createElement("span");
-    row.type = "button";
-    how.className = "city-guess";
-    how.textContent = "a guess from your internet connection";
-    row.append([p.city, p.state, p.country].filter(Boolean).join(", "), how);
-    row.onclick = () => select(i);
-    options.replaceChildren(row);
-  };
-  box.append(input, locationButton(() => locate(box.guess)), options);
+  box.append(input, locationButton(() => locate()), options);
   return box;
 }

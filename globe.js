@@ -27,13 +27,13 @@ import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v
 import { setupSheet, setupSources } from "./sources.js?v=2027.66";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
 import * as trips from "./trips.js?v=2027.48";
-import { whyNoLocation } from "./city-field.js?v=2027.67";
+import { NOT_PLACED } from "./city-field.js?v=2027.69";
 import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.66";
 import { createCountries, paintBorders } from "./countries.js?v=2027.48";
 import * as nicetime from "./nicetime.js?v=2027.48";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.67";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.69";
 import { heart } from "./nicetime-view.js?v=2027.63";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.68";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.69";
 import {
   besideParent,
   parentEvent,
@@ -1605,7 +1605,7 @@ function setupFestivalFireworks({
     if (!plan) {
       showRows("", [], () => null, [note("Loading…")]);
       try {
-        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.67"), import("./trip-line.js?v=2027.48")]);
+        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.69"), import("./trip-line.js?v=2027.48")]);
         tripLine ??= createTripLine(globeGroup);
         plan ??= await createPlanMode(forPlan);
       } catch (error) {
@@ -1665,7 +1665,7 @@ function setupFestivalFireworks({
     clearSearch: () => { _leaveSearch(); deactivateRange(); plan.asked(); plan.redraw(); },
     openEvent: async (e, day) => { fromPlan(); await setMode("events"); if (mode === "events") showFestivalInfo(e, { zoom: true, context: { day } }); },
     async openCity(s) { fromPlan(); await setMode("nicetime"); if (mode === "nicetime") nice.openSaved({ kind: "city", name: s.name, country: s.country, lat: s.lat, lng: s.lng }); },
-    locate: (then, guess) => nice.about.locate(() => then(nicetime.cityFor(nice.about.home())), (error) => { setStatus(`${whyNoLocation(error)} Type a city instead.`, "warn"); guess?.(); }),
+    locate: (then) => nice.about.locate(() => then(nicetime.cityFor(nice.about.home())), () => setStatus(NOT_PLACED, "warn")),
     get forGo() { return forGo; },
   };
   // "Add to plan", wherever a city or an event is shown. Once it is in, the same link opens the plan.
@@ -1693,7 +1693,7 @@ function setupFestivalFireworks({
     me: () => aboutYou({ home: nice?.about.home() ?? null, temperature: nice?.about.temperature() ?? null }),
     ask: (text) => _searchFor(text),
     write(text) { _writeSearch(text); addressAsked(text); },
-    locate: (then, guess) => nice.about.locate(() => { const h = nice.about.home(); then(nicetime.cityFor(h)); }, (error) => { setStatus(`${whyNoLocation(error)} Type a city instead.`, "warn"); guess?.(); }),
+    locate: (then) => nice.about.locate(() => { const h = nice.about.home(); then(nicetime.cityFor(h)); }, () => setStatus(NOT_PLACED, "warn")),
     planLink,
     show: (nodes) => showRows("", [], () => null, nodes),
     scroll: forNicetime.scroll,
@@ -1733,7 +1733,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.67"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.69"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };

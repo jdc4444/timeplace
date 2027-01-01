@@ -4,8 +4,8 @@ import { buildPlan, estimateTravel, formatDuration } from "./plan.js?v=2027.48";
 import { daysInWords, readQuestion, readWish, stays } from "./go.js?v=2027.66";
 import * as kept from "./trips.js?v=2027.48";
 import { kindOf } from "./place-kinds.js?v=2027.66";
-import { createGo, inWords } from "./go-view.js?v=2027.67";
-import { cityField } from "./city-field.js?v=2027.67";
+import { createGo, inWords } from "./go-view.js?v=2027.69";
+import { cityField } from "./city-field.js?v=2027.69";
 import { choices, scoreBar } from "./nicetime-view.js?v=2027.63";
 import { degrees, distance, units } from "./units.js?v=2027.49";
 import { el, listHeader, note, openable } from "./panel.js?v=2027.63";
@@ -273,7 +273,7 @@ export async function createPlanMode(globe) {
     b.addEventListener("keydown", (e) => e.stopPropagation());
     return b;
   }
-  const locate = (then) => (guess) => globe.locate(then, guess);
+  const locate = (then) => () => globe.locate(then);
   function add(i) { kept.add(placeName(i)); dates = null; draw(); fly(); }
   function fly() { const t = kept.trip(); if (t.stops.length) globe.turnTo(t.stops); }
 

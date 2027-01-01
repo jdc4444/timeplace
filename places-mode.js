@@ -1,4 +1,4 @@
-import { cityField, locationButton, whereIAm, whyNoLocation } from "./city-field.js?v=2027.67";
+import { cityField, locationButton, whereIAm } from "./city-field.js?v=2027.69";
 // Places: what is open, and what each press leads to.
 // All map results come from open data. Google's own card runs separately, on demand.
 import { eventsAt } from "./place-events.js?v=2027.25";
@@ -243,7 +243,7 @@ export function createPlacesMode(globe) {
 
   // ── Nearest: the best place of every kind around one point ──
 
-  function askWhere(why) {
+  function askWhere() {
     list = null;
     at = -1;
     asked++;
@@ -254,10 +254,9 @@ export function createPlacesMode(globe) {
     const rows = kept.recent.map((r) => past(textRow(nameOf(r), whereLine(r), () => showNear(r, { zoom: true })), nameOf(r), () => heading,
       () => { kept.recent = kept.recent.filter((o) => o !== r); }));
     globe.showPage(...(here ? upTo({ name: `Places near ${nameOf(here)}`, go: () => showNear(here, { quiet: true }) }) : []), bigTitle("Near where?"),
-      ...(typeof why === "string" ? [note(why)] : []), field, textRow("The whole world", "", showWorld),
+      field, textRow("The whole world", "", showWorld),
       ...(rows.length ? [heading, ...rows] : []), ...savedRows());
     field.querySelector("input").focus({ preventScroll: true });
-    if (typeof why === "string") field.guess();
     globe.spots([]);
   }
 
@@ -272,16 +271,28 @@ export function createPlacesMode(globe) {
     }, (error) => { if (mine === asked) no(error); });
     return { still: () => mine === asked, next() { mine = asked; } };
   }
-  const nearMe = () => void atMe((error) => askWhere(`${whyNoLocation(error)}${error?.code > 1 ? "" : " Allow it for this site, or choose a city."}`));
+  // The device may be unable to say, or be waiting for its owner's yes. Either way there is soon a list to read, around the
+  // best that is known, and a position that comes later still counts.
+  function nearMe() {
+    let shown = false;
+    const around = async () => {
+      if (shown) return;
+      shown = true;
+      const spot = here?.name === "you" ? here : await nearestGuess();
+      if (spot && way.still()) { showNear(spot, { zoom: true, quiet: true }); way.next(); }
+    };
+    const way = atMe(around);
+    pause(1500).then(() => { if (way.still()) around(); });
+  }
 
-  // Without a location: home, else the city of the connection, the last city, or the city of the clock.
-  async function nearestGuess(why) {
-    const mine = asked, home = globe.home(), city = (spot) => cityOf(nicetime.cityFor(spot));
-    if (home) return { ...city(home), guess: true, why: why && `${why} This is around your home city.` };
-    const there = await cityOfConnection();
+  // Without a position: the city of the connection, else home, the last city, or the city of the clock.
+  async function nearestGuess() {
+    const mine = asked, there = await cityOfConnection(), home = globe.home(), city = (spot) => cityOf(nicetime.cityFor(spot));
     if (mine !== asked) return null;
-    if (there) return { ...city(there), guess: true, why: `${why} This is a guess from your internet connection.`.trim() };
-    return { ...(kept.recent[0] ?? cityOf(cityOfClock())), guess: true, why };
+    const from = (c) => `Distances are from the middle of ${c.city}`;
+    if (there) { const c = city(there); return { ...c, guess: true, why: `${from(c)}, where your internet connection is.` }; }
+    const c = home ? city(home) : kept.recent[0] ?? cityOf(cityOfClock());
+    return { ...c, guess: true, why: `${from(c)}.` };
   }
 
   async function showNear(h, { zoom = false, quiet = false } = {}) {
@@ -734,15 +745,7 @@ export function createPlacesMode(globe) {
     const mine = (h) => h.name === "you" || h.guess || ((here?.name === "you" || here?.guess) && h.city === here.city && h.country === here.country && (!h.name || h.name === h.city));
     const chosen = [globe.place(), here].find((h) => h && !mine(h));
     if (chosen) { showNear(chosen, { zoom: true, quiet: chosen !== globe.place() }); return; }
-    let told = false;
-    const around = async (error) => {
-      told ||= Boolean(error);
-      const city = await nearestGuess(error ? whyNoLocation(error) : "");
-      if (city && way.still()) { showNear(city, { zoom: true, quiet: true }); way.next(); }
-    };
-    const way = atMe(around);
-    // The browser may be waiting for its owner's yes. Meanwhile there is a list to read, and the yes still counts.
-    pause(3500).then(() => { if (way.still() && !told && here?.name !== "you") around(); });
+    nearMe();
   }
 
   // Wider searches and shared links can change the origin before the next
