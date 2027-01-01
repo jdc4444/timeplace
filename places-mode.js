@@ -16,14 +16,14 @@ import * as nicetime from "./nicetime.js?v=2027.93";
 import { choices } from "./nicetime-view.js?v=2027.99";
 import { distance, height, units } from "./units.js?v=2027.84";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.99";
-import * as venuePage from "./place-draft.js?v=2027.99";
-import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.99";
+import * as venuePage from "./place-draft.js?v=2027.100";
+import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, placePage, placeRow, titleLine } from "./places-view.js?v=2027.100";
 
 let redraw = () => {};
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.92", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.100", import.meta.url).href;
 document.head.append(looks);
 venuePage.dress();
 // The page before stays one press away for the owner, where the address says ?draft=place.
@@ -452,14 +452,14 @@ export function createPlacesMode(globe) {
       }));
       return box;
     });
-    const wait = note(""), all = activeFront.reduce((n, g) => n + g.types.length, 0), page = el("article", "pl-front pl-tall"), bar = el("div", "pl-bar"), street = el("div", "pl-city-slot"), brief = goodToKnow(here, () => front === now, !here.name || here.name === "you" || here.name === here.city);
+    const wait = note(""), all = activeFront.reduce((n, g) => n + g.types.length, 0), page = el("article", "pl-front pl-tall"), bar = el("div", "pl-bar"), street = el("div", "pl-city-slot"), brief = goodToKnow(here, () => front === now, !here.name || here.name === "you" || here.name === here.city), title = bigTitle(isCity(here) ? "" : tr("Places near"), nameOf(here), askWhere);
     const me = locationButton(nearMe);
     bar.append(howFar(() => now.fill()), me);
     const exactly = here.name === "you" && here.within ? note(`${here.city}. Your position is known to within ${closely(here.within)}.`) : here.why ? note(here.why) : "";
     const missing = el("details", "pl-unlisted");
     missing.hidden = true;
     const searchKind = t => showKind(t.type, here, {back:toFront()});
-    page.append(...upTo(here.back), bigTitle(isCity(here) ? "" : tr("Places near"), nameOf(here), askWhere), exactly, brief, bar, street, wait, ...groups, missing, el("h3", "pl-group", "Every other kind"), kindColumns(activeRest, (t) => {
+    page.append(...upTo(here.back), ...(brief.book ? [titleLine(title, brief.book), brief.notes, exactly] : [title, exactly, brief.notes]), bar, street, wait, ...groups, missing, el("h3", "pl-group", "Every other kind"), kindColumns(activeRest, (t) => {
       const p = now.found.find((x) => x.type === t.type);
       if (p) open(list.places.indexOf(p)); else showKind(t.type, here, { back: toFront() });
     }, { tiny: true }));
@@ -762,17 +762,18 @@ export function createPlacesMode(globe) {
     globe.showPage(page);
   }
 
-  // What is good to know about the city: first on a city's own page, folded around one of its places. Without facts there is nothing.
-  let folded = false; // closed by hand, it stays closed
+  // The practical guide of the city: outright on a city's own page, behind a small book beside the title
+  // around one of its places. Without facts there is neither.
   function goodToKnow(at, isCurrent, city = false) {
-    const slot = el("div");
+    const slot = el("div"), notes = city ? slot : el("div", "pl-guide-notes"), book = city ? null : bookButton(notes);
     slot.hidden = true;
-    if (city) slot.addEventListener("click", (e) => { if (e.target.closest(".cb-title")) folded = slot.querySelector("details").open; });
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.99").then((m) => {
+    if (!city) notes.append(slot);
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.100").then(async (m) => {
       const i = nicetime.cityFor(at);
-      return m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent, { open: city && !folded });
+      const brief = await m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
+      if (book && !slot.hidden) book.show(brief?.city ?? brief?.country);
     }).catch((error) => console.warn("No facts about this city", error));
-    return slot;
+    return { notes, book };
   }
 
   // Where the words after "in" are: a city, a country or a part of one, or any other spot on the map.

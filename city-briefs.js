@@ -216,7 +216,7 @@ function practicalNotes(g) {
   return wrap.children.length ? wrap : null;
 }
 
-export function renderCityBrief(brief, { open = false, visa = null, advisory = null, metro = false, costBands = null, dailyBudget = null } = {}) {
+export function renderCityBrief(brief, { visa = null, advisory = null, metro = false, costBands = null, dailyBudget = null } = {}) {
   const fields = brief ? FIELD_KEYS.map((k) => brief[k]).filter(Boolean) : [];
   if (!fields.length && !visa && !advisory && !costBands) return null;
 
@@ -225,12 +225,8 @@ export function renderCityBrief(brief, { open = false, visa = null, advisory = n
   const notes = practicalNotes(g);
   if (!quick && !notes) return null;
 
-  // When open on a city page (`open: true`), render directly without any "Good to know" header.
-  // When tucked into a collapsed slot (`open: false`), use a clean disclosure without repeating data inside a second "More".
-  const box = open ? el("section", "cb-box") : el("details", "cb-box");
-  if (!open) {
-    box.append(el("summary", "cb-title", brief?.city ? `Practical guide · ${brief.city}` : "Practical guide"));
-  }
+  // No header of its own: a city page shows it outright, and around one place the book beside the title opens it.
+  const box = el("section", "cb-box");
   if (quick) box.append(quick);
   if (notes) box.append(notes);
   box.append(credit(fields, { visa, advisory, costBands }));
@@ -238,7 +234,7 @@ export function renderCityBrief(brief, { open = false, visa = null, advisory = n
 }
 
 export async function fillCityBrief(slot, where, isCurrent = () => true, options = {}) {
-  looks ??= document.head.appendChild(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./city-briefs.css?v=2027.92", import.meta.url).href }));
+  looks ??= document.head.appendChild(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./city-briefs.css?v=2027.100", import.meta.url).href }));
   index ??= load("index.json").catch((error) => { index = null; throw error; });
   const list = await index;
   const file = resolveBriefFile(list, where);
@@ -268,4 +264,5 @@ export async function fillCityBrief(slot, where, isCurrent = () => true, options
   if (!isCurrent()) return;
   slot.replaceChildren(...(node ? [node] : []));
   slot.hidden = !node;
+  return brief;
 }

@@ -1,6 +1,5 @@
 /* City practical guide: flat monochrome icons, clear captions, and non-repetitive local notes. */
 .cb-box { margin: 1.1rem 0; pointer-events: auto; }
-.cb-title { font: 500 14px/1.4 var(--type); color: rgba(17, 24, 34, 0.9); cursor: pointer; }
 .cb-notes { margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px solid rgba(36, 48, 64, 0.1); }
 .cb-row { margin-bottom: 0.6rem; }
 .cb-label { font: 400 12px/1.4 var(--type); color: rgba(24, 34, 48, 0.62); }

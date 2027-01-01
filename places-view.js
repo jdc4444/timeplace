@@ -45,6 +45,27 @@ export function bigTitle(word, name, onPress) {
   return h;
 }
 
+// A small book at the end of the title's line opens and closes the notes under it. It stays away until there are some.
+export function bookButton(notes) {
+  const b = button("pl-book", "", () => { notes.hidden = !notes.hidden; b.setAttribute("aria-expanded", String(!notes.hidden)); });
+  b.innerHTML = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5.2C8.6 4 6.4 3.5 2 3.5v11.6c4.4 0 6.6.5 8 1.7 1.4-1.2 3.6-1.7 8-1.7V3.5c-4.4 0-6.6.5-8 1.7Zm0 0v11.6"/></svg>';
+  b.hidden = notes.hidden = true;
+  notes.id = "pl-guide-notes";
+  b.setAttribute("aria-controls", notes.id);
+  b.setAttribute("aria-expanded", "false");
+  b.show = (where) => {
+    b.title = [tr("Practical guide"), where].filter(Boolean).join(", ");
+    b.setAttribute("aria-label", b.title);
+    b.hidden = false;
+  };
+  return b;
+}
+export function titleLine(title, book) {
+  const line = el("div", "pl-title-line");
+  line.append(title, book);
+  return line;
+}
+
 // A kind of place in large type. Pointing at it names the nearest one; on a phone that name stands under it.
 export function bigKind(t, { how, onOpen, onPoint }) {
   const row = openable(el("div", "pl-kind"), () => t.place && onOpen(t.place));
