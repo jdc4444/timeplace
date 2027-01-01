@@ -11,15 +11,15 @@ import * as nicetime from "./nicetime.js?v=2027.70";
 import { choices } from "./nicetime-view.js?v=2027.77";
 import { distance, height, units } from "./units.js?v=2027.49";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.77";
-import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.77";
+import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.78";
 
 // The owner's draft of a new place page, beside this one: only where the address says ?draft=place.
 let trial = null, redraw = () => {};
-if (new URLSearchParams(location.search).get("draft") === "place") import("./place-draft.js?v=2027.77").then((m) => { trial = m; m.addSwitch(() => redraw()); }).catch((error) => console.warn("Draft:", error));
+if (new URLSearchParams(location.search).get("draft") === "place") import("./place-draft.js?v=2027.78").then((m) => { trial = m; m.addSwitch(() => redraw()); }).catch((error) => console.warn("Draft:", error));
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.75", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.78", import.meta.url).href;
 document.head.append(looks);
 
 // Travellers first; the catalog itself starts with car dealers.
@@ -177,7 +177,8 @@ export function createPlacesMode(globe) {
   let asked = 0;               // only the latest question is answered
 
   const how = () => kept.how;
-  const shot = peek();         // the picture beside a list
+  const shot = peek();         // the picture beside a list, outside the scrolling column: Safari would cut it off at its edge
+  document.querySelector(".viewport").append(shot);
   const point = (p) => shot.show(p && leadOf(p));
   const pictures = (places, rows, mine) => findLeads(places, () => rows?.forEach((row, k) => row.setShot(leadOf(places[k]))), () => mine === asked);
   const howFar = (again) => choices("Distance or time", HOW, (h) => h === how(), (h) => { kept.how = h; keep(); again(); });
@@ -355,7 +356,7 @@ export function createPlacesMode(globe) {
     page.append(...upTo(here.back), bigTitle("Places near", nameOf(here), askWhere), exactly, bar, street, brief, wait, ...groups, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
       const p = now.found.find((x) => x.type === t.type);
       if (p) open(list.places.indexOf(p)); else showKind(t.type, here, { back: toFront() });
-    }, { tiny: true }), shot);
+    }, { tiny: true }));
     now.fill = () => {
       const by = new Map(now.found.map((p) => [p.type, p]));
       for (const [type, row] of rows) { row.setPlace(by.get(type)); row.hidden = now.done && !by.has(type); }
@@ -429,7 +430,7 @@ export function createPlacesMode(globe) {
     const rows = next.parts ? next.parts.flatMap((part) => [openable(el("h3", "pl-group", part.title), part.go), ...part.places.map((p) => made.get(p))]) : [...made.values()];
     const page = el("article", next.places.length && next.from ? "pl-list pl-tall" : "pl-list"), bar = el("div", "pl-bar");
     if (next.from && next.places.length) bar.append(howFar(() => { const y = globe.scroll(); showList(next); globe.scroll(y); }), inThe3dCity(next.from, next.places));
-    page.append(...upTo(next.back), bigTitle(next.title), bar, ...rows, ...(next.after ?? []), shot);
+    page.append(...upTo(next.back), bigTitle(next.title), bar, ...rows, ...(next.after ?? []));
     globe.showPage(page);
     next.places.forEach((p) => made.get(p).setShot(leadOf(p)));
     pictures(next.places, [...made.values()], asked);

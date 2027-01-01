@@ -162,7 +162,13 @@ export function photos(shots, name) {
   img.alt = name;
   img.crossOrigin = "anonymous"; // so that its brightness may be read; Wikimedia allows it
   img.addEventListener("load", () => { box.classList.add("is-on"); ink(img, prev, next); });
-  img.addEventListener("error", () => { shots.splice(k, 1); if (!shots.length) box.remove(); else { k %= shots.length; show(); } });
+  img.addEventListener("error", () => {
+    // Asked for once more without reading its brightness, and only then left out
+    if (img.crossOrigin) { img.removeAttribute("crossorigin"); img.src = shots[k].src; return; }
+    shots.splice(k, 1);
+    img.crossOrigin = "anonymous";
+    if (!shots.length) box.remove(); else { k %= shots.length; show(); }
+  });
   img.addEventListener("click", (e) => { if (shots.length > 1) turn(e.offsetX < img.clientWidth / 3 ? -1 : 1); });
   credit.append(who, count);
   box.tabIndex = 0;

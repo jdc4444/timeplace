@@ -64,10 +64,12 @@
 
 /* ── The picture: one frame, always in the same place ── */
 
-.is-new .pl-shot img { border-radius: 0; object-position: 50% 40%; }
+.pd-stand .pl-shot:not(.is-on), .viewport:not(.in-places) .pd-stand, .viewport:not(:has(.pl-page.is-new)) .pd-stand, .sources-open .pd-stand { display: none; }
+:is(.is-new, .pd-stand) .pl-shot img { border-radius: 0; object-position: 50% 40%; }
 @media (min-width: 641px) {
-  .is-new .pl-shot {
+  :is(.is-new, .pd-stand) .pl-shot {
     position: fixed;
+    z-index: 6;
     top: calc(clamp(20px, 4vh, 50px) + 3.8rem);
     bottom: clamp(14px, 3vh, 30px);
     left: var(--pl-edge);
@@ -76,19 +78,19 @@
     flex-direction: column;
     margin: 0;
   }
-  .is-new .pl-shot img { flex: 1; min-height: 0; max-height: none; }
-  .is-new .pl-photo-nav { width: 64px; height: 90px; }
-  .is-new .pl-photo-nav::before { width: 15px; height: 15px; }
+  :is(.is-new, .pd-stand) .pl-shot img { flex: 1; min-height: 0; max-height: none; }
+  .pd-stand .pl-photo-nav { width: 64px; height: 90px; }
+  .pd-stand .pl-photo-nav::before { width: 15px; height: 15px; }
   /* Under the picture there is nothing to see of the globe, and no date to set */
-  .viewport.in-places:has(.is-new .pl-shot.is-on) :is(.stage, .zoom, .bottom-bar) { visibility: hidden; }
+  .viewport.in-places:has(.pl-page.is-new):has(.pd-stand .pl-shot.is-on) :is(.stage, .zoom, .bottom-bar) { visibility: hidden; }
   .viewport.in-places .festival-info:has(.is-new) { max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 3.8rem - 76px - var(--pd-cut, 0px)); } /* it ends under a whole row */
 }
 @media (min-width: 641px) and (max-aspect-ratio: 1/1) {
-  .is-new .pl-shot { bottom: auto; height: min(72vh, 78vw); }
+  :is(.is-new, .pd-stand) .pl-shot { bottom: auto; height: min(72vh, 78vw); }
 }
 @media (max-width: 640px) {
   .pl-trial { left: auto; right: 16px; transform: none; top: calc(var(--pl-above, 20px) + 0.1rem); }
   .pl-page.is-new .pl-name { font-size: clamp(28px, 8.4vw, 36px); }
-  .is-new .pl-shot { margin: 0 0 0.9rem; }
-  .is-new .pl-shot img { aspect-ratio: 4 / 3; max-height: none; }
+  :is(.is-new, .pd-stand) .pl-shot { margin: 0 0 0.9rem; }
+  :is(.is-new, .pd-stand) .pl-shot img { aspect-ratio: 4 / 3; max-height: none; }
 }

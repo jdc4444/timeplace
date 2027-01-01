@@ -36,7 +36,7 @@ import * as nicetime from "./nicetime.js?v=2027.70";
 import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.77";
 import { heart } from "./nicetime-view.js?v=2027.77";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.77";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.78";
 import {
   besideParent,
   parentEvent,
@@ -1040,18 +1040,23 @@ async function boot() {
     // A frame without listings has the wrong camera offset. Warm up the GPU
     // in parallel, then measure the finished layout before presenting it.
     const timeout = ms => new Promise(resolve => setTimeout(resolve, ms));
-    Promise.allSettled([
+    // A place's page opens once it has its picture or its words. It never waits for the globe behind it.
+    const pageReady = async () => {
+      while (!viewportEl.querySelector(":is(.pl-page, .pd-stand) .pl-shot.is-on, .pl-page :is(.pl-summary, .pd-text)")) await timeout(60);
+      await Promise.race([document.fonts.ready, timeout(1000)]);
+    };
+    Promise.race([destination ? pageReady() : new Promise(() => {}), Promise.allSettled([
       Promise.race([listings, timeout(12000)]),
       Promise.race([temperatures, timeout(4500)]),
       Promise.race([document.fonts.ready, timeout(2500)])
-    ]).then(async () => {
+    ])]).then(async () => {
       // A map link owns its first frame. Give the live renderer a chance
       // to paint. Slow tiles must never hold the place text or controls hostage.
       if (destination && viewportEl.querySelector(".pl-page")) {
         const until = performance.now() + 2600;
         while (performance.now() < until && viewportEl.querySelector(".pl-page") &&
-               !viewportEl.querySelector(".sw-preview.ready, .sw-preview-play:not([hidden]), .is-result-map.map-ready")) {
-          await new Promise(requestAnimationFrame);
+               !viewportEl.querySelector(".pd-stand .pl-shot.is-on, .sw-preview.ready, .sw-preview-play:not([hidden]), .is-result-map.map-ready")) {
+          await timeout(50);
         }
       }
       clearWords();
@@ -1105,7 +1110,9 @@ async function boot() {
     previous = now;
     const waitingForPlace = destination && !drewGlobe && (!openingReady ||
       (!announceFirstFrame && viewportEl.querySelector(".pl-page .sw-preview:not(.as-preview)")));
-    if (!landing && (waitingForPlace || streets?.isFullCityOpen() ||
+    // nobody sees the globe under a picture that covers it
+    const covered = openingReady && viewportEl.querySelector(".pl-page.is-new") && viewportEl.querySelector(".pd-stand .pl-shot.is-on");
+    if (!landing && (waitingForPlace || covered || streets?.isFullCityOpen() ||
         (drewGlobe && streets?.isResultMapOpen()))) {
       renderFrameId = requestAnimationFrame(render);
       return;
@@ -5514,7 +5521,16 @@ function createRendererWithFallback(browser) {
   if (errors.length) {
     console.error("Renderer initialization errors:", errors.join(" | "));
   }
-  throw new Error("Error creating WebGL context.");
+  return withoutGlobe();
+}
+
+// Where the browser has no graphics to give, everything but the globe still works: lists, pages, photos and texts.
+function withoutGlobe() {
+  const nothing = () => {};
+  return {
+    absent: true, domElement: document.createElement("canvas"), capabilities: { maxTextureSize: 8192, getMaxAnisotropy: () => 1 }, info: { programs: [] },
+    setClearColor: nothing, setPixelRatio: nothing, setSize: nothing, render: nothing, dispose: nothing, getContext: () => ({ isContextLost: () => false }),
+  };
 }
 
 function instantiateRendererAttempt(attempt) {

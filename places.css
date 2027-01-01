@@ -244,12 +244,14 @@
 /* Pointing at a name shows its picture beside the column. */
 .pl-peek {
   position: fixed;
+  z-index: 6;
   top: calc(var(--pl-above) + 4.6rem);
   right: calc(var(--pl-edge) + 340px + 3vw);
   width: min(30vw, 440px);
   margin: 0;
   pointer-events: none;
 }
+.viewport:not(:has(:is(.pl-front, .pl-list))) > .pl-peek { display: none; }
 @media (max-width: 900px), (hover: none) { .pl-peek { display: none; } }
 
 .pl-photo-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 60px; padding: 0; border: none; background: none; color: #fff; cursor: pointer; }

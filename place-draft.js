@@ -7,12 +7,12 @@ import { statusLabel, timeLine } from "./events.js?v=2027.25";
 import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2027.77";
 import { distance } from "./units.js?v=2027.49";
 import { heart } from "./nicetime-view.js?v=2027.77";
-import { allWays, button, creditsOf, fitted, link, photos, web, week } from "./places-view.js?v=2027.77";
+import { allWays, button, creditsOf, fitted, link, photos, web, week } from "./places-view.js?v=2027.78";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./place-draft.css?v=2027.75", import.meta.url).href;
+looks.href = new URL("./place-draft.css?v=2027.78", import.meta.url).href;
 document.head.append(looks);
 
 // ── The switch ──
@@ -49,6 +49,17 @@ const choice = (p) => {
   if (kept.of !== of) kept = { of, open: false, voice: 0, hours: false, map: false };
   return kept;
 };
+
+// The large picture stands beside the column, not in it: Safari cuts a fixed picture off at the edge of a scrolling parent.
+// On a phone it stays between the words.
+const stand = el("div", "pd-stand");
+document.querySelector(".viewport").append(stand);
+function hang(view) {
+  const box = view.shot, beside = innerWidth > 640;
+  if (!box) { stand.replaceChildren(); return; }
+  if (beside ? box.parentElement === stand : box.parentElement === view) return;
+  if (beside) stand.replaceChildren(box); else view.querySelector(".pl-facts").before(box);
+}
 
 // A picture that fills half a screen is asked for larger, once the first one is there.
 function sharp(box) {
@@ -105,7 +116,7 @@ function trim(view, info, wide) {
     if (top < end && bottom > end + 1) { info.style.setProperty("--pd-cut", `${Math.ceil(end - top)}px`); return; }
   }
 }
-const settling = new ResizeObserver(() => document.querySelectorAll(".pl-page.is-new").forEach(settle));
+const settling = new ResizeObserver(() => document.querySelectorAll(".pl-page.is-new").forEach((view) => { hang(view); settle(view); }));
 settling.observe(document.documentElement);
 document.fonts?.ready.then(() => document.querySelectorAll(".pl-page.is-new").forEach(settle));
 
@@ -149,7 +160,7 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   // The picture, or the map in its place. The 3D map starts only when it is asked for, or where there is no photo.
   const pictured = full.photos?.length > 0, map = pictured ? mine.map : !looking;
   view.classList.toggle("has-photos", pictured);
-  if (pictured && !mine.map) view.append(sharp(photos([...full.photos], p.name)));
+  view.shot = pictured && !mine.map ? sharp(photos([...full.photos], p.name)) : null;
 
   // The facts: what and how far, where, how to reach it, when.
   const facts = el("div", "pl-facts");
@@ -174,6 +185,7 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   else if (full.hours) fact("", now, String(full.hours).replace(/\s*[;\n]\s*/g, " · "));
   fact("is-extra", weather, full.wheelchair && `Wheelchair: ${{ yes: "yes", limited: "partly", no: "no" }[full.wheelchair] ?? full.wheelchair}`);
   view.append(facts);
+  hang(view);
 
   const ways = el("div", "pl-ways"), spot = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
   ways.append(link("Directions", `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`),
