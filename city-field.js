@@ -12,6 +12,10 @@ export function locationButton(onLocate) {
   return button;
 }
 
+// A browser may refuse, not know, or take too long; each asks something else of the visitor.
+export const whyNoLocation = (error) => !error || error.code === 1 ? "This browser isn't sharing your location."
+  : error.code === 3 ? "Finding your location took too long." : "This device couldn't find your location.";
+
 export function cityField(select, locate, findPlace) {
   const box = document.createElement("form");
   box.className = "city-field";

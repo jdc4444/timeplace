@@ -27,6 +27,7 @@ import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v
 import { setupSheet, setupSources } from "./sources.js?v=2027.57";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
 import * as trips from "./trips.js?v=2027.48";
+import { whyNoLocation } from "./city-field.js?v=2027.53";
 import { asksWhere, readQuestion } from "./go.js?v=2027.48";
 import { createCountries, paintBorders } from "./countries.js?v=2027.48";
 import * as nicetime from "./nicetime.js?v=2027.48";
@@ -1627,7 +1628,7 @@ function setupFestivalFireworks({
     clearSearch: () => { _leaveSearch(); plan.asked(); plan.redraw(); },
     openEvent: async (e, day) => { await setMode("events"); if (mode === "events") showFestivalInfo(e, { zoom: true, context: { day } }); },
     async openCity(s) { await setMode("nicetime"); if (mode === "nicetime") nice.openSaved({ kind: "city", name: s.name, country: s.country, lat: s.lat, lng: s.lng }); },
-    locate: (then) => nice.about.locate(() => then(nicetime.cityFor(nice.about.home())), () => setStatus("Your location isn't available. Type a city instead.", "warn")),
+    locate: (then) => nice.about.locate(() => then(nicetime.cityFor(nice.about.home())), (error) => setStatus(`${whyNoLocation(error)} Type a city instead.`, "warn")),
     get forGo() { return forGo; },
   };
   // "Add to plan", wherever a city or an event is shown. Once it is in, the same link opens the plan.
@@ -1656,7 +1657,7 @@ function setupFestivalFireworks({
     me: () => aboutYou({ home: nice?.about.home() ?? null, temperature: nice?.about.temperature() ?? null }),
     ask: (text) => _searchFor(text),
     write(text) { _writeSearch(text); addressAsked(text); },
-    locate: (then) => nice.about.locate(() => { const h = nice.about.home(); then(nicetime.cityFor(h)); }, () => setStatus("Your location isn't available. Type a city instead.", "warn")),
+    locate: (then) => nice.about.locate(() => { const h = nice.about.home(); then(nicetime.cityFor(h)); }, (error) => setStatus(`${whyNoLocation(error)} Type a city instead.`, "warn")),
     planLink,
     show: (nodes) => showRows("", [], () => null, nodes),
     scroll: forNicetime.scroll,

@@ -1,4 +1,4 @@
-import { cityField } from "./city-field.js?v=2027.53";
+import { cityField, whyNoLocation } from "./city-field.js?v=2027.53";
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
 import * as nicetime from "./nicetime.js?v=2027.48";
@@ -83,7 +83,7 @@ export function createNicetimeMode(globe) {
   function tools() {
     const row = choices("Order", SORTS, (k) => k === sort, (k) => {
       sort = k;
-      if (k === "near" && !from()) locate(() => showList(list), () => { sort = "nice"; showList(list); globe.say("Your location isn't available. Open a city first, or search for one."); });
+      if (k === "near" && !from()) locate(() => showList(list), (error) => { sort = "nice"; showList(list); globe.say(`${whyNoLocation(error)} Open a city first, or search for one.`); });
       else showList(list);
     });
     row.append(...mine().children);
@@ -215,7 +215,7 @@ export function createNicetimeMode(globe) {
       message.setAttribute("role", "status");
       globe.showPage(listHeader("Near where?"), cityField(showCity, () => {
         message.textContent = "Finding your location…";
-        locate(showAround, () => { message.textContent = "Location unavailable. Try a city instead."; });
+        locate(showAround, (error) => { message.textContent = `${whyNoLocation(error)} Try a city instead.`; });
       }), message);
       paint(nicetime.nicest());
       return;
@@ -252,7 +252,7 @@ export function createNicetimeMode(globe) {
       if (mine !== asked) return;
       setHome(nicetime.cityFor({ lat: coords.latitude, lng: coords.longitude }));
       then();
-    }, () => { if (mine === asked) failed(); }, { timeout: 10000 });
+    }, (error) => { if (mine === asked) failed(error); }, { timeout: 10000 });
   }
 
   // ── Saved, and preferences ──

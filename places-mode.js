@@ -1,4 +1,4 @@
-import { cityField, locationButton } from "./city-field.js?v=2027.53";
+import { cityField, locationButton, whyNoLocation } from "./city-field.js?v=2027.53";
 // Places: what is open, and what each press leads to.
 // All map results come from open data. Places UI Kit runs separately, on demand.
 import { eventsAt } from "./place-events.js?v=2027.25";
@@ -236,7 +236,7 @@ export function createPlacesMode(globe) {
 
   // ── Nearest: the best place of every kind around one point ──
 
-  function askWhere() {
+  function askWhere(why) {
     list = null;
     at = -1;
     asked++;
@@ -247,7 +247,7 @@ export function createPlacesMode(globe) {
     const rows = kept.recent.map((r) => past(textRow(nameOf(r), whereLine(r), () => showNear(r, { zoom: true })), nameOf(r), () => heading,
       () => { kept.recent = kept.recent.filter((o) => o !== r); }));
     globe.showPage(...(here ? upTo({ name: `Places near ${nameOf(here)}`, go: () => showNear(here, { quiet: true }) }) : []), bigTitle("Near where?"),
-      field, textRow("The whole world", "", showWorld),
+      ...(typeof why === "string" ? [note(why)] : []), field, textRow("The whole world", "", showWorld),
       ...(rows.length ? [heading, ...rows] : []), ...savedRows());
     field.querySelector("input").focus({ preventScroll: true });
     globe.spots([]);
@@ -255,7 +255,7 @@ export function createPlacesMode(globe) {
 
   function nearMe() {
     const mine = ++asked;
-    const no = () => { if (mine === asked) globe.showPage(bigTitle("Your location isn't available"), cityField(pickCity, nearMe, chooseLocation)); };
+    const no = (error) => { if (mine === asked) askWhere(`${whyNoLocation(error)}${error?.code > 1 ? "" : " Allow it for this site, or choose a city."}`); };
     if (!navigator.geolocation) { no(); return; }
     globe.showPage(bigTitle("Finding where you are…"));
     navigator.geolocation.getCurrentPosition(({ coords }) => {
