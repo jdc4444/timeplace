@@ -107,6 +107,8 @@ export function cityField(select, locate, findPlace) {
     const buttons = [input, ...options.children];
     buttons[(buttons.indexOf(e.target) + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length].focus();
   });
+  // For a button outside the field: the city typed so far, null when there is none of that name, undefined when nothing is typed
+  box.typed = () => (input.value.trim() ? hits[0]?.i ?? null : undefined);
   box.append(input, locationButton(() => locate()), options);
   return box;
 }

@@ -1,5 +1,5 @@
 import { t as tr } from "./app-language.js?v=2028.03";
-import { cityField, locationButton, whereIAm } from "./city-field.js?v=2027.93";
+import { cityField, locationButton, whereIAm } from "./city-field.js?v=2028.04";
 // Places: what is open, and what each press leads to.
 // Everything here comes from open data.
 import { eventsAt } from "./place-events.js?v=2027.84";

@@ -1,5 +1,5 @@
 import { isoDay } from "./calendar.js?v=2027.25";
-import { cityField, NOT_PLACED, whichCity } from "./city-field.js?v=2027.93";
+import { cityField, NOT_PLACED, whichCity } from "./city-field.js?v=2028.04";
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
 import * as nicetime from "./nicetime.js?v=2027.93";
@@ -8,7 +8,7 @@ import { anticipateMap, listHeader, monthName, note, openable, textRow } from ".
 import { units } from "./units.js?v=2027.84";
 
 const KEEP = "small-world.nicetime";
-const FRESH = { said: false, prefs: { ...nicetime.STANDARD }, lines: true, fill: false, dots: true, wire: false, alone: false, every: false, saved: [], home: null };
+const FRESH = { said: false, prefs: { ...nicetime.STANDARD }, lines: true, fill: false, dots: true, wire: false, alone: false, every: false, saved: [], home: null, noHome: false };
 
 // The former Nicetime saved names plus coordinates, not current row numbers.
 // Resolve only corroborated matches. Never infer a home from "most recent".
@@ -314,6 +314,7 @@ export function createNicetimeMode(globe) {
   function setHome(i, guess) {
     const p = nicetime.city(i);
     state.home = { name: p.city, country: p.country, lat: p.lat, lng: p.lng, ...(guess && { guess: true }) };
+    state.noHome = false;
     choosing = false;
     keep();
   }
@@ -383,7 +384,8 @@ export function createNicetimeMode(globe) {
   const STEPS = ["cold", "night", "day", "hot"];
   const about = {
     home: () => state.home && { ...state.home },
-    setHome(i) { if (i == null) { state.home = null; keep(); } else setHome(i); },
+    setHome(i) { if (i == null) { state.home = null; state.noHome = true; asked++; keep(); } else setHome(i); },
+    homeRemoved: () => Boolean(state.noHome), // then no other city is filled in by itself
     locate,
     usual: () => ({ low: nicetime.STANDARD.night, high: nicetime.STANDARD.day }),
     // Someone who looked at the usual temperatures and left them has answered too: `said`.
@@ -396,7 +398,7 @@ export function createNicetimeMode(globe) {
       nicetime.setPrefs({ ...state.prefs });
       keep();
     },
-    clear() { state.home = null; state.said = false; for (const k of STEPS) state.prefs[k] = nicetime.STANDARD[k]; nicetime.setPrefs({ ...state.prefs }); keep(); },
+    clear() { state.home = null; state.noHome = false; state.said = false; for (const k of STEPS) state.prefs[k] = nicetime.STANDARD[k]; nicetime.setPrefs({ ...state.prefs }); keep(); },
     saved: () => state.saved,
     toggle,
   };

@@ -5,7 +5,7 @@ import { t as tr, language, languages, setLanguage, locale } from "./app-languag
 import * as you from "./about-you.js?v=2028.03";
 import { DAILY_BUDGET_STEPS, dailyBudgetTier, formatDailyBudget, loadCosts } from "./costs.js?v=2028.03";
 import { currencies, currency, loadRates, money, setCurrency } from "./money.js?v=2028.03";
-import { cityField, NOT_PLACED } from "./city-field.js?v=2027.93";
+import { cityField, NOT_PLACED } from "./city-field.js?v=2028.04";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
 import { city, cityFor } from "./nicetime.js?v=2027.93";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
@@ -150,11 +150,11 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
   // The city of the connection fills in "Where is home?" by itself. Nobody is asked for a permission, and
   // like a slider it becomes the answer when it is left as it is.
   function suggestHome() {
-    if (near || weather.home()) return;
+    if (near || weather.home() || weather.homeRemoved()) return;
     near = Promise.resolve(cityOfConnection()).then((spot) => {
       const i = spot && cityFor({ lat: spot.lat, lng: spot.lng, city: spot.city ?? spot.name, country: spot.country });
       near = { i: typeof i === "number" ? i : null, spot };
-      if (near.i != null && open === "home" && !weather.home() && deck.isConnected && !deck.querySelector(".city-field input")?.value) deal();
+      if (near.i != null && open === "home" && !weather.home() && !weather.homeRemoved() && deck.isConnected && !deck.querySelector(".city-field input")?.value) deal();
     }).catch(() => { near = null; });
   }
 
@@ -234,8 +234,15 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       turn(follow.shift() ?? reached);
     };
     const shown = SHOWN[q.id]; // what it shows by itself is an answer when it is left as it is
-    const settles = () => Boolean(shown) && (q.id !== "home" || near?.i != null);
-    const next = button("me-go", "", () => { if (!has(q) && settles()) shown(); go(); });
+    const settles = () => Boolean(shown) && (q.id !== "home" || (near?.i != null && !weather.homeRemoved()));
+    const next = button("me-go", "", () => {
+      // A city that was typed is the answer, whether or not it was picked from the list
+      const field = body.querySelector(".city-field"), typed = q.id === "home" ? field?.typed?.() : undefined;
+      if (typed === null) { field.querySelector("input").focus(); return; }
+      if (typed !== undefined) weather.setHome(typed);
+      else if (!has(q) && settles()) shown();
+      go();
+    });
     const skip = button("fi-link me-back", "Skip", go);
     const tell = () => {
       const now = you.asked(), last = now.at(-1).id === q.id, answered = has(q) || settles();
@@ -245,8 +252,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     };
     foot.append(next, skip);
     // An answer that settles the question by itself needs no second press.
-    const settled = () => { if (latest) go(); else { deal(); } };
-    (BODY[q.id] ?? pick)(body, q, tell, settled);
+    (BODY[q.id] ?? pick)(body, q, tell, go);
     tell();
     inner.append(count, ask, body, el("p", "fi-note", DOES[q.id] ?? ""), foot);
     box.append(inner);
@@ -297,12 +303,12 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
 
   const BODY = {
     home(box, q, tell, settled) {
-      const home = weather.home(), guess = !home && near?.i != null ? city(near.i) : null, message = el("p", "fi-note");
+      const home = weather.home(), guess = !home && !weather.homeRemoved() && near?.i != null ? city(near.i) : null, message = el("p", "fi-note");
       message.setAttribute("role", "status");
       if (home || guess) {
         const now = el("div", "me-home");
         now.append(el("span", "me-said", home ? home.name : guess.city), el("span", "fi-date", (home ?? guess).country));
-        if (home) now.append(button("fi-link", "Remove", () => { weather.setHome(null); deal(); }));
+        if (home) now.append(button("fi-link", "Remove", () => { weather.setHome(null); deal(); deck.querySelector(".me-card .city-field input")?.focus({ preventScroll: true }); }));
         box.append(now);
       }
       box.append(cityField((i) => { weather.setHome(i); settled(); }, () => {

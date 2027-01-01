@@ -32,15 +32,15 @@ import { breaths, createClouds } from "./clouds.js?v=2027.93";
 import { setupSheet, setupSources } from "./sources.js?v=2028.03";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2028.03";
 import * as trips from "./trips.js?v=2027.84";
-import { NOT_PLACED } from "./city-field.js?v=2027.93";
+import { NOT_PLACED } from "./city-field.js?v=2028.04";
 import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.93";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2027.93";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.03";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.04";
 import { heart } from "./nicetime-view.js?v=2028.03";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.03";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.04";
 import {
   besideParent,
   parentEvent,
@@ -1532,7 +1532,7 @@ function setupFestivalFireworks({
   // A mode pressed while the events still load is opened once they are there.
   // Without an address the page opens on today's events around whoever opens it.
   let pressedEarly = null, modesReady = false;
-  let myCity = null; // that city: the one of the connection, else the home that was chosen, else the one of the clock
+  let myCity = null; // that city: the home that was chosen, else the one of the connection, else the one of the clock
   const connection = location.hash ? null : cityOfConnection().catch(() => null);
   document.querySelectorAll("#modes .mode").forEach((b) => b.addEventListener("click", () => {
     if (!modesReady) pressMode(pressedEarly = b.dataset.mode);
@@ -1592,7 +1592,7 @@ function setupFestivalFireworks({
       const warmTabs = () => {
         if (document.hidden || mode !== "events") return;
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
-          import("./plan-mode.js?v=2028.03"), import("./trip-line.js?v=2027.48")]);
+          import("./plan-mode.js?v=2028.04"), import("./trip-line.js?v=2027.48")]);
       };
       if (window.requestIdleCallback) window.requestIdleCallback(warmTabs, { timeout: 1500 });
       else setTimeout(warmTabs, 600);
@@ -1612,9 +1612,9 @@ function setupFestivalFireworks({
   // Opened without an address: the day's fireworks, with the globe turned to one's own city.
   // No permission is asked: the connection says which city, and a slow answer isn't waited for.
   async function welcome() {
-    const spot = await Promise.race([connection, new Promise((go) => setTimeout(go, 1200))]);
     let home = null;
     try { home = JSON.parse(localStorage.getItem("small-world.nicetime"))?.home; } catch {}
+    const spot = home?.lat != null ? null : await Promise.race([connection, new Promise((go) => setTimeout(go, 1200))]);
     const key = nicetime.cityKey(home?.name ?? clockCity());
     myCity = spot?.city ? spot : home?.lat != null ? { city: home.name, country: home.country, lat: home.lat, lng: home.lng }
       : getFestivals().find((e) => nicetime.cityKey(e.city) === key) ?? null;
@@ -1789,7 +1789,7 @@ function setupFestivalFireworks({
     if (!plan) {
       showRows("", [], () => null, [note("Loading…")]);
       try {
-        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.03"), import("./trip-line.js?v=2027.48")]);
+        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.04"), import("./trip-line.js?v=2027.48")]);
         tripLine ??= createTripLine(globeGroup);
         plan ??= await createPlanMode(forPlan);
       } catch (error) {
@@ -1906,6 +1906,18 @@ function setupFestivalFireworks({
     spots.start();
   }
 
+  // A home chosen or removed in Preferences counts at once, not at the next visit.
+  async function moveHome() {
+    const home = nice?.about.home(), spot = home ? { ...home, city: home.name } : await connection;
+    if (!spot?.city || (myCity && nicetime.cityKey(myCity.city) === nicetime.cityKey(spot.city) && myCity.country === spot.country)) return;
+    const listed = near && near === myCity;
+    myCity = { city: spot.city, country: spot.country, lat: spot.lat, lng: spot.lng };
+    if (mode !== "events" || searchActive || festivalInfoEl.classList.contains("is-page")) return;
+    still = false;
+    rotateToResults([myCity], { center: true });
+    if (listed) showAroundMe();
+  }
+
   // ── Me ──
   // Its own files and the city list come the first time it is opened.
   const mePanel = document.querySelector("#me-panel");
@@ -1917,7 +1929,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.03"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.04"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -1942,6 +1954,7 @@ function setupFestivalFireworks({
       if (!me) return;
       const languageChanged = previousLanguage !== language();
       const meChanged = languageChanged || meNow() !== meBefore;
+      if (meChanged) moveHome();
       meBefore = meNow();
       if (mode === "nicetime") { if (meChanged || aboutNow() !== before) nice.redraw(); return; }
       const unitsChanged = languageChanged || units() !== measured;
