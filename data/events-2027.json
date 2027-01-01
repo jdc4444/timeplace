@@ -26587,28 +26587,6 @@
     }
   },
   {
-    "id": "silac-kinshasa-2027-e008-8",
-    "rank": 42,
-    "name": "SILAC-Kinshasa",
-    "city": "Kinshasa",
-    "country": "Democratic Republic of the Congo",
-    "cat": "Literary",
-    "lat": -4.32758,
-    "lng": 15.31357,
-    "start": "2027-02-08",
-    "end": "2027-02-13",
-    "status": "confirmed",
-    "source": "https://soilaac.com/kinshasa",
-    "checked": "2026-12-30",
-    "zone": "Africa/Kinshasa",
-    "coordPrecision": "city",
-    "desc": "Kinshasa hosts the pan-African SILAC fair, uniting Congolese and international authors, publishers, educators, and performers for six days of books and arts.",
-    "details": "Part of the cross-continental Salon International du Livre, des Arts et des Cultures network, the Kinshasa edition spotlights Francophone and Central African literature alongside visual and performing arts. Book stalls, author readings, and publishing panels bring together writers, scholars, and young readers across the Congolese capital. Musical showcases, storytelling sessions, and cultural dialogues foster exchange between diaspora and local creators.",
-    "verified": {
-      "dates": "2026-12-30"
-    }
-  },
-  {
     "id": "stockholm-design-week-2027-m0322",
     "rank": 50,
     "name": "Stockholm Design Week",
@@ -27709,6 +27687,28 @@
       "dates": "2026-12-30",
       "venue": "2026-12-30",
       "point": "2026-12-30"
+    }
+  },
+  {
+    "id": "silac-kinshasa-2027-e008-8",
+    "rank": 44,
+    "name": "SILAC-Kinshasa",
+    "city": "Kinshasa",
+    "country": "Democratic Republic of the Congo",
+    "cat": "Literary",
+    "lat": -4.32758,
+    "lng": 15.31357,
+    "start": "2027-02-11",
+    "end": "2027-02-13",
+    "status": "confirmed",
+    "source": "https://soilaac.com/kinshasa",
+    "checked": "2027-01-01",
+    "zone": "Africa/Kinshasa",
+    "coordPrecision": "city",
+    "desc": "Kinshasa hosts the pan-African SILAC fair, uniting Congolese and international authors, publishers, educators, and performers for three days of books and arts.",
+    "details": "Part of the cross-continental Salon International du Livre, des Arts et des Cultures network, the Kinshasa edition at the Centre Culturel et Artistique pour les Pays d’Afrique Centrale spotlights Francophone and Central African literature alongside visual and performing arts. Book stalls, author readings, and publishing panels bring together writers, scholars, and young readers across the Congolese capital. Musical showcases, storytelling sessions, and cultural dialogues foster exchange between diaspora and local creators.",
+    "verified": {
+      "dates": "2027-01-01"
     }
   },
   {
@@ -80267,7 +80267,7 @@
   },
   {
     "id": "silac-kisangani-2027-e008-11",
-    "rank": 44,
+    "rank": 38,
     "name": "SILAC-Kisangani",
     "city": "Kisangani",
     "country": "Democratic Republic of the Congo",
@@ -80276,15 +80276,15 @@
     "lng": 25.19099,
     "start": "2027-06-24",
     "end": "2027-06-26",
-    "status": "confirmed",
-    "source": "https://soilaac.com/kisangani",
-    "checked": "2026-12-30",
+    "status": "tentative",
+    "source": "https://soilaac.com/",
+    "checked": "2027-01-01",
     "zone": "Africa/Lubumbashi",
     "coordPrecision": "city",
     "desc": "Tshopo provincial edition of the SOILACC pan-African book, arts, and cultures fair convenes writers, publishers, and readers in Kisangani.",
     "details": "Bringing literary exchange to the Congo River bend in northeastern Democratic Republic of the Congo, SILAC-Kisangani hosts book exhibitions, author debates, storytelling, and multidisciplinary artistic dialogues. The fair fosters reading culture, Congolese publishing, and cross-regional Francophone literary ties in Tshopo province.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2027-01-01"
     }
   },
   {
@@ -80814,28 +80814,6 @@
       "dates": "2026-12-30",
       "venue": "2026-12-30",
       "point": "2026-12-30"
-    }
-  },
-  {
-    "id": "festival-international-du-livre-des-cultures-et-des-patrimoines-2027-e008-7",
-    "rank": 44,
-    "name": "Festival International du Livre, des Cultures et des Patrimoines de Douala",
-    "city": "Douala",
-    "country": "Cameroon",
-    "cat": "Literary",
-    "lat": 4.04827,
-    "lng": 9.70428,
-    "start": "2027-06-25",
-    "end": "2027-06-27",
-    "status": "confirmed",
-    "source": "https://soilaac.com/cameroun",
-    "checked": "2026-12-30",
-    "zone": "Africa/Douala",
-    "coordPrecision": "city",
-    "desc": "Douala’s international festival of books, cultures, and heritage convenes authors, publishers, and storytellers across Cameroon’s coastal metropolis.",
-    "details": "Part of the pan-African SOILACC literary network, the three-day gathering pairs Francophone and Cameroonian book fairs with panel debates on oral memory, creative industries, and cultural preservation. Readings, school workshops, and artistic showcases foreground Central Africa’s contemporary publishing vitality and coastal heritage.",
-    "verified": {
-      "dates": "2026-12-30"
     }
   },
   {
@@ -123149,7 +123127,7 @@
   },
   {
     "id": "foire-internationale-du-livre-et-des-arts-du-togo-2027-e021-2",
-    "rank": 44,
+    "rank": 38,
     "name": "Foire Internationale du Livre et des Arts du Togo",
     "city": "Lomé",
     "country": "Togo",
@@ -123158,15 +123136,15 @@
     "lng": 1.22154,
     "start": "2027-10-21",
     "end": "2027-10-25",
-    "status": "confirmed",
-    "source": "https://soilaac.com/togo",
-    "checked": "2026-12-30",
+    "status": "tentative",
+    "source": "https://soilaac.com/",
+    "checked": "2027-01-01",
     "zone": "Africa/Lome",
     "coordPrecision": "city",
     "desc": "Five-day international book and arts fair showcasing Francophone and West African authors, publishers, and visual artists in Lomé.",
     "details": "Hosted at Lomé’s exhibition fairgrounds under the pan-African SOILACC literary network, the fair brings together novelists, independent presses, illustrators, and scholars from across Togo and neighboring nations. Public book signings, literary debates, school readings, and gallery stalls animate the coastal capital.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2027-01-01"
     }
   },
   {
@@ -132670,6 +132648,28 @@
     "details": "Built around contemporary youth culture and hands-on discovery, the late-November weekend brings together music, interactive storytelling, and visual technology across Dubai. Daytime creative labs, art-making sessions, and family activities build toward synchronized light spectacles and three consecutive nightly headline concerts.",
     "verified": {
       "dates": "2026-12-30"
+    }
+  },
+  {
+    "id": "festival-international-du-livre-des-cultures-et-des-patrimoines-2027-e008-7",
+    "rank": 44,
+    "name": "Festival International du Livre, des Cultures et des Patrimoines de Douala",
+    "city": "Douala",
+    "country": "Cameroon",
+    "cat": "Literary",
+    "lat": 4.04827,
+    "lng": 9.70428,
+    "start": "2027-11-26",
+    "end": "2027-11-28",
+    "status": "confirmed",
+    "source": "https://soilaac.com/cameroun",
+    "checked": "2027-01-01",
+    "zone": "Africa/Douala",
+    "coordPrecision": "city",
+    "desc": "Douala’s international festival of books, cultures, and heritage convenes authors, publishers, and storytellers across Cameroon’s coastal metropolis.",
+    "details": "Part of the pan-African SOILACC literary network, the three-day gathering pairs Francophone and Cameroonian book fairs with panel debates on oral memory, creative industries, and cultural preservation. Readings, school workshops, and artistic showcases foreground Central Africa’s contemporary publishing vitality and coastal heritage.",
+    "verified": {
+      "dates": "2027-01-01"
     }
   },
   {
