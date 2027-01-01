@@ -32,3 +32,24 @@
 .cg-pay svg { display: block; height: 16px; width: auto; }
 .cg-pay.is-on { color: #141d29; }
 .cg-pay.is-off { color: rgba(24, 34, 48, 0.22); }
+
+/* Weather's one line. It opens downward, so nothing under the pointer moves. */
+.cb-line { display: flex; gap: 1.1rem; width: 100%; margin: 0.9rem 0; padding: 0; border: none; background: none; color: rgba(17, 24, 34, 0.94); text-align: left; cursor: pointer; pointer-events: auto; }
+.cb-part { display: grid; grid-template-rows: auto 0fr; flex: none; align-content: start; transition: grid-template-rows 200ms ease; }
+.cb-part.is-words { flex: 0 1 auto; min-width: 0; }
+.cb-top { min-width: 0; font: 500 14px/24px var(--type); font-variant-numeric: lining-nums; white-space: nowrap; }
+.is-words .cb-top { overflow: hidden; text-overflow: ellipsis; }
+.cb-under { min-height: 0; overflow: hidden; opacity: 0; font: 500 12.5px/1.5 var(--type); font-variant-numeric: lining-nums; color: rgba(17, 24, 34, 0.84); transition: opacity 200ms ease; }
+.cb-under > span { display: block; padding-top: 2px; }
+.cb-line .cg-plugs { align-items: center; gap: 5px; height: 24px; }
+.cb-line :is(.cg-plug, .cg-plug svg) { width: 20px; height: 20px; }
+.cb-line[aria-expanded="true"] .cb-part { grid-template-rows: auto 1fr; }
+.cb-line[aria-expanded="true"] .cb-under { opacity: 1; }
+.cb-line[aria-expanded="true"] .is-words .cb-top { white-space: normal; }
+@media (hover: hover) {
+  .cb-line:hover .cb-part { grid-template-rows: auto 1fr; }
+  .cb-line:hover .cb-under { opacity: 1; }
+  .cb-line:hover .is-words .cb-top { white-space: normal; }
+}
+.cb-line:focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { .cb-part, .cb-under { transition: none; } }

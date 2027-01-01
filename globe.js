@@ -29,18 +29,18 @@ import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.84";
 import { tileRelief } from "./relief-tiles.js?v=2027.93";
 import { breaths, createClouds } from "./clouds.js?v=2028.08";
-import { setupSheet, setupSources } from "./sources.js?v=2028.11";
+import { setupSheet, setupSources } from "./sources.js?v=2028.12";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2028.03";
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2028.04";
 import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.93";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2027.93";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.11";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.12";
 import { heart } from "./nicetime-view.js?v=2028.11";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.11";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.12";
 import {
   besideParent,
   parentEvent,

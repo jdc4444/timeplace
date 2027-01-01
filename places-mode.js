@@ -783,7 +783,7 @@ export function createPlacesMode(globe) {
     const began = performance.now();
     slot.hidden = true;
     if (!city) notes.append(slot);
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.11").then(async (m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.12").then(async (m) => {
       const i = nicetime.cityFor(at);
       const brief = await m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
       if (city && !slot.hidden && performance.now() - began > 60) unfold(slot);

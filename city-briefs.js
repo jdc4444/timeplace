@@ -233,11 +233,38 @@ function practicalNotes(g) {
   return wrap.children.length ? wrap : null;
 }
 
-export function renderCityBrief(brief, { visa = null, advisory = null, metro = false, costBands = null, dailyBudget = null } = {}) {
+// For Weather: a day's cost, the languages and the plugs on one line. Pointing at it, or pressing it, opens the rest of each.
+function oneLine(g, { costBands = null, dailyBudget = null } = {}) {
+  const box = el("button", "cb-line");
+  box.type = "button";
+  box.setAttribute("aria-expanded", "false");
+  const part = (name, top, more) => {
+    const col = el("span", "cb-part"), under = el("span", "cb-under");
+    under.append(el("span", "", more));
+    col.append(el("span", "cg-of", `${name}: `), top, under);
+    box.append(col);
+    return col;
+  };
+  if (costBands) {
+    const fit = budgetFit(dailyBudget, costBands);
+    part("Typical daily cost", el("span", "cb-top", `~${money(costBands.lean)}–${money(costBands.mid)} a day`), fit ? fit.short : "Lean to mid-range");
+  }
+  if (g.languages.length) part("Languages", el("span", "cb-top", g.languages.join(", ")), g.languages.length > 1 ? "Languages" : "Language").classList.add("is-words");
+  if (g.plugs.length) {
+    const row = el("span", "cb-top cg-plugs");
+    row.append(...g.plugs.slice(0, 4).map(plug));
+    part("Power plugs", row, [g.plugs.join(" "), g.volts && `${g.volts} V`].filter(Boolean).join(" · "));
+  }
+  box.addEventListener("click", () => box.setAttribute("aria-expanded", String(box.getAttribute("aria-expanded") !== "true")));
+  return box.children.length ? box : null;
+}
+
+export function renderCityBrief(brief, { visa = null, advisory = null, metro = false, costBands = null, dailyBudget = null, line = false } = {}) {
   const fields = brief ? FIELD_KEYS.map((k) => brief[k]).filter(Boolean) : [];
   if (!fields.length && !visa && !advisory && !costBands) return null;
 
   const g = glance(brief, { visa, advisory, metro, half: units() === "standard" });
+  if (line) return oneLine(g, { costBands, dailyBudget });
   const quick = dashboard(g, { costBands, dailyBudget });
   const notes = practicalNotes(g);
   if (!quick && !notes) return null;
@@ -251,7 +278,7 @@ export function renderCityBrief(brief, { visa = null, advisory = null, metro = f
 }
 
 export async function fillCityBrief(slot, where, isCurrent = () => true, options = {}) {
-  looks ??= document.head.appendChild(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./city-briefs.css?v=2028.06", import.meta.url).href }));
+  looks ??= document.head.appendChild(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./city-briefs.css?v=2028.12", import.meta.url).href }));
   index ??= load("index.json").catch((error) => { index = null; throw error; });
   const list = await index;
   const file = resolveBriefFile(list, where);

@@ -40,6 +40,9 @@
   .date-full {text-transform:none;line-height:1.2;letter-spacing:0;text-align:center;font-variant-numeric:tabular-nums}
   .months {order:-1}
   .months button {min-height:44px}
+  /* Under a city's twelve bars, each month stands under its own */
+  .viewport:has(#festival-info .nt-year) .months {gap:5px;margin-inline:0}
+  .viewport:has(#festival-info .nt-year) .months button {min-width:0;padding-inline:0}
   .viewport .sources-panel {top:calc(var(--start) + 94px);max-height:calc(100dvh - var(--start) - 110px - env(safe-area-inset-bottom));max-width:none}
   .viewport.sources-open :is(.stage,.bottom-bar,#local-city-stage) {visibility:hidden!important}
   .viewport.in-places {--map-top:calc(var(--start) + 94px)}
