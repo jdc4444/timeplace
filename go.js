@@ -6,7 +6,7 @@ import { dayRankScore, eventDurationDays } from "./event-rank.js?v=2027.25";
 import { inferAccess, isOff, VALID_CATEGORIES } from "./events.js?v=2027.25";
 import { parseSearchQuery, searchFestivals } from "./search.js?v=2027.37";
 import { lookupRegion, countryMatches } from "./data/un-subregions.js";
-import * as nicetime from "./nicetime.js?v=2027.43";
+import * as nicetime from "./nicetime.js?v=2027.46";
 
 const clamp = (low, high, v) => Math.max(low, Math.min(high, v));
 const km = nicetime.kmBetween;

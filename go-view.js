@@ -1,12 +1,12 @@
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
-import { daysInWords, shareOf, suggest, ADVICE } from "./go.js?v=2027.43";
-import { cityField } from "./city-field.js?v=2027.37";
-import { choices, degrees, distance, scoreBar } from "./nicetime-view.js?v=2027.43";
+import { daysInWords, shareOf, suggest, ADVICE } from "./go.js?v=2027.46";
+import { cityField } from "./city-field.js?v=2027.46";
+import { choices, degrees, distance, scoreBar } from "./nicetime-view.js?v=2027.46";
 import { el, listHeader, note, openable } from "./panel.js?v=2027.41";
 import { civilDay, dayIndex } from "./calendar.js?v=2027.25";
-import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2027.43";
+import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2027.46";
 
-const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./go.css?v=2027.43", import.meta.url).href });
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./go.css?v=2027.46", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
 document.head.append(looks);
 

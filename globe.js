@@ -25,12 +25,12 @@ import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?
 import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.41";
 import { setupSheet, setupSources } from "./sources.js?v=2027.41";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
-import { asksWhere, readQuestion } from "./go.js?v=2027.43";
-import { createCountries, paintBorders } from "./countries.js?v=2027.25";
-import * as nicetime from "./nicetime.js?v=2027.43";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.41";
-import { degrees as niceDegrees, heart } from "./nicetime-view.js?v=2027.43";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.41";
+import { asksWhere, readQuestion } from "./go.js?v=2027.46";
+import { createCountries, paintBorders } from "./countries.js?v=2027.46";
+import * as nicetime from "./nicetime.js?v=2027.46";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.46";
+import { degrees as niceDegrees, heart } from "./nicetime-view.js?v=2027.46";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.46";
 import {
   besideParent,
   parentEvent,
@@ -618,7 +618,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async (at, selected) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.40");
+  const city = await import("./local-city.js?v=2027.43");
   if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected);
 });
 
@@ -1060,7 +1060,7 @@ async function boot() {
     if (graphicsUnavailable) return;
     const dt = Math.min(0.05, (now - previous) * 0.001);
     previous = now;
-    if (streets?.isFullCityOpen() && !landing) { // it covers the globe, which waits as it was
+    if ((streets?.isFullCityOpen() || (drewGlobe && streets?.isResultMapOpen())) && !landing) { // it covers the globe, which waits as it was
       renderFrameId = requestAnimationFrame(render);
       return;
     }
@@ -1611,7 +1611,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.43"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.46"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -1814,7 +1814,7 @@ function setupFestivalFireworks({
 
   async function openStreets(sel, host, full = false) {
     if (host) {
-      streets ??= await import("./local-city.js?v=2027.40");
+      streets ??= await import("./local-city.js?v=2027.43");
       if (landing || !host.isConnected) return;
       return streets.browseCity(host, full, {
         date: isoDay(thermalDay), ...sel, name: sel.name || sel.city,
@@ -1853,7 +1853,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.40");
+      streets ??= await import("./local-city.js?v=2027.43");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,
@@ -2806,7 +2806,7 @@ function setupFestivalFireworks({
       if (!nicetime.isLoaded() || !go) {
         showList("Loading cities…", []);
         try {
-          const [{ createGo }] = await Promise.all([import("./go-view.js?v=2027.43"), nicetime.loadNicetime()]);
+          const [{ createGo }] = await Promise.all([import("./go-view.js?v=2027.46"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime); // it knows home and what feels right
           go ??= await createGo(forGo);
         } catch (error) {
