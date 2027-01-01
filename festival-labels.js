@@ -1,6 +1,6 @@
-import { dayRankScore } from "./event-rank.js?v=2027.18";
-import { isOff } from "./events.js?v=2027.18";
-import { drawRoutes } from "./routes.js?v=2027.18";
+import { dayRankScore } from "./event-rank.js?v=2027.19";
+import { isOff } from "./events.js?v=2027.19";
+import { drawRoutes } from "./routes.js?v=2027.19";
 import * as THREE from "./vendor/three.module.js";
 import {
   labelDay,
@@ -8,7 +8,7 @@ import {
   getEligibleFestivalIndices,
   getFestivals,
   computeSurfacePosition,
-} from "./festival-fireworks.js?v=2027.18";
+} from "./festival-fireworks.js?v=2027.19";
 
 // ── Config ──
 

@@ -1,4 +1,4 @@
-import { unpackOutlines } from "./outline-format.js?v=2027.18";
+import { unpackOutlines } from "./outline-format.js?v=2027.19";
 
 // A small independent module so the map can download while Three and the UI load.
 // The globe imports this same module. Only the matching device profile is requested.
@@ -216,7 +216,7 @@ export function takeImage(path) {
   return image;
 }
 // Begin the calendar transfer without waiting for the renderer or city modules.
-import("./events.js?v=2027.18").then(({ fetchEvents }) => fetchEvents()).catch(() => {});
+import("./events.js?v=2027.19").then(({ fetchEvents }) => fetchEvents()).catch(() => {});
 preloadImage(resolveHeightMapSources(profile.textureWidth)[0]);
 const lines = (sources, timeoutMs = profile.geoTimeoutMs) => fetchJsonWithFallback(sources, { timeoutMs });
 export const outlines = Promise.all([

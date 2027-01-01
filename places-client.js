@@ -3,7 +3,7 @@
 // Safe by default: connects to /api/places/{anywhere,nearest,resolve} and /api/quota/status
 // (strict open-only $0.00 default unless guarded Pro-tier Google Places is explicitly enabled).
 
-import { lookups } from "./lookups.js?v=2027.18";
+import { lookups } from "./lookups.js?v=2027.19";
 
 export const CURATED_NEAREST_GROUPS = [
   { id: "culture", label: "Art & Museums", types: ["art_museum", "museum", "art_gallery", "sculpture"] },

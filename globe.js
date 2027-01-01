@@ -1,10 +1,10 @@
-import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.18";
-import { browser, profile, takeImage, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.18";
-import { eventSlot } from "./event-time.js?v=2027.18";
-import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.18";
-import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.18";
+import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.19";
+import { browser, profile, takeImage, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2027.19";
+import { eventSlot } from "./event-time.js?v=2027.19";
+import { canPreload, cityPreloader, startupHint } from "./city-preload.js?v=2027.19";
+import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.19";
 import * as THREE from "./vendor/three.module.js";
-import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.18";
+import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.19";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import {
   createForecastTexture,
@@ -16,17 +16,17 @@ import {
   setAtlasDay,
   setLandMask,
   startAtlasBuild,
-} from "./thermal-layer.js?v=2027.18";
-import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.18";
-import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.18";
-import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.18";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.18";
-import { setupSources } from "./sources.js?v=2027.18";
-import { createCountries, paintBorders } from "./countries.js?v=2027.18";
-import * as nicetime from "./nicetime.js?v=2027.18";
-import { createNicetimeMode } from "./nicetime-mode.js?v=2027.18";
-import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.18";
-import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.18";
+} from "./thermal-layer.js?v=2027.19";
+import { degrees, forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.19";
+import { inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.19";
+import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.19";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, textRow } from "./panel.js?v=2027.19";
+import { setupSources } from "./sources.js?v=2027.19";
+import { createCountries, paintBorders } from "./countries.js?v=2027.19";
+import * as nicetime from "./nicetime.js?v=2027.19";
+import { createNicetimeMode } from "./nicetime-mode.js?v=2027.19";
+import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.19";
+import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.19";
 import {
   besideParent,
   parentEvent,
@@ -44,15 +44,15 @@ import {
   setVisibilityFilter,
   setSearchResults as setFireworksSearchResults,
   setMaxParticles,
-} from "./festival-fireworks.js?v=2027.18";
+} from "./festival-fireworks.js?v=2027.19";
 import {
   createLabelSystem,
   updateLabels,
   setLabelPlaces,
   setLabelTerrainExag,
   updateLabelVisibility,
-} from "./festival-labels.js?v=2027.18";
-import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.18";
+} from "./festival-labels.js?v=2027.19";
+import { parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.19";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
@@ -614,10 +614,11 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async at => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.18");
+  const city = await import("./local-city.js?v=2027.19");
   if (!landing) await city.prepareCity(at);
 });
 
+let graphicsUnavailable = false;
 boot().catch((error) => {
   console.error(error);
   const message = error && error.message ? error.message : "Unknown initialization error";
@@ -668,6 +669,46 @@ async function boot() {
   if (heightMapSources[0] !== hintedSource) takeImage(hintedSource);
 
   const scene = new THREE.Scene();
+  // Context loss can happen during lighting setup, long before the frame
+  // loop exists. Give the browser time to restore its own context first.
+  let announceFirstFrame = false, drewGlobe = false;
+  let previous, renderFrameId = 0, render, recoveryTimer;
+  const retryKey = "small-world.startup-retry";
+  renderer.domElement.addEventListener("webglcontextlost", event => {
+    event.preventDefault();
+    graphicsUnavailable = true;
+    cancelAnimationFrame(renderFrameId);
+    setStatus("Restoring globe…", "warn");
+    clearTimeout(recoveryTimer);
+    recoveryTimer = setTimeout(() => {
+      if (!graphicsUnavailable) return;
+      // Only retry an untouched startup once. Never refresh a running visit.
+      if (!drewGlobe && !document.hidden && !document.querySelector("#search-input")?.value) {
+        try {
+          if (!sessionStorage.getItem(retryKey)) {
+            sessionStorage.setItem(retryKey, "1");
+            location.reload();
+            return;
+          }
+        } catch { /* Storage unavailable: don't risk a reload loop. */ }
+      }
+      document.querySelector(".viewport").classList.remove("is-loading");
+      setStatus("Globe unavailable. Reload to try again.", "warn");
+    }, 3500);
+  });
+  renderer.domElement.addEventListener("webglcontextrestored", () => {
+    clearTimeout(recoveryTimer);
+    graphicsUnavailable = false;
+    // The environment is a GPU render target. Recreate its contents too.
+    scene.environment?.dispose();
+    scene.environment = createStudioEnvironmentSafe(renderer);
+    setStatus("Loading globe…", "loading");
+    if (render) {
+      previous = performance.now();
+      renderFrameId = requestAnimationFrame(render);
+      announceFirstFrame = true;
+    }
+  });
   scene.environment = createStudioEnvironmentSafe(renderer);
 
   const camera = new THREE.PerspectiveCamera(31, 1, 0.05, 80);
@@ -779,7 +820,7 @@ async function boot() {
     new ResizeObserver(resize).observe(stage);
   }
 
-  let announceFirstFrame = false;
+
   try {
     setStatus(
       `Loading elevation texture (${Math.round(requestedTextureWidth / 1024)}K target)...`,
@@ -970,12 +1011,9 @@ async function boot() {
     setStatus("Failed to load required globe assets", "warn");
   }
 
-  let previous = performance.now();
-  let renderFrameId = 0;
-  let contextLost = false;
-
-  const render = (now) => {
-    if (contextLost) return;
+  previous = performance.now();
+  render = (now) => {
+    if (graphicsUnavailable) return;
     const dt = Math.min(0.05, (now - previous) * 0.001);
     previous = now;
     if (streets?.isLocalCityOpen() && !landing) { // it covers the globe, which waits as it was
@@ -999,6 +1037,9 @@ async function boot() {
     lightingRig.update();
     renderer.render(scene, camera);
     if (announceFirstFrame) {
+      if (renderer.getContext().isContextLost()) return;
+      drewGlobe = true;
+      try { sessionStorage.removeItem(retryKey); } catch {}
       announceFirstFrame = false;
       if (statusEl.dataset.state === "warn") document.querySelector(".viewport").classList.remove("is-loading"); // keep what went wrong in view
       else setStatus("Ready", "ok");
@@ -1006,24 +1047,10 @@ async function boot() {
     renderFrameId = requestAnimationFrame(render);
   };
   renderFrameId = requestAnimationFrame(render);
-
-  // ── WebGL Context Loss Recovery ──
-  renderer.domElement.addEventListener("webglcontextlost", (e) => {
-    e.preventDefault();
-    contextLost = true;
-    cancelAnimationFrame(renderFrameId);
-    console.warn("WebGL context lost — pausing render loop");
-  });
-  renderer.domElement.addEventListener("webglcontextrestored", () => {
-    contextLost = false;
-    previous = performance.now();
-    renderFrameId = requestAnimationFrame(render);
-    if (statusEl.textContent === "WebGL context lost. Reload to recover.") setStatus("Ready", "ok");
-    console.log("WebGL context restored — resuming render loop");
-  });
 }
 
 function setStatus(text, state) {
+  if (graphicsUnavailable && state !== "warn") return;
   statusEl.textContent = text;
   if (state) {
     statusEl.dataset.state = state;
@@ -1624,7 +1651,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.18");
+      streets ??= await import("./local-city.js?v=2027.19");
       await streets.openLocalCity({
         date: isoDay(thermalDay),
         ...sel,
@@ -5009,14 +5036,6 @@ function instantiateRendererAttempt(attempt) {
   try {
     const RendererCtor = attempt.rendererCtor || THREE.WebGLRenderer;
     const renderer = new RendererCtor(options);
-    renderer.domElement.addEventListener(
-      "webglcontextlost",
-      (event) => {
-        event.preventDefault();
-        setStatus("WebGL context lost. Reload to recover.", "warn");
-      },
-      { passive: false }
-    );
     return renderer;
   } catch (error) {
     releaseWebGLContext(context);
