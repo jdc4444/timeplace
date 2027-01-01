@@ -49,6 +49,17 @@ export async function cityOfConnection({ fetchImpl = globalThis.fetch } = {}) {
   } catch { return null; }
 }
 
+/** Whether one more of Google's lists may be asked for: "" is yes, otherwise why not. Google gives a number for nothing and
+ *  doesn't stop by itself, so they are counted, and without a count nothing is asked. */
+export async function mayAskGoogle({ fetchImpl = globalThis.fetch } = {}) {
+  if (!second) return "uncounted";
+  try {
+    const r = await fetchImpl(`${second}/api/google-list`, { signal: AbortSignal.timeout(5000) });
+    const { ok, why } = r.ok ? await r.json() : {};
+    return ok ? "" : why || "uncounted";
+  } catch { return "uncounted"; }
+}
+
 export function resetLookupsCircuit() {
   pcDownUntil = 0;
 }

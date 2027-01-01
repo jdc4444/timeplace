@@ -17,6 +17,22 @@ export function locationButton(onLocate) {
 export const whyNoLocation = (error) => !error || error.code === 1 ? "This browser isn't sharing your location."
   : error.code === 3 ? "Finding your location took too long." : "This device couldn't find your location.";
 
+// Where someone is: what the browser knew in the last minutes comes at once, a precise answer replaces it when it is there.
+export function whereIAm(here, no) {
+  if (!navigator.geolocation) { setTimeout(no); return; }
+  let best = null, failed = 0;
+  const found = ({ coords: c }) => {
+    const spot = { lat: c.latitude, lng: c.longitude, within: c.accuracy };
+    // the second answer counts only when it is better and somewhere else
+    if (best && !(spot.within < best.within && Math.hypot(spot.lat - best.lat, (spot.lng - best.lng) * Math.cos(spot.lat * Math.PI / 180)) * 111195 > 60)) return;
+    best = spot;
+    here(spot);
+  };
+  const lost = (error) => { if (++failed === 2 && !best) no(error); };
+  navigator.geolocation.getCurrentPosition(found, lost, { maximumAge: 300000, timeout: 10000 });
+  navigator.geolocation.getCurrentPosition(found, lost, { enableHighAccuracy: true, maximumAge: 30000, timeout: 15000 });
+}
+
 export function cityField(select, locate, findPlace) {
   const box = document.createElement("form");
   box.className = "city-field";
