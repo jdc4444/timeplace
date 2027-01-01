@@ -1533,10 +1533,10 @@ input {
   .festival-info { width: min(340px, 47vw); }
 }
 
-/* On a tablet the list stands over the globe and beside the date: the globe fades behind it, and it ends above the date. */
-@media (min-width: 641px) and (max-aspect-ratio: 3/2) {
+/* The globe stays in the middle. Where the window is too narrow for both, it fades behind the list. */
+@media (min-width: 641px) and (max-aspect-ratio: 3/2), (min-width: 641px) and (max-width: 1450px) {
   .viewport:not(.is-close):has(.festival-info):where(:has(.festival-info:not([style*="none"]) > :is(.fi-top-list, .fi-detail):not([style*="none"]) > *)) .stage {
-    mask-image: var(--globe-top), linear-gradient(to left, rgba(0, 0, 0, 0.14) min(350px, 49vw), #000 min(500px, 68vw));
+    mask-image: var(--globe-top), linear-gradient(to left, rgba(0, 0, 0, 0.14) min(385px, 50vw), #000 min(520px, 68vw));
     mask-composite: intersect;
   }
 }

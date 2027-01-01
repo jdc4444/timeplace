@@ -886,40 +886,10 @@ async function boot() {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     positionThumbs();
-    clearWords();
   };
 
-  // The globe makes room for the words: on a phone, up close, it moves down; in a narrow window, aside
+  // The globe is always in the middle of the window. Nothing moves it aside; behind a list it fades.
   const viewportEl = document.querySelector(".viewport");
-  let drop = 0;
-  let dropTo = 0;
-  let aside = 0;
-  let asideTo = 0, emptied;
-  function clearWords() {
-    const w = stage.clientWidth, h = stage.clientHeight, shown = festivalInfoEl?.getBoundingClientRect();
-    clearTimeout(emptied);
-    if (w <= 640 || landing) { dropTo = asideTo = 0; return; }
-    // One list goes before the next one comes. Only a column that stays empty gives its room back.
-    if (!shown?.height && asideTo) { emptied = setTimeout(() => { if (!festivalInfoEl?.getBoundingClientRect().height) asideTo = 0; }, 900); return; }
-    asideTo = 0;
-    if (shown?.height && w > 640) {
-      const r = (h / 2) * Math.tan(Math.asin(RADIUS / 6)) / Math.tan(camera.fov * Math.PI / 360); // seen from its usual distance
-      asideTo = Math.max(0, Math.min(w / 2 + r + 20 - (shown.right - 340), w / 2 - r - 20));
-    }
-    dropTo = 0;
-  }
-  function moveGlobe(dt) {
-    if (drop === dropTo && aside === asideTo && (camera.view?.enabled ?? false) === (drop !== 0 || aside !== 0)) return;
-    const nearer = (now, to) => (dt >= 1 || reduceMotion.matches || Math.abs(to - now) < 0.05 ? to : now + (to - now) * -Math.expm1(-8 * dt));
-    drop = nearer(drop, dropTo);
-    aside = nearer(aside, asideTo);
-    if (!drop && !aside) { camera.clearViewOffset(); return; }
-    const w = stage.clientWidth;
-    const h = stage.clientHeight;
-    camera.setViewOffset(w, h, aside, -drop, w, h);
-  }
-  if (festivalInfoEl && "ResizeObserver" in window) new ResizeObserver(clearWords).observe(festivalInfoEl);
-  new MutationObserver(clearWords).observe(viewportEl, { attributeFilter: ["class"] });
 
   resize();
   window.addEventListener("resize", resize);
@@ -1135,7 +1105,6 @@ async function boot() {
           await timeout(50);
         }
       }
-      clearWords();
       openingReady = true;
       if (destination && viewportEl.querySelector(".pl-page")) {
         try { sessionStorage.removeItem(retryKey); } catch {}
@@ -1223,7 +1192,6 @@ async function boot() {
       stage.style.setProperty("--rim", rim + "%");
       stage.classList.toggle("zoomed", rim > 0);
     }
-    moveGlobe(!drewGlobe ? 1 : dt);
     const showMarks = !landing && camera.position.length() >= controls.minDistance - 0.02;
     if (fireworksEnabled && showMarks) updateFireworks(dt, camera, globeGroup);
     updateLabelVisibility(camera, globeGroup, showMarks);
