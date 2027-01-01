@@ -3,11 +3,12 @@
 // writer's name, a way to the review itself, and a word on the order they come in.
 import { el } from "./panel.js?v=2028.34";
 import { button, link } from "./places-view.js?v=2028.34";
+import { ownerTag } from "./owner.js?v=2028.37";
 
 const asked = new Map(); // for this visit only
 export function reviewsOf(p, fetchImpl = fetch) {
   const key = `${p.name}@${p.lat},${p.lng}`;
-  if (!asked.has(key)) asked.set(key, fetchImpl(`https://lookups.futuro.studio/api/reviews?${new URLSearchParams({ name: p.name, lat: p.lat, lng: p.lng })}`, { signal: AbortSignal.timeout(15000), cache: "no-store" })
+  if (!asked.has(key)) asked.set(key, fetchImpl(`https://lookups.futuro.studio/api/reviews?${new URLSearchParams({ name: p.name, lat: p.lat, lng: p.lng })}${ownerTag()}`, { signal: AbortSignal.timeout(15000), cache: "no-store" })
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
     .catch(() => { asked.delete(key); return { failed: true }; }));
   return asked.get(key);

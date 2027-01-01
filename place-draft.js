@@ -9,7 +9,7 @@ import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2028.34";
 import { distance } from "./units.js?v=2027.84";
 import { heart } from "./nicetime-view.js?v=2028.34";
 import { allWays, button, creditsOf, fitted, instagramLink, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2028.34";
-import { reviewed, reviewsOf } from "./reviews.js?v=2028.34";
+import { reviewed, reviewsOf } from "./reviews.js?v=2028.37";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
 
 // Called once places.css is in, because this one comes after it.
@@ -174,10 +174,12 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   const content = el("div", "pd-place-content");
   view.append(content);
   const map = streetLink(p.type && !OUTDOORS.test(p.type) ? "Building" : "View", onStreet, p);
-  if (map) {
-    map.classList.add("pd-inline-map");
-    content.append(map);
-  }
+  if (map) map.classList.add("pd-inline-map");
+  // The landmark photo leads: it is usually better than the 3D city map, which drops below the text. Where there is
+  // no photo, the 3D map leads in its place.
+  const shot = full.photos?.length ? sharp(photos([...full.photos], p.name)) : null;
+  if (shot) content.append(shot);
+  else if (map) content.append(map);
 
   // The facts: what and how far, where, how to reach it, when.
   const facts = el("div", "pl-facts");
@@ -252,7 +254,7 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
     }
     content.append(programme);
   }
-  if (full.photos?.length) content.append(sharp(photos([...full.photos], p.name)));
+  if (shot && map) content.append(map); // the 3D map, now below the text
 
   if (!nameless) addReviews(view, bar, content, p, maps, reviewState);
 
