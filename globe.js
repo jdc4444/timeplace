@@ -623,8 +623,16 @@ const preloader = cityPreloader(async (at, selected) => {
 let graphicsUnavailable = false;
 boot().catch((error) => {
   console.error(error);
-  const message = error && error.message ? error.message : "Unknown initialization error";
-  setStatus(`Failed to initialize globe: ${message}`, "warn");
+  // Startup failed before there was a frame to dismiss the examples.
+  const root = document.querySelector(".viewport");
+  root.classList.add("is-unavailable");
+  root.classList.remove("is-loading");
+  setStatus("The globe couldn’t load.", "warn");
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.textContent = "Try again";
+  retry.onclick = () => location.reload();
+  statusEl.append(" ", retry);
 });
 
 async function boot() {
@@ -1029,6 +1037,7 @@ async function boot() {
         });
     }
   } catch (error) {
+    if (!announceFirstFrame) throw error;
     console.error("Globe generation failed", error);
     setStatus("Failed to load required globe assets", "warn");
   }

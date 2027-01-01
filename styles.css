@@ -295,6 +295,30 @@ input {
   }
 }
 
+.viewport.is-unavailable > :not(.status, .site-title, .sources-panel) {
+  display: none;
+}
+
+.is-unavailable .status {
+  top: 50%;
+  bottom: auto;
+  width: max-content;
+  max-width: 90%;
+  background: none;
+  font: 400 16px/1.5 var(--type);
+  color: var(--ink-muted);
+}
+
+.is-unavailable .status button {
+  color: inherit;
+  font: inherit;
+  border: none;
+  background: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ── Hide UI during loading ── */
 
 .viewport.is-loading .status,
