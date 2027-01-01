@@ -25,23 +25,23 @@ import {
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay, eventScene } from "./events.js?v=2027.84";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2028.31";
-import { eventArticle } from "./event-wiki.js?v=2028.34";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.34";
+import { eventArticle } from "./event-wiki.js?v=2028.39";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.39";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.84";
 import { tileRelief } from "./relief-tiles.js?v=2027.93";
 import { breaths, createClouds } from "./clouds.js?v=2028.08";
-import { setupSheet, setupSources } from "./sources.js?v=2028.34";
+import { setupSheet, setupSources } from "./sources.js?v=2028.39";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2028.03";
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2028.04";
 import { asksWhere, readQuestion, readWish } from "./go.js?v=2028.36";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2027.93";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.34";
-import { heart } from "./nicetime-view.js?v=2028.34";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.39";
+import { heart } from "./nicetime-view.js?v=2028.39";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.36";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.39";
 import {
   besideParent,
   parentEvent,
@@ -697,6 +697,20 @@ boot().catch((error) => {
 
 // A reload goes to the front page (see index.html), unless the page itself asked for it.
 function keepPage() { try { sessionStorage.setItem("small-world.keep-page", "1"); } catch {} }
+
+// A page left open can outlive its release: once the files of that one are gone, it goes on to the new one, on the same page.
+async function leaveOldRelease() {
+  const own = import.meta.url, key = "small-world.left-release";
+  if (document.hidden || !/\/r\/[0-9a-f]+\//.test(own) || document.getElementById("search-input")?.matches(":focus")) return;
+  try {
+    if (sessionStorage.getItem(key) === own || (await fetch(own, { method: "HEAD", cache: "no-store" })).status !== 404) return;
+    sessionStorage.setItem(key, own); // once, so a fault of the server's can't turn into a loop
+  } catch { return; }
+  keepPage();
+  location.reload();
+}
+document.addEventListener("visibilitychange", leaveOldRelease);
+addEventListener("small-world:file-missing", leaveOldRelease);
 
 async function boot() {
   const destination = linkedPlace && document.querySelector(".opening")?.dataset.place;
@@ -1551,7 +1565,7 @@ function setupFestivalFireworks({
       const warmTabs = () => {
         if (document.hidden || mode !== "events") return;
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
-          import("./plan-mode.js?v=2028.36"), import("./trip-line.js?v=2027.48")]);
+          import("./plan-mode.js?v=2028.39"), import("./trip-line.js?v=2027.48")]);
       };
       if (window.requestIdleCallback) window.requestIdleCallback(warmTabs, { timeout: 1500 });
       else setTimeout(warmTabs, 600);
@@ -1749,7 +1763,7 @@ function setupFestivalFireworks({
   let plan = null, tripLine = null;
   let planning = null;
   const makePlan = () => planning ??= (async () => {
-    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.36"), import("./trip-line.js?v=2027.48")]);
+    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.39"), import("./trip-line.js?v=2027.48")]);
     tripLine ??= createTripLine(globeGroup);
     plan = await createPlanMode(forPlan);
   })().catch((error) => { planning = null; throw error; });
@@ -1761,6 +1775,7 @@ function setupFestivalFireworks({
         await makePlan();
       } catch (error) {
         console.error("Plan unavailable", error);
+        dispatchEvent(new Event("small-world:file-missing"));
         if (mode === "plan") showRows("", [], () => null, [note("This page couldn't be loaded. Check the connection and try again.")]);
         return;
       } finally { clearTimeout(slow); }
@@ -1895,7 +1910,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.34"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.39"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };

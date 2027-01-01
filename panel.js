@@ -125,7 +125,7 @@ export function streetLink(what, onStreet, place, scene) {
     button.onclick = () => host.openStreet();
     import("./city-browser.js?v=2028.34").then(({ connectBrowser }) => {
       if (host.isConnected) connectBrowser(host, { ...place, ...(what === "City" ? {coordPrecision:"city"} : {}) }, (...args) => host.openStreet(...args));
-    }).catch(() => { button.textContent = "↗"; });
+    }).catch(() => { host.remove(); dispatchEvent(new Event("small-world:file-missing")); });
   }
   return host;
 }
