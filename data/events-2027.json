@@ -2408,8 +2408,9 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "best-high-rises-international-high-rise-award-27-2027-m0006",
-    "rank": 37,
+    "rank": 43,
     "name": "BEST HIGH-RISES: International High-Rise Award 2026/27",
     "city": "Frankfurt am Main",
     "country": "Germany",
@@ -2418,18 +2419,20 @@
     "lng": 8.6773111,
     "start": "2026-11-05",
     "end": "2027-04-04",
-    "status": "tentative",
-    "source": "https://dam-online.de/wp-content/uploads/2026/11/IHP-2026_27_Press-Release_Background-Information_261103.pdf",
-    "checked": "2026-12-30",
+    "status": "confirmed",
+    "source": "https://dam-online.de/en/veranstaltung/best-high-rises-international-high-rise-award-2026-27/",
+    "checked": "2027-01-01",
     "zone": "Europe/Berlin",
     "venue": "Deutsches Architekturmuseum",
+    "floor": "1st floor",
     "coordPrecision": "building",
     "desc": "Frankfurt’s Deutsches Architekturmuseum showcases the International High-Rise Award 2026/27, spotlighting sustainable skyscrapers and vertical urbanism worldwide.",
     "details": "Presented along Frankfurt’s Museumsufer at Schaumainkai 43, the exhibition examines finalists and winning towers through detailed architectural models, structural drawings, and facade samples. Engineers and architects explore how timber hybrids, bioclimatic skins, and public skygardens are redefining high-density towers across global cities.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2027-01-01",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "interior": "2027-01-01"
     }
   },
   {
@@ -6172,8 +6175,9 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "bbr-beach-culture-music-festival-2027-e021-12",
-    "rank": 51,
+    "rank": 53,
     "name": "BBR Beach Culture & Music Festival",
     "city": "Lomé",
     "country": "Togo",
@@ -6181,19 +6185,22 @@
     "lat": 6.13348,
     "lng": 1.26924,
     "start": "2027-01-01",
-    "end": "2027-01-01",
+    "end": "2027-01-02",
     "status": "confirmed",
     "source": "https://bbr-event.com/",
-    "checked": "2026-12-30",
+    "checked": "2027-01-01",
     "zone": "Africa/Lome",
+    "time": "16:00",
+    "endTime": "00:10",
     "venue": "Blue Turtle Bay",
     "coordPrecision": "site",
     "desc": "Lomé launches its inaugural BBR Beach Culture & Music Festival with a New Year’s Day gathering of sunset DJs and coastal arts at Blue Turtle Bay.",
-    "details": "Set along the palm-lined Atlantic shore off Boulevard du Mono near Hôtel Sarakawa, the beachfront event blends West African electronic and Afrobeats sets with daytime brunch tables, beach games, and yoga sessions. Guests transition from seaside recreation into open-air evening performances beside the surf.",
+    "details": "Set along the palm-lined Atlantic shore off Boulevard du Mono near Hôtel Sarakawa, the beachfront event blends West African electronic and Afrobeats sets with an open barbecue, beach games, face painting, and yoga. Guests transition from seaside recreation into open-air evening performances beside the surf.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2027-01-01",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "clock": "2027-01-01"
     }
   },
   {
@@ -7132,8 +7139,12 @@
     }
   },
   {
+    "districts": [
+      "Betio",
+      "Bairiki"
+    ],
     "id": "brave-new-kiribati-international-marathon-2027-n168-01",
-    "rank": 46,
+    "rank": 51,
     "name": "Brave New Kiribati International Marathon",
     "city": "Betio",
     "country": "Kiribati",
@@ -7143,14 +7154,14 @@
     "start": "2027-01-02",
     "end": "2027-01-02",
     "status": "confirmed",
-    "source": "https://kiribatimarathon.org/terms-conditions/",
-    "checked": "2026-12-30",
+    "source": "https://kiribatimarathon.org/marathon-42-195-km/",
+    "checked": "2027-01-01",
     "zone": "Pacific/Tarawa",
     "coordPrecision": "city",
     "desc": "Runners tackle the Brave New Kiribati International Marathon along South Tarawa’s coral causeways, spotlighting frontline Pacific climate resilience.",
-    "details": "Starting near Betio’s historic Battle of Tarawa WWII Memorial, the marathon, half marathon, and 10K trace slender atoll roads toward Bairiki flanked by lagoon and Pacific surf. Paired with a sister race in Nauru as part of the Pacific Double Marathon, the event draws international distance runners to one of the world’s lowest-lying nations.",
+    "details": "The marathon starts at the WWII Memorial in Betio, while the half marathon and the 10K set off from Bairiki, all on slender atoll roads flanked by lagoon and Pacific surf. Paired with a sister race in Nauru as part of the Pacific Double Marathon, the event draws international distance runners to one of the world’s lowest-lying nations.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2027-01-01"
     }
   },
   {
@@ -7439,8 +7450,9 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "wav-festival-cape-town-2027-n082-01",
-    "rank": 46,
+    "rank": 48,
     "name": "WAV Festival Cape Town",
     "city": "Cape Town",
     "country": "South Africa",
@@ -7450,17 +7462,20 @@
     "start": "2027-01-02",
     "end": "2027-01-02",
     "status": "confirmed",
-    "source": "https://www.wavfestival.com/about",
-    "checked": "2026-12-30",
+    "source": "https://wavglobal.howler.co.za/events/wav-festival-cape-town-d378",
+    "checked": "2027-01-01",
     "zone": "Africa/Johannesburg",
+    "time": "12:00",
+    "endTime": "23:00",
     "venue": "Green Point Track",
     "coordPrecision": "site",
     "desc": "Cape Town’s Green Point Track stages WAV Festival, a single-day showcase of contemporary African and diasporic R&B, music, and street fashion.",
     "details": "Set beside Cape Town Stadium beneath the slopes of Signal Hill, the open-air festival brings international and South African vocalists, DJs, and producers onto one coastal pitch. Curated style pop-ups and cultural installations frame an afternoon-to-night celebration of modern R&B reimagined through an African lens.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2027-01-01",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "clock": "2027-01-01"
     }
   },
   {
@@ -7612,8 +7627,9 @@
     }
   },
   {
+    "access": "ticketed",
     "id": "free-the-youth-festival-2027-n081-05",
-    "rank": 51,
+    "rank": 53,
     "name": "Free the Youth Festival",
     "city": "Accra",
     "country": "Ghana",
@@ -7621,19 +7637,22 @@
     "lat": 5.62289,
     "lng": -0.17177,
     "start": "2027-01-03",
-    "end": "2027-01-03",
+    "end": "2027-01-04",
     "status": "confirmed",
     "source": "https://www.ftyrave.com/",
-    "checked": "2026-12-30",
+    "checked": "2027-01-01",
     "zone": "Africa/Accra",
+    "time": "18:00",
+    "endTime": "02:00",
     "venue": "GHUD Park",
     "coordPrecision": "site",
     "desc": "Ghanaian streetwear collective Free The Youth hosts its one-day music, fashion, and contemporary youth-culture festival at GHUD Park in Accra.",
     "details": "Held on the open grounds adjacent to Accra Mall, the annual gathering brings together local musicians, visual creatives, and diaspora audiences for live sets and late-night rave energy. Branded pop-ups and a Nike x Free The Youth football tournament round out a showcase rooted in West African street style.",
     "verified": {
-      "dates": "2026-12-30",
+      "dates": "2027-01-01",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "clock": "2027-01-01"
     }
   },
   {
@@ -8720,10 +8739,29 @@
     "coordPrecision": "site",
     "desc": "Dazaifu Tenmangu Shrine performs its centuries-old Usokae bullfinch-exchange and roaring Onisube fire ritual in Fukuoka Prefecture to ward off evil and welcome fortune.",
     "details": "Beneath the winter camphor trees of the Shinto sanctuary dedicated to the scholar-deity Tenjin, crowds exchange carved wooden bullfinches (usokae) in the dark to transform past falsehoods into blessings. Afterward, thick pine smoke and blazing torches drive symbolic demons from the Onisube Hall in one of Kyushu's dramatic New Year rites.",
+    "highlights": {
+      "source": "https://www.dazaifutenmangu.or.jp/omatsuri/usokae-onisube",
+      "shows": [
+        {
+          "label": "Usokae bullfinch exchange",
+          "at": "2027-01-07T18:00"
+        },
+        {
+          "label": "Onisube processions set out",
+          "at": "2027-01-07T19:00"
+        },
+        {
+          "label": "Onisube fire ritual (approx.)",
+          "at": "2027-01-07T21:00",
+          "main": true
+        }
+      ]
+    },
     "verified": {
       "dates": "2026-12-31",
       "venue": "2026-12-30",
-      "point": "2026-12-30"
+      "point": "2026-12-30",
+      "highlights": "2027-01-01"
     }
   },
   {
@@ -10072,8 +10110,11 @@
     }
   },
   {
+    "districts": [
+      "Roseau streets"
+    ],
     "id": "national-parade-and-official-opening-of-carnival-2027-e004-11",
-    "rank": 46,
+    "rank": 51,
     "name": "National Parade and Official Opening of Carnival",
     "city": "Roseau",
     "country": "Dominica",
@@ -10084,13 +10125,13 @@
     "end": "2027-01-09",
     "status": "confirmed",
     "source": "https://discoverdominica.com/festivals-and-events/",
-    "checked": "2026-12-30",
+    "checked": "2027-01-01",
     "zone": "America/Dominica",
     "coordPrecision": "city",
     "desc": "Costumed troupes, brass bands, and traditional folk masqueraders march through Roseau’s streets to formally launch Dominica’s Mas Domnik carnival season.",
     "details": "Marking the first public flourish of the island’s pre-Lenten festivities, the opening-day parade fills the capital with steelpan rhythms, stilt-walkers, and pageant contestants. Civic ceremonies greet the street procession as communities across Dominica begin weeks of calypso competitions and cultural showcases.",
     "verified": {
-      "dates": "2026-12-30"
+      "dates": "2027-01-01"
     }
   },
   {
@@ -18782,6 +18823,33 @@
       "dates": "2026-12-30",
       "venue": "2026-12-30",
       "point": "2026-12-30"
+    }
+  },
+  {
+    "id": "siphal-international-pharmacy-exhibition-2027-r0005",
+    "rank": 46,
+    "name": "SIPHAL International Pharmacy Exhibition",
+    "city": "Algiers",
+    "country": "Algeria",
+    "cat": "Science",
+    "lat": 36.7336104,
+    "lng": 3.1562601,
+    "start": "2027-01-27",
+    "end": "2027-01-30",
+    "status": "confirmed",
+    "source": "https://siphaldz.com/fr",
+    "checked": "2027-01-01",
+    "zone": "Africa/Algiers",
+    "venue": "Palais des Expositions (SAFEX)",
+    "building": "Palestine Pavilion",
+    "coordPrecision": "site",
+    "desc": "Algeria’s pharmacy fair brings drug makers, pharmacists, and health specialists to the Palais des Expositions in Algiers for its 21st edition.",
+    "details": "Exhibitors fill the new Palestine Pavilion at the SAFEX fairgrounds in Pins Maritimes, with talks and symposiums running beside the stands. The theme is pharmaceutical excellence across the trades of the profession, and the previous edition drew more than 165 exhibitors and 12,000 professional visitors.",
+    "verified": {
+      "dates": "2027-01-01",
+      "venue": "2027-01-01",
+      "point": "2027-01-01",
+      "interior": "2027-01-01"
     }
   },
   {
