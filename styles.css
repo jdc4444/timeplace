@@ -57,7 +57,7 @@ input {
   font-variant-numeric: inherit;
 }
 
-.viewport {
+.viewport, .opening {
   position: fixed;
   inset: 0;
   background:
@@ -66,7 +66,7 @@ input {
     linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 58%, var(--bg-bot) 100%);
 }
 
-.viewport::before {
+.viewport::before, .opening::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -282,42 +282,30 @@ input {
   touch-action: none;
 }
 
-/* The search example doubles as the opening screen. */
+.opening {
+  z-index: 2147483647;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  transition: opacity 340ms ease;
+  overflow: hidden;
+}
+.opening.is-leaving { opacity: 0; pointer-events: none; }
 .loading-example {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
-  z-index: 6;
-  font: 400 clamp(20px, 3vw, 36px)/1.25 var(--type);
+  grid-area: 1 / 1;
+  position: relative;
+  opacity: 0;
+  font: 400 clamp(18px, min(3vw, 8vh), 36px)/1.25 var(--type);
   color: rgba(24, 36, 52, 0.88);
   letter-spacing: 0.025em;
   white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
 }
-
-.viewport > .loading-example.playing:not(.is-fading) {
-  opacity: 1;
+@media (prefers-reduced-motion: reduce) {
+  .opening { transition: none; }
 }
-
-.viewport:not(.is-loading) > .loading-example.playing {
-  text-shadow: 0 0 4px white, 0 0 12px white, 0 0 24px white;
-}
-
-.viewport > .loading-example.is-fading {
-  transition: opacity 130ms ease;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .loading-example.playing::after {
-    content: "";
-    display: inline-block;
-    height: 1em;
-    margin-left: 0.1em;
-    border-right: 1px solid;
-    vertical-align: -0.12em;
-    animation: blink 1s step-end infinite;
-  }
+/* All controls are in place by the time the cover lifts. */
+.viewport[inert] :is(.search-container, .bottom-bar, .modes, .zoom, .sources, .festival-info) {
+  transition: none;
 }
 
 .viewport.is-unavailable > :not(.status, .sources, .sources-panel) {

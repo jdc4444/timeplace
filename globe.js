@@ -685,7 +685,7 @@ async function boot() {
   const scene = new THREE.Scene();
   // Context loss can happen during lighting setup, long before the frame
   // loop exists. Give the browser time to restore its own context first.
-  let announceFirstFrame = false, drewGlobe = false;
+  let announceFirstFrame = false, drewGlobe = false, openingReady = false;
   let previous, renderFrameId = 0, render, recoveryTimer;
   const retryKey = "small-world.startup-retry";
   renderer.domElement.addEventListener("webglcontextlost", event => {
@@ -986,10 +986,10 @@ async function boot() {
     lightingControls.refresh();
 
     // ── Thermal Layer Integration ──
-    setupThermalLayer(globeMaterial, landMaskData, textureWidth, textureHeight, profile.downscaleAtlas, weatherInfo);
+    const temperatures = setupThermalLayer(globeMaterial, landMaskData, textureWidth, textureHeight, profile.downscaleAtlas, weatherInfo);
 
     // ── Festival Fireworks Integration ──
-    setupFestivalFireworks({
+    const listings = setupFestivalFireworks({
       globeGroup,
       heightSampler,
       landMaskData,
@@ -1006,7 +1006,18 @@ async function boot() {
     // Initialize day label
     updateDayLabel(thermalDay);
 
-    announceFirstFrame = true;
+    // A frame without listings has the wrong camera offset. Warm up the GPU
+    // in parallel, then measure the finished layout before presenting it.
+    const timeout = ms => new Promise(resolve => setTimeout(resolve, ms));
+    Promise.allSettled([
+      Promise.race([listings, timeout(12000)]),
+      Promise.race([temperatures, timeout(4500)]),
+      Promise.race([document.fonts.ready, timeout(2500)])
+    ]).then(() => {
+      clearWords();
+      openingReady = true;
+      announceFirstFrame = true;
+    });
 
     // ── Deferred States Loading (mobile) ──
     // Load state borders in background after globe is visible
@@ -1056,7 +1067,7 @@ async function boot() {
       globeGroup.rotation.y += dt * AUTO_SPIN_SPEED;
     }
 
-    moveGlobe(dt);
+    moveGlobe(!drewGlobe ? 1 : dt);
     const showMarks = !landing && camera.position.length() >= controls.minDistance - 0.02;
     if (fireworksEnabled && showMarks) updateFireworks(dt, camera, globeGroup);
     updateLabelVisibility(camera, globeGroup, showMarks);
@@ -1067,13 +1078,16 @@ async function boot() {
     if (!_zoomAnimating && !landing) controls.update();
     lightingRig.update();
     renderer.render(scene, camera);
-    if (announceFirstFrame) {
+    if (announceFirstFrame && openingReady) {
       if (renderer.getContext().isContextLost()) return;
       drewGlobe = true;
       try { sessionStorage.removeItem(retryKey); } catch {}
       announceFirstFrame = false;
       if (statusEl.dataset.state === "warn") document.querySelector(".viewport").classList.remove("is-loading"); // keep what went wrong in view
-      else setStatus("Ready", "ok");
+      else {
+        setStatus("Ready", "ok");
+        viewportEl.classList.remove("is-loading");
+      }
     }
     renderFrameId = requestAnimationFrame(render);
   };
@@ -1087,9 +1101,6 @@ function setStatus(text, state) {
     statusEl.dataset.state = state;
   } else {
     delete statusEl.dataset.state;
-  }
-  if (state === "ok") {
-    document.querySelector(".viewport").classList.remove("is-loading");
   }
 }
 
@@ -1199,7 +1210,7 @@ function setupThermalLayer(globeMaterial, landMaskData, landMaskWidth, landMaskH
   _applyThermalDay = applyThermalDay;
 
   thermalDay = today();
-  loadTemperatures()
+  const initialTemperature = loadTemperatures()
     .catch((error) => console.error("Temperature layer unavailable", error))
     .finally(() => {
       positionThumbs();
@@ -1307,6 +1318,7 @@ function setupThermalLayer(globeMaterial, landMaskData, landMaskWidth, landMaskH
 
   // Initial thumb position
   positionThumbs();
+  return initialTemperature;
 }
 
 // ── Festival Fireworks ──
@@ -1332,7 +1344,7 @@ function setupFestivalFireworks({
     else if (b.dataset.mode !== wanted) setMode(b.dataset.mode, { keepSearch: true });
   }));
   // Auto-enable festivals on startup
-  (async () => {
+  const listings = (async () => {
     setStatus("Loading events...", "loading");
     try {
       const events = await loadFestivalData();
@@ -2078,6 +2090,16 @@ function setupFestivalFireworks({
     const dist = camera.position.length();
     const tiltScale = dist > 5 ? 0.4 : 0.7;
     const { targetRotY, targetRotX, targetCamPos } = canonicalTarget(centLat, centLng, dist, { tiltScale });
+    if (document.querySelector(".viewport").classList.contains("is-loading")) {
+      globeGroup.rotation.y = targetRotY;
+      globeGroup.rotation.x = targetRotX;
+      camera.position.copy(targetCamPos);
+      camera.lookAt(0, 0, 0);
+      controls.clearDamping();
+      _zoomAnimating = false;
+      freezeAutoSpinUntil = performance.now() + 3000;
+      return;
+    }
     const startRotY = globeGroup.rotation.y;
     const startRotX = globeGroup.rotation.x;
     const startCamPos = camera.position.clone();
@@ -2538,7 +2560,7 @@ function setupFestivalFireworks({
     let phInterval = null;
 
     function cyclePlaceholder() {
-      if (!placeholderEl) return;
+      if (!placeholderEl || document.querySelector(".opening")) return;
       placeholderEl.classList.add("is-fading");
       if (cursorEl) cursorEl.classList.add("is-hidden");
       setTimeout(() => {
@@ -3241,6 +3263,7 @@ function setupFestivalFireworks({
     }
 
   }
+  return listings;
 }
 
 function setupTerrainExaggerationControl({ materialSettings, applyTerrain, onChange }) {
