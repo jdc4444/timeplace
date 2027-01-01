@@ -4,7 +4,7 @@ import { canPreload } from "./city-preload.js?v=2027.57";
 // as HTML, because names and descriptions come from outside sources.
 import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.25";
 import { rarityBadge } from "./event-rank.js?v=2027.25";
-import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, sourcesOf, statusLabel, showLine, timeLine } from "./events.js?v=2027.25";
+import { ACCESS_LABELS, placeLine, statusLabel, showLine, timeLine } from "./events.js?v=2027.25";
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -133,16 +133,15 @@ export function eventView(e, { context, tags, weather, heart, parent, programme,
   view.append(el("div", "fi-location", cityLine(e)));
   const place = placeLine(e);
   if (place) {
-    const label = el("div", "fi-place", place);
+    const label = el(onVenue ? "button" : "div", onVenue ? "fi-place fi-venue" : "fi-place", place);
     if (onVenue) {
-      const venue = el("button", "fi-link fi-venue", "Place page");
-      venue.type = "button";
-      venue.addEventListener("click", onVenue);
-      label.append(" · ", venue);
+      label.type = "button";
+      label.title = "Open this place";
+      label.setAttribute("aria-label", `${place}. Open this place`);
+      label.addEventListener("click", onVenue);
     }
     view.append(label);
   }
-  if (place && e.coordPrecision) view.append(el("div", "fi-status", COORD_PRECISION[e.coordPrecision].label));
   view.append(el("div", "fi-date", whenLine(e, context)));
   if (e.highlights && !e.state) {
     const shows = e.highlights.shows;
@@ -169,16 +168,9 @@ export function eventView(e, { context, tags, weather, heart, parent, programme,
   }
   for (const line of [peakLine(e), rarityBadge(e), access(e)]) if (line) view.append(el("div", "fi-status", line));
 
-  const status = el("div", "fi-status", certainty(e));
-  for (const source of sourcesOf(e)) {
-    const link = el("a", "fi-link", source.host);
-    link.href = source.href;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    status.append(" · ", link);
-  }
-  if (e.checked) status.append(` · checked ${dateLine({ start: e.checked })}`);
-  view.append(status);
+  // Where the dates come from is kept with the listing. Here only what could still change is said.
+  const unsure = certainty(e).replace(/^Dates confirmed(?: · )?/, "");
+  if (unsure) view.append(el("div", "fi-status", unsure));
   if (weather) view.append(el("div", "fi-weather", weather));
   if (plan) view.append(plan);
   view.append(streetLink(["building", "entrance"].includes(e.coordPrecision) ? "Building" : e.coordPrecision && e.coordPrecision !== "city" ? "Site" : "City", onStreet, e));

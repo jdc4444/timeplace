@@ -1,7 +1,7 @@
 // Good to know about a city: languages, getting around, paying, meals. Made from Wikivoyage, GeoNames and the IEC's list of plugs.
 // Each city's facts are fetched when it is opened. What is true of the whole country is shown as the country's.
 import { height } from "./units.js?v=2027.49";
-import { el } from "./panel.js?v=2027.57";
+import { el } from "./panel.js?v=2027.63";
 import { answer as meAnswer } from "./about-you.js?v=2027.41";
 import { bestVisaFor, formatAdvisoryLine, formatVisaSummary, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
 

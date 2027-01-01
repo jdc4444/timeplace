@@ -95,7 +95,7 @@ function ensureStylesheets(withArc = false) {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2027.52";
+    link.href = "./local-city.css?v=2027.63";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }
@@ -969,7 +969,6 @@ function placeViewer(full) {
   if (overlayEl.parentElement !== target) target.append(overlayEl);
   if (entering) {
     exitEl.focus({ preventScroll: true });
-    if (entry.ready) tellCredit?.();
   }
   if (entry.ready) { host.classList.add("ready"); stir(); }
 }
@@ -1062,31 +1061,55 @@ export async function browseCity(host, full, selection) {
   }
 }
 
-// Reveal the provider's actual credits so sources keep updating as the map moves.
-// OpenCities starts its five seconds on the visible map, never during preloading.
-// A small preview starts with the short credit: the whole list would cover it.
-let creditController, tellCredit;
+// The map always names its maker and OpenStreetMap. A press names everyone else, each once:
+// the provider's own line repeats an agency for every file it gave. Its full words stay on each name.
+function creditNames(source, regional) {
+  const seen = new Map();
+  const add = (text, href) => {
+    const name = text.replace(/^[\s©|]*(?:(?:Sources?|Datenquelle|Map data|Scene layer by)\s*:?\s*)?[©\s]*/i, "").split(/, | – /)[0]
+      .replace(/\s*\([A-Z]{2,6}\)$/, "").replace(/^and /, "").replace(/^OpenStreetMap contributors$/, "OpenStreetMap").trim();
+    if (!name) return;
+    if (!seen.has(name)) seen.set(name, { name, href, full: [] });
+    seen.get(name).full.push(text.replace(/^[\s|]+/, "").trim());
+  };
+  if (regional) {
+    add("Esri", "https://www.esri.com");
+    add("OpenStreetMap", "https://www.openstreetmap.org/copyright");
+    for (const part of (source.querySelector(".esri-attribution__sources")?.textContent ?? "").split(/\s*[|,]\s*/)) add(part);
+  } else for (const a of source.querySelectorAll("a")) add(a.textContent, a.href);
+  return [...seen.values()];
+}
+function fillCredits(links, source, regional) {
+  links.replaceChildren(...creditNames(source, regional).flatMap(({ name, href, full }, k) => {
+    const node = el(href ? "a" : "span", "", name);
+    if (href) Object.assign(node, { href, target: "_blank", rel: "noopener noreferrer" });
+    node.title = full.join("\n");
+    return k ? ["\u00a0· ", node] : [node];
+  }));
+  if (/edited by OpenCities/.test(source.textContent)) links.append("\u00a0· Edited by OpenCities");
+}
+let creditController;
 function presentCredit() {
   const regional = detailSceneEl.hidden;
   const provider = regional ? "Esri" : "OpenCities";
-  const links = regional ? sceneContainerEl.querySelector(".esri-attribution")
+  const source = regional ? sceneContainerEl.querySelector(".esri-attribution")
     : detailSceneEl.querySelector('a[href*="opencities.dev"]')?.parentElement;
-  if (!links || links.classList.contains("sw-credit-links")) return;
+  if (!source || source.classList.contains("sw-credit-source")) return;
   creditController?.abort();
   creditController = new AbortController();
   const { signal } = creditController;
-  const button = el("button", "sw-credit-toggle", provider);
+  const button = el("button", "sw-credit-toggle", `${provider} · OpenStreetMap`), links = el("div", "sw-credit-links");
   button.type = "button";
   button.setAttribute("aria-label", provider + " map credits");
-  links.classList.add("sw-credit-links");
-  const originalId = links.id;
-  links.id ||= "sw-credit-links";
+  source.classList.add("sw-credit-source");
+  links.id = "sw-credit-links";
   button.setAttribute("aria-controls", links.id);
-  if (regional) sceneContainerEl.append(button);
-  else links.before(button);
+  if (regional) sceneContainerEl.append(button, links);
+  else source.before(button, links);
   let timer, over = false;
   function show(open) {
     clearTimeout(timer);
+    if (open) fillCredits(links, source, regional);
     button.setAttribute("aria-expanded", String(open));
     links.inert = !open;
     button.tabIndex = open ? -1 : 0;
@@ -1125,17 +1148,10 @@ function presentCredit() {
   signal.addEventListener("abort", () => {
     clearTimeout(timer);
     button.remove();
-    links.inert = false;
-    links.classList.remove("sw-credit-links");
-    if (!originalId) links.removeAttribute("id");
+    links.remove();
+    source.classList.remove("sw-credit-source");
   }, { once: true });
-  tellCredit = () => {
-    if (signal.aborted) return;
-    show(!regional);
-    if (!regional) later(5200);
-  };
-  if (overlayEl.classList.contains("is-embedded") && !overlayEl.classList.contains("is-result-map")) show(false);
-  else tellCredit();
+  show(false);
 }
 
 function dropDetailed() {

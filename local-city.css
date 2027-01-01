@@ -62,24 +62,8 @@
   height: 100%;
 }
 
-/* Let the live ArcGIS widget wrap over the map like the OpenCities credits. */
-#local-city-stage .esri-attribution.sw-credit-links {
-  display: block;
-  width: 100%;
-  max-height: 100%;
-  overflow-y: auto;
-  box-shadow: none;
-}
-#local-city-stage .esri-attribution.sw-credit-links :is(.esri-attribution__sources, .esri-attribution__powered-by, a) {
-  display: inline;
-  background: none;
-  color: inherit;
-  font: inherit;
-  white-space: normal;
-  padding: 0;
-}
-#local-city-stage .esri-attribution__powered-by { margin-left: .5em; }
-#local-city-stage .sw-city-scene > .sw-credit-toggle { z-index: 1; }
+#local-city-stage .sw-credit-source { visibility: hidden !important; }
+#local-city-stage .sw-city-scene > :is(.sw-credit-toggle, .sw-credit-links) { z-index: 1; }
 
 .sw-city-loading {
   position: absolute;
@@ -155,26 +139,20 @@
   box-sizing: border-box;
   overflow: hidden auto;
   pointer-events: auto;
-  background: #fcfbf8f5;
-  border-radius: 14px;
 }
+/* No card: the map fades out under the words, as the globe does. */
+.viewport.map-full > #local-city-stage, #local-city-stage.is-result-map, .viewport.map-full .sw-city-scene { background: none !important; }
+.viewport.map-full > #local-city-stage { --side: linear-gradient(to left, rgba(0, 0, 0, 0.05) min(390px, 41vw), rgba(0, 0, 0, 0.45) min(510px, 53vw), #000 min(680px, 70vw)); }
 .viewport.map-full #festival-info :is(.fi-detail, .fi-top-list, .pl-page) { width: 100%; max-width: none; }
-.viewport.map-full .pl-page .pl-shot {
-  position: relative;
-  inset: auto;
-  width: 100%;
-  margin: .5rem 0 1rem;
-}
-.viewport.map-full .pl-page .pl-shot img { width: 100%; height: auto; max-height: 40dvh; }
-/* Places read on the left, events and weather on the right, as beside the globe */
-.viewport.map-full.in-places #festival-info { left: 16px; right: auto; }
-.viewport.map-full:not(.in-places) #festival-info { right: 16px; left: auto; max-height: calc(100dvh - 76px); }
-.viewport.map-full:not(.in-places) .sw-city-exit { right: auto; left: 16px; }
+.viewport.map-full #festival-info { right: 16px; left: auto; max-height: calc(100dvh - 76px); }
+.viewport.map-full .sw-city-exit { right: auto; left: 16px; }
 
 @media (max-width: 760px) {
-  .viewport.map-full > #local-city-stage { bottom: calc(46dvh - 14px); }
+  .viewport.map-full > #local-city-stage { bottom: 46dvh; --low: 56px; }
+  .viewport.map-full > #local-city-stage:has(.sw-credit-links:not([inert])) { --low: 96px; }
+  .viewport.map-full > #local-city-stage { --side: linear-gradient(#000, #000); }
   .viewport.map-full #festival-info,
-  .viewport.map-full:is(.in-places, :not(.in-places)) #festival-info {
+  .viewport.map-full.in-places #festival-info {
     top: auto;
     bottom: 0;
     left: 0;
@@ -183,10 +161,6 @@
     height: 46dvh;
     max-height: none;
     padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-    border-radius: 14px 14px 0 0;
-    background: #fcfbf8;
   }
 }
-/* The kind stands in the first line of facts, so the place's own name leads here */
-.viewport.map-full .pl-page .pl-mast { display: none; }
 .sw-city-overlay .esri-view-surface:focus::after { outline: none !important; }

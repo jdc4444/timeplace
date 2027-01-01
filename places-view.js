@@ -2,9 +2,9 @@ import { venueContext } from "./place-events.js?v=2027.25";
 // What Places shows beside the globe. Everything is set as text, never as HTML.
 import { showGoogle } from "./places-kit.js?v=2027.25";
 import { statusLabel, timeLine } from "./events.js?v=2027.25";
-import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.57";
+import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.63";
 import { distance } from "./units.js?v=2027.49";
-import { heart } from "./nicetime-view.js?v=2027.57";
+import { heart } from "./nicetime-view.js?v=2027.63";
 
 const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);
@@ -241,7 +241,7 @@ function story({ summary, story: whole = "" }, name) {
 // ── Titles ──
 
 // No word of a title is ever split: when one is too long for its line the type gets smaller.
-const TITLES = ".pl-mast, .pl-page .pl-name, .pl-hero";
+const TITLES = ".pl-page .pl-name, .pl-hero";
 function fit(title) {
   title.style.fontSize = "";
   for (let k = 0; k < 3 && title.scrollWidth > title.clientWidth + 1; k++) title.style.fontSize = `${Math.max(10, Math.floor(parseFloat(getComputedStyle(title).fontSize) * (title.clientWidth / title.scrollWidth) * 0.985))}px`;
@@ -274,9 +274,6 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
     bar.append(steps);
   }
   view.append(bar);
-  const kind = full.kind && full.kind !== "-" ? full.kind : "Place";
-  const heading = "Places";
-  view.append(fitted(el("h1", "pl-mast", heading + (kind === "Place" ? "" : ": " + kind))));
   const copy = el("section", "pl-copy");
   view.append(copy);
 

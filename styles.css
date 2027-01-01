@@ -1363,6 +1363,31 @@ input {
   color: rgba(17, 24, 34, 0.94);
 }
 
+/* The venue opens its own place. Phosphor Light "map-pin". */
+.fi-venue {
+  display: block;
+  margin: -0.3rem 0;
+  padding: 0.3rem 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fi-venue::after {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-left: 0.4rem;
+  vertical-align: -4px;
+  background: currentColor;
+  mask: center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M128,66a38,38,0,1,0,38,38A38,38,0,0,0,128,66Zm0,64a26,26,0,1,1,26-26A26,26,0,0,1,128,130Zm0-112a86.1,86.1,0,0,0-86,86c0,30.91,14.34,63.74,41.47,94.94a252.32,252.32,0,0,0,41.09,38,6,6,0,0,0,6.88,0,252.32,252.32,0,0,0,41.09-38c27.13-31.2,41.47-64,41.47-94.94A86.1,86.1,0,0,0,128,18Zm0,206.51C113,212.93,54,163.62,54,104a74,74,0,0,1,148,0C202,163.62,143,212.93,128,224.51Z'/%3E%3C/svg%3E");
+}
+.fi-venue:hover { color: #000; }
+.fi-venue:focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
+
 .fi-status,
 .fi-weather {
   margin-top: 0.1rem;
@@ -1834,7 +1859,7 @@ input {
 .city-options button:focus-visible, .city-locate:focus-visible { outline: 1px solid currentColor; outline-offset: -4px; }
 
 
-/* The same linked provider credit, with no plate behind the lettering. */
+/* The same linked provider credit, with no plate and no glow. */
 #local-city-stage .sw-city-scene :is(.sw-credit-links, .sw-credit-toggle) {
   position: absolute;
   right: 0;
@@ -1842,15 +1867,25 @@ input {
   padding: 6px 10px max(6px, env(safe-area-inset-bottom)) !important;
   border: 0;
   background: transparent !important;
-  color: white !important;
-  font: 500 11px/1.35 system-ui, sans-serif !important;
+  color: #182230 !important;
+  font: 500 12px/1.35 var(--type) !important;
+  font-variant-numeric: lining-nums !important;
   text-align: right;
-  overflow-wrap: anywhere;
-  filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 2px #000a);
+  overflow-wrap: break-word;
   transition: opacity .24s ease, transform .35s cubic-bezier(.2,.75,.2,1);
 }
+/* The map fades into the page at its lower edge, and there the credit is read. */
+#local-city-stage { --low: 44px; --side: linear-gradient(#000, #000); --top: linear-gradient(#000, #000); }
+#local-city-stage:has(.sw-credit-links:not([inert])) { --low: 96px; }
+#local-city-stage :is(.sw-detailed canvas, .esri-view-surface) {
+  mask-image: linear-gradient(to top, transparent, rgba(0, 0, 0, 0.06) calc(var(--low) * 0.5), rgba(0, 0, 0, 0.5) calc(var(--low) * 1), #000 calc(var(--low) * 1.7)), var(--side), var(--top);
+  mask-composite: intersect;
+}
+/* Names OpenCities writes on its map */
+.sw-detailed :is(span, button, a, div) { font-family: var(--type) !important; text-shadow: none !important; }
 .sw-credit-toggle { cursor: pointer; min-height: 36px; }
-.sw-credit-links { min-height: 36px; align-content: end; }
+.sw-credit-links { min-height: 36px; max-width: min(480px, 100%); box-sizing: border-box; align-content: end; line-height: 1.6 !important; text-wrap: balance; }
+.sw-credit-links a { color: inherit; text-decoration: none; }
 .sw-credit-links a:hover { text-decoration: underline !important; }
 .sw-credit-toggle[aria-expanded="true"], .sw-credit-links[inert] {
   opacity: 0;
@@ -1869,20 +1904,20 @@ input {
 .in-places :is(.pl-front, .pl-list, .pl-page) .sw-preview:not(.as-preview) {
   display: inline-flex;
   align-items: center;
-  justify-content: end;
+  justify-content: start;
   flex: 0 0 auto;
   width: auto;
   min-width: 92px;
   height: 44px;
   padding: 0;
-  margin: 0;
+  margin: -6px 0 -2px -11px; /* the first icon stands on the words' edge */
   transition: none;
   background: transparent;
   box-shadow: none;
   border-radius: 0;
   overflow: visible;
 }
-.in-places .pl-bar .sw-preview:not(.as-preview) { margin-left: auto; }
+
 /* The map's other buttons, in the same Phosphor Light as the full-screen one. Their names are for screen readers and tooltips. */
 .sw-map-toggle, .sw-preview-play {
   width: 44px;
@@ -1924,80 +1959,26 @@ input {
   color: white;
   filter: drop-shadow(0 1px 2px #000b) drop-shadow(0 0 1px #0009); /* as on the full-screen icon */
 }
+/* The globe stays until the map is there, then the map stands in its place, faded the same way. */
+#local-city-stage.is-result-map { background: none; transition: opacity .5s ease; }
 #local-city-stage.is-result-map:not(.map-ready) { opacity: 0; pointer-events: none; }
-.viewport.in-places:has(> .is-result-map) { background: #fcfbf8; }
-.viewport.in-places { --map-left: clamp(360px, 38vw, 568px); }
-.viewport.in-places > #local-city-stage.is-result-map {
-  left: var(--map-left);
-  isolation: isolate;
-}
-.viewport.in-places:has(> .is-result-map, .pl-page .sw-preview:not(.as-preview)) :is(.stage,.zoom,.bottom-bar) { visibility: hidden; }
-.viewport.in-places:has(.pl-page .as-preview) :is(#stage,.bottom-bar,.sources) { visibility: visible; }
-/* Keep the map's space while slower tiles arrive. The reading column
-   and panorama stay put when photos, weather and geometry finish. */
-.viewport.in-places:has(.pl-page .sw-preview:not(.as-preview)) { background: #fcfbf8; }
-.viewport.in-places:has(> .is-result-map:not(.map-ready), .pl-page .sw-preview.requested:not(.ready,.as-preview))::before {
-  inset: 0 0 0 var(--map-left);
-  display: grid;
-  place-items: center;
-  content: "Loading map…";
-  color: var(--pl-soft);
-  background: #edf0f3;
-  font: 400 17px var(--type);
-}
-@media (min-width: 901px) {
-  .viewport.in-places:has(.sw-preview:not(.as-preview)) .pl-page { width: 100%; }
-  .viewport.in-places:has(> .is-result-map, .pl-page .sw-preview:not(.as-preview)) :is(.festival-info, .search-container, .fi-detail, .fi-top-list) {
-    width: calc(var(--map-left) - 2 * var(--pl-edge));
-    padding-right: 0;
-  }
-  .viewport.in-places:has(> .is-result-map.map-ready) .festival-info { bottom: 52px; }
-  .viewport.in-places:has(> .is-result-map.map-ready) .corner {
-    left: var(--pl-edge);
-    right: auto;
-    bottom: 12px;
-  }
-  .viewport.in-places:has(> .is-result-map.map-ready) .corner .sources { visibility: visible; opacity: 1; }
-  .is-result-map::after {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: calc(var(--pl-above) + 68px);
-    background: linear-gradient(#fcfbf8f5, #fcfbf8c9 55%, transparent);
-    pointer-events: none;
-  }
-  .in-places:has(.sw-preview) .pl-page .pl-shot {
-    position: relative;
-    inset: auto;
-    margin: .5rem 0 1rem;
-  }
-  .in-places:has(.sw-preview) .pl-page .pl-shot img { height: auto; max-height: 48dvh; }
-  .in-places:has(> .is-result-map.map-ready) .pl-peek figcaption {
-    padding: 5px;
-    background: #fcfbf8;
-  }
-}
-@media (max-width: 900px) {
-  .viewport.in-places {
-    --map-top: calc(var(--pl-above) + 4rem);
-    --map-height: 35dvh;
-  }
+.viewport.in-places > #local-city-stage.is-result-map { isolation: isolate; }
+.viewport.in-places:has(> .is-result-map.map-ready) :is(.stage, .zoom, .bottom-bar) { visibility: hidden; }
+@media (min-width: 641px) {
   .viewport.in-places > #local-city-stage.is-result-map {
-    inset: var(--map-top) 0 auto;
-    height: var(--map-height);
+    --side: linear-gradient(to left, rgba(0, 0, 0, 0.05) min(390px, 41vw), rgba(0, 0, 0, 0.45) min(510px, 53vw), #000 min(680px, 70vw));
+    --top: linear-gradient(to bottom, rgba(0, 0, 0, 0.14) 48px, #000 150px);
   }
-  .viewport.in-places:has(> .is-result-map:not(.map-ready), .pl-page .sw-preview.requested:not(.ready,.as-preview))::before {
-    inset: var(--map-top) 0 auto;
-    height: var(--map-height);
-  }
-  .viewport.in-places:has(> .is-result-map, .pl-page .sw-preview.requested:not(.as-preview)) #festival-info {
-    top: calc(var(--map-top) + var(--map-height) + 10px);
+  /* The credit keeps clear of the words */
+  #local-city-stage:is(.is-result-map, .is-expanded) .sw-city-scene :is(.sw-credit-links, .sw-credit-toggle) { left: 0; right: auto; text-align: left; padding-left: clamp(16px, 3vw, 40px) !important; }
+  .viewport.in-places:has(> .is-result-map.map-ready) .festival-info { max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 3.8rem - 60px); }
+}
+@media (max-width: 640px) {
+  .viewport.in-places { --map-top: calc(var(--pl-above) + 5.2rem); --map-height: 35dvh; }
+  .viewport.in-places > #local-city-stage.is-result-map { inset: var(--map-top) 0 auto; height: var(--map-height); --top: linear-gradient(to bottom, transparent, #000 40px); }
+  .viewport.in-places:not(.map-full):has(> .is-result-map, .pl-page .sw-preview.requested:not(.as-preview)) #festival-info {
+    top: calc(var(--map-top) + var(--map-height) + 6px);
     max-height: none;
     bottom: 0;
   }
-  .viewport.in-places:has(> .is-result-map.map-ready) .corner { visibility: hidden; }
-  #local-city-stage.is-result-map .sw-city-scene :is(.sw-credit-toggle, .sw-credit-links) { padding-bottom: 6px !important; }
-}
-@media (max-width: 640px) {
-  .viewport.in-places { --map-top: calc(var(--pl-above) + 6rem); }
 }
