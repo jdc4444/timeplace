@@ -2,8 +2,8 @@
 // Every day of twenty years is scored on temperature, rain, sunshine, cloud, humidity and wind,
 // and a month is the average of its days. Preferences move that score; they never replace it.
 import * as THREE from "./vendor/three.module.js";
-import { computeSurfacePosition } from "./festival-fireworks.js?v=2027.23";
-import { fetchFromLookups, lookups } from "./lookups.js?v=2027.23";
+import { computeSurfacePosition } from "./festival-fireworks.js?v=2027.24";
+import { fetchFromLookups, lookups } from "./lookups.js?v=2027.24";
 
 const BIG_CITY = 1e6; // cities this size get their name on the globe
 const RANKED = (country) => (country === "United States" ? 1e5 : 2e5); // people a city needs to be ranked

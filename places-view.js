@@ -1,9 +1,9 @@
-import { venueContext } from "./place-events.js?v=2027.23";
+import { venueContext } from "./place-events.js?v=2027.24";
 // What Nearest and Anywhere show beside the globe. Everything is set as text, never as HTML.
-import { showGoogle } from "./places-kit.js?v=2027.23";
-import { statusLabel, timeLine } from "./events.js?v=2027.23";
-import { dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.23";
-import { distance, heart } from "./nicetime-view.js?v=2027.23";
+import { showGoogle } from "./places-kit.js?v=2027.24";
+import { statusLabel, timeLine } from "./events.js?v=2027.24";
+import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.24";
+import { distance, heart } from "./nicetime-view.js?v=2027.24";
 
 const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);
@@ -50,6 +50,7 @@ export function bigTitle(word, name, onPress) {
 // A kind of place in large type. Pointing at it names the nearest one; on a phone that name stands under it.
 export function bigKind(t, { how, onOpen, onPoint }) {
   const row = openable(el("div", "pl-kind"), () => t.place && onOpen(t.place));
+  anticipateMap(row, () => t.place);
   const name = el("span", "pl-kind-name", t.kind), place = el("span", "pl-kind-place"), far = el("span", "pl-kind-far");
   row.append(name, place, far);
   row.setPlace = (p) => {
@@ -86,6 +87,7 @@ export function kindColumns(groups, onPick, { tiny = false } = {}) {
 // One place in a list, its picture beside it once there is one.
 export function placeRow(p, onOpen, { kind = true, how = null, onPoint = null } = {}) {
   const row = openable(el("div", "pl-row"), onOpen), words = el("div", "pl-row-words");
+  anticipateMap(row, () => p);
   words.append(el("div", "pl-row-name", p.name));
   const line = [kind && p.kind, p.km != null && reach(p.km, how), p.address || p.city].filter(Boolean).join(" · ");
   if (line) words.append(el("div", "pl-row-line", line));

@@ -1,9 +1,9 @@
-import { eventSlot } from "./event-time.js?v=2027.23";
+import { eventSlot } from "./event-time.js?v=2027.24";
 // Event list rows and the single-event view. Everything is set as text, never
 // as HTML, because names and descriptions come from outside sources.
-import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.23";
-import { rarityBadge } from "./event-rank.js?v=2027.23";
-import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, showLine, timeLine } from "./events.js?v=2027.23";
+import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.24";
+import { rarityBadge } from "./event-rank.js?v=2027.24";
+import { ACCESS_LABELS, COORD_PRECISION, placeLine, sourceOf, statusLabel, showLine, timeLine } from "./events.js?v=2027.24";
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -54,8 +54,25 @@ export function openable(node, onOpen) {
   return node;
 }
 
+let posterTimer;
+export function anticipateMap(row, selected) {
+  const cancel = () => clearTimeout(posterTimer);
+  const start = () => {
+    cancel();
+    posterTimer = setTimeout(() => {
+      if (row.isConnected) import("./city-browser.js?v=2027.24").then(m => m.preparePoster(selected())).catch(() => {});
+    }, 85);
+  };
+  row.addEventListener("pointerenter", start);
+  row.addEventListener("pointerleave", cancel);
+  row.addEventListener("focusin", start);
+  row.addEventListener("focusout", cancel);
+  return row;
+}
+
 export function eventRow(e, { context, tags, onOpen }) {
   const row = openable(el("div", "fi-top-entry"), onOpen);
+  anticipateMap(row, () => e);
   row.append(el("div", "fi-name", e.name), el("div", "fi-location", cityLine(e)), el("div", "fi-date", whenLine(e, context)));
   const { upcomingMain } = eventSlot(e, context);
   if (upcomingMain) row.append(el("div", "fi-date", showLine(upcomingMain) + " local time"));
@@ -98,7 +115,7 @@ export function streetLink(what, onStreet, place) {
   host.append(image, credit, el("span", "sw-preview-kind", "3D"), play, button);
   if (globalThis.customElements) {
     button.onclick = () => host.openStreet();
-    import("./city-browser.js?v=2027.23").then(({ connectBrowser }) => {
+    import("./city-browser.js?v=2027.24").then(({ connectBrowser }) => {
       if (host.isConnected) connectBrowser(host, { ...place, ...(what === "City" ? {coordPrecision:"city"} : {}) }, (...args) => host.openStreet(...args));
     }).catch(() => { button.textContent = "↗"; });
   }

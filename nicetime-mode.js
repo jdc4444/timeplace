@@ -1,8 +1,8 @@
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
-import * as nicetime from "./nicetime.js?v=2027.23";
-import { areaRow, charts, choices, niceRow, pageHead, prefsView, setUnit, yearBars, yearTable } from "./nicetime-view.js?v=2027.23";
-import { listHeader, monthName, note, openable, textRow } from "./panel.js?v=2027.23";
+import * as nicetime from "./nicetime.js?v=2027.24";
+import { areaRow, charts, choices, niceRow, pageHead, prefsView, setUnit, yearBars, yearTable } from "./nicetime-view.js?v=2027.24";
+import { anticipateMap, listHeader, monthName, note, openable, textRow } from "./panel.js?v=2027.24";
 
 const KEEP = "small-world.nicetime";
 const FRESH = { unit: "both", prefs: { ...nicetime.STANDARD }, lines: true, fill: false, dots: true, wire: false, alone: false, every: false, saved: [], home: null };
@@ -64,10 +64,10 @@ export function createNicetimeMode(globe) {
   function cityRow(c, { where } = {}) {
     const p = { ...nicetime.cityMonth(c.i, month()), km: c.km };
     const key = cityKey(p);
-    return peek(niceRow(p, {
+    return anticipateMap(peek(niceRow(p, {
       name: p.city, where: where ?? [p.state, p.country].filter(Boolean).join(", "),
       saved: isSaved(key), onSave: () => toggle(key), onOpen: () => showCity(c.i),
-    }), () => { nicetime.mark(p); globe.zoomTo(p); });
+    }), () => { nicetime.mark(p); globe.zoomTo(p); }), () => ({...p, coordPrecision: "city"}));
   }
   function areaRowOf(g, where, { sub = "" } = {}) {
     const key = areaKey(where);

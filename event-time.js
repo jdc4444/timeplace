@@ -1,6 +1,6 @@
 // Compare programme times as venue-local civil minutes, including across midnight.
 // A search shares one instant. A date picked on the calendar has no live cutoff.
-import { dayIndex, isoDay } from "./calendar.js?v=2027.23";
+import { dayIndex, isoDay } from "./calendar.js?v=2027.24";
 
 const clocks = new Map();
 export function localMinute(zone, now) {
