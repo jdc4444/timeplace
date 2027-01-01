@@ -22,6 +22,8 @@ export function setLanguage(value) {
 }
 const copy = {
   "Directions": ["Cómo llegar","Itinéraire","路线"],
+  "Show details": ["Ver detalles","Afficher les détails","显示详情"],
+  "Hide details": ["Ocultar detalles","Masquer les détails","隐藏详情"],
   "3D map": ["Mapa 3D","Carte 3D","3D 地图"],
   "Photos and reviews": ["Fotos y opiniones","Photos et avis","照片和评价"],
   "Reviews": ["Opiniones","Avis","评价"],

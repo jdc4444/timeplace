@@ -31,6 +31,35 @@
   letter-spacing: -0.04em;
   text-wrap: balance;
 }
+.pd-name-button, .pd-disclosure {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pd-disclosure {
+  min-height: 44px;
+  font: 500 14px/1.3 var(--type);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.pd-disclosure::after {
+  content: "";
+  display: inline-block;
+  width: 0.38em;
+  height: 0.38em;
+  margin-left: 0.65em;
+  border-bottom: 1px solid;
+  border-right: 1px solid;
+  transform: translateY(-0.16em) rotate(45deg);
+}
+.pd-disclosure[aria-expanded="true"]::after {
+  transform: rotate(225deg);
+}
 .is-new .pl-local { margin: -0.3rem 0 0.7rem; }
 .in-places .is-new .pl-facts { font-size: 13px; font-variant-numeric: lining-nums; }
 .is-new .pl-fact { padding: 0.36rem 0; border-top: 1px solid rgba(24, 34, 48, 0.16); }
@@ -38,7 +67,7 @@
 .is-new .pl-fact.is-lead { font-size: 14px; }
 .is-new .pd-today { display: none; }
 .is-new.is-folded .pd-today { display: flex; }
-.is-new.is-folded .pd-week, .is-new.is-tight .is-extra { display: none; }
+.is-new.is-folded :is(.pd-week, .is-extra), .is-new.is-tight .is-extra { display: none; }
 .is-new .pd-today .fi-link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .is-new .pl-ways { margin: 0.5rem 0 0.2rem; }
 
@@ -53,7 +82,6 @@
   white-space: pre-line;
   color: var(--pl-ink);
 }
-.pd-text.is-cut { cursor: pointer; }
 .pd-text a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .pd-by { font-size: 13px; letter-spacing: 0; color: var(--pl-soft); }
 .pd-by strong { font-weight: 500; color: var(--pl-ink); }
@@ -72,12 +100,9 @@
 /* No other map in sight while Google's reviews are read */
 .viewport.in-places:has(.pl-page.is-new):has(.pd-reviews) :is(.stage, .zoom, .bottom-bar) { visibility: hidden; }
 .pd-foot { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.25rem; }
-.pd-foot .pd-more { color: var(--pl-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .pd-more[hidden] { display: none; }
 .pd-foot .pd-from { text-decoration: none; margin-left: auto; font-size: 13px; line-height: 1.3; padding: 0.25rem 0; color: var(--pl-soft); }
 .has-two .pd-text { font-size: 16px; }
-
-/* The button over it goes back to the photos; the globe would be a third thing to choose */
 
 /* ── The photo and the reviews: one frame, always in the same place ── */
 
@@ -107,10 +132,6 @@
   .pd-stand.is-bare .pd-reviews { max-height: 100%; font-size: 17px; }
   .pd-stand.is-bare .pd-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pd-stand.is-bare .pd-reviews:not(.is-open) .pd-review:nth-child(n) { display: block; }
-  /* From one screen to the other */
-  .pd-stand.is-going { opacity: 0; transform: translateX(calc(var(--way, -1) * 8%)); transition: opacity 200ms ease-in, transform 220ms ease-in; }
-  .pd-stand.is-going .pd-reviews { visibility: hidden; }
-  .pd-stand.is-coming { animation: pd-coming 300ms ease-out; }
   /* Under the picture there is nothing to see of the globe, and no date to set */
   .viewport.in-places:has(.pl-page.is-new):has(.pd-stand .pl-shot.is-on) :is(.stage, .zoom, .bottom-bar) { visibility: hidden; }
   .viewport.in-places .festival-info:has(.is-new) { max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 3.8rem - 76px - var(--pd-cut, 0px)); } /* it ends under a whole row */
@@ -122,8 +143,6 @@
   .pd-stand .pd-reviews { max-height: 60%; }
 }
 @media (min-width: 641px) and (max-width: 1000px) { .pl-trial { transform: translateX(-100%); } } /* clear of the tabs */
-@keyframes pd-coming { from { opacity: 0; transform: translateX(calc(var(--way, -1) * 8%)); } }
-@media (prefers-reduced-motion: reduce) { .pd-stand.is-going, .pd-stand.is-coming { transition: none; animation: none; transform: none; } }
 @media (max-width: 640px) {
   .pl-trial { left: auto; right: 16px; transform: none; top: calc(var(--pl-above, 20px) + 0.1rem); }
   .pl-page.is-new .pl-name { font-size: clamp(28px, 8.4vw, 36px); }

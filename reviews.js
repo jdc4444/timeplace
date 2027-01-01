@@ -2,7 +2,7 @@
 // Google's terms decide how it is shown: never beside a map that isn't Google's, never kept, always with the
 // writer's name, a way to the review itself, and a word on the order they come in.
 import { el } from "./panel.js?v=2028.11";
-import { button, link } from "./places-view.js?v=2028.14";
+import { button, link } from "./places-view.js?v=2028.19";
 
 const asked = new Map(); // for this visit only
 export function reviewsOf(p, fetchImpl = fetch) {

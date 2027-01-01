@@ -22,7 +22,6 @@
   color: var(--pl-ink);
   overflow-wrap: normal; /* places-view.js makes the type smaller before a word would break */
 }
-.pl-page .pl-name { cursor: pointer; }
 
 .pl-where {
   padding: 0;

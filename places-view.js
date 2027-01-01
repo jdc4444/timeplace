@@ -1,5 +1,5 @@
 import { sourceNote } from "./source-note.js?v=2027.84";
-import { t as tr } from "./app-language.js?v=2028.03";
+import { t as tr } from "./app-language.js?v=2028.19";
 import { venueContext } from "./place-events.js?v=2027.84";
 import { articleSections } from "./wiki.js?v=2027.93";
 // What Places shows beside the globe. Everything is set as text, never as HTML.
@@ -371,7 +371,7 @@ const CREDITS = { Overture: ["Overture Maps", "https://overturemaps.org"], OpenS
 export const OUTDOORS = /beach|park|garden|peak|mountain|volcano|lake|river|waterfall|spring|cave|forest|island|natur|view|trail|square|plaza|camp|reserve|landscape|pier|bridge/;
 
 // `more` is what a lookup adds a moment later: photos, hours, summary. Null while it is on its way.
-export function placePage(p, { up, from, eventDay, eventNow, events = [], onEvent, onNear, more, loading, at, of, onStep, onBack = true, onClose, onStreet, saved, onSave, weather, today, refreshHours }) {
+export function placePage(p, { up, from, eventDay, eventNow, events = [], onEvent, onNear, more, loading, at, of, onStep, onBack = true, onStreet, saved, onSave, weather, today, refreshHours }) {
   const view = el("article", "pl-page pl-tall");
   const full = { ...p, ...Object.fromEntries(Object.entries(more ?? {}).filter(([, v]) => v != null && v !== "")) };
   if (p.kind && p.kind !== "-") full.kind = p.kind; // a museum that is also a monument stays what it was opened as
@@ -389,9 +389,7 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   const copy = el("section", "pl-copy");
   view.append(copy);
 
-  const name = openable(el("h2", "pl-name", p.name), onClose);
-  name.setAttribute("aria-label", `${p.name}. Back to the list`);
-  copy.append(fitted(name));
+  copy.append(fitted(el("h2", "pl-name", p.name)));
   if (full.local && full.local !== p.name) copy.append(el("div", "pl-local", full.local));
 
   // One line for each fact, hairlines between.

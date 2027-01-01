@@ -1,4 +1,4 @@
-import { t as tr } from "./app-language.js?v=2028.03";
+import { t as tr } from "./app-language.js?v=2028.19";
 import { cityField, locationButton, whereIAm } from "./city-field.js?v=2028.04";
 // Places: what is open, and what each press leads to.
 // Everything here comes from open data.
@@ -17,14 +17,14 @@ import * as nicetime from "./nicetime.js?v=2027.93";
 import { choices } from "./nicetime-view.js?v=2028.11";
 import { distance, height, units } from "./units.js?v=2027.84";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.11";
-import * as venuePage from "./place-draft.js?v=2028.14";
-import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.14";
+import * as venuePage from "./place-draft.js?v=2028.19";
+import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.19";
 
 let redraw = () => {};
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2028.18", import.meta.url).href;
+looks.href = new URL("./places.css?v=2028.19", import.meta.url).href;
 document.head.append(looks);
 venuePage.dress();
 // The page before stays one press away for the owner, where the address says ?draft=place.
@@ -749,7 +749,7 @@ export function createPlacesMode(globe) {
         eventDay: schedule.day, eventNow, events: inspectOnly ? [] : eventsAt(venue, schedule.events, schedule.day, eventNow), onEvent: globe.openEvent,
         onNear: () => globe.nearPlace({ ...globe.place(), name: p.name, back: { name: `Back to ${p.name}`, go: backHere } }),
         up: { name: list.title, go: backToList }, today, from: list.from && (list.from.name ?? `the middle of ${list.from.city}`), more, loading, weather,
-        at: k - span(k)[0], of: span(k)[1] - span(k)[0], onStep: step, onBack: ahead > 0, onClose: backToList, saved: isSaved(p), onSave: () => toggle(p),
+        at: k - span(k)[0], of: span(k)[1] - span(k)[0], onStep: step, onBack: ahead > 0, saved: isSaved(p), onSave: () => toggle(p),
         onStreet: (host, full) => globe.openStreets({ ...globe.place(), venue: p.name, coordPrecision: "building", source: p.credit?.href }, host, full),
       }), same);
       globe.scroll(scroll);
@@ -880,7 +880,7 @@ export function createPlacesMode(globe) {
     const began = performance.now();
     slot.hidden = true;
     if (!city) notes.append(slot);
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.18").then(async (m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.19").then(async (m) => {
       const i = nicetime.cityFor(at);
       const brief = await m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
       if (city && !slot.hidden && performance.now() - began > 60) unfold(slot);

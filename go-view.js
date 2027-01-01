@@ -1,4 +1,4 @@
-import { t as tr } from "./app-language.js?v=2028.03";
+import { t as tr } from "./app-language.js?v=2028.19";
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
 import { breaths } from "./clouds.js?v=2028.08";
 import { daysInWords, kindsNeeded, learnPlaces, shareOf, suggest, ADVICE } from "./go.js?v=2027.93";

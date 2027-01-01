@@ -1,4 +1,4 @@
-import { language, locale, t as tr } from "./app-language.js?v=2028.03";
+import { language, locale, t as tr } from "./app-language.js?v=2028.19";
 import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.25";
 import { coversLand } from "./terrain-pack.js?v=2027.25";
 import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.25";
@@ -36,11 +36,11 @@ import { NOT_PLACED } from "./city-field.js?v=2028.04";
 import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.93";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2027.93";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.18";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.19";
 import { heart } from "./nicetime-view.js?v=2028.11";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.18";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.19";
 import {
   besideParent,
   parentEvent,
@@ -2174,7 +2174,15 @@ function setupFestivalFireworks({
   }
 
   // Everything Places may ask of the globe and the panel.
+  function isOpenVenue(lat, lng, name) {
+    return mode === "places" && place?.name === name && nicetime.kmBetween(place, { lat, lng }) < 0.1;
+  }
+
   function openVenue(lat, lng, name, feature) {
+    if (isOpenVenue(lat, lng, name)) {
+      festivalInfoEl.querySelector(".pl-page")?.expandDetails?.();
+      return;
+    }
     const target = [lat.toFixed(5) + "," + lng.toFixed(5), feature ? "building" : "-", name, feature?.osm || ""].map(encodeURIComponent);
     const hash = "#place/" + target.join("/");
     history.pushState(feature ? { feature, hash } : null, "", hash);
@@ -2287,9 +2295,8 @@ function setupFestivalFireworks({
         flight,
         onBack: back,
         onOpenPlace: ({ lat, lng, name, feature }) => {
+          if (isOpenVenue(lat, lng, name)) return;
           streets.closeLocalCity();
-          if (spots && mode === "places" && place?.name === name
-            && nicetime.kmBetween(place, { lat, lng }) < 0.1) return;
           openVenue(lat, lng, name, feature);
         },
         onOpenNearest: ({ lat, lng, name }) => {
