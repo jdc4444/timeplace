@@ -69,7 +69,7 @@ function photo(file) {
 /** { summary, wikipedia, photos } for a place { name, local, lat, lng, wikipedia, wikidata }; empty when nothing is surely about it. */
 export async function wikiFor(p) {
   const a = await article(p).catch((error) => { console.warn("Wikipedia:", error.message); return null; });
-  const q = p.wikidata || a?.q;
+  const q = p.wikidata || a?.q || entryOf.get(keyOf(p));
   const claims = q ? (await api("www.wikidata.org", { action: "wbgetentities", ids: q, props: "claims" }).catch(() => null))?.entities?.[q]?.claims : null;
   const claim = (k) => (claims?.[k] ?? []).map((c) => c.mainsnak?.datavalue?.value).filter((v) => typeof v === "string");
   const lead = [...new Set([a?.image, ...claim("P18")].filter(Boolean).map((f) => `File:${f.replace(/_/g, " ")}`))].slice(0, 4), category = claim("P373")[0];
@@ -86,11 +86,36 @@ export async function wikiFor(p) {
 }
 
 // One picture each for a whole list, in a request for fifty names and one for their credits. Only an article
-// that has the place's own name and stands where the place does counts. Each name is asked for once.
-const lead = new Map();
+// that has the place's own name and stands where the place does counts. Each name is asked for once. Places
+// without one are then looked for in Wikidata, which knows them by their local names and other spellings too.
+const lead = new Map(), entryOf = new Map(); // a place's picture, and its Wikidata entry
 const keyOf = (p) => `${p.name}@${Number(p.lat).toFixed(3)},${Number(p.lng).toFixed(3)}`;
 const fileOf = (name) => `File:${name.replace(/_/g, " ")}`;
 export const leadOf = (p) => lead.get(keyOf(p)) ?? null;
+
+// The languages a name may be written in, by its letters.
+const LATIN = "en mul es fr pt de it nl pl sv da nb fi cs tr vi id ms ca hu ro", TONGUES = [[/[\u0e00-\u0e7f]/, "th"], [/[\u3040-\u30ff]/, "ja"], [/[\u4e00-\u9fff]/, "zh ja zh-hans zh-hant zh-tw zh-hk"], [/[\uac00-\ud7af]/, "ko"],
+  [/[\u0400-\u04ff]/, "ru uk bg sr mk kk"], [/[\u0600-\u06ff]/, "ar fa ur arz"], [/[\u0370-\u03ff]/, "el"], [/[\u0590-\u05ff]/, "he"], [/[\u0900-\u097f]/, "hi mr ne"]];
+const namesOf = (p) => [...new Set([p.name, p.local].filter((n) => n && n.length > 3 && n.length < 120))];
+
+// Entries with a picture that have one of these very names, each with where it stands.
+async function entries(names) {
+  const values = names.flatMap((n) => (TONGUES.find(([letters]) => letters.test(n))?.[1] ?? LATIN).split(" ").map((l) => `${JSON.stringify(n)}@${l}`)).join(" ");
+  const query = `SELECT ?n ?c ?p ?i WHERE { VALUES ?n { ${values} } ?i rdfs:label|skos:altLabel ?n; wdt:P625 ?c; wdt:P18 ?p. }`;
+  const resp = await fetch("https://query.wikidata.org/sparql", { method: "POST", credentials: "omit", headers: { accept: "application/sparql-results+json" }, body: new URLSearchParams({ query }), signal: AbortSignal.timeout(12000) });
+  if (!resp.ok) throw new Error(`query.wikidata.org: ${resp.status}`);
+  return (await resp.json()).results.bindings.map(({ n, c, p, i }) => {
+    const [lng, lat] = (/^Point\((\S+) (\S+)\)$/.exec(c.value) ?? []).slice(1).map(Number);
+    return { name: n.value, lat, lng, file: decodeURIComponent(p.value.split("/").pop()), q: i.value.split("/").pop() };
+  }).filter((e) => Number.isFinite(e.lat));
+}
+
+// The pictures with their credits, fifty at a time.
+async function shotsOf(files) {
+  const shots = new Map();
+  for (let i = 0; i < files.length; i += 50) for (const f of (await api("commons.wikimedia.org", { titles: files.slice(i, i + 50).join("|"), ...INFO })).query?.pages ?? []) shots.set(f.title, photo(f));
+  return shots;
+}
 
 export async function findLeads(places, show, still = () => true) {
   const ask = [...new Map(places.filter((p) => !lead.has(keyOf(p)) && p.name.length > 3 && p.name.length < 120 && !/[|#<>[\]{}]/.test(p.name)).map((p) => [keyOf(p), p])).values()];
@@ -112,10 +137,30 @@ export async function findLeads(places, show, still = () => true) {
         const { entities = {} } = await api("www.wikidata.org", { action: "wbgetentities", ids: items.join("|"), props: "claims" });
         for (const f of found) { const name = f.q && entities[f.q]?.claims?.P18?.[0]?.mainsnak?.datavalue?.value; if (name && !NO_LEAD.test(said(name))) f.file = fileOf(name); }
       }
-      const files = [...new Set(found.map((f) => f.file).filter(Boolean))];
-      const shots = files.length ? new Map(((await api("commons.wikimedia.org", { titles: files.join("|"), ...INFO })).query?.pages ?? []).map((f) => [f.title, photo(f)])) : new Map();
+      const shots = await shotsOf([...new Set(found.map((f) => f.file).filter(Boolean))]);
       for (const { p, file } of found) lead.set(keyOf(p), (file && shots.get(file)) || null);
     } catch (error) { console.warn("Pictures:", error.message); return; }
     if (still()) show();
+  }
+  const rest = [...new Map(places.filter((p) => !lead.get(keyOf(p)) && !entryOf.has(keyOf(p)) && namesOf(p).length).map((p) => [keyOf(p), p])).values()];
+  for (let i = 0; i < rest.length && still(); i += 25) {
+    const part = rest.slice(i, i + 25);
+    try {
+      const known = await entries([...new Set(part.flatMap(namesOf))]);
+      const found = part.map((p) => ({ p, near: known.filter((e) => namesOf(p).includes(e.name) && kmBetween(p, e) < 1).sort((x, y) => kmBetween(p, x) - kmBetween(p, y)) }));
+      const shots = await shotsOf([...new Set(found.flatMap((f) => f.near.map((e) => fileOf(e.file))))]);
+      for (const { p, near } of found) {
+        entryOf.set(keyOf(p), near[0]?.q ?? null);
+        const shot = near.filter((e) => !NO_LEAD.test(said(e.file))).map((e) => shots.get(fileOf(e.file))).find(Boolean);
+        if (shot) lead.set(keyOf(p), shot);
+      }
+      if (still()) show();
+      // Known, but its own picture can't be shown: the first of its other photos that can.
+      for (const { p, near } of found) {
+        if (!near.length || lead.get(keyOf(p)) || !still()) continue;
+        const [shot] = (await wikiFor(p)).photos;
+        if (shot) { lead.set(keyOf(p), shot); show(); }
+      }
+    } catch (error) { console.warn("More pictures:", error.message); return; }
   }
 }
