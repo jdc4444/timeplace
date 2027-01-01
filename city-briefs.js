@@ -3,7 +3,7 @@
 import { height } from "./units.js?v=2027.49";
 import { el } from "./panel.js?v=2027.77";
 import { answer as meAnswer } from "./about-you.js?v=2027.41";
-import { glance } from "./city-glance.js?v=2027.82";
+import { glance } from "./city-glance.js?v=2027.83";
 import { bestVisaFor, formatAdvisoryLine, formatVisaSummary, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
 
 const BASE = "./data/city-briefs/";
@@ -153,7 +153,7 @@ export function renderCityBrief(brief, { open = false, visa = null, advisory = n
 }
 
 export async function fillCityBrief(slot, where, isCurrent = () => true, options = {}) {
-  looks ??= document.head.appendChild(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./city-briefs.css?v=2027.82", import.meta.url).href }));
+  looks ??= document.head.appendChild(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./city-briefs.css?v=2027.83", import.meta.url).href }));
   index ??= load("index.json").catch((error) => { index = null; throw error; });
   const list = await index;
   const file = resolveBriefFile(list, where);

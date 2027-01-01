@@ -24,8 +24,8 @@ import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } f
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.25";
 import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2027.77";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.49";
-import { createClouds } from "./clouds.js?v=2027.82";
-import { createRain } from "./rain.js?v=2027.82";
+import { createClouds } from "./clouds.js?v=2027.83";
+import { createRain } from "./rain.js?v=2027.83";
 import { setupSheet, setupSources } from "./sources.js?v=2027.77";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
 import * as trips from "./trips.js?v=2027.48";
@@ -33,10 +33,10 @@ import { NOT_PLACED } from "./city-field.js?v=2027.70";
 import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.70";
 import { createCountries, paintBorders } from "./countries.js?v=2027.70";
 import * as nicetime from "./nicetime.js?v=2027.70";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.82";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.83";
 import { heart } from "./nicetime-view.js?v=2027.77";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.82";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.83";
 import {
   besideParent,
   parentEvent,

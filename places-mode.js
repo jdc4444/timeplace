@@ -586,7 +586,7 @@ export function createPlacesMode(globe) {
     const slot = el("div");
     slot.hidden = true;
     if (city) slot.addEventListener("click", (e) => { if (e.target.closest(".cb-title")) folded = slot.querySelector("details").open; });
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.82").then((m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.83").then((m) => {
       const i = nicetime.cityFor(at);
       return m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent, { open: city && !folded });
     }).catch((error) => console.warn("No facts about this city", error));
