@@ -9,10 +9,11 @@ import { distance } from "./units.js?v=2027.49";
 import { heart } from "./nicetime-view.js?v=2027.77";
 import { allWays, button, creditsOf, fitted, link, photos, web, week } from "./places-view.js?v=2027.78";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
+import { reviewsOf, written } from "./reviews.js?v=2027.81";
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./place-draft.css?v=2027.78", import.meta.url).href;
+looks.href = new URL("./place-draft.css?v=2027.81", import.meta.url).href;
 document.head.append(looks);
 
 // ── The switch ──
@@ -46,7 +47,7 @@ export function addSwitch(again) {
 let kept = { of: null };
 const choice = (p) => {
   const of = `${p.name}@${p.lat},${p.lng}`;
-  if (kept.of !== of) kept = { of, open: false, voice: 0, hours: false, map: false };
+  if (kept.of !== of) kept = { of, open: false, voice: "", hours: false, map: false };
   return kept;
 };
 
@@ -123,12 +124,16 @@ document.fonts?.ready.then(() => document.querySelectorAll(".pl-page.is-new").fo
 function voices(view, texts, mine) {
   const box = el("div", "pd-voices"), text = el("p", "pd-text"), foot = el("div", "pd-foot"), tabs = el("div", "pd-tabs");
   const say = () => {
-    text.textContent = (texts[mine.voice] ?? texts[0]).text;
-    [...tabs.children].forEach((b, k) => b.setAttribute("aria-pressed", String(k === (texts[mine.voice] ? mine.voice : 0))));
+    const k = Math.max(0, texts.findIndex((t) => t.name === mine.voice)), voice = texts[k];
+    [...tabs.children].forEach((b, n) => b.setAttribute("aria-pressed", String(n === k)));
+    view.classList.toggle("is-reviews", Boolean(voice.ask));
+    if (!voice.ask) { text.textContent = voice.text; return; }
+    if (!text.textContent) text.textContent = "Looking for reviews…"; // else what was there stays until they come
+    voice.ask().then((nodes) => { if (mine.voice === voice.name && view.isConnected) { text.replaceChildren(...nodes); settle(view); } });
   };
   const open = () => { mine.open = !mine.open; settle(view); };
-  text.addEventListener("click", () => { if (!view.querySelector(".pd-more").hidden && !String(getSelection())) open(); });
-  if (texts.length > 1) tabs.append(...texts.map((t, k) => button("", t.name, () => { mine.voice = k; say(); settle(view); })));
+  text.addEventListener("click", (e) => { if (!e.target.closest("a") && !view.querySelector(".pd-more").hidden && !String(getSelection())) open(); });
+  if (texts.length > 1) tabs.append(...texts.map((t) => button("", t.name, () => { mine.voice = t.name; say(); settle(view); })));
   foot.append(button("pd-more", "More", open), tabs);
   box.append(text, foot);
   say();
@@ -188,8 +193,8 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   hang(view);
 
   const ways = el("div", "pl-ways"), spot = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
-  ways.append(link("Directions", `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`),
-    link("Google Maps", `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: [p.name, full.address || p.city || spot].filter(Boolean).join(", ") })}`));
+  const maps = `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: [p.name, full.address || p.city || spot].filter(Boolean).join(", ") })}`;
+  ways.append(link("Directions", `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`), link("Google Maps", maps));
   if (onNear) ways.append(button("fi-link", "Nearby", onNear));
   if (pictured) ways.append(button("fi-link", mine.map ? "Photos" : "3D map", () => { mine.map = !mine.map; again(); }));
   if (onSave) ways.append(heart(p.name, saved, onSave));
@@ -200,6 +205,8 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   const guide = guideOf(p), texts = [];
   if (full.summary) texts.push({ name: full.wikipedia ? "Wikipedia" : "About", text: full.story || full.summary });
   if (guide) texts.push({ name: "Travel guide", text: guide.text });
+  // Google allows its reviews only where no other map is in sight: beside the photo, never beside the globe or the 3D map
+  if (view.shot) texts.push({ name: "Reviews", ask: () => reviewsOf(p).then((found) => written(found, maps)) });
   if (texts.length) view.append(voices(view, texts, mine));
   else if (looking) view.append(note("Looking for photos and texts…"));
   if (guide === undefined) guideFor(p).then((found) => { if (found && view.isConnected) again(); });

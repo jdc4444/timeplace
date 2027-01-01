@@ -36,7 +36,7 @@ import * as nicetime from "./nicetime.js?v=2027.70";
 import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.79";
 import { heart } from "./nicetime-view.js?v=2027.77";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.79";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.81";
 import {
   besideParent,
   parentEvent,

@@ -54,6 +54,14 @@
   color: var(--pl-ink);
 }
 .pd-text.is-cut { cursor: pointer; }
+.pd-text a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.pd-by { font-size: 13px; letter-spacing: 0; color: var(--pl-soft); }
+.pd-by strong { font-weight: 500; color: var(--pl-ink); }
+.pd-by a { text-decoration: none; }
+.pd-by a:hover { text-decoration: underline; }
+.pd-by img { width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; vertical-align: -5px; }
+/* No other map in sight while Google's reviews are read */
+.viewport:has(.pl-page.is-reviews) .stage { visibility: hidden; }
 .pd-foot { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.25rem; }
 .pd-foot .pd-more { color: var(--pl-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .pd-more[hidden] { display: none; }
