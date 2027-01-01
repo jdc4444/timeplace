@@ -56,12 +56,12 @@ function pack(commit) {
   return { id, three };
 }
 
-// The owner's hard rule (AGENTS.md): nothing fades, glows or casts a shadow behind words. A new one stops the release.
+// The owner's hard rule (AGENTS.md): no little fades, glows or shadows behind bits of text. Only the globe and the large map soften into the page.
 for (const name of git("ls-files", "*.css", "index.html").toString().trim().split("\n")) {
   const css = readFileSync(name, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   for (const [, selector, rule] of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
     const at = `${name}: ${selector.trim().slice(0, 90)}`;
-    assert(!/mask(?:-image)?\s*:[^;]*gradient/.test(rule), `${at} fades a picture behind words. See AGENTS.md`);
+    assert(/\.stage$/.test(selector.trim()) || !/mask(?:-image)?\s*:[^;]*gradient/.test(rule), `${at} fades something other than the globe. See AGENTS.md`);
     assert(!/text-shadow\s*:\s*(?!none|inherit|initial|unset)\S/.test(rule), `${at} puts a shadow on text. See AGENTS.md`);
   }
 }

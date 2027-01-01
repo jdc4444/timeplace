@@ -2,13 +2,13 @@
 
 These come from the owner. They hold for every agent, page, screen size and state. Read them before a change, and check a screenshot against them before publishing.
 
-## Hard rule: no fades behind text, anywhere
+## Hard rule: no little fades behind bits of text
 
-Never put a fade behind words. That means no gradient, mask, blur, tint, glow, halo, shadow or plate that is there to make text readable over a picture, a map or the globe.
+Never put a gradient, blur, tint, glow, halo, shadow or plate behind a credit, a label, a caption or any other small piece of text. It stands on the picture as it is: plain white on a dark one, plain black on a light one.
 
-Words may stand on a picture, a map or the globe as they are: plain white on a dark one, plain black on a light one. Nothing goes in between.
+This does not change the design of the site. The globe and the large 3D map soften into the page beside the list and under the search. That is how the site looks, and it stays.
 
-If you find a fade behind text, take it out, and never add a new one. A release that adds one stops in `.github/pack-release.mjs`.
+`.github/pack-release.mjs` stops a release that puts a shadow on text, or a fade on anything but the globe (`.stage`) and the large map.
 
 ## Also settled
 

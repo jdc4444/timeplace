@@ -143,15 +143,15 @@
   overflow: hidden auto;
   pointer-events: auto;
 }
-/* No card and no fade: the map ends where the words begin. */
+/* No card: the map softens into the page beside the words, as the globe does. */
 .viewport.map-full > #local-city-stage, #local-city-stage.is-result-map, .viewport.map-full .sw-city-scene { background: none !important; }
-.viewport.map-full > #local-city-stage { right: min(432px, calc(42vw + 32px)); }
+.viewport.map-full > #local-city-stage { --side: linear-gradient(to left, rgba(0, 0, 0, 0.05) min(390px, 41vw), rgba(0, 0, 0, 0.45) min(510px, 53vw), #000 min(680px, 70vw)); }
 .viewport.map-full #festival-info :is(.fi-detail, .fi-top-list, .pl-page) { width: 100%; max-width: none; }
 .viewport.map-full #festival-info { right: 16px; left: auto; max-height: calc(100dvh - 76px); }
 .viewport.map-full .sw-city-exit { right: auto; left: 16px; }
 
 @media (max-width: 760px) {
-  .viewport.map-full > #local-city-stage { right: 0; bottom: 46dvh; }
+  .viewport.map-full > #local-city-stage { bottom: 46dvh; --side: linear-gradient(#000, #000); }
   .viewport.map-full #festival-info,
   .viewport.map-full.in-places #festival-info {
     top: auto;
