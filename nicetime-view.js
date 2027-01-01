@@ -1,6 +1,8 @@
+import { t as tr, locale } from "./app-language.js?v=2027.84";
+import { forecastFactors } from "./nicetime.js?v=2027.84";
 // What Nicetime shows beside the globe. Everything is set as text, never as HTML.
-import { degrees, distance, figure, setUnits, shown, speed, SYSTEMS, units, wetness } from "./units.js?v=2027.49";
-import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2027.77";
+import { degrees, distance, figure, setUnits, shown, speed, SYSTEMS, units, wetness } from "./units.js?v=2027.84";
+import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2027.84";
 
 // ── Figures ──
 
@@ -37,14 +39,14 @@ function figures(p) {
     const f = el("div");
     const n = el("div", "nt-figure", text);
     n.style.color = inked(color);
-    f.append(n, el("div", "nt-unit", label));
+    f.append(n, el("div", "nt-unit", tr(label)));
     return f;
   };
   row.append(one(degrees(p.day), "Day", tempColor(p.day)), one(String(Math.round(p.sunny)), "Sunny days", sunColor(p.sunny)));
   return row;
 }
 
-const more = (p) => [`Night ${degrees(p.night)}`, count(Math.round(p.wet), "wet day", "wet days"), `${Math.round(p.light)} h of light`, p.km != null ? distance(p.km) : ""].filter(Boolean).join(" · ");
+const more = (p) => [`${tr("Night")} ${degrees(p.night)}`, count(Math.round(p.wet), tr("wet day"), tr("wet days")), `${Math.round(p.light)} ${tr("h of light")}`, p.km != null ? distance(p.km) : ""].filter(Boolean).join(" · ");
 
 export function heart(what, saved, onToggle) {
   const b = el("button", "nt-heart", saved ? "♥" : "♡");
@@ -82,7 +84,7 @@ export function choices(label, items, isOn, onPick) {
   row.setAttribute("role", "group");
   row.setAttribute("aria-label", label);
   for (const [value, text] of items) {
-    const b = el("button", "nt-choice", text);
+    const b = el("button", "nt-choice", tr(text));
     b.type = "button";
     b.setAttribute("aria-pressed", String(isOn(value)));
     b.addEventListener("click", () => {
@@ -133,9 +135,9 @@ export function yearBars(year, month, onMonth) {
 // The same twelve months in numbers.
 export function yearTable(year, month, onMonth) {
   const box = el("details", "nt-table");
-  box.append(el("summary", "fi-link", "Every month in numbers"));
+  box.append(el("summary", "fi-link", tr("Every month in numbers")));
   const table = el("table"), head = el("tr");
-  for (const t of ["", "Nice", "Day", "Night", "Sunny", "Wet"]) head.append(el("th", "", t));
+  for (const t of ["", "Nice", "Day", "Night", "Sunny", "Wet"]) head.append(el("th", "", tr(t)));
   table.append(head);
   year.forEach((y, m) => {
     const row = openable(el("tr", m === month ? "is-now" : ""), () => onMonth(m));
@@ -205,7 +207,7 @@ function skyRow(codes, dates) {
   const row = el("div", "nt-sky");
   codes.forEach((code, k) => {
     const [, glyph, name] = skyOf(code), cell = el("div");
-    cell.title = `${dates[k].toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}: ${name}`;
+    cell.title = `${dates[k].toLocaleDateString(locale(), { weekday: "long", month: "long", day: "numeric" })}: ${name}`;
     const svg = draw("svg", { viewBox: "0 0 18 18", role: "img", "aria-label": name });
     for (const d of GLYPH[glyph]) svg.append(draw("path", { d }));
     cell.append(svg);
@@ -231,7 +233,7 @@ export function charts(d, { today = 0, year = null, scored = null }) {
     plots.push(plot({ title: "Niceness", series: [{ kind: "bars", values: scored.map((s) => s.score), colors: scored.map((s) => rgb(s.color)) }], lo: 0, hi: 100, marks: ["0", "100"], say: (k) => [[`${Math.round(scored[k].score)} of 100`]] }, n));
   }
   plots.push(
-    plot({ title: "Temperature", lo, hi, marks: [`${lo}°`, `${hi}°`], series: [{ color: ORANGE, values: d.max.map(shown), under: d.min.map(shown) }, { color: BLUE, values: d.min.map(shown) }], say: (k) => [[`Day ${t(d.max[k])}`, ORANGE], [`Night ${t(d.min[k])}`, BLUE]] }, n),
+    plot({ title: tr("Temperature"), lo, hi, marks: [`${lo}°`, `${hi}°`], series: [{ color: ORANGE, values: d.max.map(shown), under: d.min.map(shown) }, { color: BLUE, values: d.min.map(shown) }], say: (k) => [[`Day ${t(d.max[k])}`, ORANGE], [`Night ${t(d.min[k])}`, BLUE]] }, n),
     (() => { const m = top(d.rain, 5); return plot({ title: d.step > 1 ? "Rain a day" : "Rain", lo: 0, hi: m, marks: ["0", wetness(m)], series: [{ kind: "bars", color: BLUE, values: d.rain }], say: (k) => [[wetness(d.rain[k])]] }, n); })(),
     plot({ title: "Sunshine", lo: 0, hi: top(d.light, 4), marks: ["0", `${top(d.light, 4)} h`], series: [{ color: GREY, values: d.light }, { color: YELLOW, values: d.sun, under: d.sun.map(() => 0) }], say: (k) => [[`Sun ${d.sun[k].toFixed(1)} h`, YELLOW], [`Daylight ${d.light[k].toFixed(1)} h`, GREY]] }, n),
     plot({ title: "Cloud", lo: 0, hi: 100, marks: ["0", "100%"], series: [{ color: BLUE, values: d.cloud }], say: (k) => [[`${Math.round(d.cloud[k])}%`]] }, n),
@@ -247,7 +249,7 @@ export function charts(d, { today = 0, year = null, scored = null }) {
   const point = (k) => {
     if (k === at) return;
     at = k;
-    when.textContent = `${d.step > 1 ? "Around " : ""}${d.dates[k].toLocaleDateString("en-US", say)}`;
+    when.textContent = `${d.step > 1 ? "Around " : ""}${d.dates[k].toLocaleDateString(locale(), say)}`;
     for (const p of plots) p.point(k);
   };
   const follow = (e) => {
@@ -273,12 +275,12 @@ export function charts(d, { today = 0, year = null, scored = null }) {
 function conditions(year) {
   const box = el("div", "nt-plot"), top = el("div", "nt-top"), key = el("div", "nt-read");
   for (const [text, color] of [["Sunny", YELLOW], ["In between", "#b9c1cc"], ["Wet", BLUE]]) {
-    const s = el("span", "", text), i = el("i");
+    const s = el("span", "", tr(text)), i = el("i");
     i.style.background = color;
     s.prepend(i);
     key.append(s);
   }
-  top.append(el("div", "nt-plot-title", "Days a month"), key);
+  top.append(el("div", "nt-plot-title", tr("Days a month")), key);
   const cols = el("div", "nt-stack");
   year.forEach((y, m) => {
     const col = el("div"), sunny = Math.round(y.sunny), wet = Math.round(y.wet);
@@ -332,9 +334,29 @@ export function prefsView(state, { onChange, onReset, onClose }) {
   weight.addEventListener("input", () => { state.prefs.weight = 100 - Number(weight.value); labels(); onChange("prefs"); });
   const ends = el("div", "nt-ends");
   view.append(weight, ends);
+  const fine = el("details", "nt-factors"), controls = [];
+  fine.append(el("summary", "", "Fine-tune daily forecasts"),
+    el("p", "fi-date", "These settings change daily scores. Monthly averages use the balance above."));
+  for (const [key, name] of Object.entries(forecastFactors)) {
+    const label = el("label"), value = el("span");
+    const slider = Object.assign(el("input", "nt-weight"), {type:"range", min:0, max:2, step:0.1});
+    slider.addEventListener("input", () => {
+      state.prefs.factors = {...state.prefs.factors, [key]:Number(slider.value)};
+      labels();
+      onChange("prefs");
+    });
+    controls.push(() => {
+      slider.value = state.prefs.factors?.[key] ?? 1;
+      value.textContent = name + " · " + Math.round(100 * slider.value) + "%";
+    });
+    label.append(value,slider);
+    fine.append(label);
+  }
+  view.append(fine);
 
   function labels() {
     PROFILE.forEach(([key], k) => { inputs[k].value = state.prefs[key]; });
+    controls.forEach(refresh => refresh());
     weight.value = 100 - state.prefs.weight;
     const at = (f) => `${((f - 30) / 80) * 100}%`, { cold, night, day, hot } = state.prefs;
     base.style.background = `linear-gradient(90deg, #0a84ff ${at(cold)}, #ffba00 ${at(night)}, #ffba00 ${at(day)}, #ff3b30 ${at(hot)})`;

@@ -1,6 +1,6 @@
 // The summary and photos of one place. The visitor's own browser asks Wikipedia, Wikidata and Wikimedia
 // Commons for them, a few requests a place, without cookies. Nothing here goes through our lookups.
-import { kmBetween } from "./nicetime.js?v=2027.70";
+import { kmBetween } from "./nicetime.js?v=2027.84";
 
 const FREE = /^(cc0|cc[ -]by(-sa)?\b|public domain|pd\b|pdm|no restrictions|gfdl|fal\b|free art|copyrighted free use|attribution$|ogl|godl|kogl type 1|mit$|open government)/i;
 const NOT_FREE = /\b(nc|nd|noncommercial|noderiv|fair use|non-free)\b/i;
@@ -241,4 +241,55 @@ export async function findLeads(places, show, still = () => true) {
       }
     } catch (error) { console.warn("More pictures:", error.message); return; }
   }
+}
+
+// Read beyond the introduction only when requested. A language switch follows
+// a Wikipedia interlanguage link for this very page, never a new name search.
+export function sectionText(extract, language = "en") {
+  const sections = [];
+  let current;
+  for (const raw of String(extract || "").split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const heading = /^(={2,6})\s*(.+?)\s*\1$/.exec(line);
+    if (heading) {
+      const title = heading[2];
+      current = /^(references|notes|external links|see also|sources|bibliography|further reading|citations)$/i.test(title)
+        ? null : { title, paragraphs: [] };
+      if (current) sections.push(current);
+    } else if (current) {
+      const text = language === "en" ? tidy(line) : line;
+      if (text) current.paragraphs.push(text);
+    }
+  }
+  return sections.filter(s => s.paragraphs.length);
+}
+
+export async function articleSections(url, language = "en") {
+  const match = /^https:\/\/([a-z-]{2,12})\.wikipedia\.org\/wiki\/([^?#]+)(?:[?#].*)?$/.exec(url || "");
+  if (!match || !/^[a-z][a-z-]{1,11}$/.test(language)) return null;
+  const source = match[1];
+  let title = decodeURIComponent(match[2]).replace(/_/g," ");
+  if (!title || /[|\n]/.test(title)) return null;
+  if (source !== language) {
+    const from = await api(source + ".wikipedia.org", { titles:title, redirects:"1", prop:"langlinks", lllang:language });
+    title = from.query?.pages?.[0]?.langlinks?.find(l => l.lang === language)?.title;
+    if (!title) return null;
+  }
+  const result = await api(language + ".wikipedia.org", {
+    titles:title, redirects:"1", prop:"extracts|pageprops|langlinks", explaintext:"1", exsectionformat:"wiki",
+    lllimit:"500", llprop:"autonym"
+  });
+  const page = result.query?.pages?.[0];
+  if (!page?.extract || page.missing || page.pageprops?.disambiguation !== undefined) return null;
+  const sections = sectionText(page.extract,language);
+  if (language !== "en") {
+    const intro = page.extract.split(/^==/m)[0].trim();
+    if (intro) sections.unshift({title:page.title, paragraphs:intro.split(/\n+/)});
+  }
+  return {
+    sections, language,
+    url:"https://" + language + ".wikipedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g,"_")),
+    languages:(page.langlinks || []).filter(l=>/^[a-z][a-z-]{1,11}$/.test(l.lang)).map(l=>[l.lang,l.autonym||l.lang]),
+  };
 }

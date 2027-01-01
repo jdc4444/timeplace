@@ -80,3 +80,5 @@
 .me-panel .me-go:focus-visible { border-radius: 999px; }
 @media (prefers-reduced-motion: reduce) { .me-dot i { transition: none; } }
 .me-panel .city-field input:focus-visible { outline: none; border-bottom-color: currentColor; border-radius: 0; }
+
+.me-cameras > button { display: block; margin-block: .7rem; }

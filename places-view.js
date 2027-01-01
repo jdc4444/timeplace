@@ -1,9 +1,12 @@
-import { venueContext } from "./place-events.js?v=2027.25";
+import { sourceNote } from "./source-note.js?v=2027.84";
+import { t as tr } from "./app-language.js?v=2027.84";
+import { venueContext } from "./place-events.js?v=2027.84";
+import { articleSections } from "./wiki.js?v=2027.84";
 // What Places shows beside the globe. Everything is set as text, never as HTML.
-import { statusLabel, timeLine } from "./events.js?v=2027.25";
-import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.77";
-import { distance } from "./units.js?v=2027.49";
-import { heart } from "./nicetime-view.js?v=2027.77";
+import { statusLabel, timeLine } from "./events.js?v=2027.84";
+import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2027.84";
+import { distance } from "./units.js?v=2027.84";
+import { heart } from "./nicetime-view.js?v=2027.84";
 
 export const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);
@@ -26,7 +29,7 @@ export const button = (className, text, onPress, label) => {
 // The straight line, lengthened as streets do, at the pace of each.
 const BY = { walk: [4.8, 1.25], bike: [15, 1.3], car: [28, 1.4] };
 const minutes = (m) => (m < 60 ? `${Math.max(1, Math.round(m))} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`);
-const lasts = (km, how) => minutes((km * BY[how][1] * 60) / BY[how][0]);
+const lasts = (km, how) => "≈ " + minutes((km * BY[how][1] * 60) / BY[how][0]);
 export const HOW = [[null, "Distance"], ["walk", "Walk"], ["bike", "Bike"], ["car", "Car"]];
 export const reach = (km, how) => (how ? lasts(km, how) : distance(km));
 export const allWays = (km) => [["walk", 12], ["bike", 60], ["car", Infinity]].filter(([, most]) => km < most)
@@ -84,7 +87,7 @@ export function placeRow(p, onOpen, { kind = true, how = null, onPoint = null } 
   const row = openable(el("div", "pl-row"), onOpen), words = el("div", "pl-row-words");
   anticipateMap(row, () => p);
   words.append(el("div", "pl-row-name", p.name));
-  const line = [kind && p.kind, p.km != null && reach(p.km, how), p.address || p.city].filter(Boolean).join(" · ");
+  const line = [kind && p.kind, p.km != null && (Number.isFinite(p.times?.[how]) ? minutes(p.times[how])+" by route" : reach(p.km, how)), p.address || p.city].filter(Boolean).join(" · ");
   if (line) words.append(el("div", "pl-row-line", line));
   row.append(words);
   row.setShot = (s) => {
@@ -93,6 +96,7 @@ export function placeRow(p, onOpen, { kind = true, how = null, onPoint = null } 
     img.alt = "";
     img.loading = "lazy";
     img.addEventListener("error", () => img.remove());
+    img.title = [s.author,s.licence].filter(Boolean).join(", ");
     img.src = s.small;
     row.append(img);
   };
@@ -107,7 +111,11 @@ export function placeRow(p, onOpen, { kind = true, how = null, onPoint = null } 
 
 // ── Pictures ──
 
-const creditOf = (s) => link([s.author, s.licence].filter(Boolean).join(", ") || "Photo", s.page, "");
+function creditOf(s) {
+  const text = [s.author, s.licence].filter(Boolean).join(", ") || "Photo";
+  const page=web(s.page);
+  return page ? link(text,page.href,"") : el("span","",text);
+}
 
 // The picture that stands where the globe is while a name is pointed at.
 export function peek() {
@@ -121,7 +129,7 @@ export function peek() {
     if (s === now) return;
     now = s;
     if (!s) { box.classList.remove("is-on"); return; }
-    credit.replaceChildren(el("span", "", [s.author, s.licence].filter(Boolean).join(", ")));
+    credit.replaceChildren(creditOf(s));
     if (img.src === s.src && img.complete) box.classList.add("is-on");
     else { box.classList.remove("is-on"); img.src = s.src; }
   };
@@ -145,13 +153,14 @@ function ink(img, prev, next) {
 // that is written again neither blinks nor starts over.
 let framed = null;
 export function photos(shots, name) {
-  const key = [name, ...shots.map((s) => s.src)].join(" ");
+  const key = JSON.stringify([name, ...shots.map(s=>[s.src,s.page,s.author,s.licence])]);
   if (framed?.key === key) return framed.box;
   let k = 0;
   const box = el("figure", "pl-shot"), img = el("img"), credit = el("figcaption"), who = el("span"), count = el("span");
   const prev = button("pl-photo-nav pl-prev", "", () => turn(-1), "Previous photo"), next = button("pl-photo-nav pl-next", "", () => turn(1), "Next photo");
   const turn = (by) => { k = (k + by + shots.length) % shots.length; show(); };
   const show = () => {
+    img.style.objectFit="contain";
     img.src = shots[k].src;
     if (img.complete && img.naturalWidth) box.classList.add("is-on");
     who.replaceChildren(creditOf(shots[k]));
@@ -194,6 +203,29 @@ export function photos(shots, name) {
 }
 
 // ── Opening hours ──
+
+// Keep the gallery and scroll position intact when the clock changes.
+// Hide stale information while waiting, and stop once the page is gone.
+export function watchOpening(node, answer, refresh) {
+  const paint = ({openNow, openUntil}) => {
+    const left = openUntil - Date.now();
+    node.hidden = openNow == null || !(left > 0);
+    node.classList.toggle("pl-open", openNow === true);
+    node.textContent = node.hidden ? "" : openNow ? "Open now" : "Closed now";
+    if (openNow != null) setTimeout(check, Math.max(0, left || 0) + 50);
+  };
+  async function check() {
+    if (!node.isConnected) return;
+    node.hidden = true;
+    if (document.hidden) {
+      document.addEventListener("visibilitychange", check, { once: true });
+      return;
+    }
+    const next = await refresh?.().catch(() => null);
+    if (node.isConnected && next?.openUntil > Date.now()) paint(next);
+  }
+  paint(answer);
+}
 
 const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"], SAY = ["M", "T", "W", "Th", "F", "Sa", "Su"];
 const clock = (h, m) => { const n = h % 24; return `${n % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${n < 12 ? "am" : "pm"}`; };
@@ -243,6 +275,51 @@ function story({ summary, story: whole = "" }, name) {
   return [box];
 }
 
+// The article stays in the place column. Reuse it across photo and weather
+// redraws, with a language choice confined to this reading session.
+let reading;
+function readMore(url) {
+  if (reading?.url === url && reading.node.isConnected) return reading.node;
+  const node = el("details", "pl-reading");
+  const body = el("div");
+  node.append(el("summary", "pl-more", "Read more on Wikipedia"), body);
+  reading = {url,node};
+  let loading = false, ready = false;
+  async function show(language) {
+    if (loading) return;
+    loading = true;
+    body.replaceChildren(note("Loading article…"));
+    const article = await articleSections(url,language).catch(() => null);
+    loading = false;
+    if (!article?.sections.length) {
+      body.replaceChildren(link("Open Wikipedia ↗",article?.url || url));
+      return;
+    }
+    ready = true;
+    const select = el("select");
+    select.setAttribute("aria-label","Article language");
+    for (const [code,title] of [[language,new Intl.DisplayNames(["en"],{type:"language"}).of(language)], ...article.languages]) {
+      const option = el("option","",title);
+      option.value = code;
+      select.append(option);
+    }
+    select.onchange = () => { ready = false; show(select.value); };
+    const text = el("div");
+    text.lang = language;
+    text.dir = "auto";
+    for (const {title,paragraphs} of article.sections) {
+      const section = el("details");
+      section.append(el("summary","",title),...paragraphs.map(s=>el("p","pl-summary",s)));
+      text.append(section);
+    }
+    body.replaceChildren(...(article.languages.length ? [select] : []),text,
+      sourceNote(link("Wikipedia contributors", article.url), " · ", link("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+      " · Edited for length and pronunciation"));
+  }
+  node.ontoggle = () => { if (node.open && !ready) show("en"); };
+  return node;
+}
+
 // ── Titles ──
 
 // No word of a title is ever split: when one is too long for its line the type gets smaller.
@@ -264,7 +341,7 @@ const CREDITS = { Overture: ["Overture Maps", "https://overturemaps.org"], OpenS
 const OUTDOORS = /beach|park|garden|peak|mountain|volcano|lake|river|waterfall|spring|cave|forest|island|natur|view|trail|square|plaza|camp|reserve|landscape|pier|bridge/;
 
 // `more` is what a lookup adds a moment later: photos, hours, summary. Null while it is on its way.
-export function placePage(p, { up, from, eventDay, eventNow, events = [], onEvent, onNear, more, loading, at, of, onStep, onBack = true, onClose, onStreet, saved, onSave, weather, today }) {
+export function placePage(p, { up, from, eventDay, eventNow, events = [], onEvent, onNear, more, loading, at, of, onStep, onBack = true, onClose, onStreet, saved, onSave, weather, today, refreshHours }) {
   const view = el("article", "pl-page pl-tall");
   const full = { ...p, ...Object.fromEntries(Object.entries(more ?? {}).filter(([, v]) => v != null && v !== "")) };
   if (p.kind && p.kind !== "-") full.kind = p.kind; // a museum that is also a monument stays what it was opened as
@@ -292,11 +369,17 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   const fact = (...nodes) => { const kept = nodes.filter(Boolean); if (!kept.length) return; const d = el("div", "pl-fact"); d.append(...kept.map((n) => (typeof n === "string" ? el("span", "", n) : n))); facts.append(d); };
   fact(full.kind && el("strong", "", full.kind), p.km != null && from && `${distance(p.km)} from ${from}`, p.city && !from && p.city);
   if (p.km != null && from) fact(...allWays(p.km).split(" · "));
-  fact(full.address);
+  fact(p.feature?.address || full.address);
+  if (p.feature) {
+    const {height,levels,provider} = p.feature;
+    if (height || levels) fact(height && `${+height.toFixed(1)} m`, levels && `${levels} ${levels === 1 ? "floor" : "floors"}`, provider);
+    if (p.feature.unnamed && !p.feature.address) fact(`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`);
+  }
   const site = web(full.website), phone = full.phone && link(full.phone, `tel:${full.phone.replace(/[^+\d]/g, "")}`);
   if (phone) phone.removeAttribute("target");
   fact(site && link(site.hostname.replace(/^www\./, ""), site.href), phone);
-  const days = week(full.hours), now = full.openNow != null && el("strong", full.openNow ? "pl-open" : "", full.openNow ? "Open now" : "Closed now");
+  const days = week(full.hours), now = full.hours && full.openNow != null && el("strong");
+  if (now) watchOpening(now, full, refreshHours);
   if (days) fact(now, ...days.map(([d, h], k) => { const s = el(k === today && days.length > 6 ? "strong" : "span", "pl-day"); s.append(`${d} ${h}`.trim()); return s; }));
   else if (full.hours) fact(now, String(full.hours).replace(/\s*[;\n]\s*/g, " · "));
   if (full.wheelchair) fact(`Wheelchair: ${{ yes: "yes", limited: "partly", no: "no" }[full.wheelchair] ?? full.wheelchair}`);
@@ -304,9 +387,9 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   copy.append(facts);
 
   const ways = el("div", "pl-ways"), spot = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
-  ways.append(link("Directions", `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`),
+  ways.append(link(tr("Directions"), `https://www.openstreetmap.org/directions?to=${encodeURIComponent(spot)}`),
     link("Google Maps", `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: [p.name, full.address || p.city || spot].filter(Boolean).join(", ") })}`));
-  if (onNear) ways.append(button("fi-link", "Nearby", onNear));
+  if (onNear) ways.append(button("fi-link", tr("Nearby"), onNear));
   if (onSave) ways.append(heart(p.name, saved, onSave));
   copy.append(ways, streetLink(p.type && !OUTDOORS.test(p.type) ? "Building" : "View", onStreet, p));
   if (full.photos?.length) copy.append(photos([...full.photos], p.name));
@@ -316,16 +399,17 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
     for (const e of events) {
       const context = venueContext(e, eventDay, eventNow);
       const row = button("pl-event", "", () => onEvent(e, context));
-      row.append(el("strong", "", e.name), el("span", "", [dateLine(e), timeLine(e, context), e.room,
+      row.append(el("strong", "", e.name), el("span", "", [dateLine(e), timeLine(e, context), e.building && e.building!==p.name && e.building, e.room,
         (e.status !== "confirmed" || e.state) && statusLabel(e)].filter(Boolean).join(" · ")));
       programme.append(row);
     }
     copy.append(programme);
   }
   if (full.summary) copy.append(...story(full, p.name));
+  if (/^https:\/\/[a-z-]{2,12}\.wikipedia\.org\/wiki\//.test(full.wikipedia)) copy.append(readMore(full.wikipedia));
   if (loading) copy.append(note(more ? "Looking for photos…" : "Looking for photos and opening hours…"));
 
-  copy.append(creditsOf(p, full));
+  copy.append(sourceNote(creditsOf(p, full)));
   return view;
 }
 

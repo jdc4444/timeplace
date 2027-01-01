@@ -1,24 +1,57 @@
+import { isoDay } from "./calendar.js?v=2027.25";
 import { cityField, NOT_PLACED, whichCity } from "./city-field.js?v=2027.70";
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
-import * as nicetime from "./nicetime.js?v=2027.70";
-import { areaRow, charts, choices, niceRow, pageHead, prefsView, yearBars, yearTable } from "./nicetime-view.js?v=2027.77";
-import { anticipateMap, listHeader, monthName, note, openable, textRow } from "./panel.js?v=2027.77";
+import * as nicetime from "./nicetime.js?v=2027.84";
+import { areaRow, charts, choices, niceRow, pageHead, prefsView, yearBars, yearTable } from "./nicetime-view.js?v=2027.84";
+import { anticipateMap, listHeader, monthName, note, openable, textRow } from "./panel.js?v=2027.84";
+import { units } from "./units.js?v=2027.84";
 
 const KEEP = "small-world.nicetime";
 const FRESH = { said: false, prefs: { ...nicetime.STANDARD }, lines: true, fill: false, dots: true, wire: false, alone: false, every: false, saved: [], home: null };
 
-function recall() {
+// The former Nicetime saved names plus coordinates, not current row numbers.
+// Resolve only corroborated matches. Never infer a home from "most recent".
+export function legacyWeather(read) {
+  const get = key => { try { return JSON.parse(read("sunseeker." + key + ".v1")) || {}; } catch { return {}; } };
+  const hearts = get("hearts"), selection = get("city.selection");
+  const list = value => Array.isArray(value) ? [...new Set(value.filter(x=>typeof x === "string"))] : [];
+  const resolve = raw => {
+    if (typeof raw !== "string") return null;
+    const [city,country,,y,x] = raw.split("|"), lat=Number(y), lng=Number(x);
+    if (!city || !country || !y || !x || !(Math.abs(lat)<=90 && Math.abs(lng)<=180)) return null;
+    const p = nicetime.city(nicetime.cityFor({city,lat,lng}));
+    if (nicetime.cityKey(p.city)!==nicetime.cityKey(city) || p.country.toLowerCase()!==country.toLowerCase() || nicetime.kmBetween(p,{lat,lng})>15) return null;
+    return {kind:"city",name:p.city,country:p.country,state:p.state||undefined,lat:p.lat,lng:p.lng};
+  };
+  const home = resolve(selection.defaultHomeCityKey);
+  const saved = list(hearts.cities).map(resolve).filter(Boolean);
+  for (const r of list(hearts.regions)) {
+    if (nicetime.findAreas(r).some(a=>a.name===r && a.level==="countries")) saved.push({kind:"region",name:r,region:r});
+  }
+  for (const key of list(hearts.countries)) {
+    const [region,country]=key.split("|||");
+    if (country && nicetime.findAreas(country).some(a=>a.country===country && a.region===region)) saved.push({kind:"country",name:country,country,region});
+  }
+  return {home,saved};
+}
+
+function recall(migrate = false) {
   try {
-    const kept = JSON.parse(localStorage.getItem(KEEP)) ?? {};
+    const raw = localStorage.getItem(KEEP);
+    const kept = raw == null && migrate ? legacyWeather(key=>localStorage.getItem(key)) : JSON.parse(raw) ?? {};
+    if (raw == null && migrate && (kept.home || kept.saved.length)) {
+      try { localStorage.setItem(KEEP,JSON.stringify(kept)); } catch { /* read-only is fine */ }
+    }
+    if (kept.home) kept.home.name ||= kept.home.city;
     return { ...FRESH, ...kept, prefs: { ...FRESH.prefs, ...kept.prefs } };
   } catch { return structuredClone(FRESH); }
 }
 
-export const homeCity = () => recall().home?.city ?? null;
+export const homeCity = () => recall().home?.name ?? null;
 
 export function createNicetimeMode(globe) {
-  const state = recall();
+  const state = recall(true);
   nicetime.showEvery(state.every);
   const years = new Map();                 // city → its year, once fetched
   const ahead = new Map();                 // city → its forecast, once fetched
@@ -169,11 +202,28 @@ export function createNicetimeMode(globe) {
       pageHead(p, { name: p.city, up: parent, month: month(), saved: isSaved(key), onSave: () => toggle(key), onClose: back, plan: globe.planLink?.({ name: p.city, country: p.country, lat: p.lat, lng: p.lng }), onStreet: (host, full) => globe.openStreets({ ...globe.place(), coordPrecision: "city" }, host, full) }),
       yearBars(year, month(), globe.goToMonth), yearTable(year, month(), globe.goToMonth), box, brief,
       listHeader(near.length ? `Really nice in ${monthName(month())}, nearest first` : `No really nice city in ${monthName(month())}`), ...near.map((c) => cityRow(c)));
-    import("./city-briefs.js?v=2027.83").then((m) => m.fillCityBrief(brief, { cityIndex: i, country: p.country }, () => mine === asked, { open: true })).catch((error) => console.warn("No facts about this city", error));
+    import("./city-briefs.js?v=2027.84").then((m) => m.fillCityBrief(brief, { cityIndex: i, country: p.country }, () => mine === asked, { open: true })).catch((error) => console.warn("No facts about this city", error));
     drawCharts(i, box, year, mine);
     paint(near.map((c) => c.i));
     globe.tintMonths(year);
     if (zoom) globe.zoomTo(p);
+  }
+
+  // The globe grid holds a daily mean. Compare with the historical
+  // midpoint, never with a high, and only inside the SEAS5 interval.
+  async function outlook(i, normal, day) {
+    const [layer,weather]=await Promise.all([import("./thermal-layer.js?v=2027.25"),import("./weather.js?v=2027.84")]);
+    const meta=await layer.loadWeatherManifest(), iso=isoDay(day);
+    const {seas5Start,seas5End}=meta?.horizons??{};
+    if (!seas5Start || !seas5End || iso<seas5Start || iso>seas5End) return "";
+    const dates=await layer.loadSeasonalDates(), index=dates.findIndex(d=>d.slice(0,10)===iso);
+    if (index<0) return "";
+    const {lat,lng}=nicetime.city(i), t=weather.tempAt(await layer.loadSeasonalTemps(index),lat,lng);
+    const k=Math.floor(day/5), mid=(normal.max[k]+normal.min[k])/2;
+    if (![t,mid].every(Number.isFinite)) return "";
+    const f=units()==="standard", format=c=>Math.round(f ? c*1.8+32 : c)+" °"+(f?"F":"C");
+    const date = new Date(iso+"T12:00Z").toLocaleDateString("en",{month:"short",day:"numeric",timeZone:"UTC"});
+    return date+" · Seasonal outlook around "+format(t)+" for the region. The usual five-day midpoint here is "+format(mid)+".";
   }
 
   async function drawCharts(i, box, year, mine) {
@@ -194,9 +244,33 @@ export function createNicetimeMode(globe) {
     const d = cache.get(i);
     if (wantAhead) {
       const scored = d.dates.map((_, k) => nicetime.dayScore({ max: d.max[k], min: d.min[k], rain: d.rain[k], wind: d.wind[k], cloud: d.cloud[k], humidity: d.humidity[k], sun: d.model[k] }));
-      box.replaceChildren(pick, charts(d, { scored }), note("ECMWF forecast, from Open-Meteo. Hours of sun matched to weather stations."));
+      const comparison = note("");
+      const explain = normal => {
+        const {perfect,nice,days,delta,compared} = nicetime.forecastComparison(d,scored,normal);
+        const standard = units() === "standard", change = Math.round(Math.abs(delta) * (standard ? 1.8 : 1));
+        const message = days ? [`${perfect} perfect and ${nice} really nice out of ${days} rated days.`] : [];
+        if (compared && compared >= Math.ceil(d.dates.length / 2)) message.push(change
+          ? `Highs average ${change} °${standard ? "F" : "C"} ${delta > 0 ? "above" : "below"} the 20-year average for these dates.`
+          : "Highs are close to the 20-year average for these dates.");
+        comparison.textContent = message.join(" ");
+        comparison.hidden = !message.length;
+      };
+      explain(years.get(i));
+      box.replaceChildren(pick, comparison, charts(d, { scored }), note("ECMWF forecast from Open-Meteo. Usual highs from ERA5. Hours of sun matched to weather stations."));
+      if (!years.has(i)) nicetime.loadYear(i).then(normal => {
+        years.set(i,normal);
+        if (mine === asked && ahead15 && comparison.isConnected) explain(normal);
+      }).catch(() => {});
     } else {
-      box.replaceChildren(pick, charts(d, { year, today: Math.min(72, Math.floor(globe.day() / 5)) }), note("Average of twenty years, from ERA5. Hours of sun matched to weather stations."));
+      const context=note("");
+      context.hidden=true;
+      const day=globe.day();
+      outlook(i,d,day).then(text=>{
+        if (!text || mine!==asked || ahead15 || !context.isConnected || day!==globe.day()) return;
+        context.textContent=text;
+        context.hidden=false;
+      }).catch(()=>{});
+      box.replaceChildren(pick, context, charts(d, { year, today: Math.min(72, Math.floor(globe.day() / 5)) }), note("Average of twenty years, from ERA5. Hours of sun matched to weather stations."));
     }
   }
 
@@ -291,7 +365,7 @@ export function createNicetimeMode(globe) {
     };
     globe.showPage(prefsView(state, {
       onChange: apply, onClose: back,
-      onReset: () => { Object.assign(state.prefs, nicetime.STANDARD); state.said = false; apply("prefs"); },
+      onReset: () => { delete state.prefs.factors; Object.assign(state.prefs, nicetime.STANDARD); state.said = false; apply("prefs"); },
     }), preview);
     refresh();
   }

@@ -4,7 +4,7 @@
 // 2027 events out.
 import { dayIndex, isoDay, DAYS, LAST } from "./calendar.js?v=2027.25";
 import { dayRankScore } from "./event-rank.js?v=2027.25";
-import { dayLength, dayScore, niceness, nicenessColor, STANDARD } from "./nicetime.js?v=2027.70";
+import { dayLength, dayScore, niceness, nicenessColor, STANDARD } from "./nicetime.js?v=2027.84";
 
 const EARTH_KM = 6371;
 const toRad = (deg) => (deg * Math.PI) / 180;
@@ -375,6 +375,71 @@ function eventsForStop(stop, events) {
   return matches
     .filter((m) => !(m.event.parentId && matchedIds.has(m.event.parentId)))
     .sort((a, b) => b.score - a.score || a.event.name.localeCompare(b.event.name));
+}
+
+// Only use figures supplied by the traveller. Missing prices are unknown.
+// Times are local civil minutes. Where a traveller supplied no departure
+// time we can still flag impossibly short same-day connections between
+// two timed commitments in the same zone. Never infer missing end times.
+export function connectionWarnings(t, legs, events) {
+  const byId=new Map(events.map(e=>[e.id,e]));
+  const buffer=t.limits?.buffer ?? 0;
+  const warnings=[];
+  let previous=null, elapsed=0;
+  const tick=value=>{
+    if (!/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d/.test(value)) return null;
+    return dayIndex(value)*1440+Number(value.slice(11,13))*60+Number(value.slice(14,16));
+  };
+  t.stops.forEach((stop,k)=>{
+    if (k) elapsed+=(legs[k-1+Number(Boolean(t.origin))]?.minutes ?? 0)+buffer;
+    const e=byId.get(stop.event);
+    if (!e) return;
+    const main=e.highlights?.shows?.find(s=>s.main);
+    const at=main?.at || (e.time && e.start+"T"+e.time);
+    const until=main ? main.until : e.endTime && (e.end || e.start)+"T"+e.endTime;
+    const start=tick(at);
+    if (start==null || !e.zone || (!main && e.end && e.end!==e.start && !e.endTime)) { previous=null;return; }
+    if (previous?.zone===e.zone && previous.end+elapsed>start) {
+      warnings.push("Allow more time between "+previous.name+" and "+e.name+". The estimated connection is "+formatDuration(elapsed)+".");
+    }
+    let end=tick(until) ?? start;
+    if (end<start) end+=1440;
+    previous={zone:e.zone,name:e.name,end};
+    elapsed=0;
+  });
+  return warnings;
+}
+
+export function checkTrip(t, legs, events=[]) {
+  const {total, daily, transport, minimum} = t.limits ?? {};
+  const days = t.stops.reduce((sum,s)=>sum+s.nights,1);
+  const cost = daily != null && transport != null ? daily * days + transport : null;
+  const warnings = connectionWarnings(t, legs, events);
+  if (minimum) {
+    const short = t.stops.filter(s=>s.nights < minimum);
+    if (short.length) warnings.push(`Below your minimum stay in ${short.map(s=>s.name).join(", ")}.`);
+  }
+  let transit = 0;
+  for (const leg of legs) {
+    transit += leg.minutes + (t.limits?.buffer ?? 0);
+    if (transit >= 1440) warnings.push(`Allow another travel day before ${leg.to.name}.`);
+    if (leg.to.nights !== 0) transit = 0;
+  }
+  const allowance = total != null && transport != null ? (total - transport)/days : null;
+  return { days, cost, allowance, remaining: total != null && cost != null ? total - cost : null, warnings };
+}
+
+export function respectsDates(order, start, commitments) {
+  let arrival = start;
+  for (const stop of order) {
+    const departure = arrival + stop.nights;
+    if (stop.event) {
+      const window = commitments.get(stop.event);
+      if (!window || arrival > window.end || departure < window.start) return false;
+    }
+    arrival = departure;
+  }
+  return true;
 }
 
 export function buildPlan(rawStops = [], options = {}) {

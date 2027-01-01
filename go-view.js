@@ -1,12 +1,13 @@
+import { t as tr } from "./app-language.js?v=2027.84";
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
 import { daysInWords, kindsNeeded, shareOf, suggest, ADVICE } from "./go.js?v=2027.70";
 import { kindOf, KINDS as PLACES, loadKinds, sayPlaces } from "./place-kinds.js?v=2027.70";
 import { cityField } from "./city-field.js?v=2027.70";
-import { choices, scoreBar } from "./nicetime-view.js?v=2027.77";
-import { degrees, distance, within } from "./units.js?v=2027.49";
-import { el, listHeader, note, openable } from "./panel.js?v=2027.77";
+import { choices, scoreBar } from "./nicetime-view.js?v=2027.84";
+import { degrees, distance, within } from "./units.js?v=2027.84";
+import { el, listHeader, note, openable } from "./panel.js?v=2027.84";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
-import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2027.70";
+import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2027.84";
 import { formatVisaShort, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
 
 const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./go.css?v=2027.65", import.meta.url).href });
@@ -128,13 +129,13 @@ export async function createGo(globe) {
       line.append(b);
     };
     const ask = (change) => globe.ask(inWords(q, change));
-    part(q.open ? "Next 30 days" : daysInWords(q.from, q.to), () => [
+    part(q.open ? tr("Next 30 days") : daysInWords(q.from, q.to), () => [
       choices("When", [["this weekend", "This weekend"], ["next week", "Next week"], ["next month", "Next month"]], () => false, (when) => ask({ when })),
       choices("Month", MONTHS.map((m, k) => [m, m.slice(0, 3), k]).filter(([, , k]) => k >= new Date().getMonth()), (m) => daysInWords(q.from, q.to) === m, (m) => ask({ when: `in ${m}` }))]);
-    part(q.near ? `${q.within ? `Within ${distance(q.within)} of` : "Near"} ${q.near.name}` : q.region?.name ?? "Anywhere", () => [
+    part(q.near ? `${q.within ? `Within ${distance(q.within)} of` : "Near"} ${q.near.name}` : q.region?.name ?? tr("Anywhere"), () => [
       cityField((i) => ask({ where: `near ${placeName(i)}` }), () => globe.locate((i) => ask({ where: `near ${placeName(i)}` }))),
       choices("Where", [["anywhere", "Anywhere"], ...REGIONS.map((r) => [`in ${r}`, r])], (w) => (q.region ? w === `in ${q.region.name}` : !q.near && w === "anywhere"), (where) => ask({ where }))]);
-    part(q.run ? "Races" : [...q.kinds.map((id) => kindOf(id).name), ...q.categories].join(", ") || "Anything", () => [
+    part(q.run ? "Races" : [...q.kinds.map((id) => kindOf(id).name), ...q.categories].join(", ") || tr("Anything"), () => [
       choices("What", [["", "Anything"], ...KINDS.map((k) => [k.toLowerCase(), k])], (k) => (k ? q.categories.some((c) => c.toLowerCase() === k) : !q.categories.length && !q.run && !q.kinds.length), (kind) => ask({ kind })),
       choices("Places", PLACES.map((k) => [k.name.toLowerCase(), k.name, k.id]), (k) => q.kinds.some((id) => kindOf(id).name.toLowerCase() === k), (kind) => ask({ kind }))]);
     return [line, edit];
@@ -145,8 +146,8 @@ export async function createGo(globe) {
   function notes() {
     const list = [];
     if (q.over) list.push("Those days are over. This is what was on.");
-    if (q.missing) list.push("I don't know where you are. Set your home in Me, or name a city.");
-    if (q.visaFree && !globe.me()?.passports?.length) list.push("Choose your passport in Me to filter by visa-free entry.");
+    if (q.missing) list.push("I don't know where you are. Set your home in Preferences, or name a city.");
+    if (q.visaFree && !globe.me()?.passports?.length) list.push("Choose your passport in Preferences to filter by visa-free entry.");
     if (q.unread.length) list.push(`Not understood: ${q.unread.join(", ")}`);
     const nodes = list.map(note);
     if (q.unread.length && q.text) nodes.push(button("fi-link go-more", globe.searchElse(q.text).say, () => globe.searchElse(q.text).go()));

@@ -107,17 +107,25 @@ function inBand(v, [from, to, low, high]) {
   if (past != null) return Math.max(0, 50 * (1 - past ** 2));
   return v < from ? 50 + (50 * (v - low)) / (from - low || 1) : 50 + (50 * (high - v)) / (high - to || 1);
 }
-export function dayScore({ max, min, ...rest }) {
+export const forecastFactors = {rain:"Rain", wind:"Wind", cloud:"Cloud cover", humidity:"Humidity", sun:"Hours of sun"};
+export function dayScore({ max, min, ...rest }, profile = prefs) {
   const temp = inBand((max + min) / 2, BANDS.temp);
-  let sky = 0;
-  for (const k of ["rain", "wind", "cloud", "humidity", "sun"]) sky += (inBand(rest[k], BANDS[k]) * BANDS[k][4]) / 337;
-  const day = (max * 9) / 5 + 32, score = niceness({ day, night: (min * 9) / 5 + 32, sky, nice: TEMP_SHARE * temp + (1 - TEMP_SHARE) * sky });
+  let total = 0, sum = 0;
+  for (const key of Object.keys(forecastFactors)) {
+    const scale = profile.factors?.[key];
+    const weight = BANDS[key][4] * (Number.isFinite(scale) ? Math.min(2, Math.max(0, scale)) : 1);
+    if (!weight) continue;
+    total += weight;
+    sum += inBand(rest[key], BANDS[key]) * weight;
+  }
+  const sky = total ? sum / total : temp;
+  const day = (max * 9) / 5 + 32, score = niceness({ day, night: (min * 9) / 5 + 32, sky, nice: TEMP_SHARE * temp + (1 - TEMP_SHARE) * sky }, total ? profile : {...profile, weight:100});
   return { score, color: nicenessColor(score, day) };
 }
 
 export const prefsNow = () => prefs;
 export function setPrefs(next) {
-  prefs = Object.keys(STANDARD).every((k) => next[k] === STANDARD[k]) ? STANDARD : next;
+  prefs = !next.factors && Object.keys(STANDARD).every((k) => next[k] === STANDARD[k]) ? STANDARD : next;
   if (data && month >= 0) paint();
 }
 
@@ -259,6 +267,18 @@ export function niceAround(here, count = 5) {
 }
 
 const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+// Explicit synonyms only. A prefix or fuzzy suggestion does not select a city.
+const cityAliases = new Map([
+  ["new york", "new york city"], ["nyc", "new york city"], ["sao paolo", "sao paulo"],
+  ["cdmx", "mexico city"], ["hcmc", "ho chi minh city"], ["saigon", "ho chi minh city"],
+]);
+export function cityKey(text) {
+  const q = plain(text ?? "").replace(/\s*,\s*/g, ",").replace(/\s+/g, " ");
+  const comma = q.indexOf(",");
+  if (comma < 0) return cityAliases.get(q) ?? q;
+  const prefix = q.slice(0, comma);
+  return (cityAliases.get(prefix) ?? prefix) + q.slice(comma);
+}
 let plainNames = null;
 
 // Regions, countries and American states whose name starts with the words typed.
@@ -318,7 +338,7 @@ export function findCities(text) {
   plainNames ??= data.names.map(plain);
   const countryNames = data.countries.map(([c]) => plain(c));
   const stateNames = data.states.map(plain);
-  const q = plain(text).replace(/\s*,\s*/g, ",").replace(/\s+/g, " ");
+  const q = cityKey(text);
   if (!q) return [];
   const hits = [];
   for (let i = 0; i < data.n; i++) {
@@ -378,7 +398,7 @@ export function kmBetween(a, b) {
 // arrondissement is in Paris, while one in Versailles stays in Versailles.
 export function cityFor(place) {
   plainNames ??= data.names.map(plain);
-  const want = plain(place.city || "");
+  const want = cityKey(place.city);
   let named = -1, namedKm = 150, home = 0, pull = 0;
   for (let i = 0; i < data.n; i++) {
     const kmNorth = Math.abs(data.lat[i] - place.lat) * 111;
@@ -419,6 +439,23 @@ export function cityIdeas() {
 
 // The original twenty-year averages, in 73 steps of five days. Only the open city's part is fetched.
 const STEPS = 73, YEAR_BYTES = 7 * STEPS;
+// Match local civil dates to the corresponding five-day ERA5 period.
+export function forecastComparison(d, scored, normal) {
+  let perfect = 0, nice = 0, days = 0, n = 0, delta = 0;
+  d.dates.forEach((date,k) => {
+    const score = scored[k]?.score;
+    if (Number.isFinite(score) && ["max","min","rain","wind","cloud","humidity","model"].every(key=>Number.isFinite(d[key]?.[k]))) {
+      days++;
+      if (score >= 90) perfect++;
+      else if (score >= 80) nice++;
+    }
+    const index = Math.floor((Date.UTC(2027,date.getMonth(),date.getDate()) - Date.UTC(2027,0,1))/(5*86400000));
+    const usual = normal?.max?.[index];
+    if (Number.isFinite(d.max[k]) && Number.isFinite(usual)) { delta += d.max[k]-usual; n++; }
+  });
+  return { perfect, nice, days, delta: n ? delta/n : null, compared:n };
+}
+
 export async function loadYear(i) {
   const resp = await fetch("./data/nicetime-year.bin", { headers: { Range: `bytes=${i * YEAR_BYTES}-${(i + 1) * YEAR_BYTES - 1}` } });
   if (resp.status !== 206) { resp.body?.cancel(); throw new Error(`Year unavailable (${resp.status})`); }

@@ -7,14 +7,14 @@
 // - In full screen the page's own column lies over the map: there is no second card and no scene controls.
 
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
-import { skylineBearing, courtyardView, landmarkFor, framing, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2027.47";
+import { skylineBearing, courtyardView, landmarkFor, framing, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2027.84";
 import { isoDay, today } from "./calendar.js?v=2027.25";
 import { dayAir, readAir, stain, thickness } from "./air.js?v=2027.71";
 import { fetchFromLookups } from "./lookups.js?v=2027.70";
 import { dress } from "./city-look.js?v=2027.65";
 import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2027.77";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.25";
-import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.70";
+import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 
 const ARCGIS_CSS_URL = "https://js.arcgis.com/4.34/esri/themes/light/main.css";
 const ARCGIS_BASE = "https://js.arcgis.com/4.34/@arcgis/core";
@@ -367,6 +367,12 @@ function applyEnvironment() {
   const sunElev = currentSelection ? sunAt(solarDate, currentSelection).height : 25;
   const needsWinterLightFloor = !now && !currentSelection?.time && sunElev < 8;
   const night = !needsWinterLightFloor && sunElev < 0;
+  const host = browserView?.host;
+  if (host) {
+    if (currentSelection?.time) host.setAttribute("aria-description",
+      `${currentDateIso}, ${currentSelection.time} local time, ${sunElev < -4 ? "night" : sunElev < 4 ? "twilight" : "daylight"}`);
+    else host.removeAttribute("aria-description");
+  }
 
   if (detailed) {
     const effectiveDate = needsWinterLightFloor
@@ -395,7 +401,7 @@ function applyEnvironment() {
     : {
         type: "sun",
         date: solarDate,
-        directShadowsEnabled: !arriving,
+        directShadowsEnabled: !arriving && !dark,
         ambientOcclusionEnabled: true,
         cameraTrackingEnabled: false,
       };
@@ -470,7 +476,7 @@ export async function prepareCity(at, selected = false) {
       target.landmark = landmarkFor(target, await ensureLandmarks());
       target.outlook = outlookIn(target, await ensureCityViews(), place);
       if (turn !== preparation || isLocalCityOpen() || document.hidden) return;
-      stageDetailed(place, framing(target));
+      stageDetailed(place, savedView(target)?.orbit ?? framing(target));
       return;
     }
   } else if (await prepareDetailed(at)) return;
@@ -632,12 +638,15 @@ async function createScene(initialLat, initialLng, flight) {
     }
     if (!pressable()) return;
     if (!hit?.mapPoint) return;
-    let name = hit.graphic.attributes?.name;
-    if (!name && typeof buildingsLayer.queryFeatures === "function") {
-      const found = await buildingsLayer.queryFeatures({ objectIds: [hit.graphic.getObjectId()], outFields: ["*"], returnGeometry: false }).catch(() => null);
-      name = found?.features?.[0]?.attributes?.name;
+    const token = requestToken, id = hit.graphic.getObjectId?.();
+    let attrs = hit.graphic.attributes ?? {};
+    if (id != null && (!attrs.name || attrs.height == null || attrs.building_levels == null) && typeof buildingsLayer.queryFeatures === "function") {
+      const found = await buildingsLayer.queryFeatures({ objectIds: [id], outFields: ["*"], returnGeometry: false }).catch(() => null);
+      attrs = { ...attrs, ...found?.features?.[0]?.attributes };
     }
-    openPage(String(name || "").trim(), { lat: hit.mapPoint.latitude, lng: hit.mapPoint.longitude });
+    if (token !== requestToken || !pressable()) return;
+    const feature = buildingFacts(attrs, "Esri", id);
+    openPage(feature.name, { lat: hit.mapPoint.latitude, lng: hit.mapPoint.longitude }, feature);
   });
 
   return view;
@@ -818,8 +827,24 @@ export function isResultMapOpen() {
 // A small preview only turns. Where the map has the room, what is on it can be pressed.
 const pressable = () => !overlayEl.classList.contains("is-embedded") || overlayEl.classList.contains("is-result-map");
 
-function openPage(name, { lat, lng }) {
-  if (name && Number.isFinite(lat) && Number.isFinite(lng)) onOpenPlaceCallback?.({ name, lat, lng });
+export function buildingFacts(attrs = {}, provider, id) {
+  const clean = v => typeof v === "string" ? v.trim().slice(0,160) : "";
+  const name = clean(attrs.name);
+  const height = Number(attrs.height), levels = Number(attrs.building_levels ?? attrs["building:levels"] ?? attrs.levels ?? attrs.floors);
+  const osmType = {way:"w",node:"n",relation:"r"}[clean(attrs.OSMType).toLowerCase()];
+  const osm = osmType && /^\d+$/.test(attrs.OSMID) ? "osm:" + osmType + attrs.OSMID : "";
+  const address = clean(attrs.address) || [clean(attrs["addr:housenumber"]), clean(attrs["addr:street"])].filter(Boolean).join(" ");
+  const parent = clean(attrs["building:name"] || attrs.buildingName);
+  const room = clean(attrs["room:name"] || attrs.roomName || (attrs.indoor==="room" ? attrs.name : ""));
+  return { name: name || parent || address || "Building", unnamed: !name && !parent, address, provider, osm,
+    ...(parent && {parent}), ...(room && {room}),
+    featureId: id == null ? "" : String(id).slice(0,100),
+    ...(height > 0 && height <= 1500 ? {height} : {}),
+    ...(Number.isInteger(levels) && levels > 0 && levels <= 300 ? {levels} : {}) };
+}
+
+function openPage(name, { lat, lng }, feature) {
+  if (name && Number.isFinite(lat) && Number.isFinite(lng)) onOpenPlaceCallback?.({ name, lat, lng, feature });
 }
 
 // In full screen the map lies under everything and the page's own column stays over it.
@@ -858,7 +883,9 @@ function placeViewer(full) {
   if (entering) {
     exitEl.focus({ preventScroll: true });
   }
-  if (entry.ready) { host.classList.add("ready"); stir(); }
+  if (entry.ready) {
+    host.classList.add("ready"); stir();
+  }
 }
 
 // A small detailed map would draw as hard as a large one, beside the globe. It settles,
@@ -905,12 +932,17 @@ function letGo(host) {
 
 // Another day at the same place: the map stays, its light and weather change.
 let dayTimer;
-function changeDay(day) {
-  if (!currentSelection || !/^\d{4}-\d{2}-\d{2}$/.test(day ?? "") || day === currentDateIso) return;
-  const token = requestToken, { lat, lng, zone, time } = currentSelection;
+function changeDay({date, start, zone, time}) {
+  const day = date || start;
+  if (!currentSelection || !/^\d{4}-\d{2}-\d{2}$/.test(day ?? "")) return;
+  const newDay = day !== currentDateIso;
+  if (!newDay && currentSelection.time === time && currentSelection.zone === zone) return;
+  const token = requestToken, { lat, lng } = currentSelection;
+  Object.assign(currentSelection, { date: day, zone, time });
   currentDateIso = day;
   currentLocalHour = parseHourString(time) ?? pickInitialLocalHour(day, { lat, lng, zone });
   applyEnvironment();
+  if (!newDay) return;
   clearTimeout(dayTimer);
   dayTimer = setTimeout(async () => {
     const weather = await weatherFor(lat, lng, day).catch(() => null);
@@ -921,7 +953,7 @@ function changeDay(day) {
 }
 
 /** The date moved while a map is open. */
-export const showDay = (day) => { if (browserView) changeDay(day); };
+export const showDay = (day) => { if (browserView) changeDay({ ...currentSelection, date: day }); };
 
 // A map left open follows the clock: the sun every minute, the weather every five, as often as it is measured
 let minutes = 0;
@@ -944,7 +976,7 @@ export async function browseCity(host, full, selection) {
   if (before?.key === key) {
     before.host = host;
     placeViewer(full);
-    changeDay(selection.date || selection.start);
+    changeDay(selection);
     return;
   }
   if (before && !before.full) closeLocalCity();
@@ -1000,7 +1032,7 @@ function presentCredit() {
   creditController?.abort();
   creditController = new AbortController();
   const { signal } = creditController;
-  const button = el("button", "sw-credit-toggle", `${provider} · OpenStreetMap`), links = el("div", "sw-credit-links");
+  const button = el("button", "sw-credit-toggle", provider), links = el("div", "sw-credit-links");
   button.type = "button";
   button.setAttribute("aria-label", provider + " map credits");
   source.classList.add("sw-credit-source");
@@ -1165,14 +1197,15 @@ async function arrive(camera, { lat, lng, flight, checkContext }, token) {
 async function openDetailedCity(place, selection, token) {
   const { lat, lng } = currentSelection;
   const exact = selection.coordPrecision ? !["city", "district"].includes(selection.coordPrecision) : Boolean(selection.building || selection.venue);
-  const pose = framing(currentSelection);
+  const saved = currentSelection.savedView;
+  const pose = saved ? { ...saved.orbit } : framing(currentSelection);
   // Respect the renderer's radius limit to avoid a snap on the first drag.
   pose.distance = Math.min(pose.distance, place.reach * 1.9);
   const { distance } = pose;
   const { flight } = selection;
   // Resolve the bearing in parallel with geometry. Once the camera is
   // visible a late result can offer Skyline, but must never swivel the shot.
-  let canReframe = !currentSelection.landmark && !courtyardView(currentSelection) && exact;
+  let canReframe = !saved && !currentSelection.landmark && !courtyardView(currentSelection) && exact;
   cityBackdrop(place.id).then(scene => {
     if (token !== requestToken) return;
     const bearing = skylineBearing([lat, lng], scene);
@@ -1202,7 +1235,9 @@ async function openDetailedCity(place, selection, token) {
           if (!pressable()) return;
           const it = picked?.type === "building" ? picked.facts : picked?.type === "sight" ? picked.sight : null;
           const at = it?.at ?? picked?.at;
-          if (Array.isArray(at) && haversineKm(lat, lng, at[0], at[1]) < 60) openPage(it?.name, { lat: at[0], lng: at[1] });
+          if (!Array.isArray(at) || haversineKm(lat,lng,at[0],at[1]) >= 60) return;
+          const feature = picked.type === "building" ? buildingFacts(it ?? {}, "OpenCities", picked.id) : null;
+          openPage(feature?.name || it?.name, {lat:at[0],lng:at[1]}, feature);
         },
       });
       if (token !== requestToken || !isLocalCityOpen()) {
@@ -1255,6 +1290,7 @@ async function openDetailedCity(place, selection, token) {
   applyEnvironment();
 
   const name = selection.venue || selection.building || (exact ? selection.name : "") || "";
+  const weatherDate = currentDateIso;
   const [candidate, weather] = await Promise.all([
     name
       ? fetchFromLookups(`/api/building-polygon?q=${encodeURIComponent(name)}&city=${encodeURIComponent(selection.city || "")}&lat=${lat}&lng=${lng}`, { timeoutMs: 4000 }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
@@ -1265,7 +1301,7 @@ async function openDetailedCity(place, selection, token) {
   if (weather) currentAir = weather;
   const building = matchedBuilding(selection, candidate);
   applyEnvironment();
-  if (!exact && building && !currentSelection.landmark) detailed.goTo(building, 480);
+  if (!saved && !exact && building && !currentSelection.landmark) detailed.goTo(building, 480);
   // Here nothing can be outlined, so a dot stands over the place. A landmark is known by its look.
   detailed.mark(exact && !currentSelection.landmark ? { name, lat: building?.lat ?? lat, lng: building?.lng ?? lng } : null);
   return true;
@@ -1309,6 +1345,7 @@ export async function openLocalCity(selection = {}) {
   if (token !== requestToken) return;
   currentSelection.outlook = outlookIn(currentSelection, views, place);
   currentSelection.landmark = landmarkFor(currentSelection, landmarks);
+  currentSelection.savedView = savedView(currentSelection);
   if (currentSelection.landmark) currentSelection.height ??= currentSelection.landmark.height;
   if (place && await openDetailedCity(place, selection, token)) return;
   if (token !== requestToken) return;
@@ -1347,8 +1384,9 @@ export async function openLocalCity(selection = {}) {
 
   applyEnvironment();
   const initialPrecision = selection.coordPrecision || (selection.building || selection.venue ? "building" : "city");
-  const pose = framing({ ...currentSelection, coordPrecision: initialPrecision });
-  const immediateCam = regionalFraming(pose);
+  const saved = currentSelection.savedView;
+  const pose = saved?.orbit ?? framing({ ...currentSelection, coordPrecision: initialPrecision });
+  const immediateCam = saved?.eye ?? regionalFraming(pose);
 
   const pending = overlayEl.classList.contains("is-arriving") ? flight : null;
   const initialFlight = arrive(immediateCam, { lat, lng, flight: pending, checkContext: pose.checkContext }, token);
@@ -1364,6 +1402,7 @@ export async function openLocalCity(selection = {}) {
     if (currentSelection && token === requestToken) markPlace(currentSelection);
   }, () => {});
 
+  const weatherDate = currentDateIso;
   const [contextZoom, candidate, weatherInfo] = await Promise.all([
     initialFlight,
     bldgPath ? fetchFromLookups(bldgPath, { timeoutMs: 4000 }).then((r) => (r.ok ? r.json() : { found: false })).catch(() => ({ found: false })) : Promise.resolve({ found: false }),
@@ -1388,7 +1427,7 @@ export async function openLocalCity(selection = {}) {
   drawRoute(selection.path);
 
   // 3. Refine camera subtly only when unsaved and building lookup improved coords or height
-  if (!currentSelection.landmark && bldgInfo?.found && bldgInfo?.nameMatched) {
+  if (!saved && !currentSelection.landmark && bldgInfo?.found && bldgInfo?.nameMatched) {
     const refinedCam = regionalFraming(framing({ ...currentSelection, lat: targetLat, lng: targetLng, coordPrecision: "building" }));
     if (contextZoom != null) refinedCam.zoom = Math.min(contextZoom, refinedCam.zoom);
     const movedMeters = haversineKm(lat, lng, targetLat, targetLng) * 1000;
@@ -1418,7 +1457,7 @@ export async function openLocalCity(selection = {}) {
     ) {
       autoTerrainSatelliteActive = true;
       applyEnvironment();
-      if (!currentSelection.landmark) {
+      if (!saved && !currentSelection.landmark) {
         view.goTo({ target: [targetLng, targetLat], zoom: 15.6, heading: 18, tilt: 62 }, flight?.reduced ? { animate: false } : { duration: 900 }).catch(() => {});
       }
     }

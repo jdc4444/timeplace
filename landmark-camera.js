@@ -1,3 +1,4 @@
+import { originals, imported } from "./camera-transfer.js?v=2027.84";
 // OpenCities orbit coordinates: latitude/longitude, compass degrees, radians above
 // the horizon and slant distance in metres. These are new defaults, never saves.
 // Prefer open sight lines across water, parks, forecourts and long streets.
@@ -190,6 +191,40 @@ export function cameraKey(sel) {
   const name = sel.building || sel.venue;
   return name ? [norm(name), sel.lat.toFixed(3), sel.lng.toFixed(3)].join(":")
     : norm(sel.id || sel.name || [sel.lat.toFixed(3), sel.lng.toFixed(3)]);
+}
+
+// Read only the original records on this origin. Match both the old key and
+// geography. In particular a namesake across town must not capture the view.
+export function savedView(sel, read = key => localStorage.getItem(key)) {
+  const {lat, lng} = sel.landmark || sel;
+  if (![lat, lng].every(Number.isFinite)) return null;
+  const title = String(sel.landmark?.name || sel.building || sel.venue || sel.name || "").trim().toLowerCase();
+  const old = String(sel.id || sel.building || sel.venue || sel.name || "").trim().toLowerCase();
+  const keys = [cameraKey(sel), old, title].filter(Boolean);
+  const valid = pose => {
+    if (!Array.isArray(pose?.at) || pose.at.length !== 2) return false;
+    const [y,x] = pose.at;
+    return [y,x,pose.facing,pose.rise,pose.distance,pose.height ?? 0].every(Number.isFinite)
+      && Math.abs(y) <= 90 && Math.abs(x) <= 180 && metres(lat,lng,y,x) <= 1200
+      && pose.rise > 0 && pose.rise < Math.PI / 2 && pose.distance >= 10 && pose.distance <= 25000
+      && Math.abs(pose.height ?? 0) < 10000;
+  };
+  for (const store of [imported,...originals]) {
+    let records;
+    try { records = JSON.parse(read(store) || "null"); } catch { continue; }
+    if (!records || typeof records !== "object") continue;
+    for (const key of store === imported || store === originals[0] ? keys : [title]) {
+      if (!key || !Object.hasOwn(records,key)) continue;
+      const record = records[key];
+      const eye = eyeCamera(record, sel);
+      const aim = eye && detailFromEye(eye, sel);
+      const orbit = valid(record?.orbit) ? record.orbit : aim;
+      if (!valid(orbit)) continue;
+      const {at, facing, rise, distance, height = 0} = orbit;
+      return { orbit: {at, facing, rise, distance, height}, eye: valid(aim) ? eye : null };
+    }
+  }
+  return null;
 }
 
 export function reverseOrbit(pose) {

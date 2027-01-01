@@ -9,6 +9,7 @@ function first() {
   if (SYSTEMS.some(([name]) => name === kept)) return kept;
   // What was chosen when this was a setting of Weather alone.
   try { const old = JSON.parse(read("small-world.nicetime"))?.unit; if (old === "c") return "metric"; if (old === "f") return "standard"; } catch { /* nothing readable */ }
+  try { const old = JSON.parse(read("sunseeker.pref.temp_unit.v1"))?.prefTempUnit; if (old === "C") return "metric"; if (old === "F") return "standard"; } catch { /* ignore an unreadable legacy choice */ }
   return /-(US|PR|GU|VI|AS|MP|LR)\b/i.test(globalThis.navigator?.language ?? "") ? "standard" : "metric";
 }
 let system = first();

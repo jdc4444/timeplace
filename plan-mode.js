@@ -1,17 +1,18 @@
+import { t as tr } from "./app-language.js?v=2027.84";
 // Plan: a trip of several stops, with the days in each, the weather and events of those days and the way between.
 // The travel times are in plan.js, what is kept is in trips.js, and the globe comes in as `globe`.
-import { buildPlan, estimateTravel, formatDuration } from "./plan.js?v=2027.70";
+import { buildPlan, estimateTravel, formatDuration, checkTrip, respectsDates, connectionWarnings } from "./plan.js?v=2027.84";
 import { daysInWords, readQuestion, readWish, stays } from "./go.js?v=2027.70";
-import * as kept from "./trips.js?v=2027.48";
+import * as kept from "./trips.js?v=2027.84";
 import { kindOf } from "./place-kinds.js?v=2027.70";
-import { createGo, inWords } from "./go-view.js?v=2027.77";
+import { createGo, inWords } from "./go-view.js?v=2027.84";
 import { cityField } from "./city-field.js?v=2027.70";
-import { choices, scoreBar } from "./nicetime-view.js?v=2027.77";
-import { degrees, distance, units } from "./units.js?v=2027.49";
-import { el, listHeader, note, openable } from "./panel.js?v=2027.77";
+import { choices, scoreBar } from "./nicetime-view.js?v=2027.84";
+import { degrees, distance, units } from "./units.js?v=2027.84";
+import { el, listHeader, note, openable } from "./panel.js?v=2027.84";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
-import { inferAccess } from "./events.js?v=2027.25";
-import * as nicetime from "./nicetime.js?v=2027.70";
+import { inferAccess } from "./events.js?v=2027.84";
+import * as nicetime from "./nicetime.js?v=2027.84";
 import { bestVisaFor, formatVisaSummary, loadAdvisories, loadPassports, maxStayDays } from "./visas.js?v=2027.55";
 
 const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./plan.css?v=2027.60", import.meta.url).href });
@@ -67,13 +68,22 @@ export async function createPlanMode(globe) {
   // Without a place to leave from, the first stop stays first. Every order is tried up to eight stops, and beyond that turning parts round.
   function shorter(t) {
     if (t.stops.length < 3) return null;
+    const held = t.start && t.stops.some(s=>s.event) ? new Map(globe.events().map(e=>[e.id,{start:dayIndex(e.start),end:dayIndex(e.end || e.start)}])) : null;
+    const start = t.start && dayIndex(t.start);
+    const fits = order => {
+      if (!held) return true;
+      if (!respectsDates(order,start,held)) return false;
+      const way=[t.origin,...order].filter(Boolean);
+      const legs=way.slice(1).map((to,k)=>estimateTravel(way[k],to));
+      return !connectionWarnings({...t,stops:order},legs,globe.events()).length;
+    };
     const first = t.origin ? [] : [t.stops[0]], rest = t.origin ? t.stops : t.stops.slice(1);
     let best = t.stops, least = length(t, t.stops);
     if (rest.length <= 8) {
       const gap = new Map(), key = (a, b) => t.stops.indexOf(a) * 100 + t.stops.indexOf(b), km = (a, b) => { const k = key(a, b); if (!gap.has(k)) gap.set(k, time(a ?? t.origin, b ?? t.origin)); return gap.get(k); };
       const go = (order, left, sum) => {
         if (sum >= least) return;
-        if (!left.length) { const all = sum + (t.back && t.origin ? km(order.at(-1), t.origin) : 0); if (all < least - 10) { least = all; best = [...first, ...order]; } return; }
+        if (!left.length) { const all = sum + (t.back && t.origin ? km(order.at(-1), t.origin) : 0); if (all < least - 10 && fits([...first,...order])) { least = all; best = [...first, ...order]; } return; }
         for (const s of left) { const prev = order.at(-1) ?? first[0] ?? t.origin; go([...order, s], left.filter((x) => x !== s), sum + km(prev, s)); }
       };
       go([], rest, 0);
@@ -81,7 +91,7 @@ export async function createPlanMode(globe) {
       better = false;
       for (let a = first.length; a < best.length - 1; a++) for (let b = a + 1; b < best.length; b++) {
         const other = [...best.slice(0, a), ...best.slice(a, b + 1).reverse(), ...best.slice(b + 1)], km = length(t, other);
-        if (km < least - 10) { best = other; least = km; better = true; }
+        if (km < least - 10 && fits(other)) { best = other; least = km; better = true; }
       }
     }
     const saves = length(t, t.stops) - least;
@@ -102,7 +112,7 @@ export async function createPlanMode(globe) {
       });
       scored.push({ start, fits, score: sum / t.stops.length });
     }
-    const able = scored.some((x) => x.fits) ? scored.filter((x) => x.fits) : scored, three = [];
+    const able = scored.filter((x) => x.fits), three = [];
     for (const x of able.sort((a, b) => b.score - a.score || a.start - b.start)) { if (three.length === 3) break; if (three.every((y) => Math.abs(x.start - y.start) >= 14)) three.push(x); }
     return three;
   }
@@ -189,6 +199,37 @@ export async function createPlanMode(globe) {
     return box;
   }
 
+  function limitsView(t, legs) {
+    const box = el("details","plan-limits"), output = el("div","plan-hint");
+    box.append(el("summary","plan-press","Budget, stays and connections"),note("Enter your own estimates in one currency. Daily spending includes the last day."));
+    const update = () => {
+      const {days,cost,allowance,remaining,warnings} = checkTrip(t,legs,globe.events());
+      const money = n => Math.abs(n).toLocaleString("en-US",{maximumFractionDigits:2});
+      const lines = [];
+      if (cost != null) lines.push(`Estimated total for ${days} days · ${money(cost)}`);
+      if (remaining != null) lines.push(`${money(remaining)} ${remaining < 0 ? "over budget" : "left"}.`);
+      else if (allowance != null) lines.push(allowance >= 0 ? `${money(allowance)} per day after transport.` : "Transport alone exceeds your budget.");
+      output.replaceChildren(...[...lines,...warnings].map(line=>el("div","",line)));
+    };
+    for (const [key,title] of [["total","Total budget"],["daily","Spending per day"],["transport","All transport"],["minimum","Minimum nights per stop"],["buffer","Extra minutes per connection"]]) {
+      const row = el("label","plan-start",title), field = el("input");
+      field.type="number"; field.min="0"; field.step=["buffer","minimum"].includes(key)?"1":"any";
+      field.max=key==="buffer"?"720":key==="minimum"?"90":key==="daily"?"100000000":"10000000000";
+      field.value=t.limits?.[key] ?? "";
+      field.oninput=()=>{
+        if (!field.validity.valid) { output.textContent="Check the amount entered."; return; }
+        t.limits=kept.limits({...t.limits,[key]:field.valueAsNumber});
+        kept.keep();
+        update();
+      };
+      row.append(field);
+      box.append(row);
+    }
+    output.setAttribute("aria-live","polite");
+    box.append(output);
+    update();
+    return box;
+  }
   function draw() {
     syncEntryData();
     const mine = ++turn, t = kept.trip(), scroll = globe.scroll();
@@ -198,9 +239,10 @@ export async function createPlanMode(globe) {
       const end = plan.end == null ? null : Math.min(LAST, plan.end);
       page.push(el("div", "fi-location", [end != null && daysInWords(dayIndex(t.start), end), count(nights(t), "night", "nights"), plan.km > 0 && distance(plan.km)].filter(Boolean).join(" · ")), startView(t));
       if (dates) {
-        page.push(el("div", "plan-hint", dates.length ? "For the weather and what is on, all stops together:" : "The trip is longer than what is left of 2027."));
+        page.push(el("div", "plan-hint", dates.length ? "For the weather and what is on, all stops together:" : today()+nights(t)>LAST ? "The trip is longer than what is left of 2027." : "These stops don’t fit all the saved event dates. Try changing the order or length of stay."));
         if (dates.length) page.push(choices("Best dates", dates.map((d) => [d.start, daysInWords(d.start, d.start + nights(t))]), (d) => t.start === isoDay(d), (d) => { const found = dates; change((trip) => { trip.start = isoDay(d); }); dates = found; draw(); }));
       }
+      page.push(limitsView(t,plan.legs));
       const order = shorter(t);
       if (order) page.push(press("fi-link plan-press plan-order", `Another order saves about ${formatDuration(order.saves).replace("~", "")}`, () => change((trip) => { trip.stops = order.order; })));
     }
@@ -272,7 +314,7 @@ export async function createPlanMode(globe) {
     page.open(q);
   }
   function addButton(where, stay) {
-    const b = press("fi-link plan-add", "Add to plan", (e) => { e.stopPropagation(); kept.add(where, stay()); wish = null; dates = null; globe.clearSearch(); globe.scroll(0); fly(); }, `Add ${where.name} to your plan`);
+    const b = press("fi-link plan-add", tr("Add to plan"), (e) => { e.stopPropagation(); kept.add(where, stay()); wish = null; dates = null; globe.clearSearch(); globe.scroll(0); fly(); }, `Add ${where.name} to your plan`);
     b.addEventListener("keydown", (e) => e.stopPropagation());
     return b;
   }

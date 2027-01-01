@@ -11,7 +11,7 @@ export function venueContext(e, day, now) {
 }
 
 export function eventsAt(place, events, day, now) {
-  const names = new Set([place.name, place.local, ...(place.names || [])].map(fold).filter(Boolean));
+  const names = new Set([place.feature?.parent || place.name, place.feature?.parent ? "" : place.local, ...(place.feature?.parent ? [] : place.names || [])].map(fold).filter(Boolean));
   const east = Math.cos(place.lat * Math.PI / 180);
   const order = e => {
     const context = venueContext(e, day, now);
@@ -19,8 +19,9 @@ export function eventsAt(place, events, day, now) {
     if (isShowDay(e, dayIndex(day), slot)) return -1;
     return (e.end || e.start) < day ? 2 : e.start > day ? 1 : slot.matches ? 0 : 2;
   };
-  return events.filter(e => ["building", "entrance", "site"].includes(e.coordPrecision)
-    && (names.has(fold(e.building)) || names.has(fold(e.venue)))
+  return events.filter(e => ["building", "entrance", "site", "room"].includes(e.coordPrecision)
+    && (!place.feature?.room || (place.feature.parent && fold(e.room)===fold(place.feature.room)))
+    && (names.has(fold(e.building)) || (!place.feature?.room || !e.building) && names.has(fold(e.venue)))
     && Math.hypot(place.lat - e.lat, (place.lng - e.lng) * east) * 111195 < 500)
     .sort((a, b) => order(a) - order(b) || (order(a) === 2 ? -1 : 1) * a.start.localeCompare(b.start)
       || (a.time || "").localeCompare(b.time || ""));

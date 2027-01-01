@@ -272,3 +272,12 @@
   .viewport.in-places:has(.festival-info .pl-tall) .stage { opacity: 0.16; mask-image: none; }
 }
 @media (prefers-reduced-motion: reduce) { .pl-shot { transition: none; } }
+
+.pl-reading { margin: .6rem 0; overflow-wrap: anywhere; }
+.pl-reading summary { cursor: pointer; padding: .45rem 0; }
+.pl-reading details { border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+.pl-reading select { font: inherit; color: inherit; background: transparent; max-width: 100%; margin-bottom: .65rem; }
+
+.pl-page, .pl-list, .pl-event, .pl-shot figcaption, .pl-credits { min-width: 0; overflow-wrap: anywhere; }
+.pl-shot figcaption > :first-child { min-width: 0; }
+.pl-shot figcaption > :last-child { flex-shrink: 0; }

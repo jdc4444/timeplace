@@ -1,25 +1,26 @@
+import { t as tr } from "./app-language.js?v=2027.84";
 import { cityField, locationButton, whereIAm } from "./city-field.js?v=2027.70";
 // Places: what is open, and what each press leads to.
 // Everything here comes from open data.
-import { eventsAt } from "./place-events.js?v=2027.25";
+import { eventsAt } from "./place-events.js?v=2027.84";
 import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
 import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
-import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.70";
-import * as nicetime from "./nicetime.js?v=2027.70";
-import { choices } from "./nicetime-view.js?v=2027.77";
-import { distance, height, units } from "./units.js?v=2027.49";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.77";
-import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.78";
+import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2027.84";
+import * as nicetime from "./nicetime.js?v=2027.84";
+import { choices } from "./nicetime-view.js?v=2027.84";
+import { distance, height, units } from "./units.js?v=2027.84";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2027.84";
+import { bigKind, bigTitle, HOW, kindColumns, peek, placePage, placeRow } from "./places-view.js?v=2027.84";
 
 // The owner's draft of a new place page, beside this one: only where the address says ?draft=place.
 let trial = null, redraw = () => {};
-if (new URLSearchParams(location.search).get("draft") === "place") import("./place-draft.js?v=2027.81").then((m) => { trial = m; m.addSwitch(() => redraw()); }).catch((error) => console.warn("Draft:", error));
+if (new URLSearchParams(location.search).get("draft") === "place") import("./place-draft.js?v=2027.84").then((m) => { trial = m; m.addSwitch(() => redraw()); }).catch((error) => console.warn("Draft:", error));
 
 const looks = document.createElement("link");
 looks.rel = "stylesheet";
-looks.href = new URL("./places.css?v=2027.78", import.meta.url).href;
+looks.href = new URL("./places.css?v=2027.84", import.meta.url).href;
 document.head.append(looks);
 
 // Travellers first; the catalog itself starts with car dealers.
@@ -36,7 +37,19 @@ const REST = GROUPS.map((g) => ({ group: g.group, types: g.types.filter((t) => !
 export const examples = ["opera house in Paris", "park in Shanghai", "art museum in Kyoto", "market in Delhi", "botanical garden in Singapore", "coffee shop in Rome", "library in New York", "castle in Scotland"];
 
 // "opera house in Paris", as opposed to the name of an event.
-export const asksForPlaces = (text) => /\S\s+(in|near|around)\s+\S/i.test(text);
+export const asksForPlaces = (text) => Boolean(text && split(text).where);
+
+const alternativeKey = p => p.id || [p.name,p.lat,p.lng].join("|");
+export function unseenPlaces(candidates, current, seen) {
+  const unique = new Set([alternativeKey(current), ...seen]);
+  return candidates.filter(p=>{
+    const key = alternativeKey(p);
+    if (unique.has(key) || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return false;
+    if (p.name === current.name && nicetime.kmBetween(current,p)<0.05) return false;
+    unique.add(key);
+    return true;
+  });
+}
 
 // A city, a search or a place can be kept or sent as an address; the browser's Back goes through them.
 // Which mode the address asks for, or null.
@@ -66,17 +79,30 @@ function split(text) {
 
 // Tuscany, Bali, Scotland: the parts of countries, each with its largest cities.
 let provinces = null;
-const loadProvinces = () => (provinces ??= fetch("./data/provinces.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then((list) => list.map(([name, code, cities, ascii]) => ({ name, code, cities, keys: [simple(name), ...(ascii ? [simple(ascii)] : []), ...(name.includes("-") ? name.split("-").map(simple).filter((k) => k.length > 4) : [])] })))
+const loadProvinces = () => (provinces ??= fetch("./data/provinces.json?v=2027.64-r3").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then((list) => list.map(([name, code, cities, ascii, boundary]) => ({ name, code, cities, boundary, keys: [simple(name), ...(ascii ? [simple(ascii)] : []), ...(name.includes("-") ? name.split("-").map(simple).filter((k) => k.length > 4) : [])] })))
   .catch((error) => { console.warn("Regions:", error.message); provinces = null; return []; }));
 
 // ── The lookups ──
 
 async function ask(path, params, cache = "default") {
+  if (path === "place") cache = "no-store";
   const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== false).map(([k, v]) => [k, v === true ? "1" : String(v)]));
   const resp = await reach(`/api/open/${path}?${q}`, { cache, signal: AbortSignal.timeout(45000) });
   if (!resp.ok) throw new Error(`${path} didn't answer (${resp.status})`);
-  return resp.json();
+  const answer = await resp.json();
+  if (path === "place") {
+    // Older servers do not provide an expiry. Trust those only through
+    // the minute the answer was issued. Never renew a cached provider flag.
+    if (!Number.isFinite(answer.openUntil)) {
+      const stamp = Date.parse(resp.headers.get("date"));
+      const when = Number.isFinite(stamp) ? stamp : Date.now();
+      answer.openUntil = when - when % 60000 + 60000;
+      if (answer.google) answer.openNow = null;
+    }
+    answer.openNow ??= null;
+  }
+  return answer;
 }
 // Reload on retries. A cached partial response can otherwise outlive the lookup.
 // An answer marked partial is a quick one: some source was slow. It is asked once more when that one has had time.
@@ -140,7 +166,11 @@ const closely = (m) => {
 const KEEP = "small-world.places";
 function recall() {
   const fresh = { recent: [], asked: [], saved: [], how: null };
-  try { return { ...fresh, ...JSON.parse(localStorage.getItem(KEEP)) }; } catch { return fresh; }
+  try {
+    const value = { ...fresh, ...JSON.parse(localStorage.getItem(KEEP)) };
+    if (value.historyEnabled !== true) { value.asked = []; value.recent = []; }
+    return value;
+  } catch { return fresh; }
 }
 
 // Where someone probably is when nothing says so: the city of their clock.
@@ -169,6 +199,7 @@ export function createPlacesMode(globe) {
   const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(kept)); } catch { /* private browsing */ } };
   const details = new Map();   // place id → what its own lookup found
   const around = new Map();    // "lat,lng" → the best of every kind there
+  const visited = new Map();   // this browsing session, scoped by origin and kind
   let here = null;             // Nearest: where from
   let front = null;            // Nearest: the page with every kind, kept while its places come in
   let list = null;             // the list that is open: { title, places, from, back, again }
@@ -181,7 +212,7 @@ export function createPlacesMode(globe) {
   document.querySelector(".viewport").append(shot);
   const point = (p) => shot.show(p && leadOf(p));
   const pictures = (places, rows, mine) => findLeads(places, () => rows?.forEach((row, k) => row.setShot(leadOf(places[k]))), () => mine === asked);
-  const howFar = (again) => choices("Distance or time", HOW, (h) => h === how(), (h) => { kept.how = h; keep(); again(); });
+  const howFar = (again) => choices("Distance or time", HOW.map(([id,label])=>[id,tr(label)]), (h) => h === how(), (h) => { kept.how = h; keep(); again(); });
   const today = (new Date().getDay() + 6) % 7;
 
   const nameOf = (h) => h.name || h.city;
@@ -206,7 +237,8 @@ export function createPlacesMode(globe) {
     if (what !== "place" || !name) return false;
     globe.leaveSearch();
     here = c;
-    list = { title: `Places near ${c.city}`, places: [{ id, name: name.slice(0, 160), type, kind: kindOf.get(type) ?? "", lat, lng, km: nicetime.kmBetween(c, { lat, lng }) }], from: c, again: toFront().go };
+    const feature = history.state?.hash === location.hash ? history.state.feature : undefined;
+    list = { title: `${tr("Places near")} ${c.city}`, places: [{ id, feature, name: name.slice(0, 160), type, kind: kindOf.get(type) ?? "", lat, lng, km: nicetime.kmBetween(c, { lat, lng }) }], from: c, again: toFront().go };
     open(0);
     return true;
   }
@@ -232,7 +264,7 @@ export function createPlacesMode(globe) {
   }
 
   function remember(h) {
-    if (h.name === "you") return;
+    if (!kept.historyEnabled || h.name === "you") return;
     const mini = { name: h.name, city: h.city, country: h.country, state: h.state, lat: h.lat, lng: h.lng };
     kept.recent = [mini, ...kept.recent.filter((r) => nameOf(r) !== nameOf(h) || r.country !== h.country)].slice(0, 8);
     keep();
@@ -255,8 +287,8 @@ export function createPlacesMode(globe) {
     const heading = listHeader("Lately");
     const rows = kept.recent.map((r) => past(textRow(nameOf(r), whereLine(r), () => showNear(r, { zoom: true })), nameOf(r), () => heading,
       () => { kept.recent = kept.recent.filter((o) => o !== r); }));
-    globe.showPage(...(here ? upTo({ name: `Places near ${nameOf(here)}`, go: () => showNear(here, { quiet: true }) }) : []), bigTitle("Near where?"),
-      field, textRow("The whole world", "", showWorld),
+    globe.showPage(...(here ? upTo({ name: `${tr("Places near")} ${nameOf(here)}`, go: () => showNear(here, { quiet: true }) }) : []), bigTitle(tr("Near where?")),
+      field, textRow(tr("The whole world"), "", showWorld),
       ...(rows.length ? [heading, ...rows] : []), ...savedRows());
     field.querySelector("input").focus({ preventScroll: true });
     globe.spots([]);
@@ -265,7 +297,7 @@ export function createPlacesMode(globe) {
   // Around where someone is. Anything they press meanwhile wins over an answer that comes later.
   function atMe(no) {
     let mine = ++asked;
-    globe.showPage(bigTitle("Finding where you are…"));
+    globe.showPage(bigTitle(tr("Finding where you are…")));
     whereIAm((spot) => {
       if (mine !== asked) return;
       showNear({ ...cityOf(nicetime.cityFor(spot)), ...spot, name: "you" }, { zoom: true, quiet: true });
@@ -321,12 +353,12 @@ export function createPlacesMode(globe) {
       let wide = await ask("near", { ...spot, wide: true });
       if (wide.partial) { fill(wide.places, false); await pause(8000); wide = await ask("near", { ...spot, wide: true }, "reload").catch(() => wide); }
       if (!wide.partial) around.set(key, wide.places);
-      fill(wide.places, true);
       now.stale = wide.partial; // asked again next time
+      fill(wide.places, true);
     } catch (error) {
       console.warn("Nearest, further out:", error.message);
-      if (now.found.length) fill(now.found, true);
       now.stale = true;
+      if (now.found.length) fill(now.found, true);
     }
     if (!now.found.length) lost();
   }
@@ -353,7 +385,10 @@ export function createPlacesMode(globe) {
     const me = locationButton(nearMe);
     bar.append(howFar(() => now.fill()), me);
     const exactly = here.name === "you" && here.within ? note(`${here.city}. Your position is known to within ${closely(here.within)}.`) : here.why ? note(here.why) : "";
-    page.append(...upTo(here.back), bigTitle("Places near", nameOf(here), askWhere), exactly, brief, bar, street, wait, ...groups, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
+    const missing = el("details", "pl-unlisted");
+    missing.hidden = true;
+    const searchKind = t => showKind(t.type, here, {back:toFront()});
+    page.append(...upTo(here.back), bigTitle(tr("Places near"), nameOf(here), askWhere), exactly, brief, bar, street, wait, ...groups, missing, el("h3", "pl-group", "Every other kind"), kindColumns(REST, (t) => {
       const p = now.found.find((x) => x.type === t.type);
       if (p) open(list.places.indexOf(p)); else showKind(t.type, here, { back: toFront() });
     }, { tiny: true }));
@@ -361,6 +396,9 @@ export function createPlacesMode(globe) {
       const by = new Map(now.found.map((p) => [p.type, p]));
       for (const [type, row] of rows) { row.setPlace(by.get(type)); row.hidden = now.done && !by.has(type); }
       for (const g of groups) g.hidden = now.done && ![...g.querySelectorAll(".pl-kind")].some((row) => !row.hidden);
+      const unlisted = FRONT.flatMap(g=>g.types).filter(t=>!by.has(t.type));
+      missing.hidden = !now.done || !unlisted.length;
+      if (!missing.hidden) missing.replaceChildren(el("summary","pl-more","Look for another kind nearby"),kindColumns([{types:unlisted}],searchKind,{tiny:true}));
       const { places } = frontList(now);
       const open = list?.front === now;
       if (open && at >= 0) at = places.findIndex((p) => keyOf(p) === keyOf(list.places[at]) && p.type === list.places[at].type); // one place can be the nearest of two kinds
@@ -368,6 +406,7 @@ export function createPlacesMode(globe) {
       street.replaceChildren(inThe3dCity(now.here, places));
       const n = [...rows.keys()].filter((type) => by.has(type)).length;
       wait.textContent = !now.done ? `${n} of ${all} kinds of place. Looking ${n ? "further out for the rest" : `around ${nameOf(now.here)}`}…` : places.length ? `${n} kinds of place, the nearest of each.` : `Nothing found around ${nameOf(now.here)}.`;
+      if (now.done && now.stale) wait.textContent = "Some sources didn’t answer. These results are partial.";
       if (now.done) findLeads(places.filter((p) => chosen.has(p.type)), () => {}, () => front === now || list?.front === now);
     };
     list = null;
@@ -378,9 +417,9 @@ export function createPlacesMode(globe) {
   function frontList(now) {
     const by = new Map(now.found.map((p) => [p.type, p]));
     const those = (groups) => groups.flatMap((g) => g.types.map((t) => by.get(t.type)).filter(Boolean)), own = those(FRONT);
-    return { front: now, title: `Places near ${nameOf(now.here)}`, from: now.here, own: own.length, places: [...own, ...those(REST)], again: () => { front = now; here = now.here; drawFront(); } };
+    return { front: now, title: `${tr("Places near")} ${nameOf(now.here)}`, from: now.here, own: own.length, places: [...own, ...those(REST)], again: () => { front = now; here = now.here; drawFront(); } };
   }
-  const toFront = () => { const h = here; return { name: `Places near ${nameOf(h)}`, go: () => showNear(h, { quiet: true }) }; };
+  const toFront = () => { const h = here; return { name: `${tr("Places near")} ${nameOf(h)}`, go: () => showNear(h, { quiet: true }) }; };
 
   // Opens a place, and remembers how far down the list it was.
   function open(k) {
@@ -408,8 +447,9 @@ export function createPlacesMode(globe) {
     globe.showPage(...upTo(back), bigTitle(`${kind} near ${nameOf(h)}`), note("Looking…"));
     try {
       const still = () => mine === asked;
-      await askTwice("kind", { ...spotAt(h), type, limit }, ({ places }) => {
-        if (still()) showList({ title: places.length ? `${kind} near ${nameOf(h)}` : `No ${kind.toLowerCase()} found near ${nameOf(h)}`, places, from: h, back });
+      await askTwice("kind", { ...spotAt(h), type, limit }, ({ places, partial }) => {
+        if (still()) showList({ title: places.length ? `${kind} near ${nameOf(h)}` : `No ${kind.toLowerCase()} found near ${nameOf(h)}`, places, from: h, back,
+          after: partial ? [note("Some sources didn’t answer. These results are partial.")] : [] });
       }, still);
     } catch (error) {
       console.warn("Kind:", error.message);
@@ -420,17 +460,30 @@ export function createPlacesMode(globe) {
   const upTo = (back) => (back ? [openable(Object.assign(document.createElement("div"), { className: "pl-up", textContent: back.name }), back.go)] : []);
 
   function showList(next) {
+    const mode = how();
+    if (mode && next.from && next.places.length && !next.parts && !next.routes?.has(mode)) {
+      (next.routes ??= new Set()).add(mode);
+      const points = [next.from,...next.places.slice(0,40)].map(p=>Number(p.lng).toFixed(5)+","+Number(p.lat).toFixed(5)).join(";");
+      ask("journey",{how:mode,points},"no-store").then(({minutes})=>{
+        if (!minutes?.some(Number.isFinite) || list?.places!==next.places || at!==-1 || mode!==how()) return;
+        minutes.forEach((value,i)=>{ if (Number.isFinite(value)) (next.places[i].times ??= {})[mode]=value; });
+        const y=globe.scroll();
+        showList(next);
+        globe.scroll(y);
+      }).catch(()=>{});
+    }
     list = { ...next, again: next.again ?? (() => showList(next)), left: 0 };
     at = -1;
     globe.setPlace(next.from);
     globe.spots(next.from ? [] : next.places);
     shot.show(null);
+    const ordered = next.places.every(p=>Number.isFinite(p.times?.[mode])) ? [...next.places].sort((a,b)=>a.times[mode]-b.times[mode]) : next.places;
     const line = (p, options) => placeRow(p, () => open(next.places.indexOf(p)), { ...options, how: how(), onPoint: point });
-    const made = new Map(next.places.map((p) => [p, line(p, { kind: next.parts ? false : next.mixed })]));
+    const made = new Map(ordered.map((p) => [p, line(p, { kind: next.parts ? false : next.mixed })]));
     const rows = next.parts ? next.parts.flatMap((part) => [openable(el("h3", "pl-group", part.title), part.go), ...part.places.map((p) => made.get(p))]) : [...made.values()];
     const page = el("article", next.places.length && next.from ? "pl-list pl-tall" : "pl-list"), bar = el("div", "pl-bar");
     if (next.from && next.places.length) bar.append(howFar(() => { const y = globe.scroll(); showList(next); globe.scroll(y); }), inThe3dCity(next.from, next.places));
-    page.append(...upTo(next.back), bigTitle(next.title), bar, ...rows, ...(next.after ?? []));
+    page.append(...upTo(next.back), bigTitle(next.title), ...(next.scope ? [note(next.scope)] : []), bar, ...rows, ...(next.after ?? []));
     globe.showPage(page);
     next.places.forEach((p) => made.get(p).setShot(leadOf(p)));
     pictures(next.places, [...made.values()], asked);
@@ -453,6 +506,10 @@ export function createPlacesMode(globe) {
 
   function showPlace(k, { zoom = true } = {}) {
     const mine = ++asked, p = list.places[k], same = el("div", "pl-same");
+    // An unidentified building is a real map selection, not a request for
+    // an article about the nearest named attraction.
+    const inspectOnly = p.feature?.unnamed || (p.type === "building" && p.name === "Building");
+    if (inspectOnly) details.set(keyOf(p), {});
     const initial = p.summary ? { ...p, ...told(p.story, p.summary) } : p;
     at = k;
     address("place", `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, p.type || "-", p.name, p.id || "");
@@ -471,14 +528,23 @@ export function createPlacesMode(globe) {
       showPlace(k);
     };
     const schedule = globe.schedule(), eventNow = new Date();
+    const refreshHours = async () => {
+      if (mine !== asked) return;
+      const fresh = await ask("place", { id: p.id, name: p.name, ...spotAt(p), openOnly: true });
+      if (mine !== asked) return;
+      const known = details.get(keyOf(p));
+      if (!known) return;
+      Object.assign(known, { openNow: fresh.openNow, openUntil: fresh.openUntil });
+      return known;
+    };
     const draw = (loading = false) => {
       if (mine !== asked) return;
       const scroll = globe.scroll();
       const more = known();
       const venue = { ...p, local: more?.local ?? p.local, names: more?.names ?? p.names };
       globe.showPage((trial?.isOn() ? trial.placePage : placePage)(initial, {
-        again: redraw, looking,
-        eventDay: schedule.day, eventNow, events: eventsAt(venue, schedule.events, schedule.day, eventNow), onEvent: globe.openEvent,
+        again: redraw, looking, refreshHours,
+        eventDay: schedule.day, eventNow, events: inspectOnly ? [] : eventsAt(venue, schedule.events, schedule.day, eventNow), onEvent: globe.openEvent,
         onNear: () => globe.nearPlace({ ...globe.place(), name: p.name, back: { name: `Back to ${p.name}`, go: backHere } }),
         up: { name: list.title, go: backToList }, today, from: list.from && (list.from.name ?? `the middle of ${list.from.city}`), more, loading, weather,
         at: k - span(k)[0], of: span(k)[1] - span(k)[0], onStep: step, onBack: ahead > 0, onClose: backToList, saved: isSaved(p), onSave: () => toggle(p),
@@ -497,7 +563,7 @@ export function createPlacesMode(globe) {
       const show = (d) => { // what our lookup knows, and what Wikipedia adds to it
         const kept = { ...details.get(keyOf(p)), ...d };
         looking = !wiki;
-        details.set(keyOf(p), { ...kept, ...told(kept.story, kept.summary, wiki?.summary), wikipedia: kept.wikipedia || wiki?.wikipedia, photos: wiki?.photos?.length ? wiki.photos : kept.photos });
+        details.set(keyOf(p), { ...kept, ...told(kept.story, kept.summary, wiki?.summary), wikipedia: wiki?.wikipedia || kept.wikipedia, photos: wiki?.photos?.length ? wiki.photos : kept.photos });
         draw(!wiki);
       };
       askTwice("place", { id: p.id, name: p.name, ...spotAt(p) }, (d) => {
@@ -507,14 +573,22 @@ export function createPlacesMode(globe) {
       }).catch((error) => { console.warn("Place:", error.message); wiki ??= {}; show({}); });
     }
     // More of the same, when the list itself is one of each kind.
-    if (list.from && p.type && new Set(list.places.map((x) => x.type)).size > 1) {
+    if (list.from && kindOf.has(p.type) && (list.alternatives || new Set(list.places.map((x) => x.type)).size > 1)) {
       const { from, title } = list, back = { name: title, go: backToList };
-      ask("kind", { ...spotAt(from), type: p.type, limit: 6 }).then(({ places }) => {
-        const others = places.filter((x) => keyOf(x) !== keyOf(p) && x.name !== p.name).slice(0, 5);
-        if (mine !== asked || !others.length) return;
+      const key = JSON.stringify([spotAt(from), p.type]);
+      if (!visited.has(key)) visited.set(key,new Set());
+      const seen = visited.get(key);
+      seen.add(alternativeKey(p));
+      if (visited.size > 64) visited.delete(visited.keys().next().value);
+      const pool = list.alternatives ? Promise.resolve(list.alternatives) :
+        ask("kind", { ...spotAt(from), type: p.type, limit: 20, openOnly: true }).then(r=>r.places);
+      pool.then(places => {
+        if (mine !== asked) return;
+        const others = unseenPlaces(places,p,seen).slice(0,5);
         const every = () => showKind(p.type, from, { back });
-        const rows = others.map((x, n) => placeRow(x, () => { list = { title: `${p.kind} near ${nameOf(from)}`, places: others, from, again: every }; open(n); }, { kind: false, how: how() }));
-        same.replaceChildren(el("h3", "pl-group", "Another choice"), ...rows, openable(el("div", "pl-act", `Every ${p.kind.toLowerCase()} near ${nameOf(from)}`), every));
+        const rows = others.map((x, n) => placeRow(x, () => { list = { title: `${p.kind} near ${nameOf(from)}`, places: others, alternatives:places, from, again: every }; open(n); }, { kind: false, how: how() }));
+        const all = openable(el("div", "pl-act", `See the list near ${nameOf(from)}`), every);
+        same.replaceChildren(...(rows.length ? [el("h3", "pl-group", "Another choice"), ...rows] : []),all);
         trial?.resettle();
         rows.forEach((row, n) => row.setShot(leadOf(others[n])));
         pictures(others, rows, mine);
@@ -529,10 +603,10 @@ export function createPlacesMode(globe) {
     setTimeout(async () => {
       if (mine !== asked) return;
       try {
-        const d = await ask("place", { id: next.id, name: next.name, ...spotAt(next) });
+        const d = await ask("place", { id: next.id, name: next.name, ...spotAt(next), openOnly: true });
         if (d.partial || mine !== asked) return;
         const wiki = await wikiFor({ ...next, ...d, lat: next.lat, lng: next.lng });
-        if (!details.has(keyOf(next))) details.set(keyOf(next), { ...d, ...told(d.summary, wiki.summary), wikipedia: d.wikipedia || wiki.wikipedia, photos: wiki.photos?.length ? wiki.photos : d.photos });
+        if (!details.has(keyOf(next))) details.set(keyOf(next), { ...d, ...told(d.summary, wiki.summary), wikipedia: wiki.wikipedia || d.wikipedia, photos: wiki.photos?.length ? wiki.photos : d.photos });
         const first = details.get(keyOf(next)).photos?.[0];
         if (first) new Image().src = first.src;
       } catch { /* it is asked again when it is opened */ }
@@ -586,7 +660,7 @@ export function createPlacesMode(globe) {
     const slot = el("div");
     slot.hidden = true;
     if (city) slot.addEventListener("click", (e) => { if (e.target.closest(".cb-title")) folded = slot.querySelector("details").open; });
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.83").then((m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2027.84").then((m) => {
       const i = nicetime.cityFor(at);
       return m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent, { open: city && !folded });
     }).catch((error) => console.warn("No facts about this city", error));
@@ -600,7 +674,7 @@ export function createPlacesMode(globe) {
     if (area && !area.state) return { area };
     const part = (await loadProvinces()).find((r) => r.keys.includes(q));
     // New York is the city, Tuscany the region, and Québec too, since Montréal is its largest city
-    if (part && part.cities[0] !== exact) return { area: { name: part.name, cities: part.cities } };
+    if (part && part.cities[0] !== exact) return { area: { name: part.name, boundary:part.boundary, cities: part.cities } };
     const landmark = await landmarkNamed(text, exact == null ? null : cityOf(exact));
     if (landmark) return { city: landmark };
     if (exact != null) return { city: cityOf(exact) };
@@ -627,8 +701,10 @@ export function createPlacesMode(globe) {
     list = null;
     at = -1;
     address("anywhere", text);
-    kept.asked = [text, ...kept.asked.filter((q) => simple(q) !== simple(text))].slice(0, 6);
-    keep();
+    if (kept.historyEnabled) {
+      kept.asked = [text, ...kept.asked.filter((q) => simple(q) !== simple(text))].slice(0, 6);
+      keep();
+    }
     const back = { name: "Places", go: () => here ? showNear(here, { zoom: true }) : showWorld() };
     globe.showPage(...upTo(back), bigTitle("Looking…"));
     try {
@@ -674,19 +750,34 @@ export function createPlacesMode(globe) {
     globe.setPlace(null);
     globe.flyTo(nicetime.around(area.cities ?? cities));
     if (!kind) { showList({ title: `Pick a city in ${area.name}`, places: [], from: null, back, after: cities.map((c) => textRow(c.city, whereLine(c), () => run(`${what} in ${c.city}`))) }); return; }
+    const code = area.boundary || (!area.cities && area.country && !area.state && nicetime.codeOf(nicetime.largest(area)[0]));
+    if (code) {
+      globe.showPage(...upTo(back), bigTitle(kind.kind+" in "+area.name), note("Looking across "+area.name+"…"));
+      try {
+        const region=await ask("area",{type:kind.type, code});
+        if (mine!==asked) return;
+        if (region.places?.length) {
+          showList({title:kind.kind+" in "+area.name,places:region.places,from:null,back,
+            scope:"OpenStreetMap · Most documented first. "+(region.partial ? "Showing a selection of up to 100." : "Coverage varies.")});
+          return;
+        }
+      } catch { if (mine!==asked) return; }
+    }
     // Each city's answer is shown as it comes.
     const name = `${kind.kind} in ${area.name}`, parts = cities.map((c) => ({ title: c.city, places: null, go: () => showKind(kind.type, c, { back: { name, go: () => run(`${what} in ${area.name}`) }, zoom: true }) }));
     const show = () => {
       const full = parts.filter((p) => p.places?.length), waiting = parts.filter((p) => !p.places).map((p) => p.title), scroll = globe.scroll();
       if (!full.length && !waiting.length && parts.some((p) => p.slow)) { failed(`Couldn't look for ${kind.kind.toLowerCase()} in ${area.name}`, () => run(`${what} in ${area.name}`)); return; }
       showList({
-        title: full.length || waiting.length ? name : `No ${kind.kind.toLowerCase()} found in ${area.name}`, parts: full, places: full.flatMap((p) => p.places), from: null, back,
+        title: full.length || waiting.length ? name : `No ${kind.kind.toLowerCase()} found around these cities`, parts: full, places: full.flatMap((p) => p.places), from: null, back,
+        scope: `Around ${parts.map(p=>p.title).join(", ")}. Up to three per city. Results can cross regional borders.` + (parts.some(p=>p.slow) ? " Some sources didn’t answer." : ""),
         again: () => { mine = ++asked; show(); }, after: waiting.length ? [note(`Looking in ${waiting.join(", ")}…`)] : [],
       });
       globe.scroll(scroll);
     };
     show();
-    await Promise.all(cities.map((c, k) => askTwice("kind", { ...spotAt(c), type: kind.type, limit: 3 }, ({ places }) => {
+    await Promise.all(cities.map((c, k) => askTwice("kind", { ...spotAt(c), type: kind.type, limit: 3 }, ({ places, partial }) => {
+      parts[k].slow = !!partial;
       parts[k].places = places.map((p) => ({ ...p, city: c.city }));
       if (mine === asked) show();
     }).catch((error) => { console.warn("Kind:", error.message); parts[k].slow = true; parts[k].places ??= []; if (mine === asked) show(); })));
@@ -727,7 +818,7 @@ export function createPlacesMode(globe) {
     const q = simple(text);
     if (q.length < 3) return [];
     const whole = nicetime.findAreas(text).filter((a) => a.country && !a.state);
-    return [...whole, ...parts.filter((r) => r.keys.some((k) => k.startsWith(q))).slice(0, 5).map((r) => ({ name: r.name, cities: r.cities, country: nicetime.countryByCode(r.code)?.country }))];
+    return [...whole, ...parts.filter((r) => r.keys.some((k) => k.startsWith(q))).slice(0, 5).map((r) => ({ name: r.name, boundary:r.boundary, cities: r.cities, country: nicetime.countryByCode(r.code)?.country }))];
   }
 
   // A country is too large to be near to: its largest cities are offered instead.
@@ -815,7 +906,14 @@ export function createPlacesMode(globe) {
       else if (list?.from) list.again?.();
       globe.scroll(y);
     },
-    kept: { saved: () => kept.saved, toggle }, // for the Me page
+    kept: { saved: () => kept.saved, toggle,
+      historyEnabled: () => kept.historyEnabled === true,
+      setHistory(on) {
+        kept.historyEnabled = on;
+        if (!on) { kept.recent = []; kept.asked = []; }
+        keep();
+      }
+    }, // for the Me page
     openSaved(p) { address("place", `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, p.type || "-", p.name, p.id || ""); },
     pickedCity: pickCity,
     pickedPlace(p) { const k = list?.places.findIndex((x) => x.lat === p.lat && x.lng === p.lng && x.name === p.name) ?? -1; open(k); },

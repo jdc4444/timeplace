@@ -361,6 +361,20 @@ export function weatherDay(e, day) {
   return day >= a && day <= b ? day : a;
 }
 
+// A performance has its own civil date, even when it belongs to the previous
+// evening's programme. Only the temperature grid is bounded to the edition.
+export function eventScene(e, slot, fallbackDay) {
+  // Live results drop finished shows. A visit to their detail page still
+  // depicts that day's programme without making the show current again.
+  if (!slot.show && !slot.hours && Number.isInteger(slot.day)) {
+    slot = eventSlot(e, { day: slot.day });
+  }
+  if (slot.show) return { date: slot.show.at.slice(0, 10), time: slot.show.at.slice(11, 16), zone: e.zone };
+  const day = weatherDay(e, slot.day ?? fallbackDay);
+  const overnight = e.endTime && e.endTime < e.time;
+  return { date: overnight && slot.hours ? e.start : isoDay(day), time: slot.hours ? e.time : undefined, zone: e.zone };
+}
+
 export const isRunning = (e, day) => {
   const s = span(e);
   return !!s && day >= s[0] && day <= s[1];

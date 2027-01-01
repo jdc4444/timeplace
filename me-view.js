@@ -1,13 +1,16 @@
+import { refreshSources } from "./source-note.js?v=2027.84";
+import { t as tr, language, languages, setLanguage, locale } from "./app-language.js?v=2027.84";
+import {readViews,cameras,imported} from "./camera-transfer.js?v=2027.84";
 // The Me page: a few questions, one to a page, what they say together, and everything kept with ♡.
 // It opens over any mode like Sources does, and closing it leaves the mode, the place and the day as they were.
 import * as you from "./about-you.js?v=2027.41";
 import { cityField, NOT_PLACED } from "./city-field.js?v=2027.70";
-import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.49";
-import { choices, heart } from "./nicetime-view.js?v=2027.77";
-import { el, listHeader, openable } from "./panel.js?v=2027.77";
+import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
+import { choices, heart } from "./nicetime-view.js?v=2027.84";
+import { el, openable } from "./panel.js?v=2027.84";
 
-const TITLE = "Me";
-const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.53", import.meta.url).href });
+const listHeader = text => el("h3", "me-section", tr(text));
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.84", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
 document.head.append(looks);
 
@@ -28,7 +31,7 @@ const DOES = { home: "Events opens with this city, and Near me in Weather starts
   vibe: "Ask the search bar where to go: Metropolis and Countryside count. The others are kept, but not used yet." };
 const LATER = "Kept for you. Not used yet.";
 
-const button = (className, text, onPress) => { const b = el("button", className, text); b.type = "button"; b.addEventListener("click", onPress); return b; };
+const button = (className, text, onPress) => { const b = el("button", className, tr(text)); b.type = "button"; b.addEventListener("click", onPress); return b; };
 
 // `weather` and `places` keep their own part of this page: see about() in nicetime-mode.js and kept() in places-mode.js.
 export async function createMe(panel, { weather, places, openCity, openPlace, openEvent, close }) {
@@ -42,41 +45,140 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     : q.id === "energy" ? you.energyName(a.energy) : q.id === "caution" ? you.nameOf("caution", a.caution) : a[q.id].map((v) => you.nameOf(q.id, v)).join(", ");
 
   function show(title, ...nodes) {
-    const head = el("h2", "fi-name", title);
+    const head = el("h2", "fi-name", tr(title));
     head.tabIndex = -1;
-    panel.replaceChildren(button("fi-link src-back", "Close", close), head, ...nodes.filter(Boolean));
+    const header = el("div", "me-heading");
+    header.append(head, button("fi-link src-back", "Close", close));
+    panel.replaceChildren(header, ...nodes.filter(Boolean));
     panel.scrollTop = 0;
     head.focus({ preventScroll: true });
   }
 
   // ── The front page ──
 
+  const sources = el("details", "preference-sources");
+  const credits = typeof document.getElementById === "function" ? document.getElementById("sources-panel") : null;
+  if (credits) {
+    credits.hidden = false;
+    sources.append(el("summary", "", tr("Sources")), credits);
+    sources.addEventListener("toggle", () => {
+      if (sources.open) refreshSources(credits);
+      if (sources.open && sources.isConnected) sources.scrollIntoView({block:"start"});
+    });
+  }
+  function languageField() {
+    const field = el("label", "me-language"), select = el("select");
+    for (const [code, name] of languages) {
+      const option = el("option", "", name);
+      option.value = option.lang = code;
+      select.append(option);
+    }
+    select.value = language();
+    select.addEventListener("change", () => {
+      setLanguage(select.value);
+      front();
+      panel.querySelector(".me-language select").focus({preventScroll:true});
+    });
+    field.append(el("span", "", tr("App language")), select);
+    return field;
+  }
+  function privacy() {
+    const control = el("label", "me-history"), box = el("input");
+    box.type = "checkbox";
+    box.checked = places.historyEnabled?.() ?? false;
+    box.addEventListener("change", () => {
+      places.setHistory?.(box.checked);
+      privacyNote.textContent = storageMessage();
+    });
+    control.append(box, el("span", "", tr("Remember recent places and searches")));
+    return control;
+  }
+  const privacyNote = el("p", "fi-note me-privacy");
+  privacyNote.setAttribute("role","status");
+  function storageMessage() {
+    try {
+      const key = "small-world.write-test";
+      localStorage.setItem(key,"1");
+      localStorage.removeItem(key);
+      return tr("Preferences and favorites are saved in this browser.");
+    } catch { return tr("Storage is blocked. Changes last until you reload."); }
+  }
   function front() {
+    if (credits) refreshSources(credits);
+    if (credits) sources.firstChild.textContent = tr("Sources");
+    privacyNote.textContent = storageMessage();
     const a = all(), questions = you.asked(), open = questions.filter((q) => !has(q, a)), words = you.inWords(a, { between: between() });
     const rows = questions.map((q) => {
       const row = openable(el("div", "me-row"), () => { alone = true; question(q); });
-      row.append(el("div", "fi-date", q.ask), el("div", has(q, a) ? "me-said" : "me-said me-none", has(q, a) ? said(q, a) : "Not answered"));
+      row.append(el("div", "fi-date", tr(q.ask)), el("div", has(q, a) ? "me-said" : "me-said me-none", has(q, a) ? said(q, a) : tr("Not answered")));
       return row;
     });
     const none = open.length === questions.length;
     const lastAnswered = questions.findLastIndex((q) => has(q, a));
     const unfinished = !none && !you.isDone() && open.length > 0 && lastAnswered < questions.length - 1;
     const resumeAt = unfinished ? (questions[lastAnswered + 1] ?? open[0]) : null;
-    show(TITLE,
-      el("p", none ? "fi-note" : "me-words", none ? "A few questions about how you like to travel. Skip any of them." : words),
+    show("Preferences",
+      el("p", none ? "fi-note" : "me-words", none ? tr("Tell us how you like to travel. You can skip any question.") : words),
       none ? button("me-go", "Start", () => { you.finish(false); alone = false; question(questions[0]); })
         : unfinished ? button("me-go", "Continue", () => { alone = false; question(resumeAt); }) : null,
-      listHeader("Units"), choices("Units", SYSTEMS, (u) => units() === u, (u) => { setUnits(u); front(); }),
+      languageField(),
+      language() === "en" ? null : el("p","fi-note",tr("Some content and search examples are in English.")),
+      listHeader("Units"), choices(tr("Units"), SYSTEMS.map(([id,name])=>[id,tr(name)]), (u) => units() === u, (u) => { setUnits(u); front(); }),
       ...(none ? [] : [listHeader("Your answers"), ...rows]),
-      ...saved(),
-      el("p", "fi-note", "All of this stays in this browser."),
-      none ? null : forget());
+      ...saved(), cameraFiles(),
+      none ? null : forget(),
+      listHeader("Privacy"), privacy(), privacyNote,
+      credits ? sources : null);
+  }
+
+  function cameraFiles() {
+    const box=el("details","me-cameras"), result=el("p","fi-date");
+    let views;
+    try {views=readViews(localStorage);} catch {return null;}
+    box.append(el("summary","fi-link","Saved 3D views"));
+    if (Object.keys(views).length) box.append(button("fi-link","Export views",()=>{
+      const link=el("a");
+      link.download="world-cameras.json";
+      link.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,views})],{type:"application/json"}));
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+    }));
+    const file=el("input");
+    file.type="file"; file.accept="application/json,.json"; file.hidden=true;
+    file.onchange=async()=>{
+      try {
+        const f=file.files[0];
+        if (!f || f.size>1e6) throw Error();
+        const data=JSON.parse(await f.text());
+        const added=cameras(data.version===1?data.views:data);
+        const count=Object.keys(added).length;
+        if (!count) throw Error();
+        const merged={...cameras(JSON.parse(localStorage.getItem(imported))),...added};
+        if (Object.keys(merged).length>2000) throw Error();
+        localStorage.setItem(imported,JSON.stringify(merged));
+        front();
+        const details=panel.querySelector(".me-cameras");
+        details.open=true;
+        details.querySelector("p").textContent=count+" views imported. Reopen a place to use its view.";
+      } catch {result.textContent="Couldn’t import these views. Choose a camera JSON file under 1 MB.";}
+    };
+    box.append(file,button("fi-link","Import views",()=>file.click()));
+    if (localStorage.getItem(imported)) {
+      const reset=button("fi-link","Reset imported views",()=>{
+        if (!reset.dataset.ready) {reset.dataset.ready="1";reset.textContent="Remove imported views?";return;}
+        localStorage.removeItem(imported);
+        front();
+      });
+      box.append(reset);
+    }
+    box.append(result);
+    return box;
   }
 
   // Two presses, because it can't be undone.
   function forget() {
     const b = button("fi-link me-forget", "Clear my answers", () => {
-      if (!b.dataset.sure) { b.dataset.sure = "yes"; b.textContent = "Clear them? Press again. What you saved stays."; return; }
+      if (!b.dataset.sure) { b.dataset.sure = "yes"; b.textContent = tr("Clear them? Press again. What you saved stays."); return; }
       you.clearAnswers();
       weather.clear();
       front();
@@ -93,14 +195,14 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       r.append(words, heart(name, true, onHeart));
       return r;
     };
-    const day = (iso) => new Date(`${iso.slice(0, 10)}T12:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const day = (iso) => new Date(`${iso.slice(0, 10)}T12:00`).toLocaleDateString(locale(), { month: "short", day: "numeric" });
     const groups = [
       ["Events", you.savedEvents().map((e) => row(e.name, [e.city, e.start && (e.end && e.end !== e.start ? `${day(e.start)} – ${day(e.end)}` : day(e.start))].filter(Boolean).join(" · "), () => openEvent(e), () => you.toggleEvent(e)))],
       ["Cities and countries", weather.saved().map((s) => row(s.name, [s.state, s.kind === "city" ? s.country : s.region].filter((x) => x && x !== s.name).join(", "), () => openCity(s), () => weather.toggle(s)))],
       ["Places", places.saved().map((p) => row(p.name, [p.type && p.type[0].toUpperCase() + p.type.slice(1).replaceAll("_", " "), p.city].filter(Boolean).join(" · "), () => openPlace(p), () => places.toggle(p)))],
     ].filter(([, rows]) => rows.length);
-    if (!groups.length) return [listHeader("Saved"), el("p", "fi-note", "Press ♡ beside a city, a place or an event to keep it here.")];
-    return groups.flatMap(([name, rows]) => [listHeader(`Saved · ${name}`), ...rows]);
+    if (!groups.length) return [listHeader("Saved"), el("p", "fi-note", tr("Tap ♡ to save cities, places and events here."))];
+    return groups.flatMap(([name, rows]) => [listHeader(`${tr("Saved")} · ${tr(name)}`), ...rows]);
   }
 
   // ── One question ──

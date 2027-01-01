@@ -1609,33 +1609,37 @@ input {
   }
   .rain-credit { left: 16px; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 
+  /* The results column follows the same safe area as search and the mode tabs. */
+  .viewport {
+    --column-inset: max(clamp(20px, 4vh, 50px), calc(env(safe-area-inset-top, 0px) + clamp(10px, 2vh, 30px) + 1rem));
+  }
   /* Festival list */
   .festival-info {
-    top: calc(clamp(20px, 4vh, 50px) + 7rem);
+    top: calc(var(--column-inset) + 7rem);
     left: 16px;
     right: 16px;
     max-width: none;
-    max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 7rem - 112px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - var(--column-inset) - 7rem - 112px - env(safe-area-inset-bottom, 0px));
     pointer-events: auto;
     -webkit-overflow-scrolling: touch;
   }
 
   .no-filters .festival-info {
-    top: calc(clamp(20px, 4vh, 50px) + 5.4rem);
-    max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 5.4rem - 112px - env(safe-area-inset-bottom, 0px));
+    top: calc(var(--column-inset) + 5.4rem);
+    max-height: calc(100dvh - var(--column-inset) - 5.4rem - 112px - env(safe-area-inset-bottom, 0px));
   }
 
   .sources-panel {
-    top: calc(clamp(20px, 4vh, 50px) + 5.4rem);
+    top: calc(var(--column-inset) + 5.4rem);
     left: 16px;
     right: 16px;
     width: auto;
     max-width: none;
-    max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 5.4rem - 140px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - var(--column-inset) - 5.4rem - 140px - env(safe-area-inset-bottom, 0px));
   }
 
   .in-nicetime .festival-info {
-    max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 7rem - 140px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - var(--column-inset) - 7rem - 140px - env(safe-area-inset-bottom, 0px));
   }
 
   /* A page starts short, with the globe under it, and opens up as it is read */
@@ -1644,7 +1648,7 @@ input {
   }
 
   .viewport.nt-list-open .festival-info.is-page {
-    max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 7rem - 140px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - var(--column-inset) - 7rem - 140px - env(safe-area-inset-bottom, 0px));
   }
 
   .zoom {

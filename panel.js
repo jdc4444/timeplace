@@ -1,10 +1,12 @@
+import { sourceNote } from "./source-note.js?v=2027.84";
+import { language, locale } from "./app-language.js?v=2027.84";
 import { eventSlot } from "./event-time.js?v=2027.25";
 import { canPreload } from "./city-preload.js?v=2027.77";
 // Event list rows and the single-event view. Everything is set as text, never
 // as HTML, because names and descriptions come from outside sources.
 import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.25";
 import { rarityBadge } from "./event-rank.js?v=2027.25";
-import { ACCESS_LABELS, accessLine, placeLine, statusLabel, showLine, timeLine } from "./events.js?v=2027.25";
+import { sourcesOf, ACCESS_LABELS, accessLine, placeLine, statusLabel, showLine, timeLine } from "./events.js?v=2027.84";
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -17,6 +19,7 @@ export function dateLine(e) {
   const day = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
   const s = day(e.start), t = day(e.end || e.start);
   const full = { month: "long", day: "numeric", year: "numeric" };
+  if (language() !== "en" && +s <= +t) return new Intl.DateTimeFormat(locale(),full).formatRange(s,t);
   if (+s === +t) return s.toLocaleDateString("en-US", full);
   if (s.getFullYear() !== t.getFullYear()) return `${s.toLocaleDateString("en-US", full)} – ${t.toLocaleDateString("en-US", full)}`;
   const month = s.toLocaleDateString("en-US", { month: "long" });
@@ -88,17 +91,25 @@ export function eventRow(e, { context, tags, onOpen }) {
 }
 
 // The way into the 3D city, from an event, a city or a place.
-export function streetLink(what, onStreet, place) {
+export function streetLink(what, onStreet, place, scene) {
   // The place page redraws when weather, hours and photos resolve. Carry
   // its existing viewer through that synchronous DOM replacement.
   const key = JSON.stringify([what, place.lat, place.lng, place.name, place.id]);
+  const clock = scene && JSON.stringify([scene.date, scene.time, scene.zone]);
   const previous = document.querySelector?.("sw-city-browser");
   if (what !== "City" && previous?.previewKey === key) {
     previous.openStreet = onStreet;
+    if (previous.sceneClock !== clock) {
+      previous.sceneClock = clock;
+      if (previous.classList.contains("requested")) queueMicrotask(() => {
+        if (previous.isConnected) previous.openStreet(previous, false).catch(() => previous.retry?.());
+      });
+    }
     return previous;
   }
   const host = el("sw-city-browser", "sw-preview");
   host.previewKey = key;
+  host.sceneClock = clock;
   // A page drawn again keeps its open map open, rather than opening it once more.
   if (previous?.previewKey === key && previous.classList.contains("ready")) host.classList.add("ready");
   host.openStreet = onStreet;
@@ -121,7 +132,7 @@ export function streetLink(what, onStreet, place) {
 
 const STAGES = ["venue_stage", "fan_zone", "public_viewing"];
 
-export function eventView(e, { context, tags, weather, heart, parent, programme, plan, related = [], onOpen, onClose, onStreet, onVenue }) {
+export function eventView(e, { context, tags, weather, heart, parent, programme, plan, related = [], onOpen, onClose, onStreet, onVenue, scene }) {
   const view = document.createDocumentFragment();
   const name = openable(el("h2", "fi-name", e.name), onClose);
   name.setAttribute("aria-label", `${e.name}. Back to the list`);
@@ -173,7 +184,7 @@ export function eventView(e, { context, tags, weather, heart, parent, programme,
   if (unsure) view.append(el("div", "fi-status", unsure));
   if (weather) view.append(el("div", "fi-weather", weather));
   if (plan) view.append(plan);
-  view.append(streetLink(["building", "entrance"].includes(e.coordPrecision) ? "Building" : e.coordPrecision && e.coordPrecision !== "city" ? "Site" : "City", onStreet, e));
+  view.append(streetLink(["building", "entrance"].includes(e.coordPrecision) ? "Building" : e.coordPrecision && e.coordPrecision !== "city" ? "Site" : "City", onStreet, e, scene));
 
   if (tags.length) view.append(tagRow(tags));
   if (e.desc) view.append(el("p", "fi-desc", e.desc));
@@ -191,15 +202,23 @@ export function eventView(e, { context, tags, weather, heart, parent, programme,
   group("Where it happens", programme.filter((item) => STAGES.includes(item.role)));
   group("Programme", programme.filter((item) => !STAGES.includes(item.role)));
   group("Also around it", related);
+  const references = sourcesOf(e).map(({ href, host }) => {
+    const a = el("a", "", host);
+    a.href = href;
+    a.target = "_blank";
+    a.rel = "noopener";
+    return a;
+  });
+  if (references.length) view.append(sourceNote(...references.flatMap((a, i) => i ? [" · ", a] : [a])));
   return view;
 }
 
 export const listHeader = (text) => el("div", "fi-search-header", text);
-export const dayName = (day) => dayDate(day).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+export const dayName = (day) => dayDate(day).toLocaleDateString(locale(), { month: "long", day: "numeric" });
 export const duration = (e) => { const [a, b] = span(e); return b - a + 1; };
 
 const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2027, m, 1));
-export const monthName = (m) => MONTHS[m].toLocaleDateString("en-US", { month: "long" });
+export const monthName = (m) => MONTHS[m].toLocaleDateString(locale(), { month: "long" });
 
 // ── Nearest and Anywhere ──
 

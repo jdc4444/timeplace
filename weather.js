@@ -64,15 +64,15 @@ export function weatherVintage(day, manifest, forecast, now = Date.now()) {
     return { tier: "forecast", label: `16-day forecast (${forecast.model})`, run: forecast.run };
   }
   if (manifest?.horizons) {
-    const { ifsEnd, seas5End } = manifest.horizons;
-    if (ifsEnd && iso <= ifsEnd && manifest.generatedAt && now - Date.parse(manifest.generatedAt) <= MAX_AGE) {
+    const { ifsStart, ifsEnd, seas5Start, seas5End } = manifest.horizons;
+    if (ifsEnd && (!ifsStart || iso>=ifsStart) && iso <= ifsEnd && manifest.generatedAt && now - Date.parse(manifest.generatedAt) <= MAX_AGE) {
       return { tier: "forecast", label: "16-day forecast (ECMWF IFS 0.25°)", run: manifest.generatedAt };
     }
-    if (seas5End && iso <= seas5End) {
+    if (seas5End && (!seas5Start || iso>=seas5Start) && iso <= seas5End) {
       return { tier: "seasonal", label: "Seasonal outlook (ECMWF SEAS5)", run: manifest.generatedAt };
     }
   }
-  return { tier: "normals", label: "20-yr climate normal (ERA5 2006–2026)", run: manifest?.generatedAt || null };
+  return { tier: "normals", label: "20-yr climate normal (ERA5 2006–2025)", run: manifest?.generatedAt || null };
 }
 
 export const forecastTemps = (forecast, i) => forecast.temps.subarray(i * NUM_POINTS, (i + 1) * NUM_POINTS);

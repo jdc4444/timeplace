@@ -3,7 +3,7 @@
 
 import { YEAR } from "./calendar.js?v=2027.25";
 import { HOLIDAYS } from "./holidays.js?v=2027.25";
-import { certaintyRank, inferAccess } from "./events.js?v=2027.25";
+import { certaintyRank, inferAccess } from "./events.js?v=2027.84";
 import {
   COUNTRY_REGIONS,
   SUBREGION_ALIASES,
@@ -146,6 +146,8 @@ ALL_COUNTRIES_LOWER.set("states", "USA");
 // ── Well-known city names (from the festival dataset's most common cities) ──
 // Used to extract city queries like "new york", "rio", "tokyo" from search text
 const KNOWN_CITIES = new Map([
+  ["new york city", "New York"], ["cdmx", "Mexico City"],
+  ["saigon", "Ho Chi Minh City"], ["hcmc", "Ho Chi Minh City"], ["ho chi minh city", "Ho Chi Minh City"],
   ["new york", "New York"], ["rio de janeiro", "Rio de Janeiro"], ["rio", "Rio de Janeiro"],
   ["tokyo", "Tokyo"], ["kyoto", "Kyoto"], ["bangkok", "Bangkok"], ["danang", "Da Nang"],
   ["london", "London"], ["barcelona", "Barcelona"], ["madrid", "Madrid"],

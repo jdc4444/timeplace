@@ -2,12 +2,20 @@
 const KEEP = "small-world.trips";
 const fresh = () => ({ stops: [], start: null, origin: null, back: true });
 const number = Number.isFinite;
+const ranges = {total:1e10, daily:1e8, transport:1e10, minimum:90,buffer:720};
+export function limits(input) {
+  return Object.fromEntries(Object.entries(ranges).flatMap(([key,max])=>{
+    const n = input?.[key];
+    return number(n) && n >= 0 && n <= max && (!["minimum","buffer"].includes(key) || Number.isInteger(n)) ? [[key,n]] : [];
+  }));
+}
 const place = (p) => (p && typeof p.name === "string" && number(p.lat) && number(p.lng) ? { name: p.name, country: p.country ?? "", lat: p.lat, lng: p.lng } : null);
 
 export function read(text) {
   let kept = null;
   try { kept = JSON.parse(text); } catch { /* as if nothing was kept */ }
   const trips = (Array.isArray(kept?.trips) ? kept.trips : []).map((t) => ({
+    ...(t?.limits && {limits:limits(t.limits)}),
     stops: (Array.isArray(t?.stops) ? t.stops : []).map((s) => place(s) && { ...place(s), nights: Math.max(0, Math.min(90, Math.round(number(s.nights) ? s.nights : 2))), ...(typeof s.event === "string" && { event: s.event }) }).filter(Boolean),
     start: /^2027-\d\d-\d\d$/.test(t?.start) ? t.start : null, origin: place(t?.origin), back: t?.back !== false,
   }));

@@ -1,3 +1,4 @@
+import { language, locale, t as tr } from "./app-language.js?v=2027.84";
 import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.25";
 import { coversLand } from "./terrain-pack.js?v=2027.25";
 import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.25";
@@ -19,24 +20,24 @@ import {
   setLandMask,
   startAtlasBuild,
 } from "./thermal-layer.js?v=2027.25";
-import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.70";
-import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay } from "./events.js?v=2027.25";
+import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
+import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay, eventScene } from "./events.js?v=2027.84";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2027.25";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2027.77";
-import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.49";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2027.84";
+import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.84";
 import { createClouds } from "./clouds.js?v=2027.83";
 import { createRain } from "./rain.js?v=2027.83";
-import { setupSheet, setupSources } from "./sources.js?v=2027.77";
+import { setupSheet, setupSources } from "./sources.js?v=2027.84";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2027.41";
-import * as trips from "./trips.js?v=2027.48";
+import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2027.70";
 import { asksWhere, readQuestion, readWish } from "./go.js?v=2027.70";
 import { createCountries, paintBorders } from "./countries.js?v=2027.70";
-import * as nicetime from "./nicetime.js?v=2027.70";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.83";
-import { heart } from "./nicetime-view.js?v=2027.77";
+import * as nicetime from "./nicetime.js?v=2027.84";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2027.84";
+import { heart } from "./nicetime-view.js?v=2027.84";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.83";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2027.84";
 import {
   besideParent,
   parentEvent,
@@ -62,7 +63,7 @@ import {
   setLabelTerrainExag,
   updateLabelVisibility,
 } from "./festival-labels.js?v=2027.25";
-import { suggestCity, parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.37";
+import { suggestCity, parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_PLACEHOLDERS, buildPlaceholders, learnEvents } from "./search.js?v=2027.84";
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
@@ -487,6 +488,32 @@ const lightingResetEl = document.querySelector("#lighting-reset");
 
 // ── Bottom Bar DOM ──
 const dateFullEl = document.querySelector("#date-full");
+const modeNames = {events:"Events",nicetime:"Weather",places:"Places",plan:"Plan"};
+const searchLabels = {events:"Search events, places or dates",nicetime:"Search cities",places:"Search for a city, landmark or kind of place",plan:"Search cities"};
+function translateControls() {
+  document.documentElement.lang = language();
+  for (const b of document.querySelectorAll("#modes [data-mode]")) b.textContent = tr(modeNames[b.dataset.mode]);
+  for (const b of document.querySelectorAll("#event-filters [data-cat]")) b.textContent = tr(b.dataset.cat);
+  for (const b of document.querySelectorAll("#nicetime-filters [data-level]")) b.textContent = tr(b.dataset.level === "around" ? "near me" : b.dataset.level);
+  const prefs = document.querySelector("#me");
+  prefs.title = tr("Preferences");
+  for (const el of [prefs,document.querySelector("#me-panel")]) el.setAttribute("aria-label",prefs.title);
+  document.querySelector("#search-clear").setAttribute("aria-label",tr("Clear search"));
+}
+function monthButton(b,m) {
+  const name = new Date(2027,m,1).toLocaleDateString(locale(),{month:"long"});
+  b.textContent = language()==="zh-CN" ? String(m+1) : name[0].toUpperCase();
+  b.setAttribute("aria-label", name);
+}
+translateControls();
+document.addEventListener("world-language", () => {
+  translateControls();
+  document.querySelector("#search-input").setAttribute("aria-label",tr(searchLabels[mode]));
+  document.querySelectorAll("#months button").forEach(monthButton);
+  positionThumbs();
+  renderDate(thermalDay);
+  for (const b of document.querySelectorAll("[data-plan-label]")) b.textContent = tr(b.dataset.planLabel);
+});
 
 // ── Festival Info DOM ──
 const festivalInfoEl = document.querySelector("#festival-info");
@@ -494,7 +521,7 @@ if (festivalInfoEl) wholeLines(festivalInfoEl);
 const festivalDetailEl = document.querySelector("#festival-detail");
 const festivalListEl = document.querySelector("#festival-list");
 const weatherLabelEl = document.querySelector("#weather-label");
-setupSources(document.querySelector("#sources"), document.querySelector("#sources-panel"));
+setupSources(document.querySelector("#sources-panel"));
 
 // ── Festival Fireworks State ──
 let welcomed; // the search the page opened with
@@ -577,7 +604,7 @@ let landColors = null;  // countries in Nicetime's colours, shown in place of te
 function idxToPx(idx) {
   if (!sliderEl) return 0;
   const w = sliderEl.offsetWidth;
-  const thumbHalf = 6;
+  const thumbHalf = thumbA.offsetWidth / 2 || 6;
   const trackW = w - thumbHalf * 2;
   const range = sliderMax - sliderMin || 1;
   return thumbHalf + ((idx - sliderMin) / range) * trackW;
@@ -586,7 +613,7 @@ function idxToPx(idx) {
 function pxToIdx(clientX) {
   if (!sliderEl) return 0;
   const rect = sliderEl.getBoundingClientRect();
-  const thumbHalf = 6;
+  const thumbHalf = thumbA.offsetWidth / 2 || 6;
   const trackW = rect.width - thumbHalf * 2;
   const frac = Math.max(0, Math.min(1, (clientX - rect.left - thumbHalf) / trackW));
   return Math.round(sliderMin + frac * (sliderMax - sliderMin));
@@ -594,6 +621,17 @@ function pxToIdx(clientX) {
 
 function positionThumbs() {
   if (!sliderEl || !thumbA || !thumbB || !fillEl) return;
+  for (const [node,label,value,min,max] of [
+    [thumbA,rangeActive?"Start date":"Date",rangeActive?rangeStartIdx:thermalDay,sliderMin,rangeActive?rangeEndIdx:sliderMax],
+    [thumbB,"End date",rangeEndIdx,rangeStartIdx,sliderMax]]) {
+    node.setAttribute("role","slider");
+    for (const [k,v] of Object.entries({label:tr(label),valuenow:value,valuemin:min,valuemax:max,valuetext:dayDate(value).toLocaleDateString(locale(),{month:"long",day:"numeric"})})) node.setAttribute("aria-"+k,v);
+  }
+  for (const step of document.querySelectorAll(".day-step")) {
+    const prev = +step.dataset.step < 0;
+    step.disabled = prev ? (rangeActive?rangeStartIdx:thermalDay)<=sliderMin : (rangeActive?rangeEndIdx:thermalDay)>=sliderMax;
+    step.setAttribute("aria-label",tr((prev?"Previous ":"Next ")+(rangeActive?"date range":"day")));
+  }
   if (rangeActive) {
     const aPx = idxToPx(rangeStartIdx);
     const bPx = idxToPx(rangeEndIdx);
@@ -639,7 +677,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async (at, selected) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2027.77");
+  const city = await import("./local-city.js?v=2027.84");
   if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected);
 });
 
@@ -754,7 +792,8 @@ async function boot() {
   if (!needsEnvironment) scene.environment = createStudioEnvironmentSafe(renderer);
 
   const camera = new THREE.PerspectiveCamera(31, 1, 0.05, 80);
-  const isMobileView = window.matchMedia("(max-width: 640px)").matches;
+  const mobileScreen = window.matchMedia("(max-width: 640px)");
+  const isMobileView = mobileScreen.matches;
   camera.position.set(0, 0.15, isMobileView ? 8.5 : 6.0);
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -803,7 +842,9 @@ async function boot() {
   });
   setupPresetButtons(lightingControls);
 
+  controls.manualZoom = false;
   controls.addEventListener("start", () => {
+    controls.manualZoom = true;
     freezeAutoSpinUntil = performance.now() + 2300;
   });
 
@@ -812,6 +853,12 @@ async function boot() {
     const height = Math.max(16, stage.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profile.maxPixelRatio));
     renderer.setSize(width, height, false);
+    const phone = window.matchMedia("(max-width: 640px)").matches;
+    const overview = camera.position.length() >= controls.maxDistance - 0.2 || (phone && !controls.manualZoom && !landing);
+    const diameter = 0.94 * Math.min(width,height);
+    const fit = RADIUS / Math.sin(Math.atan(diameter / height * Math.tan(camera.fov * Math.PI / 360)));
+    controls.maxDistance = phone ? fit : 8;
+    if (overview) camera.position.setLength(phone ? fit : 6);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     positionThumbs();
@@ -827,20 +874,12 @@ async function boot() {
   function clearWords() {
     const w = stage.clientWidth, h = stage.clientHeight, shown = festivalInfoEl?.getBoundingClientRect();
     asideTo = 0;
-    if (landing) { dropTo = 0; return; }
+    if (w <= 640 || landing) { dropTo = 0; return; }
     if (shown?.height && w > 640) {
       const r = (h / 2) * Math.tan(Math.asin(RADIUS / 6)) / Math.tan(camera.fov * Math.PI / 360); // seen from its usual distance
       asideTo = Math.max(0, Math.min(w / 2 + r + 20 - (shown.right - 340), w / 2 - r - 20));
     }
-    if (viewportEl.classList.contains("nt-list-open")) return; // being read: the globe stays where it was
     dropTo = 0;
-    const words = viewportEl.classList.contains("is-close") && window.matchMedia("(max-width: 640px)").matches
-      ? festivalInfoEl?.getBoundingClientRect() : null;
-    if (words?.height) {
-      const bar = document.querySelector("#bottom-bar").getBoundingClientRect().top;
-      dropTo = Math.max(0, (words.bottom + bar) / 2 - stage.clientHeight / 2);
-      viewportEl.style.setProperty("--words", `${Math.round(words.bottom)}px`);
-    }
   }
   function moveGlobe(dt) {
     if (drop === dropTo && aside === asideTo && (camera.view?.enabled ?? false) === (drop !== 0 || aside !== 0)) return;
@@ -1129,6 +1168,11 @@ async function boot() {
       globeGroup.rotation.y += dt * AUTO_SPIN_SPEED;
     }
 
+    // A mobile panel has its own small canvas. An automatic fly-to may
+    // rotate it, but must not enlarge the sphere past the canvas edges.
+    if (!landing && !controls.manualZoom && mobileScreen.matches && Math.abs(camera.position.length() - controls.maxDistance) > .001) {
+      camera.position.setLength(controls.maxDistance);
+    }
     moveGlobe(!drewGlobe ? 1 : dt);
     const showMarks = !landing && camera.position.length() >= controls.minDistance - 0.02;
     if (fireworksEnabled && showMarks) updateFireworks(dt, camera, globeGroup);
@@ -1177,6 +1221,14 @@ function updateDayLabel(calDay) {
   showClouds();
   if (!dateFullEl) return;
   updateWeatherLabel(calDay);
+  renderDate(calDay);
+}
+function renderDate(calDay) {
+  if (language() !== "en") {
+    const fmt = new Intl.DateTimeFormat(locale(), {year:"numeric",month:rangeActive?"short":"long",day:"numeric"});
+    dateFullEl.textContent = rangeActive ? fmt.formatRange(dayDate(rangeStartIdx),dayDate(rangeEndIdx)) : fmt.format(dayDate(calDay));
+    return;
+  }
   if (!rangeActive) {
     dateFullEl.textContent = `${dayName(calDay)}, ${YEAR}`;
     return;
@@ -1287,7 +1339,15 @@ function setupThermalLayer(globeMaterial, landMaskData, landMaskWidth, landMaskH
 
   // ── Custom dual-thumb slider drag logic ──
   let dragging = null; // null | "a" | "b"
-  let dragRaf = 0, latestX = 0;
+  let dragRaf = 0, latestX = 0, grab = 0, pointer = null;
+  for (const step of document.querySelectorAll(".day-step")) step.addEventListener("click",()=>{
+    if (dragging || step.disabled) return;
+    const delta=Number(step.dataset.step);
+    if (rangeActive) {
+      rangeEndIdx+=delta;
+      applySliderUpdate(rangeStartIdx+delta,"a");
+    } else applySliderUpdate(thermalDay+delta,"a");
+  });
 
   function applySliderUpdate(newCalDay, which) {
     if (rangeActive) {
@@ -1318,21 +1378,25 @@ function setupThermalLayer(globeMaterial, landMaskData, landMaskWidth, landMaskH
     }
   }
 
+  const draggedDay = () => !rangeActive ? thermalDay : dragging === "a" ? rangeStartIdx : rangeEndIdx;
   function onPointerMove(e) {
-    latestX = e.clientX;
+    if (e.pointerId !== pointer) return;
+    latestX = e.clientX - grab;
     if (!dragging || dragRaf) return;
     dragRaf = requestAnimationFrame(() => {
       dragRaf = 0;
       const day = pxToIdx(latestX);
-      if (day !== thermalDay) applySliderUpdate(day, dragging);
+      if (day !== draggedDay()) applySliderUpdate(day, dragging);
     });
   }
 
   function onPointerUp(e) {
+    if (e.pointerId !== pointer) return;
+    pointer=null;
     cancelAnimationFrame(dragRaf);
     dragRaf = 0;
-    const day = pxToIdx(e.clientX);
-    if (e.type === "pointerup" && day !== thermalDay) applySliderUpdate(day, dragging);
+    const day = pxToIdx(e.clientX - grab);
+    if (e.type === "pointerup" && day !== draggedDay()) applySliderUpdate(day, dragging);
     dragging = null;
     document.querySelector(".viewport").classList.remove("is-dragging");
     document.removeEventListener("pointermove", onPointerMove);
@@ -1341,35 +1405,34 @@ function setupThermalLayer(globeMaterial, landMaskData, landMaskWidth, landMaskH
   }
 
   function startDrag(which, e) {
+    if (dragging || e.button!==0) return;
     e.preventDefault();
+    pointer=e.pointerId;
+    sliderEl.setPointerCapture?.(pointer);
+    const thumb=which==="a"?thumbA:thumbB;
+    const rect=thumb.getBoundingClientRect();
+    const onHandle = e.target === thumbA || e.target === thumbB;
+    grab=onHandle ? e.clientX-rect.left-rect.width/2 : 0;
     dragging = which;
     document.querySelector(".viewport").classList.add("is-dragging"); // the globe comes forward, for the fireworks
     document.addEventListener("pointermove", onPointerMove);
     document.addEventListener("pointerup", onPointerUp);
     document.addEventListener("pointercancel", onPointerUp);
-    applySliderUpdate(pxToIdx(e.clientX), which);
+    if (!onHandle) applySliderUpdate(pxToIdx(e.clientX), which);
   }
 
-  if (thumbA) {
-    thumbA.addEventListener("pointerdown", (e) => startDrag("a", e));
-  }
-  if (thumbB) {
-    thumbB.addEventListener("pointerdown", (e) => startDrag("b", e));
-  }
-
-  // Click on track (not on a thumb) — jump nearest thumb
   if (sliderEl) {
+    // Touch areas overlap for short ranges. Use distance, not stacking order.
     sliderEl.addEventListener("pointerdown", (e) => {
-      if (e.target === thumbA || e.target === thumbB) return; // handled by thumb handlers
-      const idx = pxToIdx(e.clientX);
+      let which = "a";
       if (rangeActive) {
-        // Move whichever thumb is nearer
-        const distA = Math.abs(idx - rangeStartIdx);
-        const distB = Math.abs(idx - rangeEndIdx);
-        startDrag(distA <= distB ? "a" : "b", e);
-      } else {
-        startDrag("a", e);
+        const center = node => {
+          const r = node.getBoundingClientRect();
+          return r.left + r.width / 2;
+        };
+        if (e.clientX > (center(thumbA) + center(thumbB)) / 2) which = "b";
       }
+      startDrag(which, e);
     });
 
     // Keyboard support on thumbs
@@ -1461,6 +1524,16 @@ function setupFestivalFireworks({
     eventIdeas = buildPlaceholders(getFestivals());
     setStatus("Ready", "ok");
     modesReady = true;
+    // Warm shared tab data once the first screen is usable.
+    if (onPhone() && canPreload(navigator)) {
+      const warmTabs = () => {
+        if (document.hidden || mode !== "events") return;
+        Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
+          import("./plan-mode.js?v=2027.84"), import("./trip-line.js?v=2027.48")]);
+      };
+      if (window.requestIdleCallback) window.requestIdleCallback(warmTabs, { timeout: 1500 });
+      else setTimeout(warmTabs, 600);
+    }
     if (pressedEarly && pressedEarly !== mode) {
       const run = typedEarly;
       setMode(pressedEarly, { keepSearch: true });
@@ -1479,7 +1552,8 @@ function setupFestivalFireworks({
   function welcome() {
     if (onPhone()) return; // there the list would cover the globe
     const city = homeCity() ?? clockCity(), now = new Date();
-    const here = getFestivals().filter((e) => e.city.toLowerCase() === city.toLowerCase());
+    const key = nicetime.cityKey(city);
+    const here = getFestivals().filter((e) => nicetime.cityKey(e.city) === key);
     if (!here.length || !eventsOnDay(here, localDay(here[0].zone, now), { now }).length) return;
     _searchFor(here[0].city);
     setFireworksSearchResults(null, searchResults);
@@ -1500,7 +1574,7 @@ function setupFestivalFireworks({
       const btn = document.createElement("button");
       btn.className = "cat-toggle";
       btn.dataset.cat = cat;
-      btn.textContent = cat;
+      btn.textContent = tr(cat);
       btn.addEventListener("click", () => {
         if (enabledCategories.has(cat) && enabledCategories.size === 1) {
           // Already the only active one — deselect to show all
@@ -1564,7 +1638,7 @@ function setupFestivalFireworks({
       const b = document.createElement("button");
       b.className = "cat-toggle";
       b.dataset.level = level;
-      b.textContent = text;
+      b.textContent = tr(text);
       b.addEventListener("click", () => { leaveSearch(); nice.pressed(level); });
       levels.append(b);
     }
@@ -1574,7 +1648,7 @@ function setupFestivalFireworks({
     monthsEl.append(...Array.from({ length: 12 }, (_, m) => {
       const b = el("button", "", monthName(m)[0]);
       b.type = "button";
-      b.setAttribute("aria-label", monthName(m));
+      monthButton(b,m);
       b.addEventListener("click", () => goToMonth(m));
       return b;
     }));
@@ -1640,7 +1714,7 @@ function setupFestivalFireworks({
     if (!plan) {
       showRows("", [], () => null, [note("Loading…")]);
       try {
-        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.77"), import("./trip-line.js?v=2027.48")]);
+        const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2027.84"), import("./trip-line.js?v=2027.48")]);
         tripLine ??= createTripLine(globeGroup);
         plan ??= await createPlanMode(forPlan);
       } catch (error) {
@@ -1662,7 +1736,7 @@ function setupFestivalFireworks({
   _onScrub = (from, to) => { if (mode === "plan") plan?.days(from, to); };
   const forPlan = {
     events: () => getFestivals() || [], isOpen: () => mode === "plan",
-    home() { const h = nice?.about.home(); return h ? { name: h.city, country: h.country, lat: h.lat, lng: h.lng } : null; },
+    home: () => nice?.about.home() ?? null,
     // On a phone the first question is a short panel, with the globe and its fireworks under it.
     show: (nodes) => { if (mode !== "plan") return; if (onPhone() && !trips.trip().stops.length) showPage(...nodes); else showRows("", [], () => null, nodes); },
     scroll: forNicetime.scroll, day: (day) => _slideTo?.(day),
@@ -1706,7 +1780,7 @@ function setupFestivalFireworks({
   // "Add to plan", wherever a city or an event is shown. Once it is in, the same link opens the plan.
   function planLink(where, stay = () => ({})) {
     const b = el("button", "fi-link plan-add");
-    const say = () => { const on = trips.isPlanned(where); b.textContent = on ? "In your plan" : "Add to plan"; b.setAttribute("aria-label", on ? `${where.name} is in your plan. Open it` : `Add ${where.name} to your plan`); };
+    const say = () => { const on = trips.isPlanned(where); b.dataset.planLabel = on ? "In your plan" : "Add to plan"; b.textContent = tr(b.dataset.planLabel); b.setAttribute("aria-label", on ? `${where.name} is in your plan. Open it` : `Add ${where.name} to your plan`); };
     b.type = "button";
     b.addEventListener("click", (e) => { e.stopPropagation(); if (trips.isPlanned(where)) setMode("plan"); else { trips.add(where, stay()); say(); } });
     b.addEventListener("keydown", (e) => e.stopPropagation());
@@ -1724,7 +1798,7 @@ function setupFestivalFireworks({
   // Everything "Where should I go?" may ask of the globe and the panel.
   const forGo = {
     events: () => getFestivals() || [],
-    home() { const h = nice?.about.home(); return h ? { name: h.city, country: h.country, lat: h.lat, lng: h.lng } : null; },
+    home: () => nice?.about.home() ?? null,
     me: () => aboutYou({ home: nice?.about.home() ?? null, temperature: nice?.about.temperature() ?? null }),
     ask: (text) => _searchFor(text),
     write(text) { _writeSearch(text); addressAsked(text); },
@@ -1760,7 +1834,7 @@ function setupFestivalFireworks({
   // ── Me ──
   // Its own files and the city list come the first time it is opened.
   const mePanel = document.querySelector("#me-panel");
-  let me = null, before = "", meBefore = "", measured = "";
+  let me = null, before = "", meBefore = "", measured = "", previousLanguage = "";
   const aboutNow = () => nice ? JSON.stringify([units(), nice.about.home(), nice.about.temperature(), nice.about.saved()]) : "";
   const meNow = () => JSON.stringify([aboutYou(), nice?.about.home(), nice?.about.temperature()]);
   const showMe = setupSheet(document.querySelector("#me"), mePanel, {
@@ -1768,7 +1842,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.77"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.84"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -1781,6 +1855,7 @@ function setupFestivalFireworks({
         }
         before = aboutNow();
         meBefore = meNow();
+        previousLanguage = language();
         measured = units();
         if (!mePanel.hidden) me.front();
       } catch (error) {
@@ -1790,10 +1865,11 @@ function setupFestivalFireworks({
     },
     onHide() {
       if (!me) return;
-      const meChanged = meNow() !== meBefore;
+      const languageChanged = previousLanguage !== language();
+      const meChanged = languageChanged || meNow() !== meBefore;
       meBefore = meNow();
       if (mode === "nicetime") { if (meChanged || aboutNow() !== before) nice.redraw(); return; }
-      const unitsChanged = units() !== measured;
+      const unitsChanged = languageChanged || units() !== measured;
       measured = units();
       if (unitsChanged) {
         if (mode === "plan") plan?.redraw();
@@ -1841,7 +1917,9 @@ function setupFestivalFireworks({
   // A search typed meanwhile is meant for the new mode, so it waits for that.
   let typedEarly = null;
   const asksForTrip = (query) => Boolean(query) && nicetime.isLoaded() && !nicetime.findCities(query)[0]?.exact && Boolean(readWish(query));
+  let modeRequest = 0;
   async function setMode(next, { keepSearch = false } = {}) {
+    const request = ++modeRequest;
     wanted = next;
     typedEarly = null;
     pressMode(next);
@@ -1855,13 +1933,14 @@ function setupFestivalFireworks({
         // Fetch its complete grid in parallel with the first city index.
         await Promise.all([nicetime.loadNicetime(), heightSampler.completeDetail?.()]);
       } catch (error) {
+        if (request !== modeRequest) return;
         console.error("Cities unavailable", error);
         setStatus("The city list couldn't be loaded. Check the connection and try again.", "warn");
         if (wanted === next) { pressMode(wanted = mode); typedEarly = null; }
         return;
       }
+      if (request !== modeRequest) return;
       setStatus("Ready", "ok");
-      if (wanted !== next) return; // changed their mind
     }
     if (next !== "events") {
       nicetime.createCities(globeGroup);
@@ -1910,6 +1989,13 @@ function setupFestivalFireworks({
   }
 
   function drawFor(next) {
+    controls.manualZoom = false;
+    if (onPhone() && !landing) {
+      document.querySelector(".viewport").classList.remove("is-close");
+      preDetailZoom = null;
+      ++zoomAnimId;
+      _zoomAnimating = false;
+    }
     if (mode === "nicetime") nice.stop();
     if (mode === "places") spots.stop();
     if (mode === "plan") { plan?.stop(); tripLine?.clear(); deactivateRange(); setFireworksSearchResults(null); searchResults = []; }
@@ -1948,9 +2034,10 @@ function setupFestivalFireworks({
   }
 
   // Everything Places may ask of the globe and the panel.
-  function openVenue(lat, lng, name) {
-    const target = [lat.toFixed(5) + "," + lng.toFixed(5), "-", name].map(encodeURIComponent);
-    history.pushState(null, "", "#place/" + target.join("/"));
+  function openVenue(lat, lng, name, feature) {
+    const target = [lat.toFixed(5) + "," + lng.toFixed(5), feature ? "building" : "-", name, feature?.osm || ""].map(encodeURIComponent);
+    const hash = "#place/" + target.join("/");
+    history.pushState(feature ? { feature, hash } : null, "", hash);
     openAddressed();
   }
 
@@ -2000,7 +2087,7 @@ function setupFestivalFireworks({
   // Ahead of any intent: what every regional map needs. A phone waits for a first touch.
   function warmRegional() {
     document.removeEventListener("pointerdown", warmRegional, true);
-    if (canPreload(navigator) && !document.hidden) import("./local-city.js?v=2027.77").then(m => m.prepareRegional()).catch(() => {});
+    if (canPreload(navigator) && !document.hidden) import("./local-city.js?v=2027.84").then(m => m.prepareRegional()).catch(() => {});
   }
   document.addEventListener("pointerdown", warmRegional, true);
   if (matchMedia("(hover: hover)").matches) setTimeout(() => (window.requestIdleCallback ?? setTimeout)(warmRegional), 2500);
@@ -2014,12 +2101,12 @@ function setupFestivalFireworks({
 
   async function openStreets(sel, host, full = false) {
     if (host) {
-      streets ??= await import("./local-city.js?v=2027.77");
+      streets ??= await import("./local-city.js?v=2027.84");
       if (landing || !host.isConnected) return;
       return streets.browseCity(host, full, {
         date: mapDay(), ...sel, name: sel.name || sel.city,
         // The page that opens takes the map along
-        onOpenPlace: ({ lat, lng, name }) => openVenue(lat, lng, name),
+        onOpenPlace: ({ lat, lng, name, feature }) => openVenue(lat, lng, name, feature),
         onOpenEvent: (id) => {
           const event = getFestivals()?.find((f) => f.id === id);
           if (event) forSpots.openEvent(event);
@@ -2050,7 +2137,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2027.77");
+      streets ??= await import("./local-city.js?v=2027.84");
       await streets.openLocalCity({
         date: mapDay(),
         ...sel,
@@ -2058,11 +2145,11 @@ function setupFestivalFireworks({
         autoPeekWiki: sel.autoPeekWiki ?? Boolean(sel.venue || sel.building),
         flight,
         onBack: back,
-        onOpenPlace: ({ lat, lng, name }) => {
+        onOpenPlace: ({ lat, lng, name, feature }) => {
           streets.closeLocalCity();
           if (spots && mode === "places" && place?.name === name
             && nicetime.kmBetween(place, { lat, lng }) < 0.1) return;
-          openVenue(lat, lng, name);
+          openVenue(lat, lng, name, feature);
         },
         onOpenNearest: ({ lat, lng, name }) => {
           streets.closeLocalCity();
@@ -2203,7 +2290,7 @@ function setupFestivalFireworks({
     );
     festivalListEl.style.display = "";
     festivalInfoEl.style.display = "";
-    if (mode === "events") listOverGlobe(onPhone() && !document.querySelector(".viewport").classList.contains("is-close"));
+    if (mode === "events") listOverGlobe(onPhone());
   }
 
   function extractTags(festival) {
@@ -2568,7 +2655,7 @@ function setupFestivalFireworks({
     })(start);
   }
 
-  const defaultCameraDist = window.matchMedia("(max-width: 640px)").matches ? 8.0 : 6.0;
+  const defaultCameraDist = () => window.matchMedia("(max-width: 640px)").matches ? controls.maxDistance : 6.0;
 
   function zoomOutFromDetail() {
     document.querySelector(".viewport").classList.remove("is-close");
@@ -2577,9 +2664,9 @@ function setupFestivalFireworks({
     let targetDist;
     if (preDetailZoom != null) {
       targetDist = preDetailZoom;
-    } else if (startDist < defaultCameraDist - 0.3) {
+    } else if (startDist < defaultCameraDist() - 0.3) {
       // User is zoomed in past default (e.g. via scroll wheel) — zoom back to default
-      targetDist = defaultCameraDist;
+      targetDist = defaultCameraDist();
     } else {
       return; // already at or beyond default distance — nothing to do
     }
@@ -2640,7 +2727,8 @@ function setupFestivalFireworks({
 
     const everything = getFestivals() || [];
     const slot = eventSlot(festival, context);
-    const selectedDay = slot.show ? dayIndex(slot.show.at) : slot.day ?? thermalDay;
+    const scene = eventScene(festival, slot, thermalDay);
+    const selectedDay = dayIndex(scene.date);
     const options = {
       context,
       tags: tagsFor(festival),
@@ -2654,7 +2742,8 @@ function setupFestivalFireworks({
       onClose: closeFestivalInfo,
       onVenue: venue && ["site", "building", "entrance"].includes(festival.coordPrecision)
         ? () => openVenue(festival.lat, festival.lng, venue) : null,
-      onStreet: (host, full) => openStreets({ ...festival, date: isoDay(weatherDay(festival, selectedDay)) }, host, full),
+      scene,
+      onStreet: (host, full) => openStreets({ ...festival, ...scene }, host, full),
     };
     festivalDetailEl.replaceChildren(eventView(festival, options));
     festivalDetailEl.style.display = "";
@@ -2790,6 +2879,7 @@ function setupFestivalFireworks({
     if (e.key === "-" || e.key === "_") zoomBy(1.22);
   });
   function zoomBy(by) {
+    controls.manualZoom = true;
     const start = camera.position.length(), end = Math.max(controls.minDistance, Math.min(controls.maxDistance, start * by));
     const id = ++zoomAnimId, from = performance.now();
     _zoomAnimating = false;
@@ -2862,9 +2952,8 @@ function setupFestivalFireworks({
       }, 200);
     }
 
-    const LOOKS_FOR = { plan: "Ask where to go, or add a city", events: "Search events, places or dates", nicetime: "Search cities", places: "Search for a city, landmark or kind of place" };
     _freshIdeas = () => {
-      input.setAttribute("aria-label", LOOKS_FOR[mode]);
+      input.setAttribute("aria-label", tr(searchLabels[mode]));
       phIndex = -1;
       cyclePlaceholder();
     };

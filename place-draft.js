@@ -1,13 +1,14 @@
+import { sourceNote } from "./source-note.js?v=2027.84";
 // The owner's draft of a new place page, beside the one visitors see. It is loaded only where the address says
 // ?draft=place, and a switch there turns between the two on the same place.
 // From the old Nearest page: one large picture that keeps its frame, the facts always in the same order, and a
 // text set large that ends on a whole line and opens where it stands. Short of room, the facts fold before the text.
-import { venueContext } from "./place-events.js?v=2027.25";
-import { statusLabel, timeLine } from "./events.js?v=2027.25";
-import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2027.77";
-import { distance } from "./units.js?v=2027.49";
-import { heart } from "./nicetime-view.js?v=2027.77";
-import { allWays, button, creditsOf, fitted, link, photos, web, week } from "./places-view.js?v=2027.78";
+import { venueContext } from "./place-events.js?v=2027.84";
+import { statusLabel, timeLine } from "./events.js?v=2027.84";
+import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2027.84";
+import { distance } from "./units.js?v=2027.84";
+import { heart } from "./nicetime-view.js?v=2027.84";
+import { allWays, button, creditsOf, fitted, link, photos, web, week } from "./places-view.js?v=2027.84";
 import { guideFor, guideOf } from "./travel-guide.js?v=2027.74";
 import { reviewsOf, written } from "./reviews.js?v=2027.81";
 
@@ -223,7 +224,7 @@ export function placePage(p, { up, from, eventDay, eventNow, events = [], onEven
   }
   const credits = creditsOf(p, full);
   if (guide) credits.append(" · ", link("Wikivoyage", guide.href), " (", link("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"), ")");
-  view.append(credits);
+  view.append(sourceNote(credits));
   requestAnimationFrame(() => settle(view));
   return view;
 }

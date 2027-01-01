@@ -1,7 +1,8 @@
+import { sourceNote } from "./source-note.js?v=2027.84";
 // Good to know about a city: languages, getting around, paying, meals. Made from Wikivoyage, GeoNames and the IEC's list of plugs.
 // Each city's facts are fetched when it is opened. What is true of the whole country is shown as the country's.
-import { height } from "./units.js?v=2027.49";
-import { el } from "./panel.js?v=2027.77";
+import { height } from "./units.js?v=2027.84";
+import { el } from "./panel.js?v=2027.84";
 import { answer as meAnswer } from "./about-you.js?v=2027.41";
 import { glance } from "./city-glance.js?v=2027.83";
 import { bestVisaFor, formatAdvisoryLine, formatVisaSummary, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
@@ -54,7 +55,7 @@ function credit(fields, { visa = null, advisory = null } = {}) {
   if (has("GeoNames")) line.append(`${has("Wiki") ? ", " : ". "}GeoNames under `, link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0"));
   line.append(".");
   if (visa && visa.s !== "home") line.append(" Confirm entry rules with the embassy or airline before travel.");
-  return line;
+  return sourceNote(line);
 }
 
 // The pins of each plug, in a 24-unit circle: r is a round pin, w and h a flat one, t its turn.
