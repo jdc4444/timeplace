@@ -35,14 +35,22 @@ export async function createGo(globe) {
   let usual; // the balance, once someone has set it
   try { usual = JSON.parse(localStorage.getItem(KEEP))?.share; } catch { /* not kept */ }
   if (!(usual >= 0 && usual <= 1)) usual = undefined;
-  let q = null, page = null, share = 0, all = false, answer = null, turn = 0, languages = null, scroll = 0;
+  let q = null, page = null, share = 0, all = false, answer = null, turn = 0, languages = null, transit = null, scroll = 0;
   const forecasts = new Map(); // city → its fifteen days, or null while they come
 
   const think = () => {
-    const found = suggest(q, { events: globe.events(), me: globe.me(), share, languages, forecastFor: (i) => forecasts.get(i) ?? null });
+    const found = suggest(q, { events: globe.events(), me: globe.me(), share, languages, transit, forecastFor: (i) => forecasts.get(i) ?? null });
     if (globe.skip) for (const k of ["picks", "more", "further", "sun"]) found[k] = found[k].filter((c) => !globe.skip(c.where)); // already in the trip
     return found;
   };
+
+  async function loadPersonalLookups() {
+    const me = globe.me();
+    const tasks = [];
+    if (me?.languages?.length && !languages) tasks.push(fetch("./data/languages.json").then((r) => (r.ok ? r.json() : null)).then((d) => { languages = d; }).catch(() => {}));
+    if (me?.getAround?.some((x) => x === "metro" || x === "bus") && !transit) tasks.push(fetch("./data/transit.json").then((r) => (r.ok ? r.json() : null)).then((d) => { transit = d; }).catch(() => {}));
+    if (tasks.length) await Promise.all(tasks);
+  }
 
   function row(c, why) {
     const { where, weather, event } = c;
@@ -168,20 +176,23 @@ export async function createGo(globe) {
       q = question;
       all = false;
       share = shareOf(q, usual);
-      if (globe.me()?.languages?.length) languages ??= await fetch("./data/languages.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      await loadPersonalLookups();
       if (mine !== turn) return;
       answer = think();
       draw();
       globe.turnTo(answer.picks.length || q.region ? shown.slice(0, FIRST).map((c) => c.where) : shown.slice(0, 1).map((c) => c.where));
       forecast();
     },
-    // Back from an event, or a category was pressed.
-    again() {
+    // Back from an event, a category was pressed, or Me changed.
+    async again() {
       if (!q || !answer) return;
+      const mine = turn, keepScroll = scroll;
+      scroll = 0;
+      await loadPersonalLookups();
+      if (mine !== turn || !q) return;
       answer = think();
       draw();
-      globe.scroll(scroll);
-      scroll = 0;
+      globe.scroll(keepScroll);
     },
     // The slider was moved: the same question for other days.
     days(from, to) {

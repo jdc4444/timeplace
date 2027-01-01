@@ -16,6 +16,7 @@ const OTHERS = "af am az be bg bn bs ca cs cy da el et eu fa fi ga gl gu he hr h
 // What an answer does today. Said on the page, so that nobody takes the trouble for an effect that isn't there.
 const DOES = { home: "Events opens with this city, and Near me in Weather starts here.", temperature: "Every city in Weather is scored by this.",
   languages: "Ask the search bar where to go: countries that speak these come up a little sooner.",
+  getAround: "Ask the search bar where to go: Metro and Bus lift cities known to have them. The others are kept, but not used yet.",
   interests: "Ask the search bar where to go: events of these kinds come first.",
   energy: "Ask the search bar where to go: busy cities or quiet places come up sooner.",
   vibe: "Ask the search bar where to go: Metropolis and Countryside count. The others are kept, but not used yet." };
@@ -52,9 +53,13 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       return row;
     });
     const none = open.length === questions.length;
+    const lastAnswered = questions.findLastIndex((q) => has(q, a));
+    const unfinished = !none && !you.isDone() && open.length > 0 && lastAnswered < questions.length - 1;
+    const resumeAt = unfinished ? (questions[lastAnswered + 1] ?? open[0]) : null;
     show(TITLE,
       el("p", none ? "fi-note" : "me-words", none ? "A few questions about how you like to travel. Skip any of them." : words),
-      open.length ? button("me-go", none ? "Start" : "Continue", () => { alone = false; question(open[0]); }) : null,
+      none ? button("me-go", "Start", () => { you.finish(false); alone = false; question(questions[0]); })
+        : unfinished ? button("me-go", "Continue", () => { alone = false; question(resumeAt); }) : null,
       listHeader("Units"), choices("Units", SYSTEMS, (u) => units() === u, (u) => { setUnits(u); front(); }),
       ...(none ? [] : [listHeader("Your answers"), ...rows]),
       ...saved(),
@@ -96,7 +101,15 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
 
   function question(q) {
     const questions = you.asked(), k = questions.findIndex((x) => x.id === q.id), body = el("div", "me-body"), foot = el("div", "me-foot");
-    const go = (step) => { const next = you.asked()[you.asked().findIndex((x) => x.id === q.id) + step]; if (alone || !next) front(); else question(next); };
+    const go = (step) => {
+      const now = you.asked(), next = now[now.findIndex((x) => x.id === q.id) + step];
+      if (!alone && step > 0 && !next) {
+        const a = all();
+        if (now.some((x) => has(x, a))) you.finish(true);
+      }
+      if (alone || !next) front();
+      else question(next);
+    };
     const slider = SHOWN[q.id]; // what a slider shows is an answer when it is left as it is
     const next = button("me-go", "", () => { if (slider && !has(q)) slider(); go(1); }), count = el("div", "fi-date");
     // Choosing art adds a page about art, so the count follows the presses.

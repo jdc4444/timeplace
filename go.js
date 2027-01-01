@@ -247,13 +247,14 @@ function weatherOn(i, day, forecast) {
 
 const LIKES = { art: ["Art", "Design"], sport: ["Sports", "Adventure"], history: ["Historical", "Heritage"], nature: ["Nature"], music: ["Music"], food: ["Food"], architecture: ["Architecture"], theater: ["Theater", "Dance"], spiritual: ["Religious"], party: ["Carnival"] };
 const place = (k) => 0.72 ** k; // the first answer counts most
-export const USED = new Set(["home", "temperature", "languages", "interests", "energy"]); // the questions that reach this file
+export const USED = new Set(["home", "temperature", "languages", "getAround", "vibe", "interests", "energy"]); // the questions that reach this file
 const firstOf = (list, test) => { const k = list.findIndex(test); return k < 0 ? 0 : place(k); };
-function personal(me, q, event, where, languages) {
+function personal(me, q, event, where, languages, transitSets) {
   if (!me) return 1;
   let by = 1;
   if (event && !q.categories.length && !q.run && me.interests?.length) by *= 1 + 0.14 * firstOf(me.interests, (x) => LIKES[x]?.includes(event.cat));
   if (languages && me.languages?.length) by *= 1 + 0.04 * firstOf(me.languages, (l) => languages[where.code]?.includes(l));
+  if (transitSets && me.getAround?.length) by *= 1 + 0.06 * firstOf(me.getAround, (m) => (m === "metro" ? transitSets.metro.has(where.i) : m === "bus" ? transitSets.bus.has(where.i) : false));
   if (me.vibe?.length) by *= 1 + 0.1 * firstOf(me.vibe, (v) => (v === "metropolis" ? where.pop >= 1e6 : v === "countryside" ? where.pop < 5e4 : false));
   if (me.energy != null) by *= 1 + 0.08 * ((me.energy - 50) / 50) * clamp(-1, 1, (Math.log10(Math.max(2e4, where.pop)) - 5.4) / 1.3);
   return clamp(0.88, 1.22, by);
@@ -266,7 +267,8 @@ export const EVENTS_SHARE = 0.55; // what events count for, and weather the rest
 export const shareOf = (q, usual = EVENTS_SHARE) => (q.weather ? 0.3 : q.event || q.run ? 0.75 : usual);
 
 // { picks, further, more, others }: the picks, best first. `forecastFor(i)` may give a city's fifteen days.
-export function suggest(q, { events, me = null, share = shareOf(q), forecastFor = () => null, languages = null } = {}) {
+export function suggest(q, { events, me = null, share = shareOf(q), forecastFor = () => null, languages = null, transit = null } = {}) {
+  const transitSets = transit ? { metro: new Set(transit.metro ?? []), bus: new Set(transit.bus ?? []) } : null;
   const cities = new Map();
   for (const e of candidates(events, q)) {
     const where = placeOf(e);
@@ -289,7 +291,7 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
       if (!today.length) continue;
       const weather = weatherOn(i, day, forecast), inside = indoors(today[0].e), thing = Math.min(100, today[0].v + 0.18 * (today[1]?.v ?? 0) + 0.08 * (today[2]?.v ?? 0));
       const felt = weather.score + inside * (Math.max(weather.score, 62) - weather.score);
-      const score = scoreOf(felt, thing) * personal(me, q, today[0].e, where, languages);
+      const score = scoreOf(felt, thing) * personal(me, q, today[0].e, where, languages, transitSets);
       if (!best || score > best.score + 1e-9) best = { score, day, weather, event: today[0].e, others: today.slice(1).map((t) => t.e), thing };
     }
     if (!best || (q.warm && best.weather.day < 68)) continue;
@@ -327,7 +329,7 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
       if ((beyond && q.within) || !allowed(where)) continue;
       const weather = weatherOn(i, middle, forecastFor(i));
       if ((q.warm && weather.day < 68) || (beyond && weather.score < 80)) continue;
-      (beyond ? away : sun).push({ where, weather, day: middle, from: Math.max(q.from, middle - 2), to: Math.min(q.to, middle + 2), event: null, others: [], score: scoreOf(weather.score, 38) * personal(me, q, null, where, languages) });
+      (beyond ? away : sun).push({ where, weather, day: middle, from: Math.max(q.from, middle - 2), to: Math.min(q.to, middle + 2), event: null, others: [], score: scoreOf(weather.score, 38) * personal(me, q, null, where, languages, transitSets) });
     }
     sun.sort(order);
     // None near enough: then the closest ones where it is really nice.

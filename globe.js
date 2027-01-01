@@ -1687,14 +1687,15 @@ function setupFestivalFireworks({
   // ── Me ──
   // Its own files and the city list come the first time it is opened.
   const mePanel = document.querySelector("#me-panel");
-  let me = null, before = "", measured = "";
+  let me = null, before = "", meBefore = "", measured = "";
   const aboutNow = () => nice ? JSON.stringify([units(), nice.about.home(), nice.about.temperature(), nice.about.saved()]) : "";
+  const meNow = () => JSON.stringify([aboutYou(), nice?.about.home(), nice?.about.temperature()]);
   const showMe = setupSheet(document.querySelector("#me"), mePanel, {
     async onShow() {
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.53"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2027.54"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -1706,6 +1707,7 @@ function setupFestivalFireworks({
           });
         }
         before = aboutNow();
+        meBefore = meNow();
         measured = units();
         if (!mePanel.hidden) me.front();
       } catch (error) {
@@ -1715,13 +1717,20 @@ function setupFestivalFireworks({
     },
     onHide() {
       if (!me) return;
+      const meChanged = meNow() !== meBefore;
+      meBefore = meNow();
       if (mode === "nicetime") { if (aboutNow() !== before) nice.redraw(); return; }
-      if (units() === measured) return;
+      const unitsChanged = units() !== measured;
       measured = units();
-      if (mode === "plan") plan?.redraw();
-      else if (mode !== "events") spots.redraw();
-      else if (shownEvent && festivalDetailEl.style.display !== "none" && festivalDetailEl.firstChild) { const y = festivalInfoEl.scrollTop; showFestivalInfo(...shownEvent); festivalInfoEl.scrollTop = y; }
-      else if (currentSearchQuery?._go) go?.again();
+      if (unitsChanged) {
+        if (mode === "plan") plan?.redraw();
+        else if (mode !== "events") spots.redraw();
+        else if (shownEvent && festivalDetailEl.style.display !== "none" && festivalDetailEl.firstChild) { const y = festivalInfoEl.scrollTop; showFestivalInfo(...shownEvent); festivalInfoEl.scrollTop = y; }
+        else if (currentSearchQuery?._go) go?.again();
+      } else if (meChanged) {
+        if (mode === "plan") plan?.redraw();
+        else if (mode === "events" && currentSearchQuery?._go) go?.again();
+      }
     },
   });
 

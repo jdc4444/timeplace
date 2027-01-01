@@ -16,7 +16,8 @@ export const CURATED_NEAREST_GROUPS = [
   { id: "dining", label: "Markets & Dining", types: ["market", "farmers_market", "restaurant", "ramen_restaurant"] },
   { id: "sacred", label: "Temples & Cathedrals", types: ["church", "mosque", "synagogue", "hindu_temple", "buddhist_temple"] },
   { id: "wellness", label: "Baths & Wellness", types: ["public_bath", "spa", "wellness_center", "sauna"] },
-  { id: "transit", label: "Stations & Harbors", types: ["train_station", "subway_station", "ferry_terminal", "marina"] },
+  { id: "metro", label: "Metro & Rail", types: ["subway_station", "light_rail_station", "tram_stop", "train_station"] },
+  { id: "bus-harbor", label: "Buses & Ferries", types: ["bus_station", "bus_stop", "ferry_terminal", "marina"] },
 ];
 
 export const ANYWHERE_EXAMPLES = [

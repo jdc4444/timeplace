@@ -39,16 +39,16 @@ export const addressed = () => ({ nearest: "nearest", place: "nearest", anywhere
 
 // ── Words to kinds ──
 
-const ALSO = { rollercoaster: "roller coaster", coffee: "coffee shop", opera: "opera house", cinema: "movie theater", theatre: "performing arts theater", theater: "performing arts theater", metro: "subway station", subway: "subway station", train: "train station", bookshop: "book store", bookstore: "book store", chemist: "pharmacy", petrol: "gas station", temple: "buddhist temple", bath: "public bath", onsen: "public bath", food: "restaurant", drink: "bar", pool: "swimming pool", gallery: "art gallery" };
+const ALSO = { rollercoaster: "roller coaster", coffee: "coffee shop", opera: "opera house", cinema: "movie theater", theatre: "performing arts theater", theater: "performing arts theater", metro: "subway station", subway: "subway station", underground: "subway station", tube: "subway station", mrt: "subway station", mtr: "subway station", "u bahn": "subway station", bus: "bus station", coach: "bus station", tram: "tram stop", trolley: "tram stop", train: "train station", bookshop: "book store", bookstore: "book store", chemist: "pharmacy", petrol: "gas station", temple: "buddhist temple", bath: "public bath", onsen: "public bath", food: "restaurant", drink: "bar", pool: "swimming pool", gallery: "art gallery" };
 const simple = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
-const single = (s) => s.replace(/ies$/, "y").replace(/(ch|sh|s|x|z)es$/, "$1").replace(/([^s])s$/, "$1");
+const single = (s) => s.replace(/ies$/, "y").replace(/(ch|sh|s|x|z)es$/, "$1").replace(/\b(bus|gas|atlas|canvas|circus|campus|tennis)\b/g, "$1\0").replace(/([^s\0])s$/, "$1").replaceAll("\0", "");
 const NAMED = TYPES.map((t) => ({ ...t, name: simple(t.kind) }));
 
 export function matchKinds(text) {
   const q = single(simple(text));
   if (q.length < 2) return [];
   const want = ALSO[q] ?? q;
-  const score = ({ name }) => (name === want || single(name) === want ? 4 : name.startsWith(want) ? 3 : ` ${name}`.includes(` ${want}`) ? 2 : 0);
+  const score = ({ name }) => (name === want || single(name) === want ? 4 : name.startsWith(`${q} `) ? 3.5 : name.startsWith(want) ? 3 : ` ${name}`.includes(` ${want}`) ? 2 : 0);
   return NAMED.map((t) => ({ t, s: score(t) })).filter((x) => x.s).sort((a, b) => b.s - a.s || a.t.name.length - b.t.name.length).map((x) => ({ ...x.t, exact: x.s === 4 }));
 }
 
