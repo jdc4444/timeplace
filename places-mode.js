@@ -233,6 +233,7 @@ export function createPlacesMode(globe) {
     globe.leaveSearch();
     here = h;
     if (zoom) globe.zoomTo(h);
+    if (!quiet && h.name !== "you") globe.write(nameOf(h));
     if (!quiet) remember(h); // where someone stands isn't written down
     const spot = spotAt(h), key = `${spot.lat},${spot.lng}`;
     if (front?.key !== key || front.stale) front = { key, here: h, found: around.get(key) ?? (front?.key === key ? front.found : []), done: around.has(key) };
@@ -656,6 +657,7 @@ export function createPlacesMode(globe) {
     if (mode === "nearest") { showNear(c, { zoom: true }); return; }
     globe.leaveSearch();
     globe.setPlace(c);
+    globe.write(c.city);
     globe.zoomTo(c);
     showKinds();
   }

@@ -28,7 +28,7 @@ import { createCountries, paintBorders } from "./countries.js?v=2027.25";
 import * as nicetime from "./nicetime.js?v=2027.25";
 import { createNicetimeMode } from "./nicetime-mode.js?v=2027.25";
 import { degrees as niceDegrees } from "./nicetime-view.js?v=2027.25";
-import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.25";
+import { addressed, asksForPlaces, createPlacesMode, examples } from "./places-mode.js?v=2027.29";
 import {
   besideParent,
   parentEvent,
@@ -1434,6 +1434,8 @@ function setupFestivalFireworks({
   let _leaveSearch = null;                                 // set by setupSearch
   let _findPlaces = null;                                  // set by setupSearch
   let _searchFor = null;                                   // set by setupSearch
+  const searchBox = document.getElementById("search-input");
+  let _resumeSearch = null;
   let _writeSearch = null;                                 // set by setupSearch
   let _freshIdeas = null;                                  // set by setupSearch
   const levels = document.createElement("div");
@@ -1442,7 +1444,7 @@ function setupFestivalFireworks({
 
   function setupModes() {
     document.querySelectorAll("#modes .mode").forEach((b) => b.addEventListener("click", () => {
-      if (b.dataset.mode !== wanted) setMode(b.dataset.mode);
+      if (b.dataset.mode !== wanted) setMode(b.dataset.mode, { keepSearch: true });
     }));
 
     levels.id = "nicetime-filters";
@@ -1488,7 +1490,10 @@ function setupFestivalFireworks({
   const forNicetime = {
     month: thisMonth, day: () => thermalDay, goToMonth, onPhone, leaveSearch,
     place: () => place,
-    setPlace(p) { place = p; nicetime.mark(p); preloader.select(p); },
+    setPlace(p) {
+      place = p; nicetime.mark(p); preloader.select(p);
+      if (p?.city && !searchBox.value) _writeSearch(p.city);
+    },
     pressLevel: (level) => levels.querySelectorAll(".cat-toggle").forEach((b) => b.classList.toggle("is-on", b.dataset.level === level)),
     showRows, showPage,
     clear() { hideDetail(); hideList(); listOverGlobe(false); },
@@ -1550,11 +1555,13 @@ function setupFestivalFireworks({
   // Every mode but Events needs the city list, which loads the first time.
   // A search typed meanwhile is meant for the new mode, so it waits for that.
   let typedEarly = null;
-  async function setMode(next) {
+  async function setMode(next, { keepSearch = false } = {}) {
     wanted = next;
     typedEarly = null;
     pressMode(next);
-    leaveSearch();
+    // A tab switch keeps the input editable while the city index arrives.
+    // Back, shared links and explicit panel actions supply their own destination.
+    if (!keepSearch) leaveSearch();
     if (next !== "events" && (!nicetime.isLoaded() || heightSampler.needsDetail?.())) {
       setStatus("Loading cities...", "loading");
       try {
@@ -1575,9 +1582,35 @@ function setupFestivalFireworks({
       nice ??= createNicetimeMode(forNicetime); // its settings choose which cities every mode shows
     }
     if (mode === next) return;
+    const query = searchBox.value.trim();
+    const pending = typedEarly;
+    typedEarly = null;
+    if (keepSearch || query) leaveSearch();
+
+    // Resolve against the city index, even if Events has no results on this day
+    // or its input debounce hasn't fired. Don't guess a city from a prefix.
+    let target = place;
+    if (query && next !== "events") {
+      const exactCity = text => {
+        const hit = nicetime.findCities(text)[0];
+        return hit?.exact ? nicetime.city(hit.i) : null;
+      };
+      const cities = parseSearchQuery(query).cities;
+      target = query === place?.name ? place : exactCity(query)
+        ?? (cities?.length === 1 ? exactCity(cities[0]) : null);
+      place = target;
+    }
+    const label = query || (keepSearch && target?.city) || "";
     drawFor(next);
     START[next]();
-    if (typedEarly) { const run = typedEarly; typedEarly = null; run(); }
+    if (label) {
+      if (next !== "events" && target) {
+        _writeSearch(label);
+        // Weather describes a city. Keep the original venue for Nearest.
+        if (target.name && next === "nicetime") place = target;
+      } else if (pending) { _writeSearch(label); pending(); }
+      else _resumeSearch(label);
+    }
   }
 
   function pressMode(name) {
@@ -2450,7 +2483,7 @@ function setupFestivalFireworks({
   setupSearch();
 
   function setupSearch() {
-    const input = document.getElementById("search-input");
+    const input = searchBox;
     const placeholderEl = document.getElementById("search-placeholder");
     const cursorEl = document.getElementById("search-cursor");
     const clearBtn = document.getElementById("search-clear");
@@ -2512,20 +2545,12 @@ function setupFestivalFireworks({
     // ── Search execution ──
     let debounceTimer = 0;
     let capitalizeTimer = 0;
-    let skipNextInput = false;
 
     input.addEventListener("input", () => {
       clearTimeout(debounceTimer);
       clearTimeout(capitalizeTimer);
       const val = input.value.trim();
       clearBtn.style.display = val ? "" : "none";
-
-      // Skip input events triggered by auto-capitalize (but still handle empty → exit)
-      if (skipNextInput) {
-        skipNextInput = false;
-        if (!val) { exitSearch(); }
-        return;
-      }
 
       // Hide placeholder + cursor when there's text (transparent bg means they'd show through)
       if (val) {
@@ -2553,7 +2578,6 @@ function setupFestivalFireworks({
         const oldLen = input.value.length;
         const capitalized = autoCapitalize(input.value);
         if (capitalized !== null) {
-          skipNextInput = true;
           input.value = capitalized;
           // Adjust cursor for length change (spell correction may add/remove chars)
           const newCursor = Math.min(cursorPos + (capitalized.length - oldLen), capitalized.length);
@@ -2595,7 +2619,11 @@ function setupFestivalFireworks({
     // The other modes look for cities and kinds of places. The day stays where it is.
     function searchPlaces(query, final) {
       searchActive = true;
-      if (mode === "nicetime") { place = null; nicetime.mark(null); nice.find(query); }
+      if (mode === "nicetime") {
+        const city = final && nicetime.findCities(query)[0];
+        if (city?.exact) { nice.picked(city.i); return; }
+        place = null; nicetime.mark(null); nice.find(query);
+      }
       else spots.find(query, final);
     }
 
@@ -2603,6 +2631,7 @@ function setupFestivalFireworks({
     _searchFor = (query) => {
       input.value = query;
       input.dispatchEvent(new Event("input"));
+      clearTimeout(debounceTimer);
       executeSearch(query, true);
     };
 
@@ -2615,7 +2644,14 @@ function setupFestivalFireworks({
       searchActive = Boolean(text);
     };
 
-    // Used when the mode changes: drop the search but keep the day and place.
+    // Restore the visible query and the destination mode's own results exactly once.
+    _resumeSearch = (query) => {
+      _writeSearch(query);
+      searchActive = false;
+      executeSearch(query);
+    };
+
+    // Discard the previous mode's filtered results and timers.
     _findPlaces = () => searchPlaces(input.value.trim());
     _leaveSearch = () => {
       clearTimeout(debounceTimer);
@@ -2935,11 +2971,19 @@ function setupFestivalFireworks({
     }, 60000);
 
     function exitSearch() {
+      clearTimeout(debounceTimer);
+      clearTimeout(capitalizeTimer);
+      typedEarly = null;
+      place = null;
+      near = null;
       if (mode !== "events") {
         if (!searchActive) return;
         searchActive = false;
         if (mode === "nicetime") nice.back();
         else spots.restart();
+        // Nearest can keep showing its surroundings, but an explicit clear
+        // must not refill the box with that city on the next tab.
+        place = null;
         return;
       }
       zoomOutFromDetail();
