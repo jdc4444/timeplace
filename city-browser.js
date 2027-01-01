@@ -22,7 +22,9 @@ export function connectBrowser(host, at, open) {
   play.onclick = () => start(false);
   // In Places the map occupies the viewport even when its expand button
   // is below the fold. Only inline previews wait for the button itself.
-  const observed = host.closest(".in-places :is(.pl-list, .pl-front, .pl-page)") || host;
+  // Photos and weather may replace the article before the first frame.
+  // The results scroller survives those redraws, just like the viewer.
+  const observed = host.closest(".in-places #festival-info") || host;
   const observer = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting || document.hidden || !host.isConnected) return;
     observer.disconnect();
