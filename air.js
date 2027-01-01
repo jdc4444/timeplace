@@ -106,6 +106,9 @@ export function watchCanvases() {
   const proto = HTMLCanvasElement.prototype, real = proto.getContext;
   if (real.sw) return;
   proto.getContext = function (kind, ...rest) {
+    // OpenCities asks for edges smoothed four times over. With its tiny far houses and very long shader that
+    // took 2 to 6 seconds to start and 7 frames a second; without it 50, and on a sharp screen it looks the same.
+    if (kind === "webgl2" && rest[0]?.antialias && this.closest(".sw-detailed")) rest[0] = { ...rest[0], antialias: false };
     const gl = real.call(this, kind, ...rest);
     if (gl && kind === "webgl2" && !held.has(this) && this.closest(".sw-detailed")) held.set(this, takeHold(gl));
     return gl;
