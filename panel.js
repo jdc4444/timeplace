@@ -154,6 +154,8 @@ export function eventView(e, { context, tags, weather, heart, parent, programme,
     view.append(label);
   }
   view.append(el("div", "fi-date", whenLine(e, context)));
+  // The map comes before whatever can be long, so the column never ends halfway through it.
+  view.append(streetLink(["building", "entrance"].includes(e.coordPrecision) ? "Building" : e.coordPrecision && e.coordPrecision !== "city" ? "Site" : "City", onStreet, e, scene));
   if (e.highlights && !e.state) {
     const shows = e.highlights.shows;
     const schedule = el("div", "fi-showtimes");
@@ -184,7 +186,6 @@ export function eventView(e, { context, tags, weather, heart, parent, programme,
   if (unsure) view.append(el("div", "fi-status", unsure));
   if (weather) view.append(el("div", "fi-weather", weather));
   if (plan) view.append(plan);
-  view.append(streetLink(["building", "entrance"].includes(e.coordPrecision) ? "Building" : e.coordPrecision && e.coordPrecision !== "city" ? "Site" : "City", onStreet, e, scene));
 
   if (tags.length) view.append(tagRow(tags));
   if (e.desc) view.append(el("p", "fi-desc", e.desc));

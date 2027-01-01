@@ -227,7 +227,7 @@ export const terrain = fetchTerrain(profile.textureWidth).finally(startEvents);
 
 if (linkedPlace && canPreload(navigator) && !document.hidden) {
   const hash = location.hash;
-  import("./local-city.js?v=2027.93").then(city => {
+  import("./local-city.js?v=2027.98").then(city => {
     if (location.hash === hash && !document.hidden && !city.isLocalCityOpen()) {
       return city.prepareCity(linkedPlace, true);
     }

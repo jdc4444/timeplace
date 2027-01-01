@@ -112,11 +112,12 @@
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: #fcfbf8 center / 22px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%23182230' d='M146 104V64a6 6 0 0 1 12 0v25.52l45.76-45.76a6 6 0 0 1 8.48 8.48L166.48 98H192a6 6 0 0 1 0 12h-40a6 6 0 0 1-6-6m-42 42H64a6 6 0 0 0 0 12h25.52l-45.76 45.76a6 6 0 1 0 8.48 8.48L98 166.48V192a6 6 0 0 0 12 0v-40a6 6 0 0 0-6-6m62.48 12H192a6 6 0 0 0 0-12h-40a6 6 0 0 0-6 6v40a6 6 0 0 0 12 0v-25.52l45.76 45.76a6 6 0 0 0 8.48-8.48ZM104 58a6 6 0 0 0-6 6v25.52L52.24 43.76a6 6 0 0 0-8.48 8.48L89.52 98H64a6 6 0 0 0 0 12h40a6 6 0 0 0 6-6V64a6 6 0 0 0-6-6'/%3E%3C/svg%3E");
+  opacity: .65;
+  background: center / 17px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%23182230' d='M146 104V64a6 6 0 0 1 12 0v25.52l45.76-45.76a6 6 0 0 1 8.48 8.48L166.48 98H192a6 6 0 0 1 0 12h-40a6 6 0 0 1-6-6m-42 42H64a6 6 0 0 0 0 12h25.52l-45.76 45.76a6 6 0 1 0 8.48 8.48L98 166.48V192a6 6 0 0 0 12 0v-40a6 6 0 0 0-6-6m62.48 12H192a6 6 0 0 0 0-12h-40a6 6 0 0 0-6 6v40a6 6 0 0 0 12 0v-25.52l45.76 45.76a6 6 0 0 0 8.48-8.48ZM104 58a6 6 0 0 0-6 6v25.52L52.24 43.76a6 6 0 0 0-8.48 8.48L89.52 98H64a6 6 0 0 0 0 12h40a6 6 0 0 0 6-6V64a6 6 0 0 0-6-6'/%3E%3C/svg%3E");
   cursor: pointer;
 }
-.sw-city-exit:hover { background-color: #fff; }
+/* White on a dark picture, as the icon that opens it */
+:is(.on-dark, .is-detailed) > .sw-city-exit { filter: brightness(0) invert(1); }
 .sw-city-exit:focus-visible { outline: 2px solid #182230; outline-offset: 2px; }
 
 /* ── Full screen: the same page, its column over the map ── */
@@ -153,8 +154,7 @@
 .viewport.map-full .sw-city-exit { right: auto; left: 16px; }
 /* Where the icon that opened it was, and drawn the same */
 @media (max-width: 640px) {
-  .viewport.map-full.in-places .sw-city-exit { right: 6px; left: auto; background-color: transparent; background-size: 24px; }
-  .viewport.map-full.in-places :is(.on-dark, .is-detailed) > .sw-city-exit { filter: brightness(0) invert(1); }
+  .viewport.map-full.in-places .sw-city-exit { right: 6px; left: auto; }
 }
 
 @media (max-width: 760px) {

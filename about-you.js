@@ -1,7 +1,7 @@
 // What someone has said about themselves: the answers on the Me page and the events they keep.
 // It stays in this browser and is never sent anywhere. Home, temperatures, cities and places are kept
 // by the modes that use them (nicetime-mode.js, places-mode.js), so each has one home.
-import { NO_CEILING_USD, snapDailyBudget } from "./costs.js?v=2027.92";
+import { NO_CEILING_USD, snapDailyBudget } from "./costs.js?v=2027.94";
 
 const KEEP = "small-world.about-you";
 

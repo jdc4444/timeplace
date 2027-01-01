@@ -81,7 +81,6 @@
 }
 .opening, main.viewport, main.viewport.in-places:has(.pl-page, > .is-result-map, .pl-page .sw-preview),
 .viewport.map-full:is(.in-places,:not(.in-places)) #festival-info {background:var(--home-sky)}
-.viewport .sw-city-exit {background-color:var(--bg-top)}
 main.viewport.in-places:has(.pl-page) {
   --pl-ink:#172331;--pl-soft:#394554;--pl-line:rgba(24,34,48,.22);
 }
@@ -108,8 +107,7 @@ main.viewport.in-places:has(> .is-result-map:not(.map-ready), .pl-page .sw-previ
 #me-panel .me-section + .nt-choices {margin:0;gap:22px}
 #me-panel .me-section + .nt-choices .nt-choice {min-height:44px;font-size:15px}
 #me-panel .me-section + .fi-note,#me-panel .me-heading + .fi-note {margin:4px 0 10px;font-size:14px;line-height:1.5}
-#me-panel > .me-go {align-self:flex-start;min-height:44px;font-size:14px;padding-inline:23px}
-#me-panel .me-privacy {font-size:13px;margin:4px 0 18px;color:#394554}
+#me-panel .me-go {min-height:44px;font-size:14px;padding-inline:23px}
 #me-panel .preference-sources {margin:auto 0 0;border-top:1px solid #18223030}
 #me-panel .preference-sources summary {display:flex;align-items:center;justify-content:space-between;list-style:none;font:500 15px/1.4 var(--type);color:#172637;min-height:48px}
 .preference-sources summary::-webkit-details-marker {display:none}
@@ -119,7 +117,7 @@ main.viewport.in-places:has(> .is-result-map:not(.map-ready), .pl-page .sw-previ
 .me-language,.me-history {display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
 .me-language {justify-content:space-between;padding:6px 0 0}
 .me-language select {background:transparent;color:inherit;border:0;min-height:44px;font:500 16px var(--type);cursor:pointer}
-.me-history input {margin:0;width:18px;height:18px;accent-color:#192737;flex:none}
+.me-history input {margin:0;flex:none}
 :lang(zh) .super-filters button {letter-spacing:0;font-size:13px}
 @media(max-width:640px){
   html[lang=fr] .viewport .mode {font-size:clamp(12px,3.45vw,16px)}
