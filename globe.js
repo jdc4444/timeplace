@@ -2713,11 +2713,19 @@ function setupFestivalFireworks({
 
     // ── Cycling placeholder (pre-shuffled pool from search.js) ──
     let phIndex = 0;
-    let phInterval = null;
+    const typing = () => document.activeElement === input;
+
+    // The examples keep playing until something is typed. In a chosen box the real
+    // cursor blinks, so the drawn one goes.
+    function showIdeas() {
+      placeholderEl?.classList.toggle("is-hidden", Boolean(input.value));
+      cursorEl?.classList.toggle("is-hidden", Boolean(input.value) || typing());
+      updateCursorPosition();
+    }
 
     function cyclePlaceholder() {
-      if (!placeholderEl || document.querySelector(".opening")) return;
-      if (mode === "nearest" && place?.city && document.querySelector(".pl-page")) {
+      if (!placeholderEl || input.value || document.querySelector(".opening")) return;
+      if (!typing() && mode === "nearest" && place?.city && document.querySelector(".pl-page")) {
         placeholderEl.textContent = place.city;
         updateCursorPosition();
         return;
@@ -2729,8 +2737,7 @@ function setupFestivalFireworks({
         phIndex = (phIndex + 1) % ideas.length;
         placeholderEl.textContent = (mode === "events" && eventIdeas?.next().value) || ideas[phIndex];
         placeholderEl.classList.remove("is-fading");
-        updateCursorPosition();
-        if (cursorEl) cursorEl.classList.remove("is-hidden");
+        showIdeas();
       }, 200);
     }
 
@@ -2738,30 +2745,17 @@ function setupFestivalFireworks({
     _freshIdeas = () => {
       input.setAttribute("aria-label", LOOKS_FOR[mode]);
       phIndex = -1;
-      if (phInterval) cyclePlaceholder();
+      cyclePlaceholder();
     };
 
-    phInterval = setInterval(cyclePlaceholder, 3000);
+    setInterval(cyclePlaceholder, 3000);
     // Position cursor for initial placeholder text
     requestAnimationFrame(updateCursorPosition);
 
-    input.addEventListener("focus", () => {
-      if (placeholderEl) placeholderEl.classList.add("is-hidden");
-      if (cursorEl) cursorEl.classList.add("is-hidden");
-      clearInterval(phInterval);
-      phInterval = null;
-    });
-
-    input.addEventListener("blur", () => {
-      if (!input.value && placeholderEl) {
-        placeholderEl.classList.remove("is-hidden");
-        if (cursorEl) {
-          cursorEl.classList.remove("is-hidden");
-          updateCursorPosition();
-        }
-        if (!phInterval) phInterval = setInterval(cyclePlaceholder, 3000);
-      }
-    });
+    // On a place's page the empty box names its city until it is chosen.
+    const turn = () => { showIdeas(); if (placeholderEl?.textContent === place?.city || document.querySelector(".pl-page")) cyclePlaceholder(); };
+    input.addEventListener("focus", turn);
+    input.addEventListener("blur", turn);
 
     // ── Search execution ──
     let debounceTimer = 0;
@@ -2773,20 +2767,7 @@ function setupFestivalFireworks({
       const val = input.value.trim();
       clearBtn.style.display = val ? "" : "none";
 
-      // Hide placeholder + cursor when there's text (transparent bg means they'd show through)
-      if (val) {
-        if (placeholderEl) placeholderEl.classList.add("is-hidden");
-        if (cursorEl) cursorEl.classList.add("is-hidden");
-        clearInterval(phInterval);
-        phInterval = null;
-      } else {
-        // Restart cycling when text is cleared
-        if (!phInterval && placeholderEl) {
-          placeholderEl.classList.remove("is-hidden");
-          if (cursorEl) { cursorEl.classList.remove("is-hidden"); updateCursorPosition(); }
-          phInterval = setInterval(cyclePlaceholder, 3000);
-        }
-      }
+      showIdeas(); // the box is transparent: they would show through
 
       if (!val) {
         exitSearch();
@@ -2832,6 +2813,7 @@ function setupFestivalFireworks({
       clearBtn.style.display = "none";
       input.focus();
       exitSearch();
+      showIdeas();
     });
 
     // Pre-search state for restore on exit
