@@ -837,6 +837,12 @@ async function boot() {
   controls.zoomSpeed = 0.62;
   controls.minDistance = 3;
   controls.maxDistance = 8;
+  // Keep the globe upright: cap how far the view can tip up or down, so a drag — or a flight cut short, which
+  // strands the camera mid-swing — can't leave it looking sideways. On the next frame the cap also eases a
+  // stranded camera back into range. Flights reach any latitude by turning the globe itself, not the camera, so
+  // this never limits where you can go.
+  controls.minPolarAngle = Math.PI / 2 - 0.5;
+  controls.maxPolarAngle = Math.PI / 2 + 0.5;
   controls.target.set(0, 0, 0);
 
   const globeGroup = new THREE.Group();
