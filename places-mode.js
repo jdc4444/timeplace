@@ -15,12 +15,12 @@ import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
 import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2028.59";
 import * as nicetime from "./nicetime.js?v=2028.59";
-import { choices } from "./nicetime-view.js?v=2028.61";
-import { townOf } from "./town.js?v=2028.59";
+import { choices } from "./nicetime-view.js?v=2028.62";
+import { townOf } from "./town.js?v=2028.62";
 import { distance, height, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.61";
-import * as venuePage from "./place-draft.js?v=2028.61";
-import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.61";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.62";
+import * as venuePage from "./place-draft.js?v=2028.62";
+import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.62";
 
 let redraw = () => {};
 
@@ -915,7 +915,7 @@ export function createPlacesMode(globe) {
     const began = performance.now();
     slot.hidden = true;
     if (!city) notes.append(slot);
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.61").then(async (m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.62").then(async (m) => {
       const i = nicetime.homeCity(at);
       const brief = await m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
       if (city && !slot.hidden && performance.now() - began > 60) unfold(slot);

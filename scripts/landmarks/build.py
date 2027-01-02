@@ -183,11 +183,14 @@ def main():
     index = {m['n']: m for m in json.load(open(path))} if os.path.exists(path) else {}
     hosted = {int(k): v for k, v in json.load(open(f'{RAW}/hosted.json')).items()}; M = 111320
     for n in want:
-        slug, f = MAKE[n]; s = Shape(); s.fine = 10 if n in (1, 10, 15, 21, 22, 63, 68, 76, 86, 87, 108, 113, 119, 122, 126, 136, 143, 146, 153) else 1; more = dict(MORE[n]); ground = [p for g in f(s) for p in parts(g)]
+        slug, f = MAKE[n]; s = Shape(); s.fine = 10 if n in (1, 10, 15, 21, 22, 63, 68, 76, 86, 87, 108, 113, 119, 122, 126, 136, 143, 146, 153, 47, 164) else 1; ground = [p for g in f(s) for p in parts(g)]; more = dict(MORE[n])
         if n in hosted: more['city'] = hosted[n]; more['foot'] = foot(hosted[n], at(n))
-        la, lo = more.pop('spot', None) or at(n); k = M * math.cos(math.radians(la)); s.write(f'{DATA}/landmarks/{slug}.gz')
+        la, lo = more.pop('spot', None) or at(n); k = M * math.cos(math.radians(la)); facts = f'{RAW}/new/land/{n}-land.json'
+        if os.path.exists(facts): more.update(json.load(open(facts)))
+        if s.count(): s.write(f'{DATA}/landmarks/{slug}.gz')
+        else: more['bald'] = 1
         index[n] = dict(n=n, id=slug, name=LIST[n]['name'], at=[la, lo], clear=[[[round(la + y / M, 6), round(lo + x / k, 6)] for x, y, *_ in p.simplify(.5).exterior.coords[:-1]] for p in ground if p.area > 4], **more)
-        print(n, slug, s.count(), os.path.getsize(f'{DATA}/landmarks/{slug}.gz') // 1024, 'kB', [round(float(v)) for v in s.size()[1] - s.size()[0]], more.get('foot', ''))
+        if s.count(): print(n, slug, s.count(), os.path.getsize(f'{DATA}/landmarks/{slug}.gz') // 1024, 'kB', [round(float(v)) for v in s.size()[1] - s.size()[0]], more.get('foot', ''))
         json.dump([index[i] for i in sorted(index)], open(path, 'w'), ensure_ascii=False, separators=(',', ':'))
 def foot(city, spot_):
     """The height of a hosted city's ground at a spot, over that city's own zero."""
@@ -205,4 +208,4 @@ def foot(city, spot_):
     return round(float((up[j, i] * (1 - u) + up[j, i + 1] * u) * (1 - v) + (up[j + 1, i] * (1 - u) + up[j + 1, i + 1] * u) * v), 1)
 if __name__ == '__main__':
     from more import *
-    import more as extra; extra.join(globals()); main()
+    import more as extra; extra.join(globals()); import wild; wild.join(globals()); wild.lands(); main()

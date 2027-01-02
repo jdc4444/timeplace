@@ -6,7 +6,7 @@ const line = (town, country) => [town, country].filter((x, i, all) => x && all.i
 const countryName = (place) => nicetime.countryByCode(nicetime.countryOf(place))?.country ?? "";
 
 async function townsOn(x, y) {
-  const { decode, tileUrl } = await import("./live-city.js?v=2028.59");
+  const { decode, tileUrl } = await import("./live-city.js?v=2028.62");
   const url = (await tileUrl()).replace("{z}", ZOOM).replace("{x}", ((x % N) + N) % N).replace("{y}", y), r = await fetch(url);
   if (!r.ok) throw new Error(`Town lookup: ${r.status}`);
   return (decode(new Uint8Array(await r.arrayBuffer()), new Set(["place"])).place ?? []).filter((f) => TOWNS.has(f.tags.class)).map(({ tags, lines: [[[u, v]]] }) => ({

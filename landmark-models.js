@@ -25,6 +25,17 @@ function shapeOf(id) {
   if (!shapes.has(id)) shapes.set(id, fetch(`${HOME}${id}.gz`).then((r) => { if (!r.ok) throw new Error(id + ": " + r.status); return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).json(); }).catch((e) => { shapes.delete(id); throw e; }));
   return shapes.get(id);
 }
+/** Finer heights round a landmark that is land itself, made by scripts/landmarks/land.py: takes meters east and north of it, gives meters above the sea, or null past its edge. */
+async function landOf({ id, land: [half, n, low] }) {
+  const r = await fetch(`${HOME}${id}-land.gz`);
+  if (!r.ok) throw new Error(id + ": " + r.status);
+  const bytes = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()), v = new Int32Array(n * n), cell = (2 * half) / (n - 1);
+  for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const d = bytes[k] + bytes[n * n + k] * 256; v[k] = (i && j ? v[k - 1] + v[k - n] - v[k - n - 1] : i ? v[k - 1] : j ? v[k - n] : 0) + (d % 2 ? -(d + 1) / 2 : d / 2); }
+  return Object.assign((e, o) => {
+    const c = (e + half) / cell, r = (half - o) / cell, i = Math.min(n - 2, Math.floor(c)), j = Math.min(n - 2, Math.floor(r)), a = c - i, b = r - j, k = j * n + i;
+    return c < 0 || r < 0 || c > n - 1 || r > n - 1 ? null : low + ((v[k] * (1 - a) + v[k + 1] * a) * (1 - b) + (v[k + n] * (1 - a) + v[k + n + 1] * a) * b) / 5;
+  }, { half, cell });
+}
 const inRing = (q, x, y) => { let odd = false; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if ((q[i + 1] > y) !== (q[j + 1] > y) && x < ((q[j] - q[i]) * (y - q[i + 1])) / (q[j + 1] - q[i + 1]) + q[i]) odd = !odd; return odd; };
 /** What has to make way, as rings of half meters round the middle of the map. */
 const cleared = (mark, center) => mark.clear.map((ring) => ring.flatMap((at) => flat(center, at)));
@@ -50,11 +61,12 @@ function placed({ corners, faces, fine = 1 }, mark, center, foot, ground) {
 }
 /** For a map made here: its landmarks in place, and the outlines that make way for them. */
 export async function landmarksFor(center, reach) {
-  const found = await Promise.all((await landmarksIn(...center, reach)).map(async (mark) => ({ mark, shape: await shapeOf(mark.id).catch(() => null) })));
-  return found.filter((f) => f.shape).map(({ mark, shape }) => ({
+  const found = await Promise.all((await landmarksIn(...center, reach)).map(async (mark) => { const [shape, land] = await Promise.all([mark.bald ? null : shapeOf(mark.id).catch(() => null), mark.land ? landOf(mark).catch(() => null) : null]); return { mark, shape, land }; }));
+  return found.filter((f) => f.shape || f.land).map(({ mark, shape, land }) => ({
+    land, falls: land ? (mark.falls ?? []).map(([tall, ...path]) => ["", tall, 0, ...path.map((v, i) => Math.round(v * 2 + flat(center, mark.at)[i % 2]))]) : [],
     mark, rings: cleared(mark, center), spot: flat(center, mark.at),
     foot: (ground) => ground(...flat(center, mark.at)) + (mark.lift ?? 0),
-    stand(ground) { return placed(shape, mark, center, this.foot(ground), ground); },
+    stand(ground) { return shape && placed(shape, mark, center, this.foot(ground), ground); },
   }));
 }
 
@@ -108,4 +120,4 @@ export async function landmarkView(name, place) {
   return foot == null ? null : { view: mark.also?.[name] ?? mark.view, at: mark.at, foot };
 }
 /** Who made the landmarks at a spot, for the line of credit in the corner of the map. */
-export const makersAt = async (lat, lng) => (await listed()).filter(({ at, by }) => { const [x, y] = flat([lat, lng], at); return by && Math.hypot(x, y) < 2400; }).map(({ name, by, href }) => ({ name: `${name} by ${by}`, href }));
+export const makersAt = async (lat, lng) => (await listed()).filter(({ at, by }) => { const [x, y] = flat([lat, lng], at); return by && Math.hypot(x, y) < 2400; }).map(({ name, by, href, terms }) => ({ name: `${name} by ${by}${terms ? ` (${terms})` : ""}`, href }));

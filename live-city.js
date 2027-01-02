@@ -1,5 +1,5 @@
 import { shapeLandmarks } from "./live-landmarks.js?v=2028.47";
-import { inTheWay, landmarkAt, landmarksFor, withLandmarks } from "./landmark-models.js?v=2028.57";
+import { inTheWay, landmarkAt, landmarksFor, withLandmarks } from "./landmark-models.js?v=2028.62";
 // A 3D city for any spot on Earth that OpenCities hasn't reached yet, made in the browser while the page opens.
 // Streets, buildings, water and woods come from OpenStreetMap through OpenFreeMap's tiles, the heights of the land from
 // the open Terrain Tiles. They are written the way OpenCities writes its own places, so its engine draws both alike.
@@ -177,6 +177,16 @@ async function keptLand(lat, lng, signal) {
   const body = await fetch(KEPT + landName(lat, lng), { signal }).then(ok).then((r) => new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   return unpackLand(new Uint8Array(body));
 }
+/** The land of a map with the finer heights of one landmark laid into it, which fade into the rest toward their edge. */
+function finer(up, { land, spot }) {
+  const n = Math.round((2 * HALF) / land.cell) + 1, out = new Float32Array(n * n), step = (ACROSS - 1) / (n - 1);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const a = Math.min(ACROSS - 2, Math.floor(i * step)), b = Math.min(ACROSS - 2, Math.floor(j * step)), u = i * step - a, v = j * step - b, k = b * ACROSS + a, usual = (up[k] * (1 - u) + up[k + 1] * u) * (1 - v) + (up[k + ACROSS] * (1 - u) + up[k + ACROSS + 1] * u) * v;
+    const e = -HALF + i * land.cell - spot[0] / 2, o = HALF - j * land.cell - spot[1] / 2, own = land(e, o), share = Math.min(1, Math.max(0, (land.half - Math.max(Math.abs(e), Math.abs(o))) / 160));
+    out[j * n + i] = own === null ? usual : usual + (own - usual) * share;
+  }
+  return out;
+}
 const landOf = async (lat, lng, saved, signal) => {
   if (saved) try { return await keptLand(lat, lng, signal); } catch { /* ask its source */ }
   return surveyLand(lat, lng, signal).catch(() => [null, null]);
@@ -188,7 +198,8 @@ export async function make({ lat, lng, country, name, saved, force = false }, id
   const flat = (x, y) => { const [la, ln] = spotAt(x, y, n); return [(ln - lng) * kx * 2, (la - lat) * M * 2]; };
   const [x0, y0] = worldAt(lat + (REACH + 50) / M, lng - (REACH + 50) / kx, n), [x1, y1] = worldAt(lat - (REACH + 50) / M, lng + (REACH + 50) / kx, n), tiles = [];
   for (let x = Math.floor(x0); x <= x1; x++) for (let y = Math.floor(y0); y <= y1; y++) tiles.push([x, y]);
-  const across = ACROSS, half = HALF, ring = RING, wide = WIDE_GRID, outer = half + ring * STEP;
+  let across = ACROSS;
+  const half = HALF, ring = RING, wide = WIDE_GRID, outer = half + ring * STEP;
   const land = landOf(lat, lng, saved, signal), own = landmarksFor([lat, lng], REACH), famous = landmarkAt(lat, lng); // asked for at once and waited for last
   const parts = await tileUrl().then((url) => Promise.all(tiles.map(([x, y]) => fetch(url.replace("{z}", ZOOM).replace("{x}", ((x % n) + n) % n).replace("{y}", y), { signal }).then(ok).then((r) => r.arrayBuffer()).then((b) => [x, y, decode(new Uint8Array(b), WANTED)]))));
   const scene = { reach: REACH, buildings: [], stadiums: [], parts: [], roads: [], green: [], fields: [], water: [], land: [], piers: [], sand: [], islands: [], decks: [], deckColors: [], oneWay: [] }, woods = [], parks = [];
@@ -277,7 +288,9 @@ export async function make({ lat, lng, country, name, saved, force = false }, id
       if (trees.length < 120000 && inRing(ring, px, py) && free(px, py) && !wet(px, py)) trees.push(px, py, Math.round(70 + chance(x, y, 2) * 80));
     }
   }
-  const [up, around] = await land;
+  let [up, around] = await land;
+  const fine = up && grand.find((g) => g.land);
+  if (fine) { up = finer(up, fine); across = Math.sqrt(up.length); }
   if (!up) for (const [width, points] of bridges) scene.roads.push([width, ...points]);
   let level = () => 0;
   if (up) {
@@ -319,11 +332,12 @@ export async function make({ lat, lng, country, name, saved, force = false }, id
       scene.decks.push(deck); scene.deckColors.push("");
     }
   }
-  if (grand.length) scene.models = grand.map((g) => g.stand(level));
+  if (grand.length) scene.models = grand.map((g) => g.stand(level)).filter(Boolean);
+  if (fine?.falls.length) scene.falls = fine.falls;
   if (!scene.sand.length) delete scene.sand;
   if (!scene.fields.length) delete scene.fields;
   const place = {
-    id, name, region: "", country: "", names: {}, kind: "city", center: [lat, lng], reach: REACH, population: null, style: STYLE[country] ?? "city", maintainers: [], landmarks: [],
+    id, name, region: "", country: "", names: {}, kind: "city", center: [lat, lng], reach: REACH, population: null, style: fine?.mark.style ?? STYLE[country] ?? "city", ...(fine?.mark.look && { look: fine.mark.look }), ...(fine?.mark.rock && { rock: fine.mark.rock }), maintainers: [], landmarks: [],
     counts: { drawn: scene.buildings.length, named: shaped.count }, view: { at: [lat, lng], facing: 20, distance: 900, rise: .4 },
     sources: [{ name: "OpenStreetMap contributors", license: "ODbL-1.0", url: "https://www.openstreetmap.org/copyright", used: "Buildings, streets, water, woods" }, { name: "OpenFreeMap © OpenMapTiles", license: "ODbL-1.0", url: "https://openfreemap.org", used: "Map tiles" }, { name: "Terrain Tiles", license: "Various open licenses", url: "https://github.com/tilezen/joerd/blob/master/docs/attribution.md", used: "Ground heights" }],
   };
