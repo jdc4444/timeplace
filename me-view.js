@@ -12,11 +12,21 @@ import { city, cityFor } from "./nicetime.js?v=2028.74";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
 import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.87";
 import { el, openable } from "./panel.js?v=2028.87";
+import { light } from "./me-light.js?v=2028.88";
 
 const listHeader = text => el("h3", "me-section", tr(text));
-const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2028.51", import.meta.url).href });
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2028.88", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
 document.head.append(looks);
+
+// The questions whose answers each have one of his photographs: a sheet of square pictures, five in a row, in the order the answers are listed.
+const PICTURES = new Set(["getThere", "getAround", "vibe", "interests"]), ACROSS = 5;
+const sheet = (id) => `./pictures/me/${id}.webp?v=1`; // beside index.html, not beside this file: a release keeps its code in a folder of its own
+function pictured(q) {
+  if (!PICTURES.has(q.id)) return null;
+  const down = Math.ceil(q.of.length / ACROSS);
+  return (i) => Object.assign(el("i", "me-pic"), { style: `background-image:url("${sheet(q.id)}");background-size:${ACROSS * 100}% ${down * 100}%;background-position:${(i % ACROSS) * 100 / (ACROSS - 1)}% ${down > 1 ? Math.floor(i / ACROSS) * 100 / (down - 1) : 0}%` });
+}
 
 const COMMON = ["en", "zh", "es", "hi", "ar", "fr", "pt", "ru", "ja", "de", "ko", "it"];
 const OTHERS = "af am az be bg bn bs ca cs cy da el et eu fa fi ga gl gu he hr hu hy id is ka kk km kn lo lt lv mk ml mn mr ms mt my nb ne nl pa pl ro si sk sl so sq sr sv sw ta te th tl tr uk ur uz vi xh yo yue zu".split(" ");
@@ -176,9 +186,10 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       return row;
     }));
   }
-  function turn(id) {
+  // steady: pictures turn into the next question's pictures where they stand, so the card does not unfurl.
+  function turn(id, steady = false) {
     open = id;
-    deal(true);
+    deal(!(steady && PICTURES.has(id)));
     const at = deck.querySelector(id ? ".me-card .me-ask" : ".me-row");
     at?.focus({ preventScroll: true });
     at?.scrollIntoView({ block: id ? "start" : "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -221,20 +232,22 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     const box = el("section", unfurl ? "me-card is-new" : "me-card"), inner = el("div", "me-card-in"), body = el("div", "me-body"), foot = el("div", "me-foot");
     const ask = el("h3", "me-ask", tr(q.ask)), count = el("div", "fi-date"), latest = q.id === reached, before = new Set(you.asked().map((x) => x.id));
     ask.tabIndex = -1;
-    const go = () => {
+    const go = (steady) => {
       const now = you.asked();
       if (latest) {
         const next = now[now.findIndex((x) => x.id === q.id) + 1];
         if (!next) you.finish(now.some((x) => has(x)));
         reached = next?.id ?? null;
-        turn(reached);
+        turn(reached, steady === true);
         return;
       }
       // An earlier answer was changed: first what it has opened, then back to where the questions were.
       follow = [...follow, ...now.filter((x) => x.under && !before.has(x.id) && !has(x)).map((x) => x.id)].filter((id) => now.some((x) => x.id === id));
       if (reached && !now.some((x) => x.id === reached)) reached = now.find((x) => !has(x))?.id ?? null;
-      turn(follow.shift() ?? reached);
+      turn(follow.shift() ?? reached, steady === true);
     };
+    // One question's pictures go into their light, and the next question's open out of it.
+    const onward = () => { if (!lights?.leave) return go(); next.disabled = true; lights.leave().then(() => { if (box.isConnected) go(true); }); };
     const shown = SHOWN[q.id]; // what it shows by itself is an answer when it is left as it is
     const settles = () => Boolean(shown) && (q.id !== "home" || (near?.i != null && !weather.homeRemoved()));
     const next = button("me-go", "", () => {
@@ -243,9 +256,9 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       if (typed === null) { field.querySelector("input").focus(); return; }
       if (typed !== undefined) weather.setHome(typed);
       else if (!has(q) && settles()) shown();
-      go();
+      onward();
     });
-    const skip = button("fi-link me-back", "Skip", go);
+    const skip = button("fi-link me-back", "Skip", () => onward());
     const tell = () => {
       const now = you.asked(), last = now.at(-1).id === q.id, answered = has(q) || settles();
       next.textContent = tr(!latest || (last && answered) ? "Done" : answered ? "Next" : last ? "Finish" : "Skip");
@@ -254,7 +267,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     };
     foot.append(next, skip);
     // An answer that settles the question by itself needs no second press.
-    (BODY[q.id] ?? pick)(body, q, tell, go);
+    const lights = BODY[q.id] ? BODY[q.id](body, q, tell, go) : pick(body, q, tell);
     tell();
     inner.append(count, ask, body, el("p", "fi-note", DOES[q.id] ?? ""), foot);
     box.append(inner);
@@ -272,27 +285,41 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     });
     headRow.append(hint, resetBtn);
 
-    const row = el("div", "me-dots");
+    const row = el("div", "me-dots"), picture = pictured(q), all = [];
+    let lights = null;
+    row.classList.toggle("me-photos", Boolean(picture));
+    row.classList.toggle("me-many", Boolean(picture) && items.length > 9);
     row.setAttribute("role", "group");
     row.setAttribute("aria-label", q.ask);
     const draw = () => {
       const current = you.answer(q.id);
       resetBtn.hidden = current.length === 0;
-      [...row.children].forEach((b, i) => {
+      all.forEach((b, i) => {
         const at = current.indexOf(items[i][0]);
         b.setAttribute("aria-pressed", String(at >= 0));
         b.setAttribute("aria-label", at < 0 ? items[i][1] : `${items[i][1]}, number ${at + 1}`);
-        b.firstChild.textContent = at < 0 ? "" : at + 1;
+        b.querySelector(".me-num").textContent = at < 0 ? "" : at + 1;
       });
+      lights?.set();
     };
     for (const [value, name] of items) {
       const b = button("me-dot", "", () => { you.press(q.id, value); draw(); tell(); });
-      b.append(el("i"), el("span", "", name));
+      if (picture) {
+        const face = el("span", "me-face"), words = el("span", "me-name");
+        face.append(picture(row.children.length));
+        words.append(el("b", "me-num"), name);
+        b.append(face, words);
+      } else b.append(el("i", "me-num"), el("span", "", name));
       b.style.setProperty("--k", row.children.length);
       row.append(b);
+      all.push(b);
     }
     draw();
     box.append(headRow, row);
+    // Chosen, a photograph has a ribbon of light run through it. Where there is no light the photographs stand as they are.
+    const after = picture && you.asked().find((x, k, now) => PICTURES.has(x.id) && k > now.findIndex((y) => y.id === q.id));
+    if (picture) lights = light(row, { next: after && { src: sheet(after.id), count: after.of.length }, src: sheet(q.id), across: ACROSS, count: items.length, on: (i) => you.answer(q.id).includes(items[i][0]) });
+    return lights;
   }
   const pick = (box, q, tell) => dots(box, q, q.of, tell);
 

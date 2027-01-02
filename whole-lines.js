@@ -1,6 +1,6 @@
 // Words that scroll begin and end on a whole line: a line that an edge would cut through waits until all of it fits.
 
-// The lines that cross height y, menus and fields among them. Pictures may be cut; words may not.
+// The lines that cross height y, menus, fields and the round pictures in Preferences among them. Other pictures may be cut; words may not.
 function crossing(node, y, lines) {
   for (const child of node.childNodes) {
     if (child.nodeType === Node.TEXT_NODE) {
@@ -11,7 +11,7 @@ function crossing(node, y, lines) {
     } else if (child.nodeType === Node.ELEMENT_NODE) {
       const r = child.getBoundingClientRect();
       if (!r.height || r.top >= y - 0.5 || r.bottom <= y + 0.5) continue;
-      if (child.matches("select, input, textarea")) lines.push(r);
+      if (child.matches("select, input, textarea, .me-face")) lines.push(r);
       else if (!child.matches("img, picture, video, canvas, svg, .sw-preview")) crossing(child, y, lines);
     }
   }
