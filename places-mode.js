@@ -360,7 +360,23 @@ export function createPlacesMode(globe) {
     kept.recent = [mini, ...kept.recent.filter((r) => nameOf(r) !== nameOf(h) || r.country !== h.country)].slice(0, 8);
     keep();
   }
+  // A lookup that didn't answer is usually the place service catching its breath. Try again a
+  // few times unprompted — short, lengthening waits, inside a ~12-second budget — and only then
+  // hand the visitor a button. Each retry re-runs the same flow; the attempt count is kept by the
+  // error text and reset once a different lookup fails, the budget runs out, or time has passed.
+  let retrying = { tag: null, n: 0, start: 0 };
   function failed(what, again) {
+    const now = Date.now();
+    const same = retrying.tag === what && now - retrying.start < 20000;
+    const n = same ? retrying.n : 0, start = same ? retrying.start : now;
+    if (n < 3 && now - start < 12000) {
+      retrying = { tag: what, n: n + 1, start };
+      const turn = asked, wait = 900 + n * 1500;
+      globe.showPage(bigTitle(what), note(`${whyNoAnswer()} Trying again…`));
+      setTimeout(() => { if (asked === turn) again(); }, wait);
+      return;
+    }
+    retrying = { tag: null, n: 0, start: 0 };
     globe.showPage(bigTitle(what), note(whyNoAnswer()), textRow("Try again", "", again));
   }
 
