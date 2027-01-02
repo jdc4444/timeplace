@@ -969,6 +969,13 @@ async function boot() {
     const grid = packed && coversLand(packed.data, initialMasks.landMaskData, requestedTextureWidth)
       ? packed : null;
     const detail = directDetail ?? loadRegionalDetailOverlays(regionList, grid?.regions);
+    // The sparse data is enough for the globe. Fetch the complete mountain
+    // grids while the mesh builds, so the first tab doesn't wait for them.
+    // Keep the sparse samplers in use until their replacements are ready.
+    if (grid && !directDetail && !destination && !document.hidden && canPreload(navigator)
+        && typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined") {
+      detail.then(overlays => Promise.all(overlays.map(completeOverlay))).catch(() => {});
+    }
     const heightTexture = grid ? null : await loadTextureWithFallback(heightMapSources, { timeoutMs: 60000 });
     const imageSize = grid ? { width: requestedTextureWidth } : getImageIntrinsicSize(heightTexture.image);
     const sourceTextureWidth = resolveSupportedTextureWidth(
