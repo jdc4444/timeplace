@@ -84,16 +84,13 @@
       <script>
         // The site opens on one of his photographs, edge to edge, from the first moment. pictures.js lifts it.
         {
-          const all = /* opening pictures */ {"dark":[[["ph-67",50,50],["ph-181",50,50],["ph-365",50,50],["ph-443",50,50],["clip-180",50,50,1],["clip-201",50,50,1],["ph-657",50,50],["ph-474",50,50,0,1.25],["ph-291",50,50]],[["ph-67",50,50],["ph-181",50,50],["ph-443",50,50],["clip-180",50,50,1],["ph-657",50,50],["ph-474",50,50,0,1.25],["ph-291",50,50]]],"light":[[["ph-469",50,50],["ph-599",50,50],["ph-466",50,50,0,1.18]],[["ph-469",50,50],["ph-599",50,50],["ph-466",50,50,0,1.18]]]};
-          const flight = document.querySelector(".his-flight"), list = all[document.documentElement.dataset.look]?.[matchMedia("(min-width: 641px)").matches ? 0 : 1];
-          if (list?.length && !/^#./.test(location.hash)) {
-            const [src, x, y, moves, closer] = list[Math.floor(Math.random() * list.length)], film = moves && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-            const shot = film ? Object.assign(document.createElement("video"), { muted: true, playsInline: true, autoplay: true, poster: "./pictures/" + src + ".webp", src: "./pictures/" + src + ".mp4" })
-              : Object.assign(new Image(), { fetchPriority: "high", alt: "", draggable: false, src: "./pictures/" + src + ".webp" });
-            shot.style.objectPosition = x + "% " + y + "%";
-            if (closer) { shot.style.scale = closer; shot.style.transformOrigin = "0 100%"; }
+          // Each phrase has a picture of what it says; the words below bring them in, one pair at a time.
+          const pairs = {"dark": [["Art in Paris", "ph-100"], ["Autumn in Seoul", "ph-491"], ["Sunset in Rio", "ph-55"], ["Museums in Copenhagen", "ph-650"], ["Dusk in Hong Kong", "clip-180"], ["Night in Cádiz", "ph-136"], ["Sunset in New York", "city-38"], ["Evening in Naxos", "ph-130"]], "light": [["Summer in Barcelona", "ph-607"], ["Temples in Shanghai", "ph-530"], ["Beaches in Rio", "ph-398"], ["Parks in São Paulo", "ph-354"], ["Summer in Copenhagen", "ph-646"], ["Islands near Naxos", "ph-405"], ["Sun in Seville", "ph-599"], ["Dunes in White Sands", "ph-466", 1.18]]}[document.documentElement.dataset.look === "dark" ? "dark" : "light"];
+          const flight = document.querySelector(".his-flight");
+          if (!/^#./.test(location.hash)) {
             flight.style.width = flight.style.height = "100%";
-            flight.append(shot); flight.hidden = false;
+            flight.hidden = false;
+            flight.pairs = new Map(pairs.map(([text, src, closer]) => [text, { src, closer }]));
           }
         }
       </script>
@@ -160,7 +157,10 @@
             queue.splice(i ? 10 + Math.floor(Math.random() * (queue.length - 9)) : Math.floor(Math.random() * 9), 0, text);
           });
           if (destination) queue.splice(0, queue.length, destination);
-          hint.textContent = destination ? "Search places" : queue[0];
+          const flight = root.querySelector(".his-flight"), pictures = flight.pairs, search = queue[0]; // what the pictures say isn't always a search, so the box keeps one that is
+          if (pictures) queue.splice(0, queue.length, ...[...pictures.keys()].map((text) => [past.lastIndexOf(text) + Math.random(), text]).sort((a, b) => a[0] - b[0]).map(([, text]) => text));
+          const started = [];
+          hint.textContent = destination ? "Search places" : search;
           const began = performance.now();
           const beat = 1500;
           const interactions = new AbortController();
@@ -172,13 +172,13 @@
             done.disconnect();
             root.inert = false;
             example.classList.add("is-leaving");
-            const shown = queue.slice(0, 1 + Math.floor((performance.now() - began) / beat));
-            if (!destination) hint.textContent = shown.at(-1);
+            const shown = pictures ? queue.slice(0, Math.max(1, started.filter((t) => t <= performance.now()).length)) : queue.slice(0, 1 + Math.floor((performance.now() - began) / beat));
+            if (!destination && !pictures) hint.textContent = shown.at(-1);
             // No new one starts while the cover fades
-            for (const turn of example.getAnimations({subtree: true})) if (turn.effect.target !== example) turn.pause();
+            for (const turn of [...example.getAnimations({subtree: true}), ...flight.getAnimations({subtree: true})]) if (turn.effect.target !== example) turn.pause();
             setTimeout(() => example.remove(), reduced ? 0 : 380);
             if (!destination && !root.classList.contains("is-unavailable")) {
-              try { localStorage.setItem(seen, [...past.filter(text => age.has(text) && !shown.includes(text)), ...shown].join("|")); } catch {}
+              try { localStorage.setItem(seen, [...past.filter(text => (age.has(text) || pictures?.has(text)) && !shown.includes(text)), ...shown].join("|")); } catch {}
             }
           }
           const done = new MutationObserver(() => {
@@ -196,7 +196,32 @@
               reveal();
             }, {capture: true, passive: true, signal: interactions.signal});
           }
-          for (const [i, text] of queue.entries()) {
+          // A picture and its words come in together, once the picture is there. Until then the pair before stays.
+          // Only the first words don't wait. Each picture is fetched after the one before it, so the first has the line to itself.
+          if (pictures) (async () => {
+            const say = (text) => example.appendChild(Object.assign(document.createElement("span"), { className: "loading-example", textContent: text }));
+            let free = 0, before = null;
+            for (const [i, text] of queue.entries()) {
+              const { src, closer } = pictures.get(text), phrase = i ? null : say(text);
+              phrase?.animate([{opacity: 0}, {opacity: 1}], {duration: 1, fill: "both"});
+              if (!i) { before = phrase; started.push(free = performance.now()); free += beat; }
+              const shot = Object.assign(new Image(), { alt: "", draggable: false, fetchPriority: i ? "low" : "high", src: "./pictures/" + src + ".webp" });
+              if (closer) { shot.style.scale = closer; shot.style.transformOrigin = "0 100%"; }
+              if (!i) flight.append(shot); // on the page at once: it shows without waiting for the app's own start
+              try { await shot.decode(); } catch { shot.remove(); continue; }
+              if (closing) return;
+              if (!i) { free = performance.now() + beat; continue; }
+              const now = performance.now(), start = Math.max(free, now), delay = start - now, soft = {duration: reduced ? 1 : 260, delay, fill: "both"};
+              flight.append(shot);
+              shot.animate([{opacity: 0}, {opacity: 1}], soft);
+              const next = say(text);
+              next.animate([{opacity: 0}, {opacity: 1}], soft);
+              before.animate([{opacity: 1}, {opacity: 0}], {duration: 1, delay, fill: "forwards"});
+              before = next; started.push(start);
+              free = start + beat;
+            }
+          })();
+          else for (const [i, text] of queue.entries()) {
             const phrase = document.createElement("span");
             phrase.className = "loading-example";
             phrase.textContent = text;
