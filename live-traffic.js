@@ -1,8 +1,8 @@
 // Traffic from cities that count it in the street and let everyone read it. Each counter says how full and how fast its
 // street is, and is matched to the street it stands on. For this moment the city itself is asked. For any other hour the
 // averages of that hour are used, which the pipeline collects (scripts/keep-traffic.mjs).
-import { CITIES } from "./counters.js?v=new";
-import { kept } from "./keep.js?v=new";
+import { CITIES } from "./counters.js?v=2028.72";
+import { kept } from "./keep.js?v=2028.72";
 
 const METERS = 111320, RAD = Math.PI / 180;
 const within = ([lat, lng], [s, w, n, e]) => lat > s && lat < n && lng > w && lng < e;

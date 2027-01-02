@@ -1,7 +1,7 @@
 // The Wikipedia article and the photos of an event. Which article it is was settled when the events were compiled
 // (its Wikidata entry, checked for kind, country and place), so nothing is searched for here. It arrives after the
 // page and takes no room before that; an event without an article shows nothing.
-import { el } from "./panel.js?v=2028.71";
+import { el } from "./panel.js?v=2028.72";
 
 let kept = null; // the page is written again when the weather comes: the same node goes back in
 export function eventArticle(e) {
@@ -10,7 +10,7 @@ export function eventArticle(e) {
   const node = el("div", "fi-wiki");
   kept = { id: e.id, node };
   (async () => {
-    const [{ wikiFor }, { photos, readMore }] = await Promise.all([import("./wiki.js?v=2028.59"), import("./places-view.js?v=2028.71")]);
+    const [{ wikiFor }, { photos, readMore }] = await Promise.all([import("./wiki.js?v=2028.72"), import("./places-view.js?v=2028.72")]);
     dress();
     const title = e.wikipedia, url = title && `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
     const reading = url && readMore(url, { opening: true }); // its text is asked for when it is opened
