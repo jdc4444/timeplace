@@ -375,6 +375,17 @@ export async function make({ lat, lng, country, name, saved, force = false, open
 
 // ---- The engine asks for files, so a made place answers like a server ----
 const made = new Map(), outlines = new Map();
+/** The beaches round a spot, for a city whose own map has none. Rings in half meters from `center`, as the engine counts. */
+export async function sandsNear([lat, lng], [x, y], half) {
+  const n = 2 ** ZOOM, kx = M * Math.cos(lat * RAD), only = new Set(["landcover"]), tiles = [];
+  const [x0, y0] = worldAt(lat + (y + half) / M, lng + (x - half) / kx, n), [x1, y1] = worldAt(lat + (y - half) / M, lng + (x + half) / kx, n), url = await tileUrl();
+  for (let i = Math.floor(x0); i <= x1; i++) for (let j = Math.floor(y0); j <= y1; j++) tiles.push([i, j]);
+  return (await Promise.all(tiles.map(async ([i, j]) => {
+    const r = await fetch(url.replace("{z}", ZOOM).replace("{x}", ((i % n) + n) % n).replace("{y}", j), { signal: AbortSignal.timeout(6000) }).then(ok), t = decode(new Uint8Array(await r.arrayBuffer()), only);
+    return (t.landcover ?? []).filter((f) => f.type === 3 && f.tags.class === "sand").flatMap((f) => f.lines.filter((line) => area(line) > 0).map((line) => clip(line, 0, 0, 1, 1)).filter((ring) => ring.length > 2)
+      .map((ring) => ring.flatMap(([a, b]) => { const [la, ln] = spotAt(i + a, j + b, n); return [(ln - lng) * kx * 2, (la - lat) * M * 2]; })));
+  }))).flat();
+}
 /** Where the outlines of a made place can be read from, also by a worker, or null for any other place. */
 export const liveShapes = (id) => outlines.get(id) ?? null;
 const forget = (id) => { made.delete(id); if (outlines.has(id)) URL.revokeObjectURL(outlines.get(id)); outlines.delete(id); };

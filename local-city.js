@@ -9,12 +9,12 @@
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
 import { landscapeView, skylineBearing, courtyardView, landmarkFor, framing, viewFor, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2028.57";
 import { isoDay, today } from "./calendar.js?v=2027.25";
-import { dayAir, readAir, stain, thickness } from "./air.js?v=2028.71";
+import { dayAir, readAir, stain, thickness } from "./air.js?v=2028.77";
 import { fetchFromLookups } from "./lookups.js?v=2027.70";
 import { dress } from "./city-look.js?v=2028.38";
 import { PICTURE_CREDITS } from "./city-real.js?v=2028.38";
 import { landmarkView, makersAt } from "./landmark-models.js?v=2028.62";
-import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.76";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.77";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.93";
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 
