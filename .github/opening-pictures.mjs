@@ -6,6 +6,6 @@ const list = (look, n) => [...new Set(all.places.flatMap((p) => p[look]))].map((
   .filter((p) => p.ground === look && p.words?.[n] >= CLEAR).map((p) => [p.src, p.x ?? 50, p.y ?? 50, ...(p.film || CLOSER[p.src] ? [p.film ? 1 : 0] : []), ...(CLOSER[p.src] ? [CLOSER[p.src]] : [])]);
 const data = { dark: [list("dark", 0), list("dark", 1)], light: [list("light", 0), list("light", 1)] };
 const page = readFileSync("index.html", "utf8"), mark = /(\/\* opening pictures \*\/ )\{.*?\}(;)/;
-if (!mark.test(page)) throw new Error("index.html has no place for the opening pictures");
+if (!mark.test(page)) throw new Error("The opening's pictures are chosen by hand now, each with its words: see `pairs` in index.html");
 writeFileSync("index.html", page.replace(mark, (_, a, b) => a + JSON.stringify(data) + b));
 console.log("Opening pictures: " + Object.entries(data).map(([k, [w, n]]) => `${k} ${w.length} on a wide screen, ${n.length} on a phone`).join("; "));
