@@ -13,6 +13,7 @@ import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
 import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
+import { forget } from "./keep.js?v=2028.72";
 import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2028.72";
 import * as nicetime from "./nicetime.js?v=2028.59";
 import { choices } from "./nicetime-view.js?v=2028.72";
@@ -1191,6 +1192,7 @@ export function createPlacesMode(globe) {
     kept: { saved: () => kept.saved, toggle,
       historyEnabled: () => kept.historyEnabled !== false, // on until someone turns it off
       setHistory(on) {
+        if (!on) forget().catch(() => {});
         kept.historyEnabled = on;
         if (!on) { kept.recent = []; kept.asked = []; }
         keep();

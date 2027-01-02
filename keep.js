@@ -15,16 +15,27 @@ export const SHELVES = {
 const NAME = "world-kept-1", WHEN = "x-kept";
 const address = (shelf, key) => `${globalThis.location?.origin ?? "https://localhost"}/kept/${shelf}/${encodeURIComponent(key)}`;
 const open = () => { try { return globalThis.caches ? caches.open(NAME).catch(() => null) : Promise.resolve(null); } catch { return Promise.resolve(null); } };
+// Articles show which places someone looked at, so they follow "Remember recent places and searches" in the preferences.
+const PERSONAL = new Set(["articles"]);
+const remembers = () => { try { return JSON.parse(localStorage.getItem("small-world.places"))?.historyEnabled !== false; } catch { return true; } };
+const allowed = (shelf) => !PERSONAL.has(shelf) || remembers();
+/** Takes away everything that shows where someone has been. */
+export async function forget() {
+  const shelf = await open();
+  for (const q of await shelf?.keys() ?? []) if (PERSONAL.has(new URL(q.url).pathname.split("/")[2])) await shelf.delete(q);
+}
 const asking = new Map();
+let swept = !globalThis.document; // once a visit, by the page and not by its workers
 
 /** The answer to `ask` (a function that gives a Response), or the one kept under `key`. Always a fresh Response to read. */
 export function kept(shelf, key, ask) {
   const id = address(shelf, key);
-  if (!asking.has(id)) asking.set(id, find(SHELVES[shelf], id, ask).finally(() => asking.delete(id)));
+  if (!swept) { swept = true; setTimeout(() => tidy().catch(() => {}), MINUTE); }
+  if (!asking.has(id)) asking.set(id, find(SHELVES[shelf], id, ask, allowed(shelf)).finally(() => asking.delete(id)));
   return asking.get(id).then((r) => r.clone());
 }
-async function find({ life, late = 0 }, id, ask) {
-  const shelf = await open(), old = await shelf?.match(id).catch(() => null), age = old ? Date.now() - Number(old.headers.get(WHEN)) : Infinity;
+async function find({ life, late = 0 }, id, ask, may) {
+  const shelf = may ? await open() : null, old = await shelf?.match(id).catch(() => null), age = old ? Date.now() - Number(old.headers.get(WHEN)) : Infinity;
   if (age >= 0 && age < life) return old;
   let fresh;
   try { fresh = await ask(); } catch (e) { if (age < life + late) return old; throw e; }
