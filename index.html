@@ -205,10 +205,16 @@
               const { src, closer } = pictures.get(text), phrase = i ? null : say(text);
               phrase?.animate([{opacity: 0}, {opacity: 1}], {duration: 1, fill: "both"});
               if (!i) { before = phrase; started.push(free = performance.now()); free += beat; }
-              const shot = Object.assign(new Image(), { alt: "", draggable: false, fetchPriority: i ? "low" : "high", src: "./pictures/" + src + ".webp" });
-              if (closer) { shot.style.scale = closer; shot.style.transformOrigin = "0 100%"; }
-              if (!i) flight.append(shot); // on the page at once: it shows without waiting for the app's own start
+              const shotOf = (size) => {
+                const shot = Object.assign(new Image(), { alt: "", draggable: false, fetchPriority: i ? "low" : "high", src: "./pictures/" + src + size + ".webp" });
+                if (closer) { shot.style.scale = closer; shot.style.transformOrigin = "0 100%"; }
+                return shot;
+              };
+              // The first comes as its small copy, and the full one covers it. Neither shows before all of it is there.
+              const small = i ? null : shotOf("-s"), shot = shotOf("");
+              if (small) { small.decoding = "sync"; small.onload = () => { small.style.opacity = ""; }; small.style.opacity = shot.style.opacity = 0; flight.append(small, shot); }
               try { await shot.decode(); } catch { shot.remove(); continue; }
+              shot.style.opacity = "";
               if (closing) return;
               if (!i) { free = performance.now() + beat; continue; }
               const now = performance.now(), start = Math.max(free, now), delay = start - now, soft = {duration: reduced ? 1 : 260, delay, fill: "both"};
