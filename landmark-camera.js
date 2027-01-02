@@ -4,7 +4,7 @@ import { originals, imported } from "./camera-transfer.js?v=2027.84";
 // Prefer open sight lines across water, parks, forecourts and long streets.
 export const landmarkShots = new Map(Object.entries({
   // Look back across the Chao Phraya, with Bangkok behind the prang.
-  "Wat Arun": [86, .18, 365],
+  "Wat Arun": [86, .115, 250, 39, 90],
   "Grand Palace": [60, 0.3, 250, 15, 170, 130, -180],
   "CentralWorld": [253, .29, 510],
   "Empire State Building": [299, .225, 1010],
@@ -59,7 +59,7 @@ export const landmarkShots = new Map(Object.entries({
   "Shanghai Tower": [117, 0.12, 1950, 272],
   "Space Needle": [37, .16, 455],
   "Arc de Triomphe": [80, 0.11, 210, 59, 54],
-  "Pantheon": [180, 0.16, 220, 30, 60],
+  "Pantheon": [180, .20, 158, 24, 72],
   "Alhambra": [140, 0.2, 480, 154],
   "Blue Mosque": [10, 0.27, 360, 61, 129],
   "Westminster Abbey": [132, .37, 329],
@@ -328,7 +328,64 @@ export function viewPose([lat, lng, facing, rise, tall, wide, east, north, aim, 
   };
 }
 
+// OpenCities places/index.json, kind=park, and each place.json view.
+// [lat, lng, heading, elevation, range]. Keep the opening independent of network timing.
+const parks = new Map([
+  ["se/abisko", [68.3583, 18.7842, 139, 0.16, 330]],
+  ["ca/banff", [51.1652, -115.5617, 356, 0.2, 1150]],
+  ["np/bardiya-national-park", [28.4573, 81.24, 35, 0.35, 900]],
+  ["np/chitwan-national-park", [27.57078, 84.44668, 25, 0.35, 320]],
+  ["th/doi-inthanon", [18.55265, 98.47965, 278, 0.25, 400]],
+  ["fr/ecrins", [44.92216, 6.359547, 90, 0.15, 4000]],
+  ["gb/exmoor-national-park", [51.2335, -3.853, 120, 0.2, 900]],
+  ["nz/fiordland", [-44.653, 167.895, 308, 0.13, 3600]],
+  ["us/grand-canyon", [36.07, -112.1375, 355, 0.25, 2600]],
+  ["th/khao-sok", [8.99708, 98.70899, 336, 0.3, 170]],
+  ["th/khao-yai", [14.2905, 101.3873, 190, 0.36, 420]],
+  ["np/khaptad-national-park", [29.3833, 81.1167, 35, 0.35, 900]],
+  ["th/koh-chang", [11.967444, 102.316778, 20, 0.26, 260]],
+  ["gb/lake-district-national-park", [54.433, -3.202, 345, 0.13, 3400]],
+  ["np/langtang-national-park", [28.2118, 85.568, 300, 0.3, 1200]],
+  ["jp/mount-fuji", [35.512, 138.757, 189, 0.16, 4200]],
+  ["np/parsa-national-park", [27.2835, 84.984, 330, 0.3, 1400]],
+  ["jo/petra", [30.32208, 35.45154, 247, 0.32, 88]],
+  ["np/rara-national-park", [29.5289, 82.0833, 35, 0.35, 900]],
+  ["np/sagarmatha-everest", [27.985, 86.895, 93, 0.14, 6800]],
+  ["np/shey-phoksundo-national-park", [29.2053, 82.9489, 35, 0.35, 900]],
+  ["cl/torres-del-paine", [-51.028, -73, 350, 0.09, 3000]],
+  ["us/yosemite", [37.7235, -119.638, 72, 0.13, 3500]],
+]);
+
+export function landscapeView(sel, place) {
+  const view = parks.get(place?.id);
+  if (!view || sel.landmark || sel.view || sel.mark || sel.savedView || sel.building ||
+      sel.coordPrecision === "building" || sel.coordPrecision === "room") return null;
+  const title = norm(sel.venue || sel.name || sel.city);
+  const whole = title === norm(place.name) || title === norm(place.name + " National Park");
+  const feature = /\b(valley|national park|canyon|vallee|valle|tal|fjord|gorge|peak|dome|mount|mountain|lake|fall|falls|pass|glacier|rim|ridge|summit|overlook|vista|waterfall|capitan)\b/;
+  if (!whole && !feature.test(title) && !["park", "natural", "mountain", "peak", "viewpoint"].includes(sel.kind)) return null;
+  if (!whole && /\b(inn|lodge|hotel|cafe|shop|museum|restaurant|station|center|centre|store|campground|parking)\b/.test(title)) return null;
+  const [lat, lng, facing, rise, distance] = view;
+  if (whole) return { at: [lat, lng], facing, rise, distance };
+  const north = (sel.lat - lat) * 111320, east = (sel.lng - lng) * 111320 * Math.cos(lat * rad);
+  const offset = Math.hypot(north, east);
+  // Look back towards the subject of the survey if we have crossed it.
+  // Within the same valley retain the original sightline.
+  let heading = facing;
+  const depth = north * Math.cos(facing * rad) + east * Math.sin(facing * rad);
+  if (offset > 500 && (depth > 1.6 * distance || Math.abs(east * Math.cos(facing*rad) - north * Math.sin(facing*rad)) > distance)) {
+    heading = Math.atan2(distance * Math.sin(facing*rad) - east, distance * Math.cos(facing*rad) - north) / rad;
+  }
+  const margin = place.reach - 111320 * Math.max(Math.abs(sel.lat-place.lat), Math.abs(sel.lng-place.lng)*Math.cos(place.lat*rad));
+  // A viewpoint on a cliff or at the map edge has less room behind it.
+  const steep = /\b(falls?|waterfall|rim|cliff)\b/.test(title);
+  const range = Math.min(margin * .8, steep ? 750 : 4500, Math.max(700, distance * .6));
+  if (!(range > 150)) return null;
+  return { at: [sel.lat, sel.lng], facing: heading, rise: steep ? .32 : Math.min(.32, Math.max(.14, rise)), distance: range };
+}
+
 export function framing(sel) {
+  if (sel.landscape) return sel.landscape;
   if (sel.mark && !sel.testShot) {  // our own landmark: how high the aim is over its foot, and how far east and north of its spot
     const { at, foot, view: [facing, rise, far, over, wide, east = 0, north = 0] } = sel.mark;
     return { at: [at[0] + north / 111320, at[1] + east / (111320 * Math.cos(at[0] * rad))], facing, rise, distance: fitted(far, wide, sel.frame), height: foot + over };

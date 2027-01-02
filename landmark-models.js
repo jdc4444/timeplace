@@ -4,6 +4,7 @@
 const HOME = "./data/landmarks/", M = 111320, RAD = Math.PI / 180;
 let index = null;
 const listed = () => index ??= fetch(HOME + "index.json", { signal: AbortSignal.timeout(3500) }).then((r) => { if (!r.ok) throw new Error("No landmarks"); return r.json(); }).catch(() => { index = null; return []; });
+export const prepareLandmarkIndex = listed;
 const flat = (center, [lat, lng]) => [(lng - center[1]) * M * Math.cos(center[0] * RAD) * 2, (lat - center[0]) * M * 2]; // half meters, as the engine counts
 
 /** The landmarks within a map, from its middle and how far it reaches in meters. */
@@ -74,6 +75,9 @@ export async function landmarksFor(center, reach) {
 const SITE = "https://opencities.dev/places/", FILES = "https://maps.opencities.dev/";
 const squares = new Map();
 const again = (body) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+// The camera reads the same manifest the renderer asks for moments later.
+// Hand it off once, only after a fresh GET, and never share cancellation.
+const openings = new Map();
 /** Lets a hosted city through with our landmarks in it, or null when the request is none of ours. `real` is the browser's own fetch. */
 export function withLandmarks(url, options, real) {
   if (url.startsWith(FILES)) {
@@ -82,13 +86,31 @@ export function withLandmarks(url, options, real) {
   }
   const id = url.startsWith(SITE) && url.match(/places\/([^?]+)\/place\.json/)?.[1];
   if (!id) return null;
+  if (options?.swPassive) return null;
+  const opening = openings.get(url);
+  if (!options?.swRetry && !options?.swBackdrop && opening?.url === url && performance.now() - opening.start < 3500 &&
+      (!options?.method || options.method === "GET") && !options?.headers && !options?.integrity) {
+    const { response } = opening;
+    openings.delete(url);
+    return response.then((copy) => {
+      options?.signal?.throwIfAborted();
+      return copy ?? withLandmarks(url, { ...options, swRetry: true }, real);
+    });
+  }
   const marks = listed().then((list) => Promise.all(list.filter((m) => m.city === id).map(async (mark) => ({ mark, shape: await shapeOf(mark.id) }))).catch(() => []));
-  return Promise.all([real(url, options), marks]).then(async ([r, marks]) => {
+  const result = Promise.all([real(url, options), marks]).then(async ([r, marks]) => {
     if (!r.ok || !marks.length) return r;
     const place = await r.json();
     try { for (const [n, { mark, shape }] of marks.entries()) settle(place, mark, shape, 900000 + n); } catch (e) { console.warn("Landmark:", e.message); }
     return again(place);
   });
+  if (options?.swBackdrop) {
+    const response = result.then(r => r.ok ? r.clone() : null).catch(() => null);
+    const entry = { url, start: performance.now(), response };
+    openings.set(url, entry);
+    setTimeout(() => { if (openings.get(url) === entry) openings.delete(url); }, 3500);
+  }
+  return result;
 }
 function settle(place, mark, shape, number) {
   const rings = cleared(mark, place.center), model = placed(shape, mark, place.center, mark.foot ?? 0), box = [Infinity, Infinity, -Infinity, -Infinity], [x, y] = flat(place.center, mark.at);
