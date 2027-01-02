@@ -1,5 +1,5 @@
 // The air over a city: how much rain, snow, cloud, mist and smoke there really is, for both 3D maps.
-import { lit, weathered } from "./city-skin.js?v=2028.78";
+import { lit, weathered } from "./city-skin.js?v=2028.85";
 import { holdGround } from "./ground.js?v=2028.78";
 const ask = async (host, path, at, when, names) => {
   const q = new URLSearchParams({ latitude: at.lat.toFixed(2), longitude: at.lng.toFixed(2) });
