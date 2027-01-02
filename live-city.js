@@ -355,10 +355,13 @@ function homesIn({ buildings, parts, roads }) {
   }
   return { count, lined: all ? lined / all : 1 };
 }
-// A spot is built into a city when enough houses stand close and most of its streets are lined with them.
-// When a specific landmark was opened (not just "near here"), the streets-lined bar is eased: a stadium or a
-// monument often sits against a park, river or rail yard, so its edges go unlined though the place is well built.
-const housed = (scene, force = false) => { const { count, lined } = homesIn(scene); return count >= 500 && lined >= (force ? .72 : .88); };
+// Looking around a random point, a place is only built into a city when enough houses stand close and most
+// of its streets are lined with them — below that it is open country, better shown by the photo. But when a
+// SPECIFIC landmark was opened, those town tests are the wrong question: a stadium carries its own view with
+// barely a street lined (Allianz Arena draws beautifully from ~90 buildings), while the only real failure is
+// a spot with nothing to draw at all (open desert or sea). So a named landmark builds wherever there is a
+// real cluster to render; only a near-empty spot falls back to the flat footprints or the photo.
+const housed = (scene, force = false) => { const { count, lined } = homesIn(scene); return force ? count >= 60 : (count >= 500 && lined >= .88); };
 
 /** A place round a spot, as `detailedAt` gives them, or null in open country. `country` is its two letters. */
 export async function liveAt({ lat, lng, country = "xx", name = "", force = false }) {
