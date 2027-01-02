@@ -11,7 +11,7 @@ const wide = matchMedia("(min-width: 641px)");
 // A few seconds of film. Alone, it plays once when it comes on screen and rests on its last picture.
 const seen = new IntersectionObserver((list) => { for (const { target, isIntersecting } of list) isIntersecting ? target.play().catch(() => {}) : target.pause(); });
 function film(p, small) {
-  const v = el("video", "", { src: file(p, small && p.film === "-s" ? "-s.mp4" : ".mp4"), muted: true, playsInline: true, preload: "auto", poster: file(p, small ? "-s.webp" : ".webp") }); v.style.objectPosition = at(p); seen.observe(v); return v;
+  const v = el("video", "", { src: file(p, small ? "-s.mp4" : ".mp4"), muted: true, playsInline: true, preload: "auto", poster: file(p, small ? "-s.webp" : ".webp") }); v.style.objectPosition = at(p); seen.observe(v); return v;
 }
 // Several films of one city share one frame: each plays to its end, then a straight cut to the next, and round again.
 function reel(films) {
@@ -106,6 +106,6 @@ new MutationObserver((_, me) => {
 }).observe(view, { attributeFilter: ["inert"] });
 
 view.append(room);
-export const ready = fetch("./pictures/places.json?v=2028.51").then((r) => r.json()).then((d) => {
+export const ready = fetch("./pictures/places.json?v=2028.60").then((r) => r.json()).then((d) => {
   all = d;
 }).catch(() => {});
