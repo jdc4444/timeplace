@@ -3,7 +3,7 @@ import { groundPhoto, layGround, layShapes } from "./ground.js?v=2028.34";
 import { keepTrees, watchScenes } from "./trees.js?v=2028.57";
 import { fillAir, watchCanvases } from "./air.js?v=2028.62";
 import { HOME, listen, liveAt, liveShapes } from "./live-city.js?v=2028.62";
-import { treeless } from "./landmark-models.js?v=2028.62";
+import { prepareLandmarkIndex, treeless } from "./landmark-models.js?v=2028.62";
 import { orbitFromGaze } from "./landmark-camera.js?v=2028.57";
 // OpenCities (opencities.dev): real cities in fine detail, made by many hands. Where it has a spot, the
 // 3D view opens there. Code MIT, data ODbL: the credit in the corner of its map has to stay readable.
@@ -30,7 +30,7 @@ let backdrop = null;
 // Keep only the camera and height hints from the manifest we already load.
 // A missing or slow manifest must not delay opening the city.
 function readScene(id, opts) {
-  const result = fetch(`${homeOf(id)}/${id}/place.json`, opts).then(r => {
+  const result = fetch(`${homeOf(id)}/${id}/place.json`, { ...opts, cache: "no-cache", swBackdrop: true }).then(r => {
     if (!r.ok) throw new Error("City metadata unavailable");
     return r.json();
   });
@@ -68,7 +68,7 @@ export async function prepareDetailed(at) {
     const hits = (await listed()).filter(([, name]) => name === at.hint);
     if (hits.length === 1) place = { id: hits[0][0] };
   } else {
-    place = await detailedAt(at);
+    place = await detailedAt(at, false);
   }
   if (!place) return false;
   return warmPlace(place.id);
@@ -81,7 +81,7 @@ async function warmPlace(id) {
   const entry = warm = { id, controller, since: performance.now() };
   const timeout = setTimeout(() => controller.abort(), 12000);
   const opts = { priority: "low", signal: controller.signal };
-  loadKit().catch(() => {});
+  if (typeof window !== "undefined") loadKit().catch(() => {});
   try {
     const url = baseAsset(await readScene(id, { ...opts, cache: "no-cache" }), id);
     entry.validated = true;
@@ -101,16 +101,25 @@ const RAD = Math.PI / 180;
 const inside = ([, , lat, lng, reach], at) => reach - 111195 * Math.max(Math.abs(at.lat - lat), Math.abs(at.lng - lng) * Math.cos(lat * RAD));
 
 /** The place on OpenCities that has this spot, { id, name }, or null. */
-export async function detailedAt(at) {
+export async function detailedAt(at, opening = true) {
+  // Both the hosted and live paths need the renderer. Overlap its module
+  // graph with the coordinate lookup and the landmark model index.
+  if (typeof window !== "undefined") {
+    loadKit().catch(() => {});
+    prepareLandmarkIndex().catch(() => {});
+  }
   const best = (await listed()).map((p) => [inside(p, at), p]).filter(([m]) => m > EDGE).sort((a, b) => b[0] - a[0])[0];
-  if (best) return { id: best[1][0], name: best[1][1], lat: best[1][2], lng: best[1][3], reach: best[1][4] };
+  if (best) {
+    const [id, name, lat, lng, reach] = best[1];
+    if (opening && typeof window !== "undefined") cityBackdrop(id).catch(() => {});
+    return { id, name, lat, lng, reach };
+  }
   // Elsewhere the city is made here, from the open map. The nearest city says which country's building colors fit.
   let country = "xx", least = Infinity;
   for (const [id, , lat, lng] of await listed()) {
     const far = Math.hypot(lat - at.lat, (lng - at.lng) * Math.cos(lat * RAD));
     if (far < least) { least = far; country = id.split("/")[0]; }
   }
-  loadKit().catch(() => {}); // what draws it arrives while it is being made
   // A specific landmark was opened (a building, a site, a named venue), not a city or a district: build it even where
   // its streets run short of houses, since the flat regional fallback serves a stadium or a monument worst of all.
   const named = at.coordPrecision ? !["city", "district", "region", "country"].includes(at.coordPrecision) : Boolean(at.building || at.venue);

@@ -4,7 +4,7 @@ import { originals, imported } from "./camera-transfer.js?v=2027.84";
 // Prefer open sight lines across water, parks, forecourts and long streets.
 export const landmarkShots = new Map(Object.entries({
   // Look back across the Chao Phraya, with Bangkok behind the prang.
-  "Wat Arun": [86, .18, 365],
+  "Wat Arun": [86, .115, 250, 39, 90],
   "Grand Palace": [60, 0.3, 250, 15, 170, 130, -180],
   "CentralWorld": [253, .29, 510],
   "Empire State Building": [299, .225, 1010],
@@ -59,7 +59,7 @@ export const landmarkShots = new Map(Object.entries({
   "Shanghai Tower": [117, 0.12, 1950, 272],
   "Space Needle": [37, .16, 455],
   "Arc de Triomphe": [80, 0.11, 210, 59, 54],
-  "Pantheon": [180, 0.16, 220, 30, 60],
+  "Pantheon": [180, .20, 158, 24, 72],
   "Alhambra": [140, 0.2, 480, 154],
   "Blue Mosque": [10, 0.27, 360, 61, 129],
   "Westminster Abbey": [132, .37, 329],
@@ -328,7 +328,24 @@ export function viewPose([lat, lng, facing, rise, tall, wide, east, north, aim, 
   };
 }
 
+export function isLandscape(sel) {
+  const title = norm(sel.venue || sel.name || sel.city);
+  return /\b(valley|national park|canyon|vallee|valle|tal|fjord|gorge)\b/.test(title);
+}
+
+// A valley needs both walls and a horizon. Keep the requested point centred,
+// using the park's surveyed direction rather than the generic street bearing.
+export function landscapeView(sel, scene, reach) {
+  const view = scene?.view;
+  if (sel.landmark || sel.view || sel.mark || sel.savedView || scene?.ground?.style !== "park" ||
+      !Number.isFinite(view?.facing) || !(view.distance > 0) || !(reach > 0)) return null;
+  if (!isLandscape(sel)) return null;
+  const distance = Math.min(reach * .65, Math.max(1000, view.distance * .6));
+  return { at: [sel.lat, sel.lng], facing: view.facing, rise: Math.min(.32, Math.max(.14, view.rise || .2)), distance };
+}
+
 export function framing(sel) {
+  if (sel.landscape) return sel.landscape;
   if (sel.mark && !sel.testShot) {  // our own landmark: how high the aim is over its foot, and how far east and north of its spot
     const { at, foot, view: [facing, rise, far, over, wide, east = 0, north = 0] } = sel.mark;
     return { at: [at[0] + north / 111320, at[1] + east / (111320 * Math.cos(at[0] * rad))], facing, rise, distance: fitted(far, wide, sel.frame), height: foot + over };

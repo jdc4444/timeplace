@@ -7,7 +7,7 @@
 // - In full screen the page's own column lies over the map: there is no second card and no scene controls.
 
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
-import { skylineBearing, courtyardView, landmarkFor, framing, viewFor, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2028.57";
+import { isLandscape, landscapeView, skylineBearing, courtyardView, landmarkFor, framing, viewFor, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2028.57";
 import { isoDay, today } from "./calendar.js?v=2027.25";
 import { dayAir, readAir, stain, thickness } from "./air.js?v=2028.62";
 import { fetchFromLookups } from "./lookups.js?v=2027.70";
@@ -505,7 +505,10 @@ export async function prepareCity(at, selected = false) {
       target.view = exactSpot(target) ? viewFor(target, await ensurePlaceViews(), place) : null;
       target.mark = await landmarkView(target.landmark?.name, place);
       if (turn !== preparation || isLocalCityOpen() || document.hidden) return;
-      stageDetailed(place, savedView(target)?.orbit ?? framing(target));
+      const saved = savedView(target);
+      if (!saved && isLandscape(target)) target.landscape = landscapeView(target, await cityBackdrop(place.id), place.reach);
+      if (turn !== preparation || isLocalCityOpen() || document.hidden) return;
+      stageDetailed(place, saved?.orbit ?? framing(target));
       return;
     }
   } else if (await prepareDetailed(at)) return;
@@ -1335,6 +1338,10 @@ async function openDetailedCity(place, selection, token) {
   const { lat, lng } = currentSelection;
   const exact = selection.coordPrecision ? !["city", "district"].includes(selection.coordPrecision) : Boolean(selection.building || selection.venue);
   const saved = currentSelection.savedView;
+  if (!saved && !currentSelection.landmark && !currentSelection.view && isLandscape(currentSelection)) {
+    currentSelection.landscape = landscapeView(currentSelection, await cityBackdrop(place.id), place.reach);
+    if (token !== requestToken) return true;
+  }
   const pose = saved ? { ...saved.orbit } : framing(currentSelection);
   // Respect the renderer's radius limit to avoid a snap on the first drag.
   pose.distance = Math.min(pose.distance, place.reach * 1.9);
@@ -1342,7 +1349,7 @@ async function openDetailedCity(place, selection, token) {
   const { flight } = selection;
   // Resolve the bearing in parallel with geometry. Once the camera is
   // visible a late result can offer Skyline, but must never swivel the shot.
-  let canReframe = !saved && !currentSelection.landmark && !currentSelection.view && !courtyardView(currentSelection) && exact;
+  let canReframe = !saved && !currentSelection.landscape && !currentSelection.landmark && !currentSelection.view && !courtyardView(currentSelection) && exact;
   cityBackdrop(place.id).then(scene => {
     if (token !== requestToken) return;
     const bearing = skylineBearing([lat, lng], scene);
