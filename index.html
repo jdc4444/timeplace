@@ -85,7 +85,7 @@
         // The site opens on one of his photographs, edge to edge, from the first moment. pictures.js lifts it.
         {
           // Each phrase has a picture of what it says; the words below bring them in, one pair at a time.
-          const pairs = {"dark": [["Art in Paris", "ph-100"], ["Autumn in Seoul", "ph-491"], ["Sunset in Rio", "ph-55"], ["Museums in Copenhagen", "ph-650"], ["Dusk in Hong Kong", "clip-180"], ["Night in Cádiz", "ph-136"], ["Sunset in New York", "city-38"], ["Evening in Naxos", "ph-130"]], "light": [["Summer in Barcelona", "ph-607"], ["Temples in Shanghai", "ph-530"], ["Beaches in Rio", "ph-398"], ["Parks in São Paulo", "ph-354"], ["Summer in Copenhagen", "ph-646"], ["Islands near Naxos", "ph-405"], ["Sun in Seville", "ph-599"], ["Dunes in White Sands", "ph-466", 1.18]]}[document.documentElement.dataset.look === "dark" ? "dark" : "light"];
+          const pairs = {"dark": [["Art in Paris", "ph-100"], ["Autumn in Seoul", "ph-491"], ["Museums in Copenhagen", "ph-650"], ["Summer in Rio", "ph-55"], ["Art in New York", "ph-184"], ["Art in São Paulo", "ph-349"], ["Architecture in Hong Kong", "city-20"]], "light": [["Summer in Barcelona", "ph-607"], ["Temples in Shanghai", "ph-530"], ["Summer in Rio", "ph-398"], ["Parks in São Paulo", "ph-354"], ["Summer in Copenhagen", "ph-646"], ["Islands near Naxos", "ph-405"], ["Art in Seville", "ph-599"]]}[document.documentElement.dataset.look === "dark" ? "dark" : "light"];
           const flight = document.querySelector(".his-flight");
           if (!/^#./.test(location.hash)) {
             flight.style.width = flight.style.height = "100%";
