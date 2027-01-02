@@ -74,6 +74,11 @@ import { suggestCity, parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
+// What only gets the app ready for later waits until the opening picture has lifted: it would make it stutter.
+const opened = new Promise((go) => {
+  const look = () => (document.querySelector(".opening, .viewport.is-loading") || document.querySelector(".his-flight")?.hidden === false ? setTimeout(look, 250) : setTimeout(go, 300));
+  look();
+});
 
 const RADIUS = 1.2;
 const AUTO_SPIN_SPEED = 0.012;
@@ -1055,7 +1060,7 @@ async function boot() {
       showClouds();
       readyModes?.().then(() => renderer.compileAsync(scene, camera)).catch((error) => console.warn("Weather waits for its press:", error.message));
     };
-    setTimeout(ahead, 400);
+    opened.then(ahead);
     globeMaterialRef = globeMaterial;
     nightSkin(globeMaterial);
     shellMaterialRef = sheenShell.material;
@@ -1578,8 +1583,7 @@ function setupFestivalFireworks({
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
           import("./plan-mode.js?v=2028.68"), import("./trip-line.js?v=2027.48")]);
       };
-      if (window.requestIdleCallback) window.requestIdleCallback(warmTabs, { timeout: 1500 });
-      else setTimeout(warmTabs, 600);
+      opened.then(() => (window.requestIdleCallback ? window.requestIdleCallback(warmTabs, { timeout: 1500 }) : setTimeout(warmTabs, 600)));
     }
     if (pressedEarly && pressedEarly !== mode) {
       const run = typedEarly;
@@ -2239,12 +2243,13 @@ function setupFestivalFireworks({
     if (e.target.closest?.(".fi-street")) preloader.select(place, true);
   }
   // Ahead of any intent: what every regional map needs. A phone waits for a first touch.
-  function warmRegional() {
+  async function warmRegional() {
     document.removeEventListener("pointerdown", warmRegional, true);
+    await opened;
     if (canPreload(navigator) && !document.hidden) import("./local-city.js?v=2028.64").then(m => m.prepareRegional()).catch(() => {});
   }
   document.addEventListener("pointerdown", warmRegional, true);
-  if (matchMedia("(hover: hover)").matches) setTimeout(() => (window.requestIdleCallback ?? setTimeout)(warmRegional), 2500);
+  if (matchMedia("(hover: hover)").matches) opened.then(() => setTimeout(() => (window.requestIdleCallback ?? setTimeout)(warmRegional), 1500));
   document.addEventListener("pointerover", warmCity);
   document.addEventListener("focusin", warmCity);
 
