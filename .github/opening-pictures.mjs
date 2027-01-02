@@ -1,7 +1,7 @@
 // Writes into index.html which photographs the site may open on, so that the first one starts loading with the page.
 // Run it after pictures/places.json changes: node .github/opening-pictures.mjs
 import { readFileSync, writeFileSync } from "node:fs";
-const all = JSON.parse(readFileSync("pictures/places.json", "utf8")), CLEAR = 4.5, CLOSER = { "ph-466": 1.18 }; // the contrast of the opening words on it. CLOSER: shown a little larger, which lifts its small figure clear of the words
+const all = JSON.parse(readFileSync("pictures/places.json", "utf8")), CLEAR = 4.5, CLOSER = { "ph-466": 1.18, "ph-474": 1.25 }; // the contrast of the opening words on it. CLOSER: shown a little larger, which lifts a small figure clear of the words
 const list = (look, n) => [...new Set(all.places.flatMap((p) => p[look]))].map((s) => all.pictures[s])
   .filter((p) => p.ground === look && p.words?.[n] >= CLEAR).map((p) => [p.src, p.x ?? 50, p.y ?? 50, ...(p.film || CLOSER[p.src] ? [p.film ? 1 : 0] : []), ...(CLOSER[p.src] ? [CLOSER[p.src]] : [])]);
 const data = { dark: [list("dark", 0), list("dark", 1)], light: [list("light", 0), list("light", 1)] };
