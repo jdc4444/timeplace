@@ -42,6 +42,14 @@ OpenCities lays one aerial photo over a whole city, so away from its middle a pi
 
 OpenCities knows only the trees a city has listed, often a few street trees, so woods and parks lay flat in the aerial photo. `trees.js` stands the missing ones up, anywhere on Earth, from the open map of tree heights by Meta & WRI (CC BY 4.0, about 1.2 m a point; the copy at Source Cooperative, because browsers may read it). `tree-finder.js` does the work beside the page: each treetop in the heights becomes one tree of that height, never in water, on a street, a pitch or a roof, and never where a listed tree already stands. They use the city's own tree models, so sun, night, rain and shadows are the same. In towns made in the browser they replace the guessed trees. They grow in after the city has opened and must never delay it; if anything fails, the city stays as it was. Meta & WRI is named in the map's credit.
 
+## Traffic in 3D
+
+OpenCities moves 900 plain cars along the real streets. `traffic.js` takes those same 900 and brings them to the streets in view as what really drives there (`vehicles.js`: cars, taxis in the city's colors, buses, double-deckers, trucks, tuk-tuks, scooters, bicycles, cycle rickshaws), on the side people drive there. `data/traffic.json` holds the mix for 72 cities and every country; `basis` says whether it is a count, a survey or an estimate from national registrations, and estimates may be corrected at any time. How many are out follows the local hour and the day of the week, and the street length in view, so nothing stands bumper to bumper by accident. Small streets, which the provider leaves empty, come from its own map through `ground-painter.js`. Nothing on two or three wheels goes on a freeway.
+
+Where a city counts its traffic in the open, and the map shows now, `live-traffic.js` sets each counted street to its real speed and fullness: Hong Kong and Madrid, without a key, credited on the map. Never draw such a reading for another moment. TomTom is not used: its terms (read 2 January 2027) keep the free plan to internal evaluation, forbid making something new from its data, and ask every visitor to accept a license. Add a city only if its terms allow that and browsers may read it directly.
+
+Matte paint, no outlines, a flat shade underneath, lamps only as their own small color. It may never delay a city; if anything fails, the plain cars stay.
+
 ## Cities without a detailed model
 
 `city-real.js` gives the regional map the city's own colors: roofs, streets and gardens from pictures taken from above, walls worked out from each building's height and kind, the real sun and shadow over it. If anything in it fails, the plain map stays. Its picture makers are named in the map's credit. In the enlarged map another city is never left standing while the next one loads.

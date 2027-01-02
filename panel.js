@@ -65,7 +65,7 @@ export function anticipateMap(row, selected) {
   const start = () => {
     cancel();
     hoverTimer = setTimeout(() => {
-      if (row.isConnected && canPreload(navigator)) import("./open-cities.js?v=2028.64").then(m => m.prepareDetailed(selected())).catch(() => {});
+      if (row.isConnected && canPreload(navigator)) import("./open-cities.js?v=new").then(m => m.prepareDetailed(selected())).catch(() => {});
     }, 250);
   };
   row.addEventListener("pointerenter", start);

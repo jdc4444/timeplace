@@ -302,10 +302,14 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
     }).catch(() => {});
     // What drives through it
     const list = city.traffic?.(place.id), [home] = place.id.split("/");
-    const ground = list?.length && (await cityBackdrop(place.id))?.ground;
-    const traffic = ground && keepTraffic(holder.querySelector("canvas"), { center: ground.center, map: ground.map, country: home, cars: list }, {
-      signal: leaving.signal, credit: name, eye: () => { const g = city.gaze?.().cam; return g && { at: g.at, distance: g.distance }; },
-    });
+    let traffic = null, told = null;
+    if (list?.length) cityBackdrop(place.id).then((scene) => {
+      if (!scene || leaving.signal.aborted) return;
+      traffic = keepTraffic(holder.querySelector("canvas"), { center: scene.ground.center, map: scene.ground.map, country: home, cars: list }, {
+        signal: leaving.signal, credit: name, eye: () => { const g = city.gaze?.().cam; return g && { at: g.at, distance: g.distance }; },
+      });
+      if (told) traffic.time(...told);
+    }).catch(() => {});
     return {
       id: place.id,
       park() {
@@ -347,7 +351,7 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
       // The sun and the moon stand where they stand at that moment, in the air that is there
       environment(date, spot, air) {
         city.time(date);
-        traffic?.time(date, spot);
+        told = [date, spot]; traffic?.time(...told);
         const see = () => fillAir(holder.querySelector("canvas"), air, sunAt(date, spot).height, city.gaze?.().goal.distance ?? 1500);
         see();
         holder.onwheel = holder.onpointerup = () => { clearTimeout(looking); looking = setTimeout(() => { see(); const at = city.gaze?.() && orbitFromGaze(city.gaze().cam).at; if (at) { plant(at); draw(at).catch(() => {}); } }, 200); };
