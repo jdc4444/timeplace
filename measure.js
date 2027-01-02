@@ -7,6 +7,7 @@ const page = globalThis.document, here = globalThis.location?.hostname ?? "";
 const off = () => !page || here !== "world.futuro.studio" || navigator.webdriver || navigator.globalPrivacyControl || navigator.doNotTrack === "1" || mine();
 const mine = () => { try { return Boolean(localStorage.getItem("sw.owner")); } catch { return false; } }; // owner.js: our own visits
 const silent = off(), seen = new Set();
+const behind = page?.hidden; // opened in a tab nobody looks at: the browser draws it late, which says nothing about speed
 let waiting = [], first = true, shift = 0, slowest = 0, painted = 0;
 
 /** One visit did this. A second time in the same visit adds nothing. */
@@ -17,7 +18,7 @@ export function count(what, value) {
 }
 const STEPS = [.1, .2, .5, 1, 2, 3, 5, 8, 13, 30];
 /** How long something took, as a step: "phone 3" is a phone that waited between 2 and 3 seconds. */
-export const took = (what, ms) => count(what, `${device()} ${STEPS.find((s) => ms / 1000 <= s) ?? "more"}`);
+export const took = (what, ms) => behind || count(what, `${device()} ${STEPS.find((s) => ms / 1000 <= s) ?? "more"}`);
 const device = () => matchMedia("(pointer: coarse)").matches ? Math.min(screen.width, screen.height) < 600 ? "phone" : "tablet" : "computer";
 
 function send() {
@@ -44,7 +45,7 @@ if (!silent) {
   addEventListener("error", (e) => { if (e.message) broke(e.error ?? e.message, e.filename, e.lineno); });
   addEventListener("unhandledrejection", (e) => broke(e.reason));
   const watch = (type, each, more) => { try { new PerformanceObserver((l) => l.getEntries().forEach(each)).observe({ type, buffered: true, ...more }); } catch {} };
-  watch("largest-contentful-paint", (e) => { painted = e.startTime; });
+  watch("paint", (e) => { if (e.name === "first-contentful-paint") painted = e.startTime; }); // not the largest: the opening shows photos for a while on purpose
   watch("layout-shift", (e) => { if (!e.hadRecentInput) shift += e.value; });
   watch("event", (e) => { if (e.interactionId) slowest = Math.max(slowest, e.duration); }, { durationThreshold: 40 });
   addEventListener("visibilitychange", () => { if (page.hidden) send(); });

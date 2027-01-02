@@ -10,8 +10,8 @@ import { cityField, NOT_PLACED } from "./city-field.js?v=2028.74";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
 import { city, cityFor } from "./nicetime.js?v=2028.74";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
-import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.86";
-import { el, openable } from "./panel.js?v=2028.86";
+import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.87";
+import { el, openable } from "./panel.js?v=2028.87";
 import { light } from "./me-light.js?v=2029.13";
 
 const listHeader = text => el("h3", "me-section", tr(text));
@@ -316,7 +316,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     }
     draw();
     box.append(headRow, row);
-    // Chosen, a photograph opens into its light. Where there is no light the photographs stand as they are.
+    // Chosen, a photograph has a ribbon of light run through it. Where there is no light the photographs stand as they are.
     const after = picture && you.asked().find((x, k, now) => PICTURES.has(x.id) && k > now.findIndex((y) => y.id === q.id));
     if (picture) lights = light(row, { next: after && { src: sheet(after.id), count: after.of.length }, src: sheet(q.id), across: ACROSS, count: items.length, on: (i) => you.answer(q.id).includes(items[i][0]) });
     return lights;
