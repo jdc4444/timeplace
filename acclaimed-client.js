@@ -75,7 +75,7 @@ function prettyKind(type) {
 
 export function loadAcclaimedIndex() {
   if (acclaimedPromise) return acclaimedPromise;
-  acclaimedPromise = fetch("./data/acclaimed-places.json?v=2027.96")
+  acclaimedPromise = fetch("./data/acclaimed-places.json?v=2028.93")
     .then((r) => (r.ok ? r.json() : null))
     .then((doc) => {
       if (!doc || !Array.isArray(doc.places)) return null;

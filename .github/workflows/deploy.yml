@@ -20,6 +20,9 @@ jobs:
         run: node .github/check-order.mjs
       - name: Check The World's visual replay
         run: python3 .github/check-world-visual.py verify "$GITHUB_SHA"
+      # A newly compiled place list never brings back a dot that was already put right
+      - name: Keep the corrected places
+        run: node scripts/correct-places.mjs
       # Each release in its own folder: see the script
       - name: Put this release in its own folder
         run: node .github/pack-release.mjs
