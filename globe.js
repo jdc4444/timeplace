@@ -2311,6 +2311,7 @@ function setupFestivalFireworks({
   const mapDay = () => isoDay(mode === "places" ? today() : thermalDay);
 
   async function openStreets(sel, host, full = false) {
+    hideHint();
     if (host) {
       streets ??= await import("./local-city.js?v=2028.71");
       if (landing || !host.isConnected) return;
@@ -3144,11 +3145,15 @@ function setupFestivalFireworks({
     return at && countries.at(at.lat, at.lng);
   }
 
-  let hinting = 0;
+  // A map or a page can open under a mouse that lies still, and then the globe is never told that it has left.
+  let hinting = 0, overGlobe = false;
+  document.addEventListener("pointerover", (e) => { overGlobe = e.target === renderer.domElement; if (!overGlobe && !hintEl.hidden) hideHint(); }, true);
   renderer.domElement.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse" || e.buttons || mode === "events" || hinting) { if (e.buttons) hideHint(); return; }
+    overGlobe = true;
     hinting = requestAnimationFrame(() => {
       hinting = 0;
+      if (!overGlobe || landing || streets?.isFullCityOpen()) { hideHint(); return; }
       const rect = renderer.domElement.getBoundingClientRect();
       raycaster.setFromCamera(pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), camera);
       const say = hintFor(rect.height);
@@ -3160,7 +3165,7 @@ function setupFestivalFireworks({
       hintEl.style.top = `${Math.min(e.clientY + 14, window.innerHeight - hintEl.offsetHeight - 12)}px`;
     });
   });
-  renderer.domElement.addEventListener("pointerleave", hideHint);
+  renderer.domElement.addEventListener("pointerleave", () => { overGlobe = false; hideHint(); });
 
   function hintFor(height) {
     const i = nicetime.pickCity(raycaster, globeGroup, camera, height);

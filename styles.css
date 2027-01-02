@@ -1125,9 +1125,7 @@ summary:focus-visible { outline: 2px solid light-dark(rgba(24, 36, 52, 0.55), rg
   position: fixed;
   z-index: 9;
   max-width: 240px;
-  padding: 0.45rem 0.65rem;
-  border-radius: 6px;
-  background: light-dark(#fff, rgb(9 10 12));
+  color: light-dark(#111822, rgb(238 238 239));
   font-size: 12px;
   line-height: 1.45;
   pointer-events: none;
