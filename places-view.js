@@ -4,9 +4,9 @@ import { venueContext } from "./place-events.js?v=2028.31";
 import { articleSections } from "./wiki.js?v=2028.76";
 // What Places shows beside the globe. Everything is set as text, never as HTML.
 import { statusLabel, timeLine } from "./events.js?v=2027.84";
-import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2028.91";
+import { anticipateMap, dateLine, el, listHeader, note, openable, streetLink } from "./panel.js?v=2028.92";
 import { distance } from "./units.js?v=2027.84";
-import { heart } from "./nicetime-view.js?v=2028.91";
+import { heart } from "./nicetime-view.js?v=2028.92";
 
 export const link = (text, href, className = "fi-link") => {
   const a = el("a", className, text);

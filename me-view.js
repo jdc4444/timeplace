@@ -10,8 +10,8 @@ import { cityField, NOT_PLACED } from "./city-field.js?v=2028.74";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
 import { city, cityFor } from "./nicetime.js?v=2028.74";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
-import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.91";
-import { el, openable } from "./panel.js?v=2028.91";
+import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.92";
+import { el, openable } from "./panel.js?v=2028.92";
 import { light } from "./me-light.js?v=2028.88";
 
 const listHeader = text => el("h3", "me-section", tr(text));

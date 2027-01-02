@@ -19,8 +19,8 @@ function reel(films) {
   const cut = (to) => { const was = all[n]; n = to; all.forEach((v, i) => v.classList.toggle("is-on", i === n)); if (was !== all[n]) { was.pause(); was.currentTime = 0; } };
   const awake = new Set([all[0]]), wake = (v) => { if (awake.has(v)) return; awake.add(v); v.preload = "auto"; v.play().then(() => setTimeout(() => { if (v !== all[n] && v !== light?.next) { v.pause(); v.currentTime = 0; } }, 180), () => {}); }; // Safari loads a film only when it is to play, and needs a moment to start it, so that happens out of sight. One that the light has asked for by then goes on
   all.forEach((v, i) => { if (i) v.preload = "none"; v.onplaying = () => { if (v === all[n]) wake(all[(i + 1) % all.length]); }; v.onended = () => { if (light?.busy) return; const to = (i + 1) % all.length; all[to].play().then(() => cut(to), () => {}); }; }); // the last picture stays until the next film runs
-  let light = null; if (!calm.matches) import("./light-reel.js?v=2028.91").then((m) => { light = m.lightReel({ box, all, on: () => n, cut, sits: (i) => ({ x: films[i].x, y: films[i].y }) }); if (!all[n].paused) light?.play(); }).catch(() => {}); // the light from one film to the next
-  Object.assign(box, { play: () => { light?.play(); return all[n].play(); }, pause: () => { light?.rest(); all.forEach((v) => v.pause()); }, now: () => films[n], bring: (p) => cut(films.indexOf(p)) }); // not "cue": Safari has a switch of that name on every element, and then this would not be a function
+  let light = null; if (!calm.matches) import("./light-reel.js?v=2028.92").then((m) => { light = m.lightReel({ box, all, on: () => n, cut, sits: (i) => ({ x: films[i].x, y: films[i].y }) }); if (!all[n].paused) light?.play(); }).catch(() => {}); // the light from one film to the next
+  Object.assign(box, { play: () => { light?.play(); return all[n].play(); }, pause: () => { light?.rest(); all.forEach((v) => v.pause()); }, now: () => films[n], bring: (p) => { cut(films.indexOf(p)); return all[n]; } }); // not "cue": Safari has a switch of that name on every element, and then this would not be a function
   box.append(...all); cut(0); seen.observe(box); return box;
 }
 const still = (p, small) => { const i = el("img", "", { draggable: false, src: file(p, small ? "-s.webp" : ".webp"), alt: "", decoding: "async" }); i.style.objectPosition = at(p); return i; };
@@ -60,13 +60,19 @@ export function photosOf(at) {
 
 // ── One picture on the whole screen, the others beside it: swipe, press an edge, or use the arrow keys.
 const room = el("div", "his-room"), gallery = el("div", "his-gallery"), leave = el("button", "his-leave", { type: "button" }), lamp = el("canvas", "his-light"), still_ = el("canvas", "his-light"); room.hidden = true; lamp.hidden = true; still_.hidden = true; room.append(gallery, still_, lamp, leave);
-const between = (what) => (calm.matches ? null : import("./light-room.js?v=2028.91").then((m) => m.lightBetween({ gallery, lamp, still: still_, ...what })).catch(() => null)); // the light from one picture to the next
+const between = (what) => (calm.matches ? null : import("./light-room.js?v=2028.92").then((m) => m.lightBetween({ gallery, lamp, still: still_, ...what })).catch(() => null)); // the light from one picture to the next
 room.setAttribute("role", "dialog"); room.setAttribute("aria-modal", "true"); gallery.tabIndex = -1;
 let back = null, turn = null, arrived = null;
 const rectOf = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, whole = () => [0, 0, view.clientWidth, view.clientHeight];
 // A picture fills the screen when little of it is lost that way. Otherwise all of it is shown.
 const fills = (p) => { const k = (p.w / p.h) / (view.clientWidth / view.clientHeight); return k > .68 && k < 1.5; };
 const standsAt = (p) => { const [, , W, H] = whole(); if (fills(p)) return whole(); const k = Math.min(W / p.w, H / p.h); return [(W - p.w * k) / 2, (H - p.h * k) / 2, p.w * k, p.h * k]; };
+// On the way back the film on the page goes on from the same moment. The big one stays over it until it has drawn. Never longer than a second and a half, and a film that may not play leaves its first picture.
+const meets = (v, film) => Promise.race([new Promise((ok) => setTimeout(ok, 1500)), (async () => {
+  v.preload = "auto"; await v.play(); const t = Math.max(0, Math.min(film.currentTime + .1, v.duration - 2.6)); // not so late that its own turn would come too soon
+  if (Math.abs(v.currentTime - t) > .1) { const there = new Promise((ok) => v.addEventListener("seeked", ok, { once: true })); v.currentTime = t; await there; }
+  await new Promise((ok) => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(ok) : setTimeout(ok, 80));
+})().catch(() => {})]);
 async function enter(place, list, n, strip) {
   const shots = list.map((p) => [...strip.children].find((b) => b.holds.includes(p))), from = rectOf(shots[n]), figures = list.map((p, i) => { const f = el("figure", fills(p) ? "" : "is-all"); f.append(Math.abs(i - n) < 2 ? show(p) : Object.assign(still(p), { loading: "lazy" })); return f; });
   const at = () => Math.max(0, Math.min(list.length - 1, Math.round(gallery.scrollLeft / gallery.clientWidth)));
@@ -83,9 +89,9 @@ async function enter(place, list, n, strip) {
   leave.textContent = place.name; leave.append(el("span", "", { textContent: "×", ariaHidden: "true" })); leave.setAttribute("aria-label", `Back to ${place.name}`); room.setAttribute("aria-label", `Photographs of ${place.name}`);
   back = async () => {
     back = null; const i = at(), shot = shots[i]; light?.end(); light = null; ended = true; if (!shot.isConnected) { room.hidden = true; gallery.replaceChildren(); return; }
-    shot.reel?.bring(list[i]); strip.scrollTo({ left: shot.offsetLeft - strip.offsetLeft - (strip.clientWidth - shot.clientWidth) / 2 }); const node = figures[i].firstChild, start = standsAt(list[i]); shot.classList.add("is-away");
-    const small = shot.querySelector("img"); if (small) small.loading = "eager"; const there = Promise.race([small?.decode().catch(() => {}), new Promise((ok) => setTimeout(ok, 2500))]); // its place in the row may not have loaded yet
-    fly(node, start, [() => rectOf(shot), calm.matches ? 1 : 700]).then(async (ok) => { await there; shot.classList.remove("is-away"); for (const b of strip.children) b.reel?.play().catch(() => {}); if (ok && back === null) land(); }); room.hidden = true; gallery.replaceChildren(); shot.focus({ preventScroll: true });
+    const own = shot.reel?.bring(list[i]) ?? shot.querySelector("video"); strip.scrollTo({ left: shot.offsetLeft - strip.offsetLeft - (strip.clientWidth - shot.clientWidth) / 2 }); const node = figures[i].firstChild, start = standsAt(list[i]); shot.classList.add("is-away");
+    const small = shot.querySelector("img"), film = own && node.tagName === "VIDEO" ? node : null; if (small) small.loading = "eager"; const there = film ? meets(own, film) : Promise.race([small?.decode().catch(() => {}), new Promise((ok) => setTimeout(ok, 2500))]); // its place in the row may not have loaded yet
+    fly(node, start, [() => rectOf(shot), calm.matches ? 1 : 700]).then(async (ok) => { await there; shot.classList.remove("is-away"); for (const b of strip.children) b.reel?.play().catch(() => {}); if (!ok || back !== null) return; if (film) await flight.animate([{ opacity: 1 }, { opacity: 0 }], 160).finished.catch(() => {}); if (id === flying) land(); }); const id = flying; if (film && !film.ended) film.play().catch(() => {}); room.hidden = true; gallery.replaceChildren(); shot.focus({ preventScroll: true });
   };
   const node = el("div", "his-carry"), first = still(list[n], true); node.append(first, still(list[n])); await Promise.race([first.decode().catch(() => {}), new Promise((ok) => setTimeout(ok, 250))]); if (!shots[n].isConnected) return; shots[n].classList.add("is-away"); for (const b of strip.children) b.reel?.pause(); // the picture is ready before its place is left empty
   const ok = await fly(node, from, [() => standsAt(list[n]), calm.matches ? 1 : 800]); shots[n].classList.remove("is-away"); if (!ok) return;
@@ -115,6 +121,6 @@ async function fly(node, from, ...legs) {
 }
 const land = () => { flight.hidden = true; flight.replaceChildren(); };
 view.append(room);
-export const ready = fetch("./pictures/places.json?v=2028.91").then((r) => r.json()).then((d) => {
+export const ready = fetch("./pictures/places.json?v=2028.92").then((r) => r.json()).then((d) => {
   all = d;
 }).catch(() => {});
