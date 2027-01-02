@@ -224,6 +224,9 @@ async function fetchTerrain(width) {
   }
 }
 export const terrain = fetchTerrain(profile.textureWidth).finally(startEvents);
+// The same forecast promise is consumed by the globe. Don't wait for the
+// entire UI module tree to arrive before starting its network request.
+if (!linkedPlace) import("./weather.js?v=2027.84").then(m => m.loadForecast()).catch(() => {});
 
 if (linkedPlace && canPreload(navigator) && !document.hidden) {
   const hash = location.hash;

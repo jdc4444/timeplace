@@ -494,15 +494,17 @@ export async function prepareCity(at, selected = false) {
   // A location guess may warm static data, never a second WebGL context.
   // On a selected place, prepare the actual renderer and its street tiles.
   if (selected && (navigator.deviceMemory ?? 8) > 4 && !/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-    const place = await detailedAt(at);
+    const [place, landmarks, views, spots] = await Promise.all([
+      detailedAt(at), ensureLandmarks(), ensureCityViews(), at.name ? ensurePlaceViews() : null,
+    ]);
     if (turn !== preparation || isLocalCityOpen() || document.hidden) return;
     if (place) {
       const target = { ...at, coordPrecision: at.name ? "site" : "city" };
-      target.landmark = landmarkFor(target, await ensureLandmarks());
-      target.outlook = outlookIn(target, await ensureCityViews(), place);
+      target.landmark = landmarkFor(target, landmarks);
+      target.outlook = outlookIn(target, views, place);
       target.frame = { ...frameSize(), detailed: true };
       target.low = place.low ?? 0;
-      target.view = exactSpot(target) ? viewFor(target, await ensurePlaceViews(), place) : null;
+      target.view = spots ? viewFor(target, spots, place) : null;
       target.mark = await landmarkView(target.landmark?.name, place);
       if (turn !== preparation || isLocalCityOpen() || document.hidden) return;
       const saved = savedView(target);

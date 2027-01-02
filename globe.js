@@ -682,10 +682,12 @@ if (!stage || !statusEl) {
   throw new Error("Missing required DOM nodes.");
 }
 
-const preloader = cityPreloader(async (at, selected) => {
+const preloader = cityPreloader(async (at, selected, immediate) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
   const city = await import("./local-city.js?v=2028.78");
-  if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected);
+  // A location carried across tabs only needs data. A deep link or an
+  // explicit map action can start a renderer before its container appears.
+  if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected && immediate);
 });
 
 let graphicsUnavailable = false;

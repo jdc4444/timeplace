@@ -2,6 +2,7 @@
 // here (live-city.js). They are written as OpenCities writes its models, so its light, weather and night fall on them too.
 // Each stands in data/landmarks/, made by scripts/landmarks/. `index.json` says where, and what has to make way for it.
 const HOME = "./data/landmarks/", M = 111320, RAD = Math.PI / 180;
+const hosted = /* @hosted */ null;
 let index = null;
 const listed = () => index ??= fetch(HOME + "index.json", { signal: AbortSignal.timeout(3500) }).then((r) => { if (!r.ok) throw new Error("No landmarks"); return r.json(); }).catch(() => { index = null; return []; });
 export const prepareLandmarkIndex = listed;
@@ -97,7 +98,12 @@ export function withLandmarks(url, options, real) {
       return copy ?? withLandmarks(url, { ...options, swRetry: true }, real);
     });
   }
-  const marks = listed().then((list) => Promise.all(list.filter((m) => m.city === id).map(async (mark) => ({ mark, shape: await shapeOf(mark.id) }))).catch(() => []));
+  // A failed model leaves its original buildings alone. Other models still load.
+  const marks = (hosted ? Promise.resolve(hosted) : listed()).then(async list => {
+    const ready = await Promise.allSettled(list.filter(m => m.city === id)
+      .map(async mark => ({ mark, shape: await shapeOf(mark.id) })));
+    return ready.filter(item => item.status === "fulfilled").map(item => item.value);
+  });
   const result = Promise.all([real(url, options), marks]).then(async ([r, marks]) => {
     if (!r.ok || !marks.length) return r;
     const place = await r.json();
@@ -137,7 +143,7 @@ function settle(place, mark, shape, number) {
 }
 /** How to look at a landmark of our own: its view, and the ground it stands on in the map it is seen in. Null for any other. */
 export async function landmarkView(name, place) {
-  const mark = name && place ? (await listed()).find((m) => m.view && (m.name === name || m.also?.[name])) : null;
+  const mark = name && place ? (hosted && !place.live ? hosted : await listed()).find((m) => m.view && (m.name === name || m.also?.[name])) : null;
   const foot = mark && (place.live ? place.feet?.[mark.id] : mark.city === place.id ? mark.foot ?? 0 : null);
   return foot == null ? null : { view: mark.also?.[name] ?? mark.view, at: mark.at, foot };
 }

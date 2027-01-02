@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f2f4f7" />
     <script>{ let k = null; try { k = localStorage.getItem("small-world.look"); } catch {} const d = k === "auto" ? matchMedia("(prefers-color-scheme: dark)").matches : k === "dark", r = document.documentElement; r.style.colorScheme = d ? "dark" : "light"; r.dataset.look = d ? "dark" : "light"; document.querySelector("meta[name=theme-color]").content = d ? "#000000" : "#f2f4f7"; }</script>
+    <link rel="preconnect" href="https://lookups.futuro.studio" crossorigin />
     <link rel="canonical" href="https://world.futuro.studio/" />
     <script>
       // The site moved here from futuro.studio/smallworld. Old links go on to the same page, and bring what
@@ -57,10 +58,18 @@
     <link rel="modulepreload" href="./events.js?v=2027.84" />
     <link rel="modulepreload" href="./outline-format.js?v=2027.25" />
     <link rel="modulepreload" href="./terrain-pack.js?v=2027.25" />
+    <script>
+      // A direct place link always needs these origins, including on phones.
+      if (location.hash.startsWith("#place/") && !navigator.connection?.saveData) {
+        for (const href of ["https://opencities.dev", "https://maps.opencities.dev"]) {
+          document.head.append(Object.assign(document.createElement("link"), { rel:"preconnect", href, crossOrigin:"anonymous" }));
+        }
+      }
+    </script>
     <script async type="module" src="./city-preload.js?v=2028.78"></script>
     <script async type="module" src="./globe-assets.js?v=2028.78"></script>
     <link rel="modulepreload" href="./vendor/three.module.js" />
-    <link rel="modulepreload" href="./globe.js?v=2028.79" />
+    <link rel="modulepreload" href="./globe.js?v=2028.80" />
     <link rel="modulepreload" href="./places-view.js?v=2028.79" />
     <!-- Start the deeper import chains with the globe instead of waiting
          for each parent to be delivered and parsed. -->
@@ -275,6 +284,9 @@
             words = say(queue[0]);
             shown.push(queue[0]);
             turning = play(words, comes, 280, 100);
+            // Only the next picture is decoded ahead. Never hold the reveal
+            // for a fourth picture or for the full copy of the first.
+            let pending = firstVisit && queue.length > 1 ? load(queue[1]) : null;
             const begun = first.then(async ({ either, full }) => {
               if (!either || leaving || shown.length > 1) return;
               const sheet = sheetOf(either);
@@ -282,18 +294,23 @@
               full.then((shot) => { if (shot && shot !== either) either.after(shot); });
               await (turning = Promise.all([turning, play(sheet, comes, 380)]));
               still = performance.now();
-              await full;
             });
             await turning;
             still ||= performance.now();
             await Promise.race([begun, wait(3000)]);
             let sheet = stack.querySelector(".opening-sheet");
-            for (const text of queue.slice(1)) {
+            for (let i = 1; i < queue.length; i++) {
               if (leaving) return;
-              const shot = await load(text);
+              const text = queue[i];
+              if (shown.length >= 3) {
+                await wait(still + HOLD - performance.now());
+                complete = true;
+                reveal();
+                if (leaving) return;
+              }
+              const shot = await (pending ?? load(text));
+              pending = null;
               await wait(still + HOLD - performance.now());
-              // The third has been read: the app may come. It is asked only here, while everything stands still.
-              if (shown.length >= 3) { complete = true; reveal(); }
               if (leaving) return;
               if (!shot) continue;
               const next = sheetOf(shot), before = words, old = sheet;
@@ -306,6 +323,7 @@
                 play(words, comes, 260, 640)
               ]);
               shown.push(text);
+              if (shown.length < 3 && i + 1 < queue.length) pending = load(queue[i + 1]);
               await turning;
               turning = null;
               before.remove(); old?.remove();
@@ -391,6 +409,6 @@
       </div>
 
     </main>
-    <script type="module" src="./globe.js?v=2028.79"></script>
+    <script type="module" src="./globe.js?v=2028.80"></script>
   </body>
 </html>

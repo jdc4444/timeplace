@@ -28,12 +28,19 @@ export function decodeForecast(buffer, now = Date.now()) {
   if (
     !ALLOWED_FORECAST_MODELS.has(meta.model) ||
     meta.units !== "0.1 C" ||
-    raw.length !== NUM_POINTS * meta.dates.length ||
-    raw.some((t) => t < -1100 || t > 700)
+    raw.length !== NUM_POINTS * meta.dates.length
   ) {
     throw new Error("Invalid forecast file");
   }
-  return { ...meta, temps: Float32Array.from(raw, (t) => t / 10) };
+  // Validate and convert in one pass, without allocating an intermediate
+  // array of boxed temperatures on the first frame.
+  const temps = new Float32Array(raw.length);
+  for (let i = 0; i < raw.length; i++) {
+    const t = raw[i];
+    if (t < -1100 || t > 700) throw new Error("Invalid forecast file");
+    temps[i] = t / 10;
+  }
+  return { ...meta, temps };
 }
 
 async function readForecast(url, wait, viaLookups = false) {

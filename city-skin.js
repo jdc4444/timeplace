@@ -21,14 +21,14 @@ const AGED = `
       bool sheer = facade > 0.5 && facade < 1.5;
       if (sheer && !roof) age *= 0.25;
       #ifdef MODEL
-      age *= 0.55;
+      age *= 0.87;
       #endif
       // No wall is as pure as its paint, and none as white as paper
       float l = dot(paint, vec3(0.3, 0.59, 0.11));
       paint = mix(vec3(l) * vec3(1.02, 1.0, 0.965), paint, SATURATION);
       paint *= 1.0 - 0.07 * smoothstep(0.6, 0.95, l);
       // Bleached and stained in broad patches, worn in small ones
-      paint *= 1.0 + age * (0.19 * (broad - 0.5) + 0.13 * (patchy - 0.5) + 0.13 * (grit - 0.5));
+      paint *= 1.0 + age * (0.23 * (broad - 0.5) + 0.20 * (patchy - 0.5) + 0.16 * (grit - 0.5));
       paint *= mix(vec3(1.0), vec3(0.97, 0.945, 0.90), age * smoothstep(0.52, 0.80, broad));
       if (!level) {
         float drop = max(tall - vWall.y, 0.0), run = 1.0 - smoothstep(0.25, 0.9, m);
@@ -38,13 +38,13 @@ const AGED = `
         paint *= 1.0 - age * run * streak * (0.05 + 0.22 * exp(-drop / 3.5));
         // The street splashes the lowest courses
         paint = mix(paint, paint * vec3(0.66, 0.62, 0.56), age * 0.6 * exp(-max(wallHeight, 0.0) / (0.9 + 1.5 * patchy)));
-        swDeep = 1.0 - 0.22 * exp(-drop / 1.4);
+        swDeep = 1.0 - 0.29 * exp(-drop / 1.4);
         #else
-        paint *= 1.0 - 0.09 * run * streak;
+        paint *= 1.0 - 0.16 * run * streak;
         // Masonry: courses of stone with joints between them, no two blocks quite the same
         if (!sheer && !roof && abs(n.y) < 0.12 && m < 0.5) {
           float row = vPos.y / 0.62, line = along / 1.25 + 0.5 * mod(floor(row), 2.0), seen2 = 1.0 - smoothstep(0.14, 0.42, m);
-          paint *= 1.0 + seen2 * (0.13 * (swDotty(vec2(floor(line), floor(row))) - 0.5) - 0.15 * max(band(row, 0.0, 0.07, m / 0.62), band(line, 0.0, 0.035, m / 1.25)) * (1.0 - smoothstep(0.08, 0.25, m)));
+          paint *= 1.0 + seen2 * (0.18 * (swDotty(vec2(floor(line), floor(row))) - 0.5) - 0.21 * max(band(row, 0.0, 0.07, m / 0.62), band(line, 0.0, 0.035, m / 1.25)) * (1.0 - smoothstep(0.08, 0.25, m)));
         }
         #endif
       } else if (roof) paint *= mix(vec3(1.0), vec3(0.76, 0.76, 0.74), 0.5 * age * smoothstep(0.50, 0.85, 0.5 * broad + 0.5 * patchy));

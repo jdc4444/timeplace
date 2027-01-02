@@ -109,6 +109,14 @@ const RAD = Math.PI / 180;
 // How far inside a place's square a spot is, in meters. Below zero is outside.
 const inside = ([, , lat, lng, reach], at) => reach - 111195 * Math.max(Math.abs(at.lat - lat), Math.abs(at.lng - lng) * Math.cos(lat * RAD));
 
+// Resolve the same coverage as detailedAt, without building an unlisted city.
+export async function beginHosted(at) {
+  const place = await detailedAt(at, false);
+  if (!place || document.hidden) return;
+  loadKit().catch(() => {});
+  cityBackdrop(place.id).catch(() => {});
+}
+
 /** The place on OpenCities that has this spot, { id, name }, or null. */
 export async function detailedAt(at, opening = true) {
   // Both the hosted and live paths need the renderer. Overlap its module
