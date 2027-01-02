@@ -1,6 +1,6 @@
 // The kinds of place Plan knows, the words for them, and how good each city is for one.
 // Plan combines the same source-weighted venues as Places with its existing city coverage.
-import { city, kmBetween } from "./nicetime.js?v=2028.55";
+import { city, kmBetween } from "./nicetime.js?v=2028.59";
 import { placeTypes, placeTypeNames } from "./plan-place-types.js";
 import { rankPlaceWorth, personalPlaceMultiplier } from "./place-rank.js?v=2028.03";
 import { reach } from "./lookups.js?v=2027.70";

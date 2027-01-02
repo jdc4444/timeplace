@@ -5,7 +5,7 @@ import { originals, imported } from "./camera-transfer.js?v=2027.84";
 export const landmarkShots = new Map(Object.entries({
   // Look back across the Chao Phraya, with Bangkok behind the prang.
   "Wat Arun": [86, .18, 365],
-  "Grand Palace": [140, 0.22, 160, 6, 78],
+  "Grand Palace": [60, 0.3, 250, 15, 170, 130, -180],
   "CentralWorld": [253, .29, 510],
   "Empire State Building": [299, .225, 1010],
   "Statue of Liberty": [340, 0.21, 260, 26, 105],
@@ -18,19 +18,19 @@ export const landmarkShots = new Map(Object.entries({
   "Burj Khalifa": [307, .13, 1890],
   "Tokyo Tower": [305, .16, 780],
   "Sydney Opera House": [170, 0.16, 320, 32, 154],
-  "Taj Mahal": [90, 0.21, 290, 181, 110],
+  "Taj Mahal": [0, 0.17, 420, 44, 160],
   "Louvre Museum": [113, .41, 700],
   "One World Trade Center": [107, .155, 1320],
   "Chrysler Building": [330, 0.27, 600, 150, 87],
   "Marina Bay Sands": [120, 0.11, 720, 110, 268],
   "Petronas Towers": [295, .18, 1120],
   "Burj Al Arab": [57, 0.11, 640, 125],
-  "Flatiron Building": [190, 0.16, 230, 59],
+  "Flatiron Building": [205, 0.32, 300, 50],
   "Golden Gate Bridge": [75, 0.16, 2000, 70, 1350],
   "Brooklyn Bridge": [38, .125, 1360],
   "Tower Bridge": [300, 0.11, 660, 35, 315],
   "Sydney Harbour Bridge": [130, 0.16, 1050, 70, 502],
-  "Times Square": [29, .14, 395],
+  "Times Square": [29, .22, 420],
   "Central Park": [29, 0.5, 3300, 39],
   "National Mall": [91, 0.3, 2200, 15],
   "Palm Jumeirah": [324, .99, 7600],
@@ -67,7 +67,7 @@ export const landmarkShots = new Map(Object.entries({
   "Washington Monument": [92, .11, 541],
   "US Capitol": [90, 0.16, 490, 56, 230],
   "White House": [8, .24, 294],
-  "Grand Central Terminal": [29, 0.24, 270, 44],
+  "Grand Central Terminal": [29, 0.62, 300, 25],
   "Rockefeller Center": [300, 0.2, 560, 149],
   "Hollywood Sign": [110, 0.3, 900, 486],
   "Gateway Arch": [277, .12, 637],
@@ -87,13 +87,13 @@ export const landmarkShots = new Map(Object.entries({
   "Palace of Westminster": [300, 0.22, 600, 68, 287],
   "Stonehenge": [45, 0.25, 240, 104],
   "Edinburgh Castle": [40, 0.27, 520, 142],
-  "Windsor Castle": [160, 0.27, 570, 75],
+  "Windsor Castle": [160, 0.27, 470, 75],
   "Prague Castle": [330, 0.11, 770, 92, 366],
   "Charles Bridge": [26, .26, 979],
   "Cologne Cathedral": [261, .23, 468],
   "Reichstag Building": [60, 0.11, 350, 24, 167],
-  "Berlin Wall Memorial": [300, 0.11, 160, 9, 45],
-  "Anne Frank House": [100, 0.16, 160, 8, 33],
+  "Berlin Wall Memorial": [300, 0.35, 190, 5, 70],
+  "Anne Frank House": [100, 0.34, 130, 8, 40],
   "Rijksmuseum": [30, 0.16, 330, 26, 157],
   "Atomium": [10, 0.21, 460, 99, 105],
   "Mont Saint-Michel": [340, 0.14, 510, 82],
@@ -102,7 +102,7 @@ export const landmarkShots = new Map(Object.entries({
   "Pont du Gard": [220, 0.11, 650, 44, 260],
   "Château de Chambord": [120, 0.11, 460, 94, 182],
   "La Pedrera": [0, 0.16, 170, 57, 70],
-  "Park Güell": [250, 0.11, 210, 154, 99],
+  "Park Güell": [340, 0.3, 210, 152, 99],
   "Royal Palace of Madrid": [70, 0.25, 620, 654],
   "Prado Museum": [90, 0.38, 410, 641, 200],
   "Belém Tower": [70, 0.11, 170, 17, 41],
@@ -134,7 +134,7 @@ export const landmarkShots = new Map(Object.entries({
   "Gateway of India": [330, 0.11, 160, 13, 50],
   "Red Fort": [90, 0.28, 1080, 217],
   "Lotus Temple": [90, 0.11, 210, 250, 70],
-  "Amber Fort": [300, 0.2, 600, 482],
+  "Amber Fort": [300, 0.24, 420, 75, 200],
   "Sigiriya": [93, 0.25, 950, 295],
   "Mecca Clock Tower": [173, 0.14, 1820, 560],
   "Sheikh Zayed Mosque": [0, 0.21, 650, 48, 260],
@@ -329,6 +329,10 @@ export function viewPose([lat, lng, facing, rise, tall, wide, east, north, aim, 
 }
 
 export function framing(sel) {
+  if (sel.mark && !sel.testShot) {  // our own landmark: how high the aim is over its foot, and how far east and north of its spot
+    const { at, foot, view: [facing, rise, far, over, wide, east = 0, north = 0] } = sel.mark;
+    return { at: [at[0] + north / 111320, at[1] + east / (111320 * Math.cos(at[0] * rad))], facing, rise, distance: fitted(far, wide, sel.frame), height: foot + over };
+  }
   const courtyard = courtyardView(sel);
   if (courtyard) return courtyard;
   const { lat, lng, landmark } = sel;
@@ -359,9 +363,12 @@ export function framing(sel) {
       checkContext = !landmark;
     }
   }
-  // A shot may say at what height it aims, and how wide its subject is.
-  const [facing, rise, far, height, wide] = shot, distance = landmark ? fitted(far, wide, sel.frame) : far;
-  return { at: [landmark?.lat ?? lat, landmark?.lng ?? lng], facing, rise, distance, ...(height != null && { height }), ...(checkContext && { checkContext }) };
+  // A shot may say at what height it aims, how wide its subject is, and how far east and north of its spot the middle lies.
+  const [facing, rise, far, height, wide, east = 0, north = 0] = shot, distance = landmark ? fitted(far, wide, sel.frame) : far;
+  // Its aim counts from the sea, and a city made here from its own lowest ground
+  const aim = landmark && sel.low ? height - sel.low : height;
+  const y = landmark?.lat ?? lat, x = landmark?.lng ?? lng;
+  return { at: [y + north / 111320, x + east / (111320 * Math.cos(y * rad))], facing, rise, distance, ...(height != null && { height: aim }), ...(checkContext && { checkContext }) };
 }
 
 // Measure detail across the whole white map. One busy cluster on a bare

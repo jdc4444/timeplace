@@ -7,13 +7,14 @@
 // - In full screen the page's own column lies over the map: there is no second card and no scene controls.
 
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
-import { skylineBearing, courtyardView, landmarkFor, framing, viewFor, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2028.05";
+import { skylineBearing, courtyardView, landmarkFor, framing, viewFor, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2028.57";
 import { isoDay, today } from "./calendar.js?v=2027.25";
 import { dayAir, readAir, stain, thickness } from "./air.js?v=2028.34";
 import { fetchFromLookups } from "./lookups.js?v=2027.70";
 import { dress } from "./city-look.js?v=2028.38";
 import { PICTURE_CREDITS } from "./city-real.js?v=2028.38";
-import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.55";
+import { landmarkView, makersAt } from "./landmark-models.js?v=2028.57";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.59";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.93";
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 
@@ -500,7 +501,9 @@ export async function prepareCity(at, selected = false) {
       target.landmark = landmarkFor(target, await ensureLandmarks());
       target.outlook = outlookIn(target, await ensureCityViews(), place);
       target.frame = { ...frameSize(), detailed: true };
+      target.low = place.low ?? 0;
       target.view = exactSpot(target) ? viewFor(target, await ensurePlaceViews(), place) : null;
+      target.mark = await landmarkView(target.landmark?.name, place);
       if (turn !== preparation || isLocalCityOpen() || document.hidden) return;
       stageDetailed(place, savedView(target)?.orbit ?? framing(target));
       return;
@@ -1108,6 +1111,14 @@ function fillCredits(links, source, regional) {
     return k ? ["\u00a0· ", node] : [node];
   }));
   if (/edited by OpenCities/.test(source.textContent)) links.append("\u00a0· Edited by OpenCities");
+  const sel = currentSelection, turn = links.turn = {};
+  if (!regional && sel) makersAt(sel.lat, sel.lng).then((makers) => {
+    if (links.turn !== turn) return;
+    for (const { name, href } of makers) {
+      const node = Object.assign(el("a", "", name), { href, target: "_blank", rel: "noopener noreferrer", title: "CC BY 4.0, simplified here" });
+      links.append("\u00a0· ", node);
+    }
+  }).catch(() => {});
 }
 let creditController;
 function presentCredit() {
@@ -1234,6 +1245,13 @@ function holdHeight(token) {
   }, 400);
 }
 
+// The globe's white cloud thins into the city's own air, gray where it rains, instead of changing in one frame.
+function comeIntoView(scene) {
+  if (scene.style.visibility === "visible") return;
+  scene.style.visibility = "visible";
+  scene.animate([{ opacity: 0 }, {}], { duration: 240, easing: "ease-out" });
+}
+
 async function arrive(camera, { lat, lng, flight, checkContext }, token) {
   const current = () => token === requestToken && isLocalCityOpen();
   holdHeight(token);
@@ -1255,7 +1273,7 @@ async function arrive(camera, { lat, lng, flight, checkContext }, token) {
     loadingEl.hidden = true;
     const arrived = await flight.join(view.camera.fov, ({ altitude }) => {
       view.camera = overhead(lat, lng, altitude);
-      sceneContainerEl.style.visibility = "visible";
+      comeIntoView(sceneContainerEl);
     });
     if (!arrived || !current()) return;
   }
@@ -1394,7 +1412,7 @@ async function openDetailedCity(place, selection, token) {
           facing: 0, rise: 1.45, distance: range,
         };
         detailed.setCamera(done ? pose : { ...interpolateOrbit(overheadPose, pose, turn), distance: range });
-        detailSceneEl.style.visibility = "visible";
+        comeIntoView(detailSceneEl);
       });
       if (!joined || token !== requestToken) return true;
     }
@@ -1471,8 +1489,11 @@ export async function openLocalCity(selection = {}) {
   if (token !== requestToken) return;
   currentSelection.outlook = outlookIn(currentSelection, views, place);
   currentSelection.frame = { ...frameSize(), detailed: Boolean(place) };
+  currentSelection.low = place?.low ?? 0;
   currentSelection.view = exactSpot(currentSelection) ? viewFor(currentSelection, spots, place) : null;
   currentSelection.landmark = landmarkFor(currentSelection, landmarks);
+  currentSelection.mark = await landmarkView(currentSelection.landmark?.name, place);
+  if (token !== requestToken) return;
   currentSelection.savedView = savedView(currentSelection);
   if (currentSelection.landmark) currentSelection.height ??= currentSelection.landmark.height;
   if (place && await openDetailedCity(place, selection, token)) return;

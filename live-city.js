@@ -1,4 +1,5 @@
 import { shapeLandmarks } from "./live-landmarks.js?v=2028.47";
+import { inTheWay, landmarkAt, landmarksFor, withLandmarks } from "./landmark-models.js?v=2028.57";
 // A 3D city for any spot on Earth that OpenCities hasn't reached yet, made in the browser while the page opens.
 // Streets, buildings, water and woods come from OpenStreetMap through OpenFreeMap's tiles, the heights of the land from
 // the open Terrain Tiles. They are written the way OpenCities writes its own places, so its engine draws both alike.
@@ -101,7 +102,7 @@ const WIDE = { motorway: 12, trunk: 12, primary: 11, secondary: 11, tertiary: 9,
 const STYLE = { gb: "london", ie: "london", jp: "tokyo", tw: "tokyo", fr: "bordeaux", be: "warsaw", pt: "portugal", sg: "singapore", hk: "hong-kong", pl: "warsaw", de: "prague", at: "prague", cz: "prague", sk: "prague", hu: "prague", ch: "prague", si: "prague", hr: "portugal", it: "stockholm", es: "bordeaux", gr: "portugal", se: "stockholm", no: "stockholm", dk: "stockholm", fi: "turku", ee: "turku", br: "rio", np: "nepal", th: "central-thailand", ae: "dubai", sa: "dubai", qa: "dubai", om: "dubai", eg: "dubai", jo: "dubai", ma: "dubai", tn: "dubai", dz: "dubai", ly: "dubai", iq: "dubai", ir: "dubai", kw: "dubai", bh: "dubai", sd: "dubai", mr: "dubai" };
 
 const OLDER = new Set("de at ch cz sk hu pl si hr it es pt fr be nl gb dk se ee lv lt ro".split(" "));
-const DRY = new Set("mx in pk ir iq jo il ma dz tn ly sd ne td ml mr na bw er dj so af uz tm".split(" "));
+const DRY = new Set("eg mx in pk ir iq jo il ma dz tn ly sd ne td ml mr na bw er dj so af uz tm".split(" "));
 const worldAt = (lat, lng, n) => [((lng + 180) / 360) * n, ((1 - Math.asinh(Math.tan(lat * RAD)) / Math.PI) / 2) * n];
 const spotAt = (x, y, n) => [Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) / RAD, (x / n) * 360 - 180];
 const ok = (r) => { if (!r.ok) throw new Error(`${new URL(r.url).host}: ${r.status}`); return r; };
@@ -188,7 +189,7 @@ export async function make({ lat, lng, country, name, saved, force = false }, id
   const [x0, y0] = worldAt(lat + (REACH + 50) / M, lng - (REACH + 50) / kx, n), [x1, y1] = worldAt(lat - (REACH + 50) / M, lng + (REACH + 50) / kx, n), tiles = [];
   for (let x = Math.floor(x0); x <= x1; x++) for (let y = Math.floor(y0); y <= y1; y++) tiles.push([x, y]);
   const across = ACROSS, half = HALF, ring = RING, wide = WIDE_GRID, outer = half + ring * STEP;
-  const land = landOf(lat, lng, saved, signal); // asked for at once and waited for last
+  const land = landOf(lat, lng, saved, signal), own = landmarksFor([lat, lng], REACH), famous = landmarkAt(lat, lng); // asked for at once and waited for last
   const parts = await tileUrl().then((url) => Promise.all(tiles.map(([x, y]) => fetch(url.replace("{z}", ZOOM).replace("{x}", ((x % n) + n) % n).replace("{y}", y), { signal }).then(ok).then((r) => r.arrayBuffer()).then((b) => [x, y, decode(new Uint8Array(b), WANTED)]))));
   const scene = { reach: REACH, buildings: [], stadiums: [], parts: [], roads: [], green: [], fields: [], water: [], land: [], piers: [], sand: [], islands: [], decks: [], deckColors: [], oneWay: [] }, woods = [], parks = [];
   const round = (ring) => { const out = []; for (const [x, y] of ring) { const a = Math.round(x), b = Math.round(y); if (a !== out.at(-2) || b !== out.at(-1)) out.push(a, b); } return out; };
@@ -231,8 +232,8 @@ export async function make({ lat, lng, country, name, saved, force = false }, id
       if (k === "wood") { scene.green.push(ring); woods.push(ring); } else if (k === "grass" || k === "wetland") scene.green.push(ring);
       else if (k === "farmland") scene.fields.push([Math.floor(chance(ring[0], ring[1]) * 3), ...ring]); else if (k === "sand") scene.sand.push(ring);
     }
-    for (const f of t.park ?? []) if (f.type === 3 && !/national|protected|reserve/.test(f.tags.class ?? "")) for (const { inner, ring } of rings(f)) if (!inner) { scene.green.push(ring); parks.push(ring); }
-    for (const f of t.landuse ?? []) if (f.type === 3 && /^(cemetery|pitch|playground|garden)$/.test(f.tags.class)) for (const { inner, ring } of rings(f)) if (!inner) scene.green.push(ring);
+    for (const f of t.park ?? []) if (f.type === 3 && !/national|protected|reserve/.test(f.tags.class ?? "") && (!DRY.has(country) || /park|garden/.test(f.tags.class ?? ""))) for (const { inner, ring } of rings(f)) if (!inner) { scene.green.push(ring); parks.push(ring); }
+    for (const f of t.landuse ?? []) if (f.type === 3 && /^(cemetery|pitch|playground|garden)$/.test(f.tags.class) && !(f.tags.class === "cemetery" && DRY.has(country))) for (const { inner, ring } of rings(f)) if (!inner) scene.green.push(ring);
     for (const f of t.transportation ?? []) {
       const { class: kind, brunnel, ramp, oneway } = f.tags, width = ramp ? 7 : WIDE[kind];
       if (f.type !== 2 || !width || brunnel === "tunnel") continue;
@@ -243,12 +244,19 @@ export async function make({ lat, lng, country, name, saved, force = false }, id
       }
     }
   }
-  if (!housed(scene, force)) return null; // open country, or a town whose houses nobody has mapped yet: the page has a better picture of that
+  if (!(await famous) && !housed(scene, force)) return null; // open country, or a town whose houses nobody has mapped yet: the page has a better picture of that
   const shaped = shapeLandmarks({ buildings: scene.buildings, parts: scene.parts, outlines: wholes, marks, country, south: lat < 17 });
   Object.assign(scene, { buildings: shaped.buildings, parts: shaped.parts });
+  // A landmark with a shape of its own stands in place of the plain blocks there
+  const grand = await own, taken = grand.flatMap((g) => g.rings), open = grand.filter((g) => g.mark.bare).map((g) => [...g.spot, g.mark.bare * 2]), dry = grand.some((g) => g.mark.dry);
+  if (taken.length) {
+    scene.buildings = scene.buildings.filter((b) => !inTheWay(taken, b.slice(2)));
+    scene.parts = scene.parts.filter((b) => !inTheWay(taken, b.slice(10)));
+  }
   // Between the mapped woods and fields of open country lies grass, unless the land is dry
   const built = scene.buildings.reduce((sum, [, , ...q]) => { let a = 0; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) a += q[j] * q[i + 1] - q[i] * q[j + 1]; return sum + Math.abs(a) / 8; }, 0) / (2 * REACH) ** 2;
-  if (built < .07 && STYLE[country] !== "dubai" && !DRY.has(country)) scene.green.unshift([-rim, -rim, rim, -rim, rim, rim, -rim, rim]);
+  if (dry) { scene.green.length = woods.length = parks.length = 0; }
+  if (!dry && built < .07 && STYLE[country] !== "dubai" && !DRY.has(country)) scene.green.unshift([-rim, -rim, rim, -rim, rim, rim, -rim, rim]);
   delete scene.oneWay; // its form differs; cars keep to both sides until it is written
   // Trees where the map has woods and parks, and none in a building or on a street
   const trees = [], side = 1600, grid = new Uint8Array(side * side), cellAt = (x, y) => (Math.round(y / 6) + side / 2) * side + Math.round(x / 6) + side / 2, key = (x, y) => `${Math.floor(x / 60)},${Math.floor(y / 60)}`;
@@ -256,7 +264,7 @@ export async function make({ lat, lng, country, name, saved, force = false }, id
   for (const [width, ...p] of scene.roads) for (let i = 2; i < p.length; i += 2) { const d = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]), m = Math.ceil(d / 6); for (let s = 0; s <= m; s++) mark(p[i - 2] + ((p[i] - p[i - 2]) * s) / m, p[i - 1] + ((p[i + 1] - p[i - 1]) * s) / m, width); }
   const homes = new Map();
   for (const r of [...scene.buildings.map((b) => b.slice(2)), ...shaped.footprints]) { const k = key(r[0], r[1]); homes.has(k) ? homes.get(k).push(r) : homes.set(k, [r]); }
-  const free = (x, y) => { if (grid[cellAt(x, y)]) return false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const r of homes.get(key(x + a * 60, y + b * 60)) ?? []) if (inRing(r, x, y)) return false; return true; };
+  const free = (x, y) => { if (grid[cellAt(x, y)] || taken.some((r) => inRing(r, x, y)) || open.some(([a, b, r]) => Math.hypot(x - a, y - b) < r)) return false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const r of homes.get(key(x + a * 60, y + b * 60)) ?? []) if (inRing(r, x, y)) return false; return true; };
   const lakes = scene.water.map((r) => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i < r.length; i += 2) { b[0] = Math.min(b[0], r[i]); b[1] = Math.min(b[1], r[i + 1]); b[2] = Math.max(b[2], r[i]); b[3] = Math.max(b[3], r[i + 1]); } return [b, r]; });
   const wet = (x, y) => lakes.some(([b, r]) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && inRing(r, x, y)) && !scene.islands.some((r) => inRing(r, x, y));
   const sizeOf = (q) => { let a = 0; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) a += q[j] * q[i + 1] - q[i] * q[j + 1]; return Math.abs(a) / 2; };
@@ -271,11 +279,26 @@ export async function make({ lat, lng, country, name, saved, force = false }, id
   }
   const [up, around] = await land;
   if (!up) for (const [width, points] of bridges) scene.roads.push([width, ...points]);
+  let level = () => 0;
   if (up) {
     let low = Infinity, high = -Infinity;
     // The sea can also lie only beyond the edge. Polders are low too, but not this low.
     if (around?.reduce((n, h) => n + (h < -8), 0) > wide * wide * .03) sea = true;
     if (sea) up.forEach((h, i) => { up[i] = Math.max(h, 0); });
+    // Where the survey took a bridge or a rock for a hill, the ground goes down to what lies round it
+    for (const { mark, spot } of grand) if (mark.shave) {
+      const cell = (2 * half) / (across - 1), c = (spot[0] / 2 + half) / cell, r = (half - spot[1] / 2) / cell, far = mark.shave / cell, was = up.slice();
+      let sum = 0;
+      for (let k = 0; k < 24; k++) sum += was[Math.round(r + far * Math.sin(k * Math.PI / 12)) * across + Math.round(c + far * Math.cos(k * Math.PI / 12))] / 24;
+      for (let j = Math.max(0, Math.floor(r - far)); j <= Math.min(across - 1, r + far); j++) for (let i = Math.max(0, Math.floor(c - far)); i <= Math.min(across - 1, c + far); i++) if (Math.hypot(i - c, j - r) < far) up[j * across + i] = Math.min(up[j * across + i], sum);
+    }
+    // A church cut down into the rock: level ground round it, with a pit in the middle
+    for (const { mark, spot } of grand) if (mark.pit) {
+      const cell = (2 * half) / (across - 1), c = Math.round((spot[0] / 2 + half) / cell), r = Math.round((half - spot[1] / 2) / cell), near = [];
+      for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) near.push([(r + j) * across + c + i, Math.hypot(i, j)]);
+      const flat = near.filter(([, far]) => far < 2).reduce((sum, [k], _, all) => sum + up[k] / all.length, 0);
+      for (const [k, far] of near) if (far < 3.2) up[k] = flat - (far < 1.6 ? mark.pit : 0);
+    }
     for (const h of up) { low = Math.min(low, h); high = Math.max(high, h); }
     low = Math.round(low * 10) / 10;
     let was = 0;
@@ -287,6 +310,7 @@ export async function make({ lat, lng, country, name, saved, force = false }, id
       scene.beyond = { half: outer, across: wide, ring, bare: true, steps: Array.from(around, (h) => { const v = Math.round(((sea ? Math.max(h, 0) : h) - low) * 10), s = v - last; last = v; return s; }) };
     }
     const cell = (2 * half) / (across - 1), ground = (x, y) => { const c = Math.max(0, Math.min(across - 1.001, (x / 2 + half) / cell)), r = Math.max(0, Math.min(across - 1.001, (half - y / 2) / cell)), i = Math.floor(c), j = Math.floor(r), u = c - i, v = r - j, k = j * across + i; return (up[k] * (1 - u) + up[k + 1] * u) * (1 - v) + (up[k + across] * (1 - u) + up[k + across + 1] * u) * v - low; };
+    level = ground;
     for (const [width, p] of bridges) {
       const a = ground(p[0], p[1]), b = ground(p.at(-2), p.at(-1)), far = [0];
       for (let i = 2; i < p.length; i += 2) far.push(far.at(-1) + Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]));
@@ -295,6 +319,7 @@ export async function make({ lat, lng, country, name, saved, force = false }, id
       scene.decks.push(deck); scene.deckColors.push("");
     }
   }
+  if (grand.length) scene.models = grand.map((g) => g.stand(level));
   if (!scene.sand.length) delete scene.sand;
   if (!scene.fields.length) delete scene.fields;
   const place = {
@@ -304,7 +329,7 @@ export async function make({ lat, lng, country, name, saved, force = false }, id
   };
   const shapes = JSON.stringify(scene);
   outlines.set(id, URL.createObjectURL(new Blob([shapes], { type: "application/json" })));
-  return { "place.json": JSON.stringify(place), "scene.json": shapes, "trees.bin": new Int16Array(trees).buffer };
+  return { low: scene.hills?.low ?? 0, feet: Object.fromEntries(grand.map((g) => [g.mark.id, g.foot(level)])), "place.json": JSON.stringify(place), "scene.json": shapes, "trees.bin": new Int16Array(trees).buffer };
 }
 
 // ---- The engine asks for files, so a made place answers like a server ----
@@ -313,13 +338,15 @@ const made = new Map(), outlines = new Map();
 export const liveShapes = (id) => outlines.get(id) ?? null;
 const forget = (id) => { made.delete(id); if (outlines.has(id)) URL.revokeObjectURL(outlines.get(id)); outlines.delete(id); };
 let listening = false;
-function listen() {
+/** From here on the page's requests for a city pass by this file. */
+export function listen() {
   if (listening) return;
   listening = true;
+  if (typeof window === "undefined") return; // no page to serve, as in the tests
   const real = window.fetch;
   window.fetch = function (input, options) {
     const url = typeof input === "string" ? input : input?.url ?? String(input);
-    if (!url.startsWith(HOME)) return real.apply(this, arguments);
+    if (!url.startsWith(HOME)) return withLandmarks(url, options, (...asked) => real.apply(this, asked)) ?? real.apply(this, arguments);
     if (url.includes("/surfaces.webp")) return real.call(this, "https://opencities.dev/places/surfaces.webp", options); // the walls all its cities share
     const [country, spot, file] = url.slice(HOME.length + 1).split("?")[0].split("/");
     return (made.get(`${country}/${spot}`) ?? Promise.resolve(null)).then((files) => {
@@ -371,7 +398,7 @@ export async function liveAt({ lat, lng, country = "xx", name = "", force = fals
   // left to be tried again, so opening its own landmark can build it where merely passing through would not.
   for (const [id, m] of made) if (m.at && Math.abs(m.at[0] - lat) * M < REACH * .4 && Math.abs(m.at[1] - lng) * M * Math.cos(lat * RAD) < REACH * .4) {
     const built = await m;
-    if (built) return { id, name: m.label, lat: m.at[0], lng: m.at[1], reach: REACH, live: true };
+    if (built) return { id, name: m.label, lat: m.at[0], lng: m.at[1], reach: REACH, live: true, low: built.low, feet: built.feet };
     forget(id);
   }
   // A place of the site is built round the middle its land was kept for
@@ -385,5 +412,5 @@ export async function liveAt({ lat, lng, country = "xx", name = "", force = fals
   job.at = [lat, lng]; job.label = name;
   made.set(id, job);
   if (made.size > 4) forget(made.keys().next().value);
-  try { const built = await job; if (!built) { forget(id); return null; } return { id, name, lat, lng, reach: REACH, live: true }; } catch (e) { forget(id); console.warn("Live city:", e.message); return null; }
+  try { const built = await job; if (!built) { forget(id); return null; } return { id, name, lat, lng, reach: REACH, live: true, low: built.low, feet: built.feet }; } catch (e) { forget(id); console.warn("Live city:", e.message); return null; }
 }

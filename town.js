@@ -1,12 +1,12 @@
 // The town a place is really in, and its country. Small towns come from OpenStreetMap, through the map tiles the 3D towns are made of.
-import * as nicetime from "./nicetime.js?v=2028.55";
+import * as nicetime from "./nicetime.js?v=2028.59";
 
 const ZOOM = 11, N = 2 ** ZOOM, RAD = Math.PI / 180, TOWNS = new Set(["city", "town", "village"]), kept = new Map();
 const line = (town, country) => [town, country].filter((x, i, all) => x && all.indexOf(x) === i).join(", ");
 const countryName = (place) => nicetime.countryByCode(nicetime.countryOf(place))?.country ?? "";
 
 async function townsOn(x, y) {
-  const { decode, tileUrl } = await import("./live-city.js?v=2028.55");
+  const { decode, tileUrl } = await import("./live-city.js?v=2028.59");
   const url = (await tileUrl()).replace("{z}", ZOOM).replace("{x}", ((x % N) + N) % N).replace("{y}", y), r = await fetch(url);
   if (!r.ok) throw new Error(`Town lookup: ${r.status}`);
   return (decode(new Uint8Array(await r.arrayBuffer()), new Set(["place"])).place ?? []).filter((f) => TOWNS.has(f.tags.class)).map(({ tags, lines: [[[u, v]]] }) => ({

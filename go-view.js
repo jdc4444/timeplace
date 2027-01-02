@@ -2,14 +2,14 @@ import { pictureFor } from "./pictures.js?v=2028.51";
 import { t as tr } from "./app-language.js?v=2028.44";
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
 import { breaths } from "./clouds.js?v=2028.08";
-import { daysInWords, kindsNeeded, learnPlaces, shareOf, suggest, ADVICE } from "./go.js?v=2028.55";
-import { kindOf, KINDS as PLACES, loadKinds, ratePlanCity, sayPlaces } from "./place-kinds.js?v=2028.55";
-import { cityField } from "./city-field.js?v=2028.55";
-import { choices, scoreBar } from "./nicetime-view.js?v=2028.55";
+import { daysInWords, kindsNeeded, learnPlaces, shareOf, suggest, ADVICE } from "./go.js?v=2028.59";
+import { kindOf, KINDS as PLACES, loadKinds, ratePlanCity, sayPlaces } from "./place-kinds.js?v=2028.59";
+import { cityField } from "./city-field.js?v=2028.59";
+import { choices, scoreBar } from "./nicetime-view.js?v=2028.59";
 import { degrees, distance, within } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable } from "./panel.js?v=2028.55";
+import { el, listHeader, note, openable } from "./panel.js?v=2028.59";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
-import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2028.55";
+import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2028.59";
 import { formatVisaShort, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
 
 const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./go.css?v=2028.51", import.meta.url).href });

@@ -1,13 +1,16 @@
 import { groundShapes } from "./drawn-ground.js?v=2028.34";
 import { groundPhoto, layGround, layShapes } from "./ground.js?v=2028.34";
+import { keepTrees, watchScenes } from "./trees.js?v=2028.57";
 import { fillAir, watchCanvases } from "./air.js?v=2028.34";
-import { HOME, liveAt, liveShapes } from "./live-city.js?v=2028.55";
-import { orbitFromGaze } from "./landmark-camera.js?v=2028.05";
+import { HOME, listen, liveAt, liveShapes } from "./live-city.js?v=2028.59";
+import { treeless } from "./landmark-models.js?v=2028.57";
+import { orbitFromGaze } from "./landmark-camera.js?v=2028.57";
 // OpenCities (opencities.dev): real cities in fine detail, made by many hands. Where it has a spot, the
 // 3D view opens there. Code MIT, data ODbL: the credit in the corner of its map has to stay readable.
 const SITE = "https://opencities.dev";
 const EDGE = 250; // meters: this close to the end of its map there is too little around a spot
 
+listen(); // our own landmarks join the cities as they come in
 let places = null, kit = null;
 const homeOf = (id) => id.includes("/live_") ? HOME : `${SITE}/places`;
 const listed = () => places ??= fetch("./data/open-cities.json", { signal: AbortSignal.timeout(3500) }).then(r => {
@@ -17,6 +20,7 @@ const listed = () => places ??= fetch("./data/open-cities.json", { signal: Abort
 
 function loadKit() {
   watchCanvases();
+  watchScenes();
   return kit ??= import(`${SITE}/opencities.js`).catch(error => { kit = null; throw error; });
 }
 
@@ -31,7 +35,7 @@ function readScene(id, opts) {
     return r.json();
   });
   const entry = backdrop = { id, scene: result.then(({ view, squares, center, photos, photoSpots, files, look, style }) => ({
-    view, ground: { id, center, photos, sharpest: photoSpots?.near, look, style, map: liveShapes(id) ?? baseAsset({ files, squares }, id) }, squares: { spots: (squares?.spots || []).map(({ key, high }) => ({ key, high })) },
+    view, ground: { id, center, photos, sharpest: photoSpots?.near, look, style, map: liveShapes(id) ?? baseAsset({ files, squares }, id), homes: homesOf({ files, squares }, id) }, squares: { spots: (squares?.spots || []).map(({ key, high }) => ({ key, high })) },
   })).catch(() => {
     if (backdrop === entry) backdrop = null;
     return null;
@@ -53,6 +57,10 @@ export function baseAsset(manifest, id) {
   if (base.origin !== "https://maps.opencities.dev" || !base.pathname.startsWith("/" + id + "/")) return null;
   return `${files}/squares/${squares.made}/${squares.floorSteps ? "base-steps" : squares.packed ? "base-packed" : "base"}.json`;
 }
+
+// The files with a city's buildings, each with the box it covers
+const homesOf = (manifest, id) => baseAsset(manifest, id) ? (manifest.squares.spots ?? []).filter(({ key, box }) => box && /^[\w-]+$/.test(key))
+  .map(({ key, box, steps, packed }) => ({ box, url: `${manifest.files}/squares/${manifest.squares.made}/${key}${steps ? "-steps" : packed ? "-packed" : ""}.json` })) : [];
 
 export async function prepareDetailed(at) {
   let place;
@@ -235,12 +243,14 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
     let height = camera.height, dotted = null;
     let still = false, near = camera.at;
     const rest = (on) => { still = on; city.rest?.(on); };
+    const name = (text, href) => {
+      if (credit && ![...credit.querySelectorAll("a")].some((a) => a.textContent === text)) credit.append(" ", Object.assign(document.createElement("a"), { href, textContent: text }));
+    };
     // The sharp ground fades in once the city stands. A small preview that already rests is woken for it.
     const sharpen = async (coming) => {
       const mine = near, [photo, scene] = await Promise.all([coming, cityBackdrop(place.id)]);
       if (!photo || mine !== near || leaving.signal.aborted) return;
-      if (credit && ![...credit.querySelectorAll("a")].some((a) => a.textContent === photo.name))
-        credit.append(" ", Object.assign(document.createElement("a"), { href: photo.href, textContent: photo.name }));
+      name(photo.name, photo.href);
       await layGround(holder.querySelector("canvas"), {
         photo, center: scene.ground.center,
         redraw: (going) => { if (still) city.rest?.(!going); if (city.gaze) city.adopt?.(city.gaze()); },
@@ -249,7 +259,7 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
     // Another place in the same city gets its own ground, once the camera has come to it
     const moved = ({ at }) => {
       clearTimeout(waiting);
-      if (Math.hypot(at[0] - near[0], at[1] - near[1]) * 111320 > 60) waiting = setTimeout(() => { near = at; draw(at).catch(() => {}); sharpen(photoAt(at)).catch(() => {}); }, 400);
+      if (Math.hypot(at[0] - near[0], at[1] - near[1]) * 111320 > 60) waiting = setTimeout(() => { near = at; plant(at); draw(at).catch(() => {}); sharpen(photoAt(at)).catch(() => {}); }, 400);
     };
     sharpen(photo).catch(() => {});
     // The drawn ground follows the eye: once it has come to rest away from the last spot, the shapes are painted again there
@@ -262,6 +272,16 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
       await layShapes(holder.querySelector("canvas"), shapes, redraw);
     };
     draw(camera.at).catch(() => {});
+    // Its trees, where the map of the world's trees knows more of them than the city does
+    let trees = null;
+    const plant = (at) => trees?.look(at);
+    cityBackdrop(place.id).then(async (scene) => {
+      const kept = scene && await treeless(scene.ground.center).catch(() => []); // a landmark of our own keeps its ground
+      if (!scene || leaving.signal.aborted) return;
+      const { center, map, homes } = scene.ground;
+      trees = keepTrees(holder.querySelector("canvas"), { id: place.id, center, map, squares: homes, guessed: place.id.includes("/live_"), kept }, { redraw, signal: leaving.signal, credit: () => name("Meta & WRI CC BY 4.0", "https://registry.opendata.aws/dataforgood-fb-forestsv2/") });
+      plant(near);
+    }).catch(() => {});
     return {
       id: place.id,
       park() {
@@ -305,7 +325,7 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
         city.time(date);
         const see = () => fillAir(holder.querySelector("canvas"), air, sunAt(date, spot).height, city.gaze?.().goal.distance ?? 1500);
         see();
-        holder.onwheel = holder.onpointerup = () => { clearTimeout(looking); looking = setTimeout(() => { see(); const at = city.gaze?.() && orbitFromGaze(city.gaze().cam).at; if (at) draw(at).catch(() => {}); }, 200); };
+        holder.onwheel = holder.onpointerup = () => { clearTimeout(looking); looking = setTimeout(() => { see(); const at = city.gaze?.() && orbitFromGaze(city.gaze().cam).at; if (at) { plant(at); draw(at).catch(() => {}); } }, 200); };
         const key = JSON.stringify(air);
         if (key === sky) return;
         sky = key;

@@ -1,8 +1,8 @@
 // What visitors wrote about a place, from Google, asked for when its page has been open for a moment.
 // Google's terms decide how it is shown: never beside a map that isn't Google's, never kept, always with the
 // writer's name, a way to the review itself, and a word on the order they come in.
-import { el } from "./panel.js?v=2028.55";
-import { button, link } from "./places-view.js?v=2028.55";
+import { el } from "./panel.js?v=2028.59";
+import { button, link } from "./places-view.js?v=2028.59";
 import { ownerTag } from "./owner.js?v=2028.37";
 
 const asked = new Map(); // for this visit only

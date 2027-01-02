@@ -6,8 +6,8 @@ import { dayRankScore, eventDurationDays } from "./event-rank.js?v=2028.31";
 import { inferAccess, isOff, VALID_CATEGORIES } from "./events.js?v=2027.84";
 import { parseSearchQuery, searchFestivals } from "./search.js?v=2028.31";
 import { lookupRegion, countryMatches } from "./data/un-subregions.js";
-import * as nicetime from "./nicetime.js?v=2028.55";
-import { around, kindOf, kindsFor, takeKinds } from "./place-kinds.js?v=2028.55";
+import * as nicetime from "./nicetime.js?v=2028.59";
+import { around, kindOf, kindsFor, takeKinds } from "./place-kinds.js?v=2028.59";
 import { bestVisaFor, isNoAdvanceVisa } from "./visas.js?v=2027.55";
 
 const clamp = (low, high, v) => Math.max(low, Math.min(high, v));
