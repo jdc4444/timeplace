@@ -111,13 +111,18 @@ let worker = null, turn = 0;
 const waiting = new Map();
 function ask(job) {
   if (!worker) {
-    worker = new Worker("./ground-painter.js?v=2028.34");
+    worker = new Worker("./ground-painter.js?v=new");
     worker.onmessage = ({ data }) => { waiting.get(data.turn)?.(data); waiting.delete(data.turn); };
     worker.onerror = () => { for (const done of waiting.values()) done({ error: "No painter" }); waiting.clear(); worker = null; };
   }
   return new Promise((done) => { waiting.set(++turn, done); worker.postMessage({ ...job, turn }); });
 }
 /** The shapes of the ground round a spot, or null. `map` says where the city's outlines are. */
+/** The small streets within `reach` meters of a spot, which is in meters east and north of the city's middle. */
+export async function smallStreets(map, at, reach) {
+  if (!map || typeof Worker !== "function" || typeof OffscreenCanvas !== "function") return [];
+  return (await ask({ url: map, at, reach })).lanes ?? [];
+}
 export async function groundShapes({ center, map, look, style }, { lat, lng }) {
   if (!map || typeof Worker !== "function" || typeof OffscreenCanvas !== "function") return null;
   const at = [(lng - center[1]) * METERS * Math.cos(center[0] * Math.PI / 180), (lat - center[0]) * METERS], phone = small(), boxes = phone ? [200, 900] : [300, 1400];

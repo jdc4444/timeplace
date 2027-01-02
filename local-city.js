@@ -14,7 +14,7 @@ import { fetchFromLookups } from "./lookups.js?v=2027.70";
 import { dress } from "./city-look.js?v=2028.38";
 import { PICTURE_CREDITS } from "./city-real.js?v=2028.38";
 import { landmarkView, makersAt } from "./landmark-models.js?v=2028.62";
-import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.64";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=new";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.93";
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 

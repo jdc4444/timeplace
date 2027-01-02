@@ -1,6 +1,7 @@
-import { groundShapes } from "./drawn-ground.js?v=2028.34";
+import { groundShapes } from "./drawn-ground.js?v=new";
 import { groundPhoto, layGround, layShapes } from "./ground.js?v=2028.34";
-import { keepTrees, watchScenes } from "./trees.js?v=2028.57";
+import { keepTrees, watchScenes } from "./trees.js?v=new";
+import { keepTraffic } from "./traffic.js?v=new";
 import { fillAir, watchCanvases } from "./air.js?v=2028.62";
 import { HOME, listen, liveAt, liveShapes } from "./live-city.js?v=2028.62";
 import { treeless } from "./landmark-models.js?v=2028.62";
@@ -299,6 +300,12 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
       trees = keepTrees(holder.querySelector("canvas"), { id: place.id, center, map, squares: homes, guessed: place.id.includes("/live_"), kept }, { redraw, signal: leaving.signal, credit: () => name("Meta & WRI CC BY 4.0", "https://registry.opendata.aws/dataforgood-fb-forestsv2/") });
       plant(near);
     }).catch(() => {});
+    // What drives through it
+    const list = city.traffic?.(place.id), [home] = place.id.split("/");
+    const ground = list?.length && (await cityBackdrop(place.id))?.ground;
+    const traffic = ground && keepTraffic(holder.querySelector("canvas"), { center: ground.center, map: ground.map, country: home, cars: list }, {
+      signal: leaving.signal, credit: name, eye: () => { const g = city.gaze?.().cam; return g && { at: g.at, distance: g.distance }; },
+    });
     return {
       id: place.id,
       park() {
@@ -340,6 +347,7 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
       // The sun and the moon stand where they stand at that moment, in the air that is there
       environment(date, spot, air) {
         city.time(date);
+        traffic?.time(date, spot);
         const see = () => fillAir(holder.querySelector("canvas"), air, sunAt(date, spot).height, city.gaze?.().goal.distance ?? 1500);
         see();
         holder.onwheel = holder.onpointerup = () => { clearTimeout(looking); looking = setTimeout(() => { see(); const at = city.gaze?.() && orbitFromGaze(city.gaze().cam).at; if (at) { plant(at); draw(at).catch(() => {}); } }, 200); };

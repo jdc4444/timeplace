@@ -54,11 +54,42 @@ function paint(map, [x, y], half, size) {
   return canvas.transferToImageBitmap();
 }
 
-onmessage = async ({ data: { url, at, boxes, size, turn } }) => {
+/** The small streets round a place for traffic.js: how wide, then corners in meters east and north, each as long as it runs on without a choice. */
+function lanes(map, [x, y], reach) {
+  const near = map.roads.filter((o) => o.wide >= 5 && o.wide < 9 && o.e > (x - reach) * 2 && o.w < (x + reach) * 2 && o.n > (y - reach) * 2 && o.s < (y + reach) * 2), ends = new Map(), used = new Set();
+  const key = (row, last) => last ? `${row.at(-2)},${row.at(-1)}` : `${row[1]},${row[2]}`;
+  for (const o of near) for (const last of [false, true]) { const k = key(o.row, last); ends.has(k) ? ends.get(k).push(o) : ends.set(k, [o]); }
+  const list = [];
+  for (const o of near) {
+    if (used.has(o)) continue;
+    used.add(o);
+    let line = o.row.slice(1);
+    for (let side = 0; side < 2; side++) {
+      for (;;) {
+        const next = ends.get(`${line.at(-2)},${line.at(-1)}`);
+        const on = next?.length === 2 && next.find((n) => !used.has(n));
+        if (!on) break;
+        used.add(on);
+        const row = on.row.slice(1), pairs = [];
+        for (let i = 0; i < row.length; i += 2) pairs.push([row[i], row[i + 1]]);
+        if (pairs[0][0] !== line.at(-2) || pairs[0][1] !== line.at(-1)) pairs.reverse();
+        for (const p of pairs.slice(1)) line.push(...p);
+      }
+      const back = []; for (let i = line.length - 2; i >= 0; i -= 2) back.push(line[i], line[i + 1]);
+      line = back;
+    }
+    list.push([o.wide, ...line.map((v) => v / 2)]);
+  }
+  return list;
+}
+
+onmessage = async ({ data: { url, at, boxes, size, turn, reach } }) => {
   try {
     // The viewer asks for the same file, so it comes from the browser's own store. Another spot in the same city needs no new one.
     if (held?.url !== url) held = { url, map: fetch(url).then((r) => { if (!r.ok) throw new Error("No map"); return r.json(); }).then(open) };
-    const map = await held.map, images = boxes.map((half) => paint(map, at, half, size));
+    const map = await held.map;
+    if (reach) return postMessage({ turn, lanes: lanes(map, at, reach) });
+    const images = boxes.map((half) => paint(map, at, half, size));
     postMessage({ turn, images }, images);
   } catch (e) { held = null; postMessage({ turn, error: String(e) }); }
 };

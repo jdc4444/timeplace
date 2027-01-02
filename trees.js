@@ -15,10 +15,20 @@ export function watchScenes() {
   tools.addEventListener("observe", ({ detail: scene }) => {
     if (!scene?.isScene) return;
     const one = { scene: new WeakRef(scene), canvas: null, each: null };
-    scene.onBeforeRender = (renderer, _, camera) => { one.canvas = renderer.domElement; one.each?.(camera); };
+    scene.onBeforeRender = (renderer, _, camera) => { one.canvas = renderer.domElement; one.each?.(camera); one.also?.(camera); };
     scenes.add(one);
     for (const s of scenes) if (!s.scene.deref()) scenes.delete(s);
   });
+}
+
+/** The scene drawn on a canvas, once something in it passes the test. Null if that never comes. */
+export async function sceneWith(canvas, test, signal) {
+  for (let i = 0; i < 60 && !signal.aborted; i++) {
+    const one = [...scenes].find((s) => s.canvas === canvas && s.scene.deref()?.children.some(test));
+    if (one) return one;
+    await new Promise((done) => setTimeout(done, 300));
+  }
+  return null;
 }
 
 function send(job, hand = []) {
