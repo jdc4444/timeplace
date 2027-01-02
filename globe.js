@@ -42,7 +42,7 @@ import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=
 import * as nicetime from "./nicetime.js?v=2028.74";
 import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.79";
 import { heart } from "./nicetime-view.js?v=2028.79";
-import { wholeLines } from "./whole-lines.js?v=2028.53";
+import { wholeLines } from "./whole-lines.js?v=2028.85";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
 import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.79";
 import {
@@ -1954,7 +1954,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.79"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.85"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };

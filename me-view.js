@@ -14,9 +14,18 @@ import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.79";
 import { el, openable } from "./panel.js?v=2028.79";
 
 const listHeader = text => el("h3", "me-section", tr(text));
-const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2028.51", import.meta.url).href });
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2028.85", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
 document.head.append(looks);
+
+// The questions whose answers each have one of his photographs: a sheet of square pictures, five in a row, in the order the answers are listed.
+const PICTURES = new Set(["getThere", "getAround", "vibe", "interests"]), ACROSS = 5;
+const sheet = (id) => `./pictures/me/${id}.webp?v=1`; // beside index.html, not beside this file: a release keeps its code in a folder of its own
+function pictured(q) {
+  if (!PICTURES.has(q.id)) return null;
+  const down = Math.ceil(q.of.length / ACROSS);
+  return (i) => Object.assign(el("i", "me-pic"), { style: `background-image:url("${sheet(q.id)}");background-size:${ACROSS * 100}% ${down * 100}%;background-position:${(i % ACROSS) * 100 / (ACROSS - 1)}% ${down > 1 ? Math.floor(i / ACROSS) * 100 / (down - 1) : 0}%` });
+}
 
 const COMMON = ["en", "zh", "es", "hi", "ar", "fr", "pt", "ru", "ja", "de", "ko", "it"];
 const OTHERS = "af am az be bg bn bs ca cs cy da el et eu fa fi ga gl gu he hr hu hy id is ka kk km kn lo lt lv mk ml mn mr ms mt my nb ne nl pa pl ro si sk sl so sq sr sv sw ta te th tl tr uk ur uz vi xh yo yue zu".split(" ");
@@ -272,7 +281,9 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     });
     headRow.append(hint, resetBtn);
 
-    const row = el("div", "me-dots");
+    const row = el("div", "me-dots"), picture = pictured(q);
+    row.classList.toggle("me-photos", Boolean(picture));
+    row.classList.toggle("me-many", Boolean(picture) && items.length > 9);
     row.setAttribute("role", "group");
     row.setAttribute("aria-label", q.ask);
     const draw = () => {
@@ -282,12 +293,16 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
         const at = current.indexOf(items[i][0]);
         b.setAttribute("aria-pressed", String(at >= 0));
         b.setAttribute("aria-label", at < 0 ? items[i][1] : `${items[i][1]}, number ${at + 1}`);
-        b.firstChild.textContent = at < 0 ? "" : at + 1;
+        b.querySelector(".me-num").textContent = at < 0 ? "" : at + 1;
       });
     };
     for (const [value, name] of items) {
       const b = button("me-dot", "", () => { you.press(q.id, value); draw(); tell(); });
-      b.append(el("i"), el("span", "", name));
+      if (picture) {
+        const face = el("span", "me-face");
+        face.append(picture(row.children.length), el("b", "me-num"));
+        b.append(face, el("span", "", name));
+      } else b.append(el("i", "me-num"), el("span", "", name));
       b.style.setProperty("--k", row.children.length);
       row.append(b);
     }
