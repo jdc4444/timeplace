@@ -1,4 +1,4 @@
-import { realCity } from "./city-real.js?v=2028.38";
+import { realCity } from "./city-real.js?v=2028.51";
 // The regional map, where OpenCities does not have the place: plain white buildings on pale ground.
 const TILES = "https://basemaps.arcgis.com/arcgis/rest/services/World_Basemap_v2/VectorTileServer";
 const DAY = { land: "#f3f3f1", water: "#d3d9dd", line: "#ffffff", road: "#b2b2b1", edge: "#858384", wall: "#ffffff" };

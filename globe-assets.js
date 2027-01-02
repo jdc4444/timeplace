@@ -1,7 +1,7 @@
-import { unpackTerrain } from "./terrain-pack.js?v=2027.25";
-import { canPreload, linkedPlace } from "./city-preload.js?v=2028.47";
-import { fetchEvents } from "./events.js?v=2027.84";
-import { unpackOutlines } from "./outline-format.js?v=2027.25";
+import { unpackTerrain } from "./terrain-pack.js?v=2028.51";
+import { canPreload, linkedPlace } from "./city-preload.js?v=2028.51";
+import { fetchEvents } from "./events.js?v=2028.51";
+import { unpackOutlines } from "./outline-format.js?v=2028.51";
 
 // A small independent module so the map can download while Three and the UI load.
 // The globe imports this same module. Only the matching device profile is requested.
@@ -227,7 +227,7 @@ export const terrain = fetchTerrain(profile.textureWidth).finally(startEvents);
 
 if (linkedPlace && canPreload(navigator) && !document.hidden) {
   const hash = location.hash;
-  import("./local-city.js?v=2028.48").then(city => {
+  import("./local-city.js?v=2028.51").then(city => {
     if (location.hash === hash && !document.hidden && !city.isLocalCityOpen()) {
       return city.prepareCity(linkedPlace, true);
     }

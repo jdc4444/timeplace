@@ -7,7 +7,7 @@
 //   - Parses known harvested place prices (`Free`, `€16`, `¥600`, `£12`) and estimates honest 5-tier place price levels
 //     (`Free`, `Casual · $`, `Moderate · $$`, `Upscale · $$$`, `Splurge · $$$$`) without inventing fake prices.
 
-import { addRates, money } from "./money.js?v=2028.03";
+import { addRates, money } from "./money.js?v=2028.51";
 
 export const DAILY_BUDGET_STEPS = [35, 45, 55, 65, 75, 90, 105, 120, 140, 165, 190, 220, 260, 300, 350, 425, 500, 600];
 export const NO_CEILING_USD = 600;

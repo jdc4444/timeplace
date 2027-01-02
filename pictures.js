@@ -1,5 +1,5 @@
 // His photographs and films in the app. It opens on one, the lists show them, and on a city's page they stand with the words, beside the 3D city. They never stand on the globe or cover the 3D city.
-import { onLook, isDark } from "./look.js?v=2028.48";
+import { onLook, isDark } from "./look.js?v=2028.51";
 const km = (a, b, c, d) => Math.hypot(a - c, ((b - d + 540) % 360 - 180) * Math.cos((a + c) / 2 * Math.PI / 180)) * 111;
 const view = document.querySelector(".viewport"), calm = matchMedia("(prefers-reduced-motion: reduce)");
 const el = (tag, className, more) => Object.assign(document.createElement(tag), { className }, more);
@@ -106,6 +106,6 @@ new MutationObserver((_, me) => {
 }).observe(view, { attributeFilter: ["inert"] });
 
 view.append(room);
-export const ready = fetch("./pictures/places.json?v=2028.48").then((r) => r.json()).then((d) => {
+export const ready = fetch("./pictures/places.json?v=2028.51").then((r) => r.json()).then((d) => {
   all = d;
 }).catch(() => {});

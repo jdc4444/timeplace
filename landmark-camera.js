@@ -1,4 +1,4 @@
-import { originals, imported } from "./camera-transfer.js?v=2027.84";
+import { originals, imported } from "./camera-transfer.js?v=2028.51";
 // OpenCities orbit coordinates: latitude/longitude, compass degrees, radians above
 // the horizon and slant distance in metres, then where given the height aimed at and the width to fit. These are new defaults, never saves.
 // Prefer open sight lines across water, parks, forecourts and long streets.

@@ -1,11 +1,11 @@
-import { isoDay } from "./calendar.js?v=2027.25";
-import { cityField, NOT_PLACED, whichCity } from "./city-field.js?v=2028.04";
+import { isoDay } from "./calendar.js?v=2028.51";
+import { cityField, NOT_PLACED, whichCity } from "./city-field.js?v=2028.51";
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
-import * as nicetime from "./nicetime.js?v=2027.93";
-import { areaRow, charts, choices, niceRow, pageHead, prefsView, withHeart, yearBars, yearTable } from "./nicetime-view.js?v=2028.48";
-import { anticipateMap, listHeader, monthName, note, openable, textRow } from "./panel.js?v=2028.48";
-import { units } from "./units.js?v=2027.84";
+import * as nicetime from "./nicetime.js?v=2028.51";
+import { areaRow, charts, choices, niceRow, pageHead, prefsView, withHeart, yearBars, yearTable } from "./nicetime-view.js?v=2028.51";
+import { anticipateMap, listHeader, monthName, note, openable, textRow } from "./panel.js?v=2028.51";
+import { units } from "./units.js?v=2028.51";
 
 const KEEP = "small-world.nicetime";
 const FRESH = { said: false, prefs: { ...nicetime.STANDARD }, lines: true, fill: false, dots: true, solid: false, alone: false, every: false, saved: [], home: null, noHome: false };
@@ -202,7 +202,7 @@ export function createNicetimeMode(globe) {
       pageHead(p, { name: p.city, up: parent, month: month(), saved: isSaved(key), onSave: () => toggle(key), onClose: back, plan: globe.planLink?.({ name: p.city, country: p.country, lat: p.lat, lng: p.lng }), onStreet: (host, full) => globe.openStreets({ ...globe.place(), coordPrecision: "city" }, host, full) }),
       yearBars(year, month(), globe.goToMonth), yearTable(year, month(), globe.goToMonth), box, brief,
       listHeader(near.length ? `Really nice in ${monthName(month())}, nearest first` : `No really nice city in ${monthName(month())}`), ...near.map((c) => cityRow(c)));
-    import("./city-briefs.js?v=2028.48").then((m) => m.fillCityBrief(brief, { cityIndex: i, country: p.country }, () => mine === asked, { line: true })).catch((error) => console.warn("No facts about this city", error));
+    import("./city-briefs.js?v=2028.51").then((m) => m.fillCityBrief(brief, { cityIndex: i, country: p.country }, () => mine === asked, { line: true })).catch((error) => console.warn("No facts about this city", error));
     drawCharts(i, box, year, mine);
     paint(near.map((c) => c.i));
     globe.tintMonths(year);
@@ -212,7 +212,7 @@ export function createNicetimeMode(globe) {
   // The globe grid holds a daily mean. Compare with the historical
   // midpoint, never with a high, and only inside the SEAS5 interval.
   async function outlook(i, normal, day) {
-    const [layer,weather]=await Promise.all([import("./thermal-layer.js?v=2027.93"),import("./weather.js?v=2027.84")]);
+    const [layer,weather]=await Promise.all([import("./thermal-layer.js?v=2028.51"),import("./weather.js?v=2028.51")]);
     const meta=await layer.loadWeatherManifest(), iso=isoDay(day);
     const {seas5Start,seas5End}=meta?.horizons??{};
     if (!seas5Start || !seas5End || iso<seas5Start || iso>seas5End) return "";

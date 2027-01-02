@@ -7,7 +7,7 @@ import {
   NUM_POINTS,
   renderPixelData,
   tempToRGB,
-} from "./thermal-render.js?v=2027.25";
+} from "./thermal-render.js?v=2028.51";
 
 export { COLORWAY_MAP, tempToRGB };
 
@@ -203,7 +203,7 @@ function atlasByRows(buffer, numDays, THREE, downscale) {
   if (!renderer || typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") return Promise.resolve(null);
   return new Promise((resolve) => {
     const by = downscale ? 2 : 1, w = ATLAS_COLS * ATLAS_FRAME_W / by, h = ATLAS_FRAME_H / by, came = [], at = new THREE.Vector2();
-    const helper = new Worker("./thermal-worker.js?v=2027.93");
+    const helper = new Worker("./thermal-worker.js?v=2028.51");
     let texture = null, done = 0, total = Infinity;
     const end = (result) => {
       clearTimeout(late);
@@ -361,7 +361,7 @@ export function startAtlasBuild(numDays, opts, THREE, onReady) {
 
     // Tier 3: No cache — render in worker
     const allTemps = (await loadSeasonalGrid()).slice();
-    worker = new Worker("./thermal-worker.js?v=2027.93");
+    worker = new Worker("./thermal-worker.js?v=2028.51");
 
     worker.onmessage = async (e) => {
       const msg = e.data;

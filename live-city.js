@@ -1,4 +1,4 @@
-import { shapeLandmarks } from "./live-landmarks.js?v=2028.47";
+import { shapeLandmarks } from "./live-landmarks.js?v=2028.51";
 // A 3D city for any spot on Earth that OpenCities hasn't reached yet, made in the browser while the page opens.
 // Streets, buildings, water and woods come from OpenStreetMap through OpenFreeMap's tiles, the heights of the land from
 // the open Terrain Tiles. They are written the way OpenCities writes its own places, so its engine draws both alike.

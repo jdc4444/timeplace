@@ -1,20 +1,20 @@
-import { LOOKS, chosen, setLook } from "./look.js?v=2028.48";
-import { refreshSources } from "./source-note.js?v=2027.84";
-import { t as tr, language, languages, setLanguage, locale } from "./app-language.js?v=2028.44";
+import { LOOKS, chosen, setLook } from "./look.js?v=2028.51";
+import { refreshSources } from "./source-note.js?v=2028.51";
+import { t as tr, language, languages, setLanguage, locale } from "./app-language.js?v=2028.51";
 // The Me page: a few questions that unfurl under each other, what they say together, and everything kept with ♡.
 // It opens over any mode like Sources does, and closing it leaves the mode, the place and the day as they were.
-import * as you from "./about-you.js?v=2028.03";
-import { DAILY_BUDGET_STEPS, dailyBudgetTier, formatDailyBudget, loadCosts } from "./costs.js?v=2028.03";
-import { currencies, currency, loadRates, money, setCurrency } from "./money.js?v=2028.03";
-import { cityField, NOT_PLACED } from "./city-field.js?v=2028.04";
-import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { city, cityFor } from "./nicetime.js?v=2027.93";
-import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
-import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.48";
-import { el, openable } from "./panel.js?v=2028.48";
+import * as you from "./about-you.js?v=2028.51";
+import { DAILY_BUDGET_STEPS, dailyBudgetTier, formatDailyBudget, loadCosts } from "./costs.js?v=2028.51";
+import { currencies, currency, loadRates, money, setCurrency } from "./money.js?v=2028.51";
+import { cityField, NOT_PLACED } from "./city-field.js?v=2028.51";
+import { cityOfConnection } from "./lookups.js?v=2028.51";
+import { city, cityFor } from "./nicetime.js?v=2028.51";
+import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2028.51";
+import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.51";
+import { el, openable } from "./panel.js?v=2028.51";
 
 const listHeader = text => el("h3", "me-section", tr(text));
-const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2028.48", import.meta.url).href });
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2028.51", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
 document.head.append(looks);
 

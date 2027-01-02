@@ -1,10 +1,10 @@
 // The kinds of place Plan knows, the words for them, and how good each city is for one.
 // Plan combines the same source-weighted venues as Places with its existing city coverage.
-import { city, kmBetween } from "./nicetime.js?v=2027.93";
+import { city, kmBetween } from "./nicetime.js?v=2028.51";
 import { placeTypes, placeTypeNames } from "./plan-place-types.js";
-import { rankPlaceWorth, personalPlaceMultiplier } from "./place-rank.js?v=2028.03";
-import { reach } from "./lookups.js?v=2027.70";
-import { weighByGoogle } from "./city-ratings.js?v=2028.37";
+import { rankPlaceWorth, personalPlaceMultiplier } from "./place-rank.js?v=2028.51";
+import { reach } from "./lookups.js?v=2028.51";
+import { weighByGoogle } from "./city-ratings.js?v=2028.51";
 
 // [id, its name, one of them, the words that mean it, what else]. `search` is what Places is asked.
 // `inside`: rain matters less. `snow`: cold is good weather. `count`: the best known ones have no names worth showing.
@@ -99,7 +99,7 @@ export function kindsFor(me) {
 const files = new Map(); // kind → its cities, best first: { i, score, count, names, lat, lng }
 export const loadKind = (id) => {
   // The sights of a city are its most famous ones, by name; every other kind is built with the release.
-  if (!files.has(id)) files.set(id, (id === "sights" ? fetch("./data/famous-sights.json?v=2028.41") : fetch(`./data/plan-place-kinds/${id}.json?v=2028.35`))
+  if (!files.has(id)) files.set(id, (id === "sights" ? fetch("./data/famous-sights.json?v=2028.51") : fetch(`./data/plan-place-kinds/${id}.json?v=2028.35`))
     .then(r => r.ok ? r : fetch(`./data/place-kinds/${id}.json`))
     .then(r => r.ok ? r.json() : null).then(doc => doc && decodeKind(doc))
     .catch(error => { files.delete(id); console.warn("Places for Plan:", error.message); return null; }));

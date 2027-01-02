@@ -1,6 +1,6 @@
 // The way an event travels: a race, a pilgrimage, the path of an eclipse. A hairline on the globe.
 import * as THREE from "./vendor/three.module.js";
-import { computeSurfacePosition } from "./festival-fireworks.js?v=2027.25";
+import { computeSurfacePosition } from "./festival-fireworks.js?v=2028.51";
 
 const STEP = 0.02; // radians between two points, so that the line follows the globe
 const LIFT = 0.004;
