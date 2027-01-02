@@ -41,7 +41,7 @@ import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=
 import * as nicetime from "./nicetime.js?v=2027.93";
 import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.51";
 import { heart } from "./nicetime-view.js?v=2028.51";
-import { wholeLines } from "./whole-lines.js?v=2027.77";
+import { wholeLines } from "./whole-lines.js?v=2028.53";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
 import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.51";
 import {
@@ -524,7 +524,7 @@ document.addEventListener("world-language", () => {
 
 // ── Festival Info DOM ──
 const festivalInfoEl = document.querySelector("#festival-info");
-if (festivalInfoEl) wholeLines(festivalInfoEl);
+for (const box of document.querySelectorAll("#festival-info, .sources-panel, #sources-panel")) wholeLines(box);
 const festivalDetailEl = document.querySelector("#festival-detail");
 const festivalListEl = document.querySelector("#festival-list");
 const weatherLabelEl = document.querySelector("#weather-label");

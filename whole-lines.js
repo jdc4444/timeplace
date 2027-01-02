@@ -1,16 +1,18 @@
-// A list that scrolls ends on a whole line: what would be cut through the middle waits below the edge.
+// Words that scroll begin and end on a whole line: a line that an edge would cut through waits until all of it fits.
 
-// The lines and small marks that cross height y, as their tops. Pictures may be cut; words may not.
-function crossing(node, y, tops) {
+// The lines that cross height y, menus and fields among them. Pictures may be cut; words may not.
+function crossing(node, y, lines) {
   for (const child of node.childNodes) {
     if (child.nodeType === Node.TEXT_NODE) {
       if (!child.data.trim()) continue;
       const range = document.createRange();
       range.selectNodeContents(child);
-      for (const r of range.getClientRects()) if (r.top < y - 0.5 && r.bottom > y + 0.5) tops.push(r.top);
+      for (const r of range.getClientRects()) if (r.top < y - 0.5 && r.bottom > y + 0.5) lines.push(r);
     } else if (child.nodeType === Node.ELEMENT_NODE) {
       const r = child.getBoundingClientRect();
-      if (r.height && r.top < y && r.bottom > y && !child.matches("img, picture, video, canvas, svg, input, .sw-preview")) crossing(child, y, tops);
+      if (!r.height || r.top >= y - 0.5 || r.bottom <= y + 0.5) continue;
+      if (child.matches("select, input, textarea")) lines.push(r);
+      else if (!child.matches("img, picture, video, canvas, svg, .sw-preview")) crossing(child, y, lines);
     }
   }
 }
@@ -19,17 +21,13 @@ export function wholeLines(box) {
   let queued = 0;
   const fit = () => {
     queued = 0;
-    const edge = box.getBoundingClientRect().bottom;
-    let y = edge;
-    // Nothing is cut at the end of the list, or where the list runs off the screen.
-    if (box.scrollHeight - box.clientHeight - box.scrollTop > 1 && edge < innerHeight - 1) {
-      for (let tops = []; ; tops = []) {
-        crossing(box, y, tops);
-        if (!tops.length) break;
-        y = Math.min(...tops); // the line beside it may start higher
-      }
-    }
-    const cut = y < edge ? `inset(0 0 ${Math.ceil(edge - y)}px 0)` : "";
+    const { top, bottom } = box.getBoundingClientRect();
+    // From an edge to the nearest height that cuts no line. The line beside one may start higher or end lower, so look again there.
+    const clear = (y, next) => { for (let lines = []; ; lines = []) { crossing(box, y, lines); if (!lines.length) return y; y = next(lines); } };
+    // Nothing is cut at the start or the end, or where the list runs off the screen.
+    const from = box.scrollTop > 1 && top > 1 ? clear(top, (lines) => Math.max(...lines.map((r) => r.bottom))) : top;
+    const to = box.scrollHeight - box.clientHeight - box.scrollTop > 1 && bottom < innerHeight - 1 ? clear(bottom, (lines) => Math.min(...lines.map((r) => r.top))) : bottom;
+    const cut = from < to && (from > top || to < bottom) ? `inset(${Math.ceil(from - top)}px 0 ${Math.ceil(bottom - to)}px 0)` : "";
     if (box.style.clipPath !== cut) box.style.clipPath = cut;
   };
   const soon = () => { queued ||= requestAnimationFrame(fit); };
