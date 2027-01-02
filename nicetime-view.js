@@ -1,8 +1,8 @@
-import { t as tr, locale } from "./app-language.js?v=2028.41";
+import { t as tr, locale } from "./app-language.js?v=2028.44";
 import { forecastFactors } from "./nicetime.js?v=2027.93";
 // What Nicetime shows beside the globe. Everything is set as text, never as HTML.
 import { degrees, distance, figure, setUnits, shown, speed, SYSTEMS, units, wetness } from "./units.js?v=2027.84";
-import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2028.44";
+import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2028.48";
 
 // ── Figures ──
 
@@ -158,7 +158,7 @@ export function yearBars(year, month, onMonth) {
 // The same twelve months in numbers.
 export function yearTable(year, month, onMonth) {
   const box = el("details", "nt-table");
-  box.append(el("summary", "fi-link", tr("Every month in numbers")));
+  box.append(el("summary", "", tr("Month by month")));
   const table = el("table"), head = el("tr");
   for (const t of ["", "Nice", "Day", "Night", "Sunny", "Wet"]) head.append(el("th", "", tr(t)));
   table.append(head);

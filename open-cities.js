@@ -1,7 +1,7 @@
 import { groundShapes } from "./drawn-ground.js?v=2028.34";
 import { groundPhoto, layGround, layShapes } from "./ground.js?v=2028.34";
 import { fillAir, watchCanvases } from "./air.js?v=2028.34";
-import { HOME, liveAt, liveShapes } from "./live-city.js?v=2028.42";
+import { HOME, liveAt, liveShapes } from "./live-city.js?v=2028.47";
 import { orbitFromGaze } from "./landmark-camera.js?v=2028.05";
 // OpenCities (opencities.dev): real cities in fine detail, made by many hands. Where it has a spot, the
 // 3D view opens there. Code MIT, data ODbL: the credit in the corner of its map has to stay readable.
@@ -102,6 +102,7 @@ export async function detailedAt(at) {
     const far = Math.hypot(lat - at.lat, (lng - at.lng) * Math.cos(lat * RAD));
     if (far < least) { least = far; country = id.split("/")[0]; }
   }
+  loadKit().catch(() => {}); // what draws it arrives while it is being made
   return liveAt({ lat: at.lat, lng: at.lng, name: at.name || at.city || "", country });
 }
 

@@ -399,9 +399,12 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
     (!q.visaFree || !visas?.length || isNoAdvanceVisa(v));
   const scoreOf = (weather, thing) => Math.max(15, weather) ** (1 - share) * Math.max(15, thing) ** share;
 
-  const found = [], docs = kinds ?? new Map(), liked = q.kinds.length || q.run || q.categories.length ? [] : kindsFor(me).filter((k) => docs.has(k.id)), sights = q.run || q.categories.length ? null : docs.get("sights"), leads = sights && !q.event; // who asks for festivals gets festivals
+  // "Art in Asia in March" asks for what is on as much as for museums: these places count like the sights of a city, so a
+  // very good event wins. Only who asks for museums by name gets the cities with the best museums.
+  const implied = q.kinds.length > 0 && q.kinds.every((id) => q.inferredKinds?.includes(id));
+  const found = [], docs = kinds ?? new Map(), liked = (implied ? q.kinds.map((id) => ({ id, w: SIGHTS })) : q.kinds.length || q.run || q.categories.length ? [] : kindsFor(me)).filter((k) => docs.has(k.id)), sights = q.run || q.categories.length ? null : docs.get("sights"), leads = sights && !q.event; // who asks for festivals gets festivals
   // Asked for a kind of place: the cities are those that have it, and what is on there comes second.
-  if (q.kinds.length) {
+  if (q.kinds.length && !implied) {
     const asked = q.kinds.map((id) => docs.get(id)).filter(Boolean), had = spread(), spans = parts(q), flags = q.kinds.map(kindOf);
     const inside = flags.every((k) => k.inside) ? 0.6 : 0, cold = flags.every((k) => k.snow), warm = q.warm || flags.some((k) => k.warm), on = ons.get(q) ?? new Map(), busy = spread();
     ons.set(q, on);
@@ -441,10 +444,10 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
     }
   }
   // A matching event is still useful in a city with no indexed places for this subject.
-  const joint = q.kinds.length && q.categories.length;
+  const joint = !implied && q.kinds.length && q.categories.length;
   const venueCities = joint ? spread() : null;
   if (venueCities) for (const c of found) venueCities.add(c.where);
-  if (!q.kinds.length || joint) for (const [at, list] of cities) {
+  if (!q.kinds.length || implied || joint) for (const [at, list] of cities) {
     if (venueCities?.near(at, 30).length) continue;
     const where = from(at), { i } = where, visa = visaOf(where);
     if (!allowed(where, visa)) continue;
@@ -457,7 +460,7 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
       const weather = weatherOn(i, day, forecast), inside = indoors(today[0].e); let thing = Math.min(100, today[0].v + 0.18 * (today[1]?.v ?? 0) + 0.08 * (today[2]?.v ?? 0));
       const felt = weather.score + inside * (Math.max(weather.score, 62) - weather.score);
       const reasons = [...(here ? [here] : []), ...(leads && seen > thing && sight.i === i && sight.names.length ? [sight] : [])]; // the sights are named where they are the better reason
-      if (here) thing = both(thing, here.score * here.w);
+      if (here) thing = both(thing, here.score * here.w, implied ? 0.35 : undefined);
       if (leads && seen) thing = both(thing, seen, 0.35);
       else if (sight && !here) thing += (100 - thing) * 0.18 * (sight.score / 100);
       const score = scoreOf(felt, thing) * personal(me, q, today[0].e, where, languages, transitSets, visa);
@@ -483,13 +486,17 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
     for (const s of spans) {
       const usual = weatherOn(h.i, s.middle, forecastFor(h.i)), weather = kind?.snow ? snow(usual) : usual;
       if ((q.warm || kind?.warm) && weather.day < 68) continue;
-      const score = scoreOf(weather.score, good) * personal(me, q, null, where, languages, transitSets, visa);
+      const felt = implied && kind?.inside ? weather.score + 0.6 * (Math.max(weather.score, 62) - weather.score) : weather.score;
+      const score = scoreOf(felt, good) * personal(me, q, null, where, languages, transitSets, visa);
       if (!best || score > best.score) best = { score, weather, ...s };
     }
     if (!best) continue;
     taken.add(where);
     found.push({ score: best.score, day: best.middle, from: best.from, to: best.to, stay: [best.middle, Math.min(LAST, best.middle + 4)], weather: best.weather, where, visa, advisory: advisories?.[where.code] ?? null, event: null, others: [], thing: good, places: [h] });
   }
+
+  // "Art near Kyoto" is a drive away, not a flight.
+  if (implied && q.near && !q.fromHome) for (const c of found) c.score /= 1 + c.where.km / 400;
 
   // Going outward: a city is worth it when it beats everything closer. Nearly as good will do while it is near.
   const order = (a, b) => b.score - a.score || (a.where.km ?? 0) - (b.where.km ?? 0) || a.where.city.localeCompare(b.where.city);

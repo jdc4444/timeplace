@@ -41,9 +41,11 @@ OpenCities lays one aerial photo over a whole city, so away from its middle a pi
 
 Where OpenCities has no city, `live-city.js` makes one in its format from OpenFreeMap tiles and Terrain Tiles when the page opens, and `live-landmarks.js` shapes its churches, castles, mosques, temples and town halls. It is only used where the map has the town's houses (`housed`: 500 buildings close by, and houses along 88% of the streets). Everywhere else, and when anything in it fails, the regional map with the city's own colors stays.
 
+The land heights come from a slow, far server, so the towns of the site's own places have theirs in `data/land/`. After new events or places are added, run `node scripts/build-land.mjs`, then `node scripts/build-land.mjs index`. A town without kept land still opens, only later.
+
 ## Photographs, dark mode and the fall to a city
 
 - `pictures.js` and `pictures/` hold the owner's photographs and films. They stand in lists over a city's name and in a row on a city's page. They never stand on the globe or cover the 3D city.
 - The site opens on one of them. `index.html` picks it, so it is there from the first moment; after `pictures/places.json` changes run `node .github/opening-pictures.mjs`. It fades into the app. It never shrinks onto the globe.
-- Light is the app's own look. Dark is plain black (`look.js`, and `light-dark()` in the stylesheets). Give every new color both values.
+- Light is the app's own look and the default, whatever the device uses; dark is a choice on the Me page. Dark is plain black (`look.js`, and `light-dark()` in the stylesheets). Give every new color both values.
 - When a city opens in Places, the globe turns to it, falls, and the map comes up from high above (`sink` in `globe.js`, `fromAbove` in `local-city.js`). The map waits for the globe, at most about two seconds. A hand on the globe or the map ends it, and reduced motion skips it.

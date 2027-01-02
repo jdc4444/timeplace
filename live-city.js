@@ -1,9 +1,9 @@
-import { shapeLandmarks } from "./live-landmarks.js?v=2028.42";
+import { shapeLandmarks } from "./live-landmarks.js?v=2028.47";
 // A 3D city for any spot on Earth that OpenCities hasn't reached yet, made in the browser while the page opens.
 // Streets, buildings, water and woods come from OpenStreetMap through OpenFreeMap's tiles, the heights of the land from
 // the open Terrain Tiles. They are written the way OpenCities writes its own places, so its engine draws both alike.
 const TILES = "https://tiles.openfreemap.org/planet", LAND = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
-const REACH = 2000, ZOOM = 14, UP = 13, FAR = 20000, RAD = Math.PI / 180, M = 111320;
+const REACH = 2000, ZOOM = 14, UP = 12, FAR = 20000, RAD = Math.PI / 180, M = 111320;
 export const HOME = "https://live.small-world.invalid/places"; // never asked over the network: `answer` stands in for it
 
 // ---- Vector tiles: the small part of the format that is needed ----
@@ -107,6 +107,7 @@ const spotAt = (x, y, n) => [Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) /
 const ok = (r) => { if (!r.ok) throw new Error(`${new URL(r.url).host}: ${r.status}`); return r; };
 let source = null;
 const tileUrl = () => source ??= fetch(TILES).then(ok).then((r) => r.json()).then((d) => d.tiles[0]).catch((e) => { source = null; throw e; });
+if (typeof document !== "undefined") (window.requestIdleCallback ?? setTimeout)(() => { keptSpots(); tileUrl().catch(() => {}); }); // its address is known by the time a town is wanted
 const WANTED = new Set(["building", "transportation", "water", "landcover", "landuse", "park", "poi"]);
 
 /** Heights of the land, on a grid of `across` by `across` from the northwest, in meters. */
@@ -142,19 +143,53 @@ async function heights(lat, lng, half, across, signal, zoom = UP, soft = 2) {
   return up;
 }
 
-async function make({ lat, lng, country, name }, id, signal) {
-  const url = await tileUrl(), n = 2 ** ZOOM, kx = M * Math.cos(lat * RAD), edge = REACH * 2, rim = edge + 100;
+// The land of the site's own places is kept with the site, as the heights below were once read: see scripts/build-land.mjs
+const KEPT = "./data/land/", HALF = REACH + 50, ACROSS = 141, MIDDLE = 20, STEP = (2 * HALF) / MIDDLE, RING = Math.ceil((FAR - HALF) / STEP), WIDE_GRID = MIDDLE + 2 * RING + 1;
+let kept = null;
+const keptSpots = () => kept ??= fetch(KEPT + "index.json").then(ok).then((r) => r.json()).catch(() => { kept = null; return []; });
+export const landName = (lat, lng) => `${lat.toFixed(4)}_${lng.toFixed(4)}.gz`;
+/** The land of a spot and the country round it, from its source. */
+export const surveyLand = (lat, lng, signal) => Promise.all([heights(lat, lng, HALF, ACROSS, signal), heights(lat, lng, HALF + RING * STEP, WIDE_GRID, signal, 9, 0)]); // the country round it is seen and never visited
+const FINE = [[ACROSS, 5], [WIDE_GRID, .5]]; // points along a side and steps in a meter, near by and far off
+// What a height is likely to be after those west, north and northwest of it. Only the difference is written down.
+const likely = (v, i, j, n) => (i && j ? v[j * n + i - 1] + v[j * n + i - n] - v[j * n + i - n - 1] : i ? v[j * n + i - 1] : j ? v[j * n + i - n] : 0);
+/** Both as small whole numbers, all their low bytes before all their high ones. No land is lower than 450 m below the sea: the source has false pits there. */
+export function packLand(both) {
+  const all = [];
+  both.forEach((heights, k) => {
+    const [n, fine] = FINE[k], v = Array.from(heights, (h) => Math.round(Math.max(h, -450) * fine));
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = v[j * n + i] - likely(v, i, j, n); all.push(d < 0 ? -2 * d - 1 : 2 * d); }
+  });
+  return Uint8Array.from([...all.map((d) => d & 255), ...all.map((d) => d >> 8)]);
+}
+export function unpackLand(bytes) {
+  const half = bytes.length / 2;
+  if (half !== FINE[0][0] ** 2 + FINE[1][0] ** 2) throw new Error("Kept land has another size");
+  let at = 0;
+  return FINE.map(([n, fine]) => {
+    const v = new Int32Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++, at++) { const d = bytes[at] + bytes[half + at] * 256; v[j * n + i] = likely(v, i, j, n) + (d % 2 ? -(d + 1) / 2 : d / 2); }
+    return Float32Array.from(v, (h) => h / fine);
+  });
+}
+async function keptLand(lat, lng, signal) {
+  const body = await fetch(KEPT + landName(lat, lng), { signal }).then(ok).then((r) => new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  return unpackLand(new Uint8Array(body));
+}
+const landOf = async (lat, lng, saved, signal) => {
+  if (saved) try { return await keptLand(lat, lng, signal); } catch { /* ask its source */ }
+  return surveyLand(lat, lng, signal).catch(() => [null, null]);
+};
+
+export async function make({ lat, lng, country, name, saved }, id, signal) {
+  const n = 2 ** ZOOM, kx = M * Math.cos(lat * RAD), edge = REACH * 2, rim = edge + 100;
   // Half meters from the center, east and north, as the engine counts
   const flat = (x, y) => { const [la, ln] = spotAt(x, y, n); return [(ln - lng) * kx * 2, (la - lat) * M * 2]; };
   const [x0, y0] = worldAt(lat + (REACH + 50) / M, lng - (REACH + 50) / kx, n), [x1, y1] = worldAt(lat - (REACH + 50) / M, lng + (REACH + 50) / kx, n), tiles = [];
   for (let x = Math.floor(x0); x <= x1; x++) for (let y = Math.floor(y0); y <= y1; y++) tiles.push([x, y]);
-  const across = 141, half = REACH + 50;
-  const middle = 20, step = (2 * half) / middle, ring = Math.ceil((FAR - half) / step), wide = middle + 2 * ring + 1, outer = half + ring * step;
-  const [parts, up, around] = await Promise.all([
-    Promise.all(tiles.map(([x, y]) => fetch(url.replace("{z}", ZOOM).replace("{x}", ((x % n) + n) % n).replace("{y}", y), { signal }).then(ok).then((r) => r.arrayBuffer()).then((b) => [x, y, decode(new Uint8Array(b), WANTED)]))),
-    heights(lat, lng, half, across, signal).catch(() => null),
-    heights(lat, lng, outer, wide, signal, 10, 0).catch(() => null), // the country round it, seen and never visited
-  ]);
+  const across = ACROSS, half = HALF, ring = RING, wide = WIDE_GRID, outer = half + ring * STEP;
+  const land = landOf(lat, lng, saved, signal); // asked for at once and waited for last
+  const parts = await tileUrl().then((url) => Promise.all(tiles.map(([x, y]) => fetch(url.replace("{z}", ZOOM).replace("{x}", ((x % n) + n) % n).replace("{y}", y), { signal }).then(ok).then((r) => r.arrayBuffer()).then((b) => [x, y, decode(new Uint8Array(b), WANTED)]))));
   const scene = { reach: REACH, buildings: [], stadiums: [], parts: [], roads: [], green: [], fields: [], water: [], land: [], piers: [], sand: [], islands: [], decks: [], deckColors: [], oneWay: [] }, woods = [], parks = [];
   const round = (ring) => { const out = []; for (const [x, y] of ring) { const a = Math.round(x), b = Math.round(y); if (a !== out.at(-2) || b !== out.at(-1)) out.push(a, b); } return out; };
   let sea = false;
@@ -204,17 +239,38 @@ async function make({ lat, lng, country, name }, id, signal) {
       for (const line of f.lines) for (const inTile of cut(line, 0, 0, 1, 1)) for (const piece of cut(inTile.map(([x, y]) => flat(tx + x, ty + y)), -edge, -edge, edge, edge)) {
         const points = round(oneway === -1 ? piece.reverse() : piece);
         if (points.length < 4) continue;
-        if (brunnel === "bridge" && up) bridges.push([width, points]); else { if (oneway) scene.oneWay.push(scene.roads.length); scene.roads.push([width, ...points]); }
+        if (brunnel === "bridge") bridges.push([width, points]); else { if (oneway) scene.oneWay.push(scene.roads.length); scene.roads.push([width, ...points]); }
       }
     }
   }
+  if (!housed(scene)) return null; // open country, or a town whose houses nobody has mapped yet: the page has a better picture of that
   const shaped = shapeLandmarks({ buildings: scene.buildings, parts: scene.parts, outlines: wholes, marks, country, south: lat < 17 });
   Object.assign(scene, { buildings: shaped.buildings, parts: shaped.parts });
   // Between the mapped woods and fields of open country lies grass, unless the land is dry
   const built = scene.buildings.reduce((sum, [, , ...q]) => { let a = 0; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) a += q[j] * q[i + 1] - q[i] * q[j + 1]; return sum + Math.abs(a) / 8; }, 0) / (2 * REACH) ** 2;
   if (built < .07 && STYLE[country] !== "dubai" && !DRY.has(country)) scene.green.unshift([-rim, -rim, rim, -rim, rim, rim, -rim, rim]);
   delete scene.oneWay; // its form differs; cars keep to both sides until it is written
-  if (!housed(scene)) return null; // open country, or a town whose houses nobody has mapped yet: the page has a better picture of that
+  // Trees where the map has woods and parks, and none in a building or on a street
+  const trees = [], side = 1600, grid = new Uint8Array(side * side), cellAt = (x, y) => (Math.round(y / 6) + side / 2) * side + Math.round(x / 6) + side / 2, key = (x, y) => `${Math.floor(x / 60)},${Math.floor(y / 60)}`;
+  const mark = (x, y, r) => { for (let a = x - r; a <= x + r; a += 6) for (let b = y - r; b <= y + r; b += 6) { grid[cellAt(a, b)] = 1; } };
+  for (const [width, ...p] of scene.roads) for (let i = 2; i < p.length; i += 2) { const d = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]), m = Math.ceil(d / 6); for (let s = 0; s <= m; s++) mark(p[i - 2] + ((p[i] - p[i - 2]) * s) / m, p[i - 1] + ((p[i + 1] - p[i - 1]) * s) / m, width); }
+  const homes = new Map();
+  for (const r of [...scene.buildings.map((b) => b.slice(2)), ...shaped.footprints]) { const k = key(r[0], r[1]); homes.has(k) ? homes.get(k).push(r) : homes.set(k, [r]); }
+  const free = (x, y) => { if (grid[cellAt(x, y)]) return false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const r of homes.get(key(x + a * 60, y + b * 60)) ?? []) if (inRing(r, x, y)) return false; return true; };
+  const lakes = scene.water.map((r) => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i < r.length; i += 2) { b[0] = Math.min(b[0], r[i]); b[1] = Math.min(b[1], r[i + 1]); b[2] = Math.max(b[2], r[i]); b[3] = Math.max(b[3], r[i + 1]); } return [b, r]; });
+  const wet = (x, y) => lakes.some(([b, r]) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && inRing(r, x, y)) && !scene.islands.some((r) => inRing(r, x, y));
+  const sizeOf = (q) => { let a = 0; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) a += q[j] * q[i + 1] - q[i] * q[j + 1]; return Math.abs(a) / 2; };
+  const between = Math.max(20, Math.ceil(Math.sqrt(woods.reduce((n, q) => n + sizeOf(q), 0) / 26000)));
+  for (const [list, step] of [[woods, between], [parks, 44]]) for (const ring of list) {
+    let [a, b, c, d] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < ring.length; i += 2) { a = Math.min(a, ring[i]); b = Math.min(b, ring[i + 1]); c = Math.max(c, ring[i]); d = Math.max(d, ring[i + 1]); }
+    for (let x = Math.ceil(a / step) * step; x < c; x += step) for (let y = Math.ceil(b / step) * step; y < d; y += step) {
+      const px = Math.round(x + (chance(x, y) - .5) * step * .9), py = Math.round(y + (chance(x, y, 1) - .5) * step * .9);
+      if (trees.length < 120000 && inRing(ring, px, py) && free(px, py) && !wet(px, py)) trees.push(px, py, Math.round(70 + chance(x, y, 2) * 80));
+    }
+  }
+  const [up, around] = await land;
+  if (!up) for (const [width, points] of bridges) scene.roads.push([width, ...points]);
   if (up) {
     let low = Infinity, high = -Infinity;
     // The sea can also lie only beyond the edge. Polders are low too, but not this low.
@@ -237,24 +293,6 @@ async function make({ lat, lng, country, name }, id, signal) {
       const long = far.at(-1) || 1, deck = [width];
       for (let i = 0; i < p.length; i += 2) { const t = far[i / 2] / long; deck.push(p[i], p[i + 1], Math.round((Math.max(a + (b - a) * t, ground(p[i], p[i + 1])) + .4 + Math.min(5, long / 40) * Math.sin(Math.PI * t)) * 20) / 10); }
       scene.decks.push(deck); scene.deckColors.push("");
-    }
-  }
-  // Trees where the map has woods and parks, and none in a building or on a street
-  const trees = [], grid = new Map(), key = (x, y) => `${Math.floor(x / 60)},${Math.floor(y / 60)}`;
-  const mark = (x, y, r) => { for (let a = x - r; a <= x + r; a += 6) for (let b = y - r; b <= y + r; b += 6) { const k = `${Math.round(a / 6)},${Math.round(b / 6)}`; grid.set(k, 1); } };
-  for (const [width, ...p] of scene.roads) for (let i = 2; i < p.length; i += 2) { const d = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]), m = Math.ceil(d / 6); for (let s = 0; s <= m; s++) mark(p[i - 2] + ((p[i] - p[i - 2]) * s) / m, p[i - 1] + ((p[i + 1] - p[i - 1]) * s) / m, width); }
-  const homes = new Map();
-  for (const r of [...scene.buildings.map((b) => b.slice(2)), ...shaped.footprints]) { const k = key(r[0], r[1]); homes.has(k) ? homes.get(k).push(r) : homes.set(k, [r]); }
-  const free = (x, y) => { if (grid.has(`${Math.round(x / 6)},${Math.round(y / 6)}`)) return false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const r of homes.get(key(x + a * 60, y + b * 60)) ?? []) if (inRing(r, x, y)) return false; return true; };
-  const wet = (x, y) => scene.water.some((r) => inRing(r, x, y)) && !scene.islands.some((r) => inRing(r, x, y));
-  const sizeOf = (q) => { let a = 0; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) a += q[j] * q[i + 1] - q[i] * q[j + 1]; return Math.abs(a) / 2; };
-  const between = Math.max(20, Math.ceil(Math.sqrt(woods.reduce((n, q) => n + sizeOf(q), 0) / 26000)));
-  for (const [list, step] of [[woods, between], [parks, 44]]) for (const ring of list) {
-    let [a, b, c, d] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < ring.length; i += 2) { a = Math.min(a, ring[i]); b = Math.min(b, ring[i + 1]); c = Math.max(c, ring[i]); d = Math.max(d, ring[i + 1]); }
-    for (let x = Math.ceil(a / step) * step; x < c; x += step) for (let y = Math.ceil(b / step) * step; y < d; y += step) {
-      const px = Math.round(x + (chance(x, y) - .5) * step * .9), py = Math.round(y + (chance(x, y, 1) - .5) * step * .9);
-      if (trees.length < 120000 && inRing(ring, px, py) && free(px, py) && !wet(px, py)) trees.push(px, py, Math.round(70 + chance(x, y, 2) * 80));
     }
   }
   if (!scene.sand.length) delete scene.sand;
@@ -324,7 +362,14 @@ export async function liveAt({ lat, lng, country = "xx", name = "" }) {
   listen();
   // Spots close together share one city, so a walk from one to the next doesn't build it again
   for (const [id, m] of made) if (m.at && Math.abs(m.at[0] - lat) * M < REACH * .4 && Math.abs(m.at[1] - lng) * M * Math.cos(lat * RAD) < REACH * .4) return (await m) && { id, name: m.label, lat: m.at[0], lng: m.at[1], reach: REACH, live: true };
-  const id = `${country}/live_${lat.toFixed(4)}_${lng.toFixed(4)}`.replace(/\./g, "-"), job = make({ lat, lng, country, name }, id, AbortSignal.timeout(9000));
+  // A place of the site is built round the middle its land was kept for
+  let saved = false, least = REACH * .4;
+  for (const [a, b] of await keptSpots()) {
+    const far = Math.max(Math.abs(a - lat), Math.abs(b - lng) * Math.cos(lat * RAD)) * M;
+    if (far < least) { least = far; saved = [a, b]; }
+  }
+  if (saved) [lat, lng] = saved;
+  const id = `${country}/live_${lat.toFixed(4)}_${lng.toFixed(4)}`.replace(/\./g, "-"), job = make({ lat, lng, country, name, saved }, id, AbortSignal.timeout(9000));
   job.at = [lat, lng]; job.label = name;
   made.set(id, job);
   if (made.size > 4) forget(made.keys().next().value);
