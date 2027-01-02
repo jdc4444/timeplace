@@ -135,7 +135,7 @@ export function streetLink(what, onStreet, place, scene) {
 
 const STAGES = ["venue_stage", "fan_zone", "public_viewing"];
 
-export function eventView(e, { context, tags, weather, heart, parent, programme, plan, article, related = [], onOpen, onClose, onStreet, onVenue, scene }) {
+export function eventView(e, { context, tags, weather, heart, parent, programme, plan, article, related = [], onOpen, onClose, onStreet, onCity, onVenue, scene }) {
   const view = document.createDocumentFragment();
   const name = openable(el("h2", "fi-name", e.name), onClose);
   name.setAttribute("aria-label", `${e.name}. Back to the list`);
@@ -144,7 +144,14 @@ export function eventView(e, { context, tags, weather, heart, parent, programme,
   if (e.subtitle) view.append(el("div", "fi-status", e.subtitle));
   if (parent) view.append(openable(el("div", "fi-link", `Part of ${parent.name}`), () => onOpen(parent)));
 
-  view.append(el("div", "fi-location", cityLine(e)));
+  const where = el("div", "fi-location", onCity ? "" : cityLine(e));
+  if (onCity) {
+    const city = el("button", "fi-city", e.city);
+    city.type = "button";
+    city.addEventListener("click", onCity);
+    where.append(city, e.country ? `, ${e.country}` : "");
+  }
+  view.append(where);
   const place = placeLine(e);
   if (place) {
     const label = el(onVenue ? "button" : "div", onVenue ? "fi-place fi-venue" : "fi-place", place);

@@ -1,6 +1,6 @@
 import { photosOf } from "./pictures.js?v=2028.68";
 import { t as tr } from "./app-language.js?v=2028.44";
-import { cityField, locationButton, whereIAm } from "./city-field.js?v=2028.59";
+import { cityField, locationButton, whereIAm } from "./city-field.js?v=2028.74";
 // Places: what is open, and what each press leads to.
 // Everything here comes from open data.
 import { eventsAt } from "./place-events.js?v=2028.31";
@@ -13,14 +13,14 @@ import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
 import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
-import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2028.59";
-import * as nicetime from "./nicetime.js?v=2028.59";
-import { choices } from "./nicetime-view.js?v=2028.71";
-import { townOf } from "./town.js?v=2028.62";
+import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2028.74";
+import * as nicetime from "./nicetime.js?v=2028.74";
+import { choices } from "./nicetime-view.js?v=2028.74";
+import { townOf } from "./town.js?v=2028.74";
 import { distance, height, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.71";
-import * as venuePage from "./place-draft.js?v=2028.71";
-import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.71";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.74";
+import * as venuePage from "./place-draft.js?v=2028.74";
+import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.74";
 
 let redraw = () => {};
 
@@ -313,14 +313,16 @@ export function createPlacesMode(globe) {
     if (next !== location.hash) history[step ? "replaceState" : "pushState"](null, "", next); // the arrows don't fill the history
   }
   function openAddress() {
-    if (at >= 0 && list?.address === location.hash) { backToList(); return true; } // Back, to the list just left
+    const { from, feature } = history.state?.hash === location.hash ? history.state : {};
+    const back = from && { name: from.name, go: () => globe.backToEvent(from) }; // the event it was opened from
+    if (at >= 0 && list?.address === location.hash && !list.alone) { backToList(); return true; } // Back, to the list just left
     const [what, ...parts] = location.hash.slice(1).split("/").map((s) => { try { return decodeURIComponent(s); } catch { return ""; } });
     if (what === "anywhere") { if (parts[0]) searchWide(parts[0]); else showWorld(); return true; }
     const [lat, lng] = (parts[0] ?? "").split(",").map(Number);
     if (!parts[0] || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) return false;
     const c = cityOf(nicetime.homeCity({ lat, lng }));
     if (what === "nearest") {
-      const origin = { ...c, lat, lng };
+      const origin = { ...c, lat, lng, back };
       if (parts[1] && parts[1] !== c.city) origin.name = parts[1].slice(0, 80);
       showNear(origin, { zoom: true, quiet: true });
       return true;
@@ -331,8 +333,7 @@ export function createPlacesMode(globe) {
     // Out in the country there is no city to measure from: the page says which town it is in, and starts from the place itself.
     const inCity = nicetime.cityAround({ lat, lng }) >= 0;
     here = inCity ? c : { ...c, lat, lng, name: name.slice(0, 160), alone: true };
-    const feature = history.state?.hash === location.hash ? history.state.feature : undefined;
-    list = { title: frontTitle(here), places: [{ id, feature, name: name.slice(0, 160), type, kind: kindOf.get(type) ?? "", lat, lng, km: inCity ? nicetime.kmBetween(c, { lat, lng }) : null }], from: inCity ? c : null, again: toFront().go };
+    list = { title: frontTitle(here), places: [{ id, feature, name: name.slice(0, 160), type, kind: kindOf.get(type) ?? "", lat, lng, km: inCity ? nicetime.kmBetween(c, { lat, lng }) : null }], from: inCity ? c : null, again: toFront().go, alone: true, back };
     open(0);
     if (!inCity) { const [p] = list.places; townOf(p).then((town) => { p.city = town; if (list.places[0] === p && at === 0) redraw(); }); }
     return true;
@@ -563,6 +564,7 @@ export function createPlacesMode(globe) {
     showPlace(k);
   }
   function backToList() {
+    if (list.alone && list.back) { list.back.go(); return; }
     const { left = 0 } = list;
     asked++;
     list.again();
@@ -784,7 +786,7 @@ export function createPlacesMode(globe) {
         again: redraw, looking, refreshHours, reviewState,
         eventDay: schedule.day, eventNow, events: inspectOnly ? [] : eventsAt(venue, schedule.events, schedule.day, eventNow), onEvent: globe.openEvent,
         onNear: () => globe.nearPlace({ ...globe.place(), name: p.name, back: { name: `Back to ${p.name}`, go: backHere } }),
-        up: { name: list.title, go: backToList }, today, from: list.from && (list.from.name ?? `the middle of ${list.from.city}`), more, loading, weather,
+        up: { name: (list.alone && list.back?.name) || list.title, go: backToList }, today, from: list.from && (list.from.name ?? `the middle of ${list.from.city}`), more, loading, weather,
         at: k - span(k)[0], of: span(k)[1] - span(k)[0], onStep: step, onBack: ahead > 0, saved: isSaved(p), onSave: () => toggle(p),
         onStreet: (host, full) => globe.openStreets({ ...globe.place(), venue: p.name, coordPrecision: "building", source: p.credit?.href }, host, full),
       }), same);
@@ -915,7 +917,7 @@ export function createPlacesMode(globe) {
     const began = performance.now();
     slot.hidden = true;
     if (!city) notes.append(slot);
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.71").then(async (m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.74").then(async (m) => {
       const i = nicetime.homeCity(at);
       const brief = await m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
       if (city && !slot.hidden && performance.now() - began > 60) unfold(slot);
