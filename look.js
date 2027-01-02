@@ -9,7 +9,7 @@ function apply() {
   const dark = isDark(), root = document.documentElement;
   root.style.colorScheme = dark ? "dark" : "light";
   root.dataset.look = dark ? "dark" : "light";
-  document.querySelector("meta[name=theme-color]")?.setAttribute("content", dark ? "#24272c" : "#f2f4f7");
+  document.querySelector("meta[name=theme-color]")?.setAttribute("content", dark ? "#000" : "#f2f4f7");
   for (const tell of heard) tell(dark);
 }
 export function setLook(name) {
