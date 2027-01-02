@@ -1234,6 +1234,13 @@ function holdHeight(token) {
   }, 400);
 }
 
+// The globe's white cloud thins into the city's own air, gray where it rains, instead of changing in one frame.
+function comeIntoView(scene) {
+  if (scene.style.visibility === "visible") return;
+  scene.style.visibility = "visible";
+  scene.animate([{ opacity: 0 }, {}], { duration: 240, easing: "ease-out" });
+}
+
 async function arrive(camera, { lat, lng, flight, checkContext }, token) {
   const current = () => token === requestToken && isLocalCityOpen();
   holdHeight(token);
@@ -1255,7 +1262,7 @@ async function arrive(camera, { lat, lng, flight, checkContext }, token) {
     loadingEl.hidden = true;
     const arrived = await flight.join(view.camera.fov, ({ altitude }) => {
       view.camera = overhead(lat, lng, altitude);
-      sceneContainerEl.style.visibility = "visible";
+      comeIntoView(sceneContainerEl);
     });
     if (!arrived || !current()) return;
   }
@@ -1394,7 +1401,7 @@ async function openDetailedCity(place, selection, token) {
           facing: 0, rise: 1.45, distance: range,
         };
         detailed.setCamera(done ? pose : { ...interpolateOrbit(overheadPose, pose, turn), distance: range });
-        detailSceneEl.style.visibility = "visible";
+        comeIntoView(detailSceneEl);
       });
       if (!joined || token !== requestToken) return true;
     }
