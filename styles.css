@@ -2101,6 +2101,7 @@ html[data-look="dark"] :is(.viewport, .opening)::before { background: none; }
 .his-reel > .is-on { opacity: 1; }
 .his-shot:has(> .is-turning) { background: none; } .his-reel.is-turning > video { opacity: 0; } /* on a light page, while one film turns into the next, the page itself is behind its light */
 .his-shot:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.by-hand .his-shot:focus-visible { outline: none; }
 .his-shot.is-away > * { opacity: 0; }
 .his-strip.is-few .his-shot { flex: var(--ratio) 1 0; width: auto; height: var(--tall); }
 

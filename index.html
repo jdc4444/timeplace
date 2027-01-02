@@ -69,21 +69,21 @@
     <script async type="module" src="./city-preload.js?v=2028.87"></script>
     <script async type="module" src="./globe-assets.js?v=2028.87"></script>
     <link rel="modulepreload" href="./vendor/three.module.js" />
-    <link rel="modulepreload" href="./globe.js?v=2028.90" />
-    <link rel="modulepreload" href="./places-view.js?v=2028.90" />
+    <link rel="modulepreload" href="./globe.js?v=2028.91" />
+    <link rel="modulepreload" href="./places-view.js?v=2028.91" />
     <!-- Start the deeper import chains with the globe instead of waiting
          for each parent to be delivered and parsed. -->
     <link rel="modulepreload" href="./search.js?v=2028.31" />
-    <link rel="modulepreload" href="./places-mode.js?v=2028.90" />
-    <link rel="modulepreload" href="./place-draft.js?v=2028.90" />
+    <link rel="modulepreload" href="./places-mode.js?v=2028.91" />
+    <link rel="modulepreload" href="./place-draft.js?v=2028.91" />
     <link rel="modulepreload" href="./travel-guide.js?v=2027.74" />
-    <link rel="modulepreload" href="./reviews.js?v=2028.90" />
+    <link rel="modulepreload" href="./reviews.js?v=2028.91" />
     <link rel="modulepreload" href="./thermal-layer.js?v=2027.93" />
     <link rel="modulepreload" href="./festival-labels.js?v=2028.31" />
     <link rel="modulepreload" href="./nicetime.js?v=2028.74" />
     <link rel="modulepreload" href="./weather.js?v=2027.84" />
     <link rel="preload" href="./fonts/raleway-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=2028.90" />
+    <link rel="stylesheet" href="./styles.css?v=2028.91" />
     <link rel="stylesheet" href="./phone-nav.css?v=2028.51">
   </head>
   <body>
@@ -192,7 +192,7 @@
             try {
               const lamp = Object.assign(document.createElement("canvas"), { className: "opening-light" }), small = Math.min(screen.width, screen.height) < 600, sharp = Math.min(devicePixelRatio || 1, small ? 1.6 : 1.5);
               lamp.width = lamp.height = 1; lamp.style.visibility = "hidden";
-              const sheet = lamp.transferControlToOffscreen(), beside = new Worker("./opening-light.js?v=2028.90", { type: "module" }), known = new Set(), waiting = new Map(), looks = new Set();
+              const sheet = lamp.transferControlToOffscreen(), beside = new Worker("./opening-light.js?v=2028.91", { type: "module" }), known = new Set(), waiting = new Map(), looks = new Set();
               beside.onmessage = ({ data }) => { if (data.knows) { known.add(data.knows); for (const look of [...looks]) look(); } else waiting.get(data.id)?.(data); };
               beside.onerror = () => known.clear();
               beside.postMessage({ canvas: sheet, small, open: document.documentElement.dataset.look !== "dark" }, [sheet]);
@@ -434,6 +434,6 @@
       </div>
 
     </main>
-    <script type="module" src="./globe.js?v=2028.90"></script>
+    <script type="module" src="./globe.js?v=2028.91"></script>
   </body>
 </html>
