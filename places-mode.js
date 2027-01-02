@@ -1,3 +1,4 @@
+import { count } from "./measure.js?v=2028.86";
 import { photosOf } from "./pictures.js?v=2028.79";
 import { t as tr } from "./app-language.js?v=2028.44";
 import { cityField, locationButton, whereIAm } from "./city-field.js?v=2028.74";
@@ -16,12 +17,12 @@ import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
 import { forget } from "./keep.js?v=2028.76";
 import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2028.76";
 import * as nicetime from "./nicetime.js?v=2028.74";
-import { choices } from "./nicetime-view.js?v=2028.79";
+import { choices } from "./nicetime-view.js?v=2028.86";
 import { townOf } from "./town.js?v=2028.78";
 import { distance, height, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.79";
-import * as venuePage from "./place-draft.js?v=2028.79";
-import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.79";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.86";
+import * as venuePage from "./place-draft.js?v=2028.86";
+import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.86";
 
 let redraw = () => {};
 
@@ -310,6 +311,10 @@ export function createPlacesMode(globe) {
   const inOrNear = (h, places = []) => (isCity(h) && !(places.length && places.filter((p) => p.km > 15).length * 2 > places.length) ? "in" : "near");
   const frontTitle = (h) => (isCity(h) ? nameOf(h) : `${tr("Places near")} ${nameOf(h)}`);
   function address(...parts) {
+    const city = parts[0] === "nearest" && parts[2] ? nicetime.findCities(parts[2])[0] : null;
+    if (city?.exact) count("city", parts[2]); // only a city everybody knows, never a spot
+    if (parts[0] === "place") count("place", "opened");
+    if (parts[0] === "anywhere") count("search", "anywhere");
     const next = `#${parts.map((s) => encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3A/g, ":")).join("/")}`, step = next.startsWith("#place/") && location.hash.startsWith("#place/");
     if (next !== location.hash) history[step ? "replaceState" : "pushState"](null, "", next); // the arrows don't fill the history
   }
@@ -918,7 +923,7 @@ export function createPlacesMode(globe) {
     const began = performance.now();
     slot.hidden = true;
     if (!city) notes.append(slot);
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.79").then(async (m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.86").then(async (m) => {
       const i = nicetime.homeCity(at);
       const brief = await m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
       if (city && !slot.hidden && performance.now() - began > 60) unfold(slot);
