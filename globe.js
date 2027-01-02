@@ -1,6 +1,6 @@
-import "./pictures.js?v=look3";
-import { atNight, nightSkin } from "./light.js?v=look3";
-import { language, locale, t as tr } from "./app-language.js?v=2028.25";
+import "./pictures.js?v=new";
+import { atNight, nightSkin } from "./light.js?v=new";
+import { language, locale, t as tr } from "./app-language.js?v=2028.41";
 import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.25";
 import { coversLand } from "./terrain-pack.js?v=2027.25";
 import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.25";
@@ -27,23 +27,23 @@ import {
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay, eventScene } from "./events.js?v=2027.84";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2028.31";
-import { eventArticle } from "./event-wiki.js?v=2028.39";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=look3";
+import { eventArticle } from "./event-wiki.js?v=2028.41";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.41";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.84";
 import { tileRelief } from "./relief-tiles.js?v=2027.93";
 import { breaths, createClouds } from "./clouds.js?v=2028.08";
-import { setupSheet, setupSources } from "./sources.js?v=2028.39";
+import { setupSheet, setupSources } from "./sources.js?v=2028.41";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2028.03";
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2028.04";
-import { asksWhere, opensPlan, readQuestion, readWish } from "./go.js?v=2028.40";
+import { asksWhere, opensPlan, readQuestion, readWish } from "./go.js?v=2028.41";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2027.93";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.39";
-import { heart } from "./nicetime-view.js?v=2028.39";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.41";
+import { heart } from "./nicetime-view.js?v=2028.41";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=look3";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.41";
 import {
   besideParent,
   parentEvent,
@@ -1569,7 +1569,7 @@ function setupFestivalFireworks({
       const warmTabs = () => {
         if (document.hidden || mode !== "events") return;
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
-          import("./plan-mode.js?v=2028.40"), import("./trip-line.js?v=2027.48")]);
+          import("./plan-mode.js?v=2028.41"), import("./trip-line.js?v=2027.48")]);
       };
       if (window.requestIdleCallback) window.requestIdleCallback(warmTabs, { timeout: 1500 });
       else setTimeout(warmTabs, 600);
@@ -1767,7 +1767,7 @@ function setupFestivalFireworks({
   let plan = null, tripLine = null;
   let planning = null;
   const makePlan = () => planning ??= (async () => {
-    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.40"), import("./trip-line.js?v=2027.48")]);
+    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.41"), import("./trip-line.js?v=2027.48")]);
     tripLine ??= createTripLine(globeGroup);
     plan = await createPlanMode(forPlan);
   })().catch((error) => { planning = null; throw error; });
@@ -1914,7 +1914,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=look3"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.41"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -2250,7 +2250,9 @@ function setupFestivalFireworks({
     if (host) {
       streets ??= await import("./local-city.js?v=2028.38");
       if (landing || !host.isConnected) return;
+      const dive = mode === "places" && !full && !streets.isLocalCityOpen() && host.closest(".pl-front, .pl-list") ? sink() : null;
       return streets.browseCity(host, full, {
+        onDrawn: dive?.fall,
         date: mapDay(), ...sel, name: sel.name || sel.city,
         // The page that opens takes the map along
         onOpenPlace: ({ lat, lng, name, feature }) => openVenue(lat, lng, name, feature),
@@ -2258,7 +2260,7 @@ function setupFestivalFireworks({
           const event = getFestivals()?.find((f) => f.id === id);
           if (event) forSpots.openEvent(event);
         },
-      });
+      }).finally(() => dive?.rise());
     }
     if (landing || streets?.isLocalCityOpen()) return;
     const page = document.querySelector(".viewport");
@@ -2753,6 +2755,53 @@ function setupFestivalFireworks({
       }
     }
     motion.step = step;
+  }
+
+  // While a city of Places loads, the globe keeps sinking toward it, ever more slowly. Once the city is drawn the globe falls
+  // the rest of the way, moving over to where the city's map is, and the map comes up over it from high above (local-city.js).
+  // A hand on the globe ends it, like any other flight.
+  function sink() {
+    const view = document.querySelector(".viewport");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || landing) return null;
+    let id, turn, from = 0, since = 0, falling = 0, over = false, last;
+    const floor = RADIUS * 1.24, level = () => { camera.zoom = 1; camera.clearViewOffset(); camera.updateProjectionMatrix(); };
+    const end = () => { if (over) return; over = true; if (turn !== undefined) level(); };
+    function step(now) {
+      if (over) return;
+      if (turn !== undefined && id !== motion.id) return end();
+      if (turn === undefined) { // the flight to the city comes first
+        if (_zoomAnimating) { requestAnimationFrame(step); return; }
+        turn = id = ++motion.id; _zoomAnimating = true; from = camera.position.length(); last = now;
+      }
+      since += Math.min(64, now - last); last = now;
+      freezeAutoSpinUntil = now + 4000;
+      const slow = since / 1000, low = Math.max(floor, RADIUS + (from - RADIUS) * .42);
+      let far = low + (from - low) * Math.exp(-(slow * slow) / (1.6 + 2.2 * slow));
+      if (falling) {
+        const t = Math.min(1, (now - falling) / 620), e = t * t, box = document.querySelector("#local-city-stage.is-result-map")?.getBoundingClientRect(), all = stage.getBoundingClientRect();
+        far = floor + (far - floor) * (1 - e) ** 1.5;
+        camera.zoom = 1 + 1.9 * e;
+        if (box?.width) { const m = smoothFlight(t); camera.setViewOffset(all.width, all.height, ((all.left + all.right) - (box.left + box.right)) / 2 * m, ((all.top + all.bottom) - (box.top + box.bottom)) / 2 * m, all.width, all.height); }
+        camera.updateProjectionMatrix();
+        camera.position.setLength(far);
+        if (t === 1) { // out of sight by now, and back where it was for when the map is closed
+          setTimeout(() => { if (id === motion.id) { camera.position.setLength(from); _zoomAnimating = false; controls.clearDamping(); } end(); }, 120);
+          return;
+        }
+      } else camera.position.setLength(far);
+      camera.lookAt(0, 0, 0);
+      motion.step = step;
+    }
+    requestAnimationFrame(step);
+    return {
+      fall() { if (!over && turn !== undefined && view.classList.contains("in-places")) falling = performance.now(); },
+      rise() { // no map came
+        if (over || falling) return;
+        over = true;
+        if (turn === undefined || id !== motion.id) return;
+        camera.position.setLength(from); _zoomAnimating = false; controls.clearDamping();
+      },
+    };
   }
 
   function flyDown({ lat, lng }, reduced, landed) {

@@ -83,7 +83,7 @@
     linear-gradient(180deg,var(--bg-top),var(--bg-mid) 58%,var(--bg-bot));
 }
 .opening, main.viewport, main.viewport.in-places:has(.pl-page, > .is-result-map, .pl-page .sw-preview),
-.viewport.map-full:is(.in-places,:not(.in-places)) #festival-info {background:var(--home-sky)}
+.viewport.map-full:is(.in-places,:not(.in-places)) #festival-info {background:none}
 main.viewport.in-places:has(.pl-page) {
   --pl-ink:light-dark(#172331, rgb(219 219 219));--pl-soft:light-dark(#394554, rgb(187 187 187));--pl-line:light-dark(rgba(24,34,48,.22), rgb(219 219 220 / .22));
 }

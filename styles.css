@@ -2017,10 +2017,10 @@ input {
 }
 
 .his-flight > *, .his-carry > *, .his-gallery figure > *, .row-picture > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-/* Light is the app's own, untouched. Dark is the same ground with the light turned down: the same two soft lights above, the same fall from top to foot. */
-html[data-look="dark"] { --bg-top: #24272c; --bg-mid: #131518; --bg-bot: #060708; --behind: 0; --home-sky: radial-gradient(88rem 54rem at 18% -8%, rgb(255 255 255 / .05), transparent 64%), radial-gradient(72rem 52rem at 82% 10%, rgb(200 214 240 / .035), transparent 68%), linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 58%, var(--bg-bot) 100%); }
-html[data-look="dark"] :is(.viewport, .opening) { background: var(--home-sky); }
-html[data-look="dark"] :is(.viewport, .opening)::before { background: radial-gradient(100% 72% at 50% 14%, rgb(255 255 255 / .03), transparent 70%); }
+/* Light is the app's own, untouched. Dark is plain black. */
+html[data-look="dark"] { --bg-top: #000; --bg-mid: #000; --bg-bot: #000; --behind: 0; --home-sky: #000; }
+html[data-look="dark"] :is(.viewport, .opening) { background: #000; }
+html[data-look="dark"] :is(.viewport, .opening)::before { background: none; }
 /* Up close the globe softens into the page. A white globe on a dark page shows where that begins, so there it takes longer and has no line. */
 @media (min-width: 641px) {
   html[data-look="dark"] .viewport.is-close:not(.is-landing) {

@@ -98,7 +98,8 @@ export function kindsFor(me) {
 
 const files = new Map(); // kind → its cities, best first: { i, score, count, names, lat, lng }
 export const loadKind = (id) => {
-  if (!files.has(id)) files.set(id, fetch(`./data/plan-place-kinds/${id}.json?v=2028.35`)
+  // The sights of a city are its most famous ones, by name; every other kind is built with the release.
+  if (!files.has(id)) files.set(id, (id === "sights" ? fetch("./data/famous-sights.json?v=2028.41") : fetch(`./data/plan-place-kinds/${id}.json?v=2028.35`))
     .then(r => r.ok ? r : fetch(`./data/place-kinds/${id}.json`))
     .then(r => r.ok ? r.json() : null).then(doc => doc && decodeKind(doc))
     .catch(error => { files.delete(id); console.warn("Places for Plan:", error.message); return null; }));

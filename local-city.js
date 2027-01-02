@@ -948,12 +948,35 @@ function stir() {
   if (small && browserView.ready && !visited) settling = setTimeout(() => detailed?.rest?.(true), 3500);
 }
 
+// A city chosen from the globe is first seen from high above, as the globe falls toward it, and settles into its view.
+const SETTLE = 1900;
+const fromAbove = () => Boolean(currentSelection?.onDrawn && browserView && !browserView.ready && !browserView.full && overlayEl.classList.contains("is-result-map")
+  && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+async function settleDetailed(pose, reach, token) {
+  const mine = detailed, high = { ...pose, rise: Math.min(1.4, Math.max(pose.rise, .35) + .6), facing: pose.facing - 14, distance: Math.min(Math.max(pose.distance, reach * 1.9), pose.distance * 3.4) };
+  let held = false;
+  const hold = () => { held = true; };
+  for (const what of ["pointerdown", "wheel", "keydown"]) overlayEl.addEventListener(what, hold, { once: true, passive: true });
+  mine.setCamera(high);
+  browserReady(token);
+  let spent = 0, last = performance.now();
+  while (spent < SETTLE && !held && token === requestToken && detailed === mine) {
+    await new Promise(requestAnimationFrame);
+    const now = performance.now();
+    spent += Math.min(64, now - last); last = now;
+    if (held || token !== requestToken || detailed !== mine) break;
+    mine.setCamera(interpolateOrbit(high, pose, 1 - (1 - Math.min(1, spent / SETTLE)) ** 3));
+  }
+  for (const what of ["pointerdown", "wheel", "keydown"]) overlayEl.removeEventListener(what, hold);
+}
+
 function browserReady(token) {
   const entry = browserView;
   if (!entry || token !== requestToken) return;
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (entry !== browserView || token !== requestToken) return;
     entry.ready = true;
+    currentSelection?.onDrawn?.();
     overlayEl.classList.remove("is-away");
     overlayEl.classList.add("map-ready");
     presentCredit();
@@ -1262,7 +1285,15 @@ async function arrive(camera, { lat, lng, flight, checkContext }, token) {
       await view.goTo(camera, { animate: false }).catch(() => {});
     }
     const contextZoom = checkContext ? await frameContext(camera, current) : undefined;
-    if (current()) browserReady(token);
+    if (current() && fromAbove()) {
+      const end = view.camera.clone();
+      await view.goTo({ target: [lng, lat], scale: view.scale * 3, tilt: Math.max(0, end.tilt - 38), heading: end.heading - 14 }, { animate: false }).catch(() => {});
+      const wait = performance.now();
+      do await new Promise(requestAnimationFrame); while (current() && view.updating && performance.now() - wait < 1200);
+      if (!current()) return;
+      browserReady(token);
+      await view.goTo(end, { duration: SETTLE, easing: "out-cubic" }).catch(() => {});
+    } else if (current()) browserReady(token);
     return contextZoom;
   }
   if (!current() || !flight) return;
@@ -1364,7 +1395,7 @@ async function openDetailedCity(place, selection, token) {
   sceneContainerEl.hidden = true;
   overlayEl.classList.add("is-detailed");
   if (!browserView || browserView.ready) presentCredit();
-  browserReady(token);
+  const settled = !flight && !saved && fromAbove() ? settleDetailed({ ...pose }, place.reach, token) : browserReady(token);
   loadingEl.hidden = true;
   applyEnvironment();
 
@@ -1380,6 +1411,8 @@ async function openDetailedCity(place, selection, token) {
   if (weather) currentAir = weather;
   const building = matchedBuilding(selection, candidate);
   applyEnvironment();
+  await settled;
+  if (token !== requestToken || !detailed) return true;
   if (!saved && !exact && building && !currentSelection.landmark) detailed.goTo(building, 480);
   // Here nothing can be outlined, so a light floats over the place. A landmark is known by its look.
   detailed.mark(exact && !currentSelection.landmark ? { name, lat: building?.lat ?? lat, lng: building?.lng ?? lng } : null);
