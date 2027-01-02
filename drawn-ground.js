@@ -111,7 +111,7 @@ let worker = null, turn = 0;
 const waiting = new Map();
 function ask(job) {
   if (!worker) {
-    worker = new Worker("./ground-painter.js?v=2028.51");
+    worker = new Worker("./ground-painter.js?v=2028.34");
     worker.onmessage = ({ data }) => { waiting.get(data.turn)?.(data); waiting.delete(data.turn); };
     worker.onerror = () => { for (const done of waiting.values()) done({ error: "No painter" }); waiting.clear(); worker = null; };
   }

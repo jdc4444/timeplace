@@ -1,22 +1,22 @@
 import { photosOf } from "./pictures.js?v=2028.51";
-import { t as tr } from "./app-language.js?v=2028.51";
-import { cityField, locationButton, whereIAm } from "./city-field.js?v=2028.51";
+import { t as tr } from "./app-language.js?v=2028.44";
+import { cityField, locationButton, whereIAm } from "./city-field.js?v=2028.04";
 // Places: what is open, and what each press leads to.
 // Everything here comes from open data.
-import { eventsAt } from "./place-events.js?v=2028.51";
-import * as you from "./about-you.js?v=2028.51";
-import { listsForKind, matchAcclaimedClient, mergeAcclaimedNear, searchAcclaimedWorldwide } from "./acclaimed-client.js?v=2028.51";
-import { cityCosts, loadCosts } from "./costs.js?v=2028.51";
-import { hasPersonalPlacesPrefs, orderGroupsForMe, personalPlaceMultiplier, rankPlaceWorth } from "./place-rank.js?v=2028.51";
-import { weighByGoogle } from "./city-ratings.js?v=2028.51";
-import { CHOSEN } from "./chosen.js?v=2028.51";
-import { KINDS } from "./kinds.js?v=2028.51";
-import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2028.51";
-import { resolvePlace, searchAnywhere } from "./places-client.js?v=2028.51";
-import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2028.51";
-import * as nicetime from "./nicetime.js?v=2028.51";
+import { eventsAt } from "./place-events.js?v=2028.31";
+import * as you from "./about-you.js?v=2028.03";
+import { listsForKind, matchAcclaimedClient, mergeAcclaimedNear, searchAcclaimedWorldwide } from "./acclaimed-client.js?v=2028.03";
+import { cityCosts, loadCosts } from "./costs.js?v=2028.03";
+import { hasPersonalPlacesPrefs, orderGroupsForMe, personalPlaceMultiplier, rankPlaceWorth } from "./place-rank.js?v=2028.03";
+import { weighByGoogle } from "./city-ratings.js?v=2028.37";
+import { CHOSEN } from "./chosen.js?v=2027.25";
+import { KINDS } from "./kinds.js?v=2027.25";
+import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
+import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
+import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2028.32";
+import * as nicetime from "./nicetime.js?v=2027.93";
 import { choices } from "./nicetime-view.js?v=2028.51";
-import { distance, height, units } from "./units.js?v=2028.51";
+import { distance, height, units } from "./units.js?v=2027.84";
 import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.51";
 import * as venuePage from "./place-draft.js?v=2028.51";
 import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.51";
@@ -155,7 +155,7 @@ function split(text) {
 
 // Tuscany, Bali, Scotland: the parts of countries, each with its largest cities.
 let provinces = null;
-const loadProvinces = () => (provinces ??= fetch("./data/provinces.json?v=2028.51-r3").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+const loadProvinces = () => (provinces ??= fetch("./data/provinces.json?v=2027.64-r3").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then((list) => list.map(([name, code, cities, ascii, boundary]) => ({ name, code, cities, boundary, keys: [simple(name), ...(ascii ? [simple(ascii)] : []), ...(name.includes("-") ? name.split("-").map(simple).filter((k) => k.length > 4) : [])] })))
   .catch((error) => { console.warn("Regions:", error.message); provinces = null; return []; }));
 

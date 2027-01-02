@@ -1,8 +1,8 @@
-import { groundShapes } from "./drawn-ground.js?v=2028.51";
-import { groundPhoto, layGround, layShapes } from "./ground.js?v=2028.51";
-import { fillAir, watchCanvases } from "./air.js?v=2028.51";
-import { HOME, liveAt, liveShapes } from "./live-city.js?v=2028.51";
-import { orbitFromGaze } from "./landmark-camera.js?v=2028.51";
+import { groundShapes } from "./drawn-ground.js?v=2028.34";
+import { groundPhoto, layGround, layShapes } from "./ground.js?v=2028.34";
+import { fillAir, watchCanvases } from "./air.js?v=2028.34";
+import { HOME, liveAt, liveShapes } from "./live-city.js?v=2028.47";
+import { orbitFromGaze } from "./landmark-camera.js?v=2028.05";
 // OpenCities (opencities.dev): real cities in fine detail, made by many hands. Where it has a spot, the
 // 3D view opens there. Code MIT, data ODbL: the credit in the corner of its map has to stay readable.
 const SITE = "https://opencities.dev";

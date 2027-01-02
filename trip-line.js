@@ -1,6 +1,6 @@
 // The way of a trip on the globe: an arc through the air for a flight, a line on the ground or the sea otherwise.
 import * as THREE from "./vendor/three.module.js";
-import { computeSurfacePosition } from "./festival-fireworks.js?v=2028.51";
+import { computeSurfacePosition } from "./festival-fireworks.js?v=2027.25";
 
 export function createTripLine(globeGroup) {
   const group = globeGroup.add(new THREE.Group()).children.at(-1), ink = new THREE.MeshBasicMaterial({ color: 0x18222f });

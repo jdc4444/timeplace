@@ -6,16 +6,16 @@
 // - The building of the page has an outline, any other exact place one light. A building or sight that is pressed opens its own page.
 // - In full screen the page's own column lies over the map: there is no second card and no scene controls.
 
-import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2028.51";
-import { skylineBearing, courtyardView, landmarkFor, framing, viewFor, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2028.51";
-import { isoDay, today } from "./calendar.js?v=2028.51";
-import { dayAir, readAir, stain, thickness } from "./air.js?v=2028.51";
-import { fetchFromLookups } from "./lookups.js?v=2028.51";
-import { dress } from "./city-look.js?v=2028.51";
-import { PICTURE_CREDITS } from "./city-real.js?v=2028.51";
-import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.51";
-import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2028.51";
-import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2028.51";
+import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
+import { skylineBearing, courtyardView, landmarkFor, framing, viewFor, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2028.05";
+import { isoDay, today } from "./calendar.js?v=2027.25";
+import { dayAir, readAir, stain, thickness } from "./air.js?v=2028.34";
+import { fetchFromLookups } from "./lookups.js?v=2027.70";
+import { dress } from "./city-look.js?v=2028.38";
+import { PICTURE_CREDITS } from "./city-real.js?v=2028.38";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.47";
+import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.93";
+import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 
 const ARCGIS_CSS_URL = "https://js.arcgis.com/4.34/esri/themes/light/main.css";
 const ARCGIS_BASE = "https://js.arcgis.com/4.34/@arcgis/core";

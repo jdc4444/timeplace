@@ -3,7 +3,7 @@
 // (metarankings + 37 open registers + Wikidata CC0 + 8 connoisseur domain shards) and surfaces
 // per-kind field-standard lists & honest coverage gaps from `data/place-lists-meta.json`.
 
-import { rankPlaceWorth } from "./place-rank.js?v=2028.51";
+import { rankPlaceWorth } from "./place-rank.js?v=2028.03";
 
 let acclaimedPromise = null;
 let listsMetaPromise = null;
@@ -75,7 +75,7 @@ function prettyKind(type) {
 
 export function loadAcclaimedIndex() {
   if (acclaimedPromise) return acclaimedPromise;
-  acclaimedPromise = fetch("./data/acclaimed-places.json?v=2028.51")
+  acclaimedPromise = fetch("./data/acclaimed-places.json?v=2027.96")
     .then((r) => (r.ok ? r.json() : null))
     .then((doc) => {
       if (!doc || !Array.isArray(doc.places)) return null;
@@ -147,7 +147,7 @@ export function loadAcclaimedIndex() {
 
 export function loadPlaceListsMeta() {
   if (listsMetaPromise) return listsMetaPromise;
-  listsMetaPromise = fetch("./data/place-lists-meta.json?v=2028.51")
+  listsMetaPromise = fetch("./data/place-lists-meta.json?v=2027.96")
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => {
       listsMetaPromise = null;

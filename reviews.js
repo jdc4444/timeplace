@@ -3,7 +3,7 @@
 // writer's name, a way to the review itself, and a word on the order they come in.
 import { el } from "./panel.js?v=2028.51";
 import { button, link } from "./places-view.js?v=2028.51";
-import { ownerTag } from "./owner.js?v=2028.51";
+import { ownerTag } from "./owner.js?v=2028.37";
 
 const asked = new Map(); // for this visit only
 export function reviewsOf(p, fetchImpl = fetch) {

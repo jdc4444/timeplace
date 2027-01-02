@@ -10,7 +10,7 @@ export function eventArticle(e) {
   const node = el("div", "fi-wiki");
   kept = { id: e.id, node };
   (async () => {
-    const [{ wikiFor }, { photos, readMore }] = await Promise.all([import("./wiki.js?v=2028.51"), import("./places-view.js?v=2028.51")]);
+    const [{ wikiFor }, { photos, readMore }] = await Promise.all([import("./wiki.js?v=2028.32"), import("./places-view.js?v=2028.51")]);
     dress();
     const title = e.wikipedia, url = title && `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
     const reading = url && readMore(url, { opening: true }); // its text is asked for when it is opened

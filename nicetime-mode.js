@@ -1,11 +1,11 @@
-import { isoDay } from "./calendar.js?v=2028.51";
-import { cityField, NOT_PLACED, whichCity } from "./city-field.js?v=2028.51";
+import { isoDay } from "./calendar.js?v=2027.25";
+import { cityField, NOT_PLACED, whichCity } from "./city-field.js?v=2028.04";
 // The Nicetime mode: what is open, and what each press leads to.
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
-import * as nicetime from "./nicetime.js?v=2028.51";
+import * as nicetime from "./nicetime.js?v=2027.93";
 import { areaRow, charts, choices, niceRow, pageHead, prefsView, withHeart, yearBars, yearTable } from "./nicetime-view.js?v=2028.51";
 import { anticipateMap, listHeader, monthName, note, openable, textRow } from "./panel.js?v=2028.51";
-import { units } from "./units.js?v=2028.51";
+import { units } from "./units.js?v=2027.84";
 
 const KEEP = "small-world.nicetime";
 const FRESH = { said: false, prefs: { ...nicetime.STANDARD }, lines: true, fill: false, dots: true, solid: false, alone: false, every: false, saved: [], home: null, noHome: false };
@@ -212,7 +212,7 @@ export function createNicetimeMode(globe) {
   // The globe grid holds a daily mean. Compare with the historical
   // midpoint, never with a high, and only inside the SEAS5 interval.
   async function outlook(i, normal, day) {
-    const [layer,weather]=await Promise.all([import("./thermal-layer.js?v=2028.51"),import("./weather.js?v=2028.51")]);
+    const [layer,weather]=await Promise.all([import("./thermal-layer.js?v=2027.93"),import("./weather.js?v=2027.84")]);
     const meta=await layer.loadWeatherManifest(), iso=isoDay(day);
     const {seas5Start,seas5End}=meta?.horizons??{};
     if (!seas5Start || !seas5End || iso<seas5Start || iso>seas5End) return "";

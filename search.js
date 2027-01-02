@@ -1,9 +1,9 @@
 // Search engine for globesparse festival data
 // Parses natural-language queries into structured filters and matches festivals
 
-import { YEAR } from "./calendar.js?v=2028.51";
-import { HOLIDAYS } from "./holidays.js?v=2028.51";
-import { inferAccess, isOff } from "./events.js?v=2028.51";
+import { YEAR } from "./calendar.js?v=2027.25";
+import { HOLIDAYS } from "./holidays.js?v=2027.25";
+import { inferAccess, isOff } from "./events.js?v=2027.84";
 import {
   COUNTRY_REGIONS,
   SUBREGION_ALIASES,
