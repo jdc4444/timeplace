@@ -1,13 +1,12 @@
-import { pictureFor } from "./pictures.js?v=look3";
-import { t as tr } from "./app-language.js?v=2028.25";
+import { t as tr } from "./app-language.js?v=2028.41";
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
 import { breaths } from "./clouds.js?v=2028.08";
-import { daysInWords, kindsNeeded, learnPlaces, shareOf, suggest, ADVICE } from "./go.js?v=2028.40";
-import { kindOf, KINDS as PLACES, loadKinds, ratePlanCity, sayPlaces } from "./place-kinds.js?v=2028.36";
+import { daysInWords, kindsNeeded, learnPlaces, shareOf, suggest, ADVICE } from "./go.js?v=2028.41";
+import { kindOf, KINDS as PLACES, loadKinds, ratePlanCity, sayPlaces } from "./place-kinds.js?v=2028.41";
 import { cityField } from "./city-field.js?v=2028.04";
-import { choices, scoreBar } from "./nicetime-view.js?v=2028.39";
+import { choices, scoreBar } from "./nicetime-view.js?v=2028.41";
 import { degrees, distance, within } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable } from "./panel.js?v=look3";
+import { el, listHeader, note, openable } from "./panel.js?v=2028.41";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2027.93";
 import { formatVisaShort, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
@@ -103,13 +102,14 @@ export async function createGo(globe) {
     ].filter(Boolean).join(" · ");
     if (entryMeta) r.append(el("div", "fi-date", entryMeta));
     const has = () => { for (const p of c.places ?? []) r.append(placesLine(p, where)); };
-    if (!event) has();
+    const sightsFirst = c.places?.some((p) => p.kind === "sights"); // the better reason to go is said first
+    if (!event || sightsFirst) has();
     if (c.also) r.append(onThen(c.also, c.alsoDay));
     if (event) {
       r.append(el("div", "go-event", event.name));
       if (c.others.length) r.append(el("div", "fi-date", `Also ${c.others.slice(0, 2).map((e) => e.name).join(", ")}${c.others.length > 2 ? ` and ${c.others.length - 2} more` : ""}`));
       if (event.status !== "confirmed") r.append(el("div", "fi-status", "Date not confirmed yet"));
-      has();
+      if (!sightsFirst) has();
     }
     if (why) r.append(el("div", "fi-status", why));
     return r;
@@ -200,7 +200,7 @@ export async function createGo(globe) {
   }
 
   function slider() {
-    const box = el("div", "go-balance"), input = Object.assign(el("input"), { type: "range", min: 10, max: 90, step: 5, value: Math.round(share * 100) }), ends = el("div", "nt-ends"), other = foodAndEvents(q) ? "Food places and events" : q.kinds.length && q.categories.length ? "Places and events" : q.kinds.length ? (q.kinds.length === 1 ? kindOf(q.kinds[0]).name : "Places") : kinds.size > 1 && globe.me()?.interests?.length && !q.categories.length && !q.run ? "Events and places" : "Events";
+    const box = el("div", "go-balance"), input = Object.assign(el("input"), { type: "range", min: 10, max: 90, step: 5, value: Math.round(share * 100) }), ends = el("div", "nt-ends"), other = foodAndEvents(q) ? "Food places and events" : q.kinds.length && q.categories.length ? "Places and events" : q.kinds.length ? (q.kinds.length === 1 ? kindOf(q.kinds[0]).name : "Places") : q.categories.length || q.run || q.event ? "Events" : kinds.size > 1 && globe.me()?.interests?.length ? "Events and places" : "Events and sights";
     const say = () => input.setAttribute("aria-valuetext", `Weather ${100 - Number(input.value)}, ${other.toLowerCase()} ${input.value}`);
     input.setAttribute("aria-label", `What counts more, weather or ${other.toLowerCase()}`);
     let queued = 0;

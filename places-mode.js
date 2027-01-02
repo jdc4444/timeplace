@@ -1,5 +1,4 @@
-import { photosOf } from "./pictures.js?v=look3";
-import { t as tr } from "./app-language.js?v=2028.25";
+import { t as tr } from "./app-language.js?v=2028.41";
 import { cityField, locationButton, whereIAm } from "./city-field.js?v=2028.04";
 // Places: what is open, and what each press leads to.
 // Everything here comes from open data.
@@ -15,11 +14,11 @@ import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
 import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2028.32";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { choices } from "./nicetime-view.js?v=2028.39";
+import { choices } from "./nicetime-view.js?v=2028.41";
 import { distance, height, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=look3";
-import * as venuePage from "./place-draft.js?v=2028.39";
-import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.39";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.41";
+import * as venuePage from "./place-draft.js?v=2028.41";
+import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.41";
 
 let redraw = () => {};
 
@@ -895,7 +894,7 @@ export function createPlacesMode(globe) {
     const began = performance.now();
     slot.hidden = true;
     if (!city) notes.append(slot);
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.39").then(async (m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.41").then(async (m) => {
       const i = nicetime.cityFor(at);
       const brief = await m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
       if (city && !slot.hidden && performance.now() - began > 60) unfold(slot);
