@@ -2,7 +2,7 @@ import { sourceNote } from "./source-note.js?v=2027.84";
 // Practical city guide: currency & payment icons (black when accepted, greyed when not), daily cost,
 // getting around, plugs, driving side, languages, visa and real local dishes — shown once without repetition.
 import { height, units } from "./units.js?v=2027.84";
-import { el } from "./panel.js?v=2028.39";
+import { el } from "./panel.js?v=2028.41";
 import { answer as meAnswer } from "./about-you.js?v=2028.03";
 import { loadRates, money } from "./money.js?v=2028.03";
 import { budgetFit, cityCosts, loadCosts } from "./costs.js?v=2028.03";

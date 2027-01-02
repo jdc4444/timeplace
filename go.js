@@ -7,7 +7,7 @@ import { inferAccess, isOff, VALID_CATEGORIES } from "./events.js?v=2027.84";
 import { parseSearchQuery, searchFestivals } from "./search.js?v=2028.31";
 import { lookupRegion, countryMatches } from "./data/un-subregions.js";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { around, kindOf, kindsFor, takeKinds } from "./place-kinds.js?v=2028.36";
+import { around, kindOf, kindsFor, takeKinds } from "./place-kinds.js?v=2028.41";
 import { bestVisaFor, isNoAdvanceVisa } from "./visas.js?v=2027.55";
 
 const clamp = (low, high, v) => Math.max(low, Math.min(high, v));
@@ -366,7 +366,11 @@ function spread() {
 // What is on near a city that has the places: the same for every position of the slider.
 const ons = new WeakMap();
 // Two good things in one place: the better one, and a little of the other.
-const both = (a, b) => { const [x, y] = a > b ? [a, b] : [b, a]; return x + (100 - x) * 0.18 * (y / 100); };
+const both = (a, b, little = 0.18) => { const [x, y] = a > b ? [a, b] : [b, a]; return x + (100 - x) * little * (y / 100); };
+// The sights of a city, next to what is on: the most famous are worth a very good event, and only a big one is worth more.
+const SIGHTS = 0.75;
+// A town beside a famous city shares its sights, but less the farther it is.
+const sightsWorth = (h, where, reach) => h.score * SIGHTS * (1 - km(h, where) / (2 * reach));
 
 // { picks, further, more, others }: the picks, best first. `forecastFor(i)` may give a city's fifteen days.
 export function suggest(q, { events, me = null, share = shareOf(q), forecastFor = () => null, languages = null, transit = null, visas = null, advisories = null, kinds = null } = {}) {
@@ -395,7 +399,7 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
     (!q.visaFree || !visas?.length || isNoAdvanceVisa(v));
   const scoreOf = (weather, thing) => Math.max(15, weather) ** (1 - share) * Math.max(15, thing) ** share;
 
-  const found = [], docs = kinds ?? new Map(), liked = q.kinds.length || q.run || q.categories.length ? [] : kindsFor(me).filter((k) => docs.has(k.id)), sights = docs.get("sights");
+  const found = [], docs = kinds ?? new Map(), liked = q.kinds.length || q.run || q.categories.length ? [] : kindsFor(me).filter((k) => docs.has(k.id)), sights = q.run || q.categories.length ? null : docs.get("sights"), leads = sights && !q.event; // who asks for festivals gets festivals
   // Asked for a kind of place: the cities are those that have it, and what is on there comes second.
   if (q.kinds.length) {
     const asked = q.kinds.map((id) => docs.get(id)).filter(Boolean), had = spread(), spans = parts(q), flags = q.kinds.map(kindOf);
@@ -444,7 +448,7 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
     if (venueCities?.near(at, 30).length) continue;
     const where = from(at), { i } = where, visa = visaOf(where);
     if (!allowed(where, visa)) continue;
-    const forecast = forecastFor(i), sight = sights && around(sights, where);
+    const forecast = forecastFor(i), sight = sights && around(sights, where), seen = sight ? sightsWorth(sight, where, sights.reach) : 0;
     let best = null, here = null; // the kind of place someone likes that this city is best for
     for (const k of liked) { const h = around(docs.get(k.id), where); if (h && (!here || h.score * k.w > here.score * here.w)) here = { ...h, w: k.w }; }
     for (let day = q.from; day <= q.to; day++) {
@@ -452,9 +456,12 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
       if (!today.length) continue;
       const weather = weatherOn(i, day, forecast), inside = indoors(today[0].e); let thing = Math.min(100, today[0].v + 0.18 * (today[1]?.v ?? 0) + 0.08 * (today[2]?.v ?? 0));
       const felt = weather.score + inside * (Math.max(weather.score, 62) - weather.score);
-      if (here) { thing = both(thing, here.score * here.w); } else if (sight) thing += (100 - thing) * 0.18 * (sight.score / 100);
+      const reasons = [...(here ? [here] : []), ...(leads && seen > thing && sight.i === i && sight.names.length ? [sight] : [])]; // the sights are named where they are the better reason
+      if (here) thing = both(thing, here.score * here.w);
+      if (leads && seen) thing = both(thing, seen, 0.35);
+      else if (sight && !here) thing += (100 - thing) * 0.18 * (sight.score / 100);
       const score = scoreOf(felt, thing) * personal(me, q, today[0].e, where, languages, transitSets, visa);
-      if (!best || score > best.score + 1e-9) best = { score, day, weather, event: today[0].e, others: today.slice(1).map((t) => t.e), thing, ...(here && { places: [here] }) };
+      if (!best || score > best.score + 1e-9) best = { score, day, weather, event: today[0].e, others: today.slice(1).map((t) => t.e), thing, ...(reasons.length && { places: reasons }) };
     }
     if (!best || (q.warm && best.weather.day < 68)) continue;
     // The days to be there: as long as it lasts, up to five, and within what was asked.
@@ -463,23 +470,25 @@ export function suggest(q, { events, me = null, share = shareOf(q), forecastFor 
     found.push({ ...best, where, visa, advisory: advisories?.[where.code] ?? null, from: first, to: Math.min(end, first + 4) });
   }
 
-  // And cities for what someone likes, when nothing is on there.
-  const taken = spread(), spans = liked.length ? parts(q) : [];
+  // And cities for what someone likes, or for their sights, when nothing is on there.
+  const taken = spread(), spans = liked.length || leads ? parts(q) : [];
   for (const c of found) taken.add(c.where);
-  for (const k of liked) for (const h of docs.get(k.id).list) {
-    if (taken.near(h, 40).length) continue;
+  for (const k of [...liked, ...(leads ? [{ id: "sights", w: SIGHTS }] : [])]) for (const h of docs.get(k.id).list) {
+    if (k.id === "sights" && h.score * k.w <= 38) break; // best first: from here on it is a nice place where nothing is on
+    if ((k.id === "sights" && !h.names.length) || taken.near(h, 40).length) continue;
     const where = from({ ...nicetime.city(h.i), code: nicetime.codeOf(h.i) }), visa = visaOf(where), kind = kindOf(k.id);
     if (!allowed(where, visa)) continue;
+    const sight = k.id !== "sights" && leads && around(sights, where), good = sight ? both(h.score * k.w, sightsWorth(sight, where, sights.reach), 0.35) : h.score * k.w;
     let best = null;
     for (const s of spans) {
       const usual = weatherOn(h.i, s.middle, forecastFor(h.i)), weather = kind?.snow ? snow(usual) : usual;
       if ((q.warm || kind?.warm) && weather.day < 68) continue;
-      const score = scoreOf(weather.score, h.score * k.w) * personal(me, q, null, where, languages, transitSets, visa);
+      const score = scoreOf(weather.score, good) * personal(me, q, null, where, languages, transitSets, visa);
       if (!best || score > best.score) best = { score, weather, ...s };
     }
     if (!best) continue;
     taken.add(where);
-    found.push({ score: best.score, day: best.middle, from: best.from, to: best.to, stay: [best.middle, Math.min(LAST, best.middle + 4)], weather: best.weather, where, visa, advisory: advisories?.[where.code] ?? null, event: null, others: [], places: [h] });
+    found.push({ score: best.score, day: best.middle, from: best.from, to: best.to, stay: [best.middle, Math.min(LAST, best.middle + 4)], weather: best.weather, where, visa, advisory: advisories?.[where.code] ?? null, event: null, others: [], thing: good, places: [h] });
   }
 
   // Going outward: a city is worth it when it beats everything closer. Nearly as good will do while it is near.

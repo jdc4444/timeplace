@@ -1,8 +1,8 @@
-import { t as tr, locale } from "./app-language.js?v=2028.25";
+import { t as tr, locale } from "./app-language.js?v=2028.41";
 import { forecastFactors } from "./nicetime.js?v=2027.93";
 // What Nicetime shows beside the globe. Everything is set as text, never as HTML.
 import { degrees, distance, figure, setUnits, shown, speed, SYSTEMS, units, wetness } from "./units.js?v=2027.84";
-import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2028.39";
+import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2028.41";
 
 // ── Figures ──
 

@@ -73,6 +73,7 @@ const copy = {
   "Which sport and adventure?": ["¿Qué deportes y aventuras?","Quels sports et aventures ?","你喜欢哪些运动和探险活动？"],
   "Which baths and wellness?": ["¿Qué baños y tratamientos?","Quels bains et soins ?","你喜欢哪些温泉和康养体验？"],
   "Events": ["Eventos","Événements","活动"],
+  "Events and sights": ["Eventos y monumentos","Événements et monuments","活动与景点"],
   "Weather": ["Tiempo","Météo","天气"],
   "Places": ["Lugares","Lieux","地点"],
   "Plan": ["Plan","Plan","行程"],
