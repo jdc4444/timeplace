@@ -110,6 +110,6 @@ async function fly(node, from, ...legs) {
 }
 const land = () => { flight.hidden = true; flight.replaceChildren(); };
 view.append(room);
-export const ready = fetch("./pictures/places.json?v=2028.61").then((r) => r.json()).then((d) => {
+export const ready = fetch("./pictures/places.json?v=2028.89").then((r) => r.json()).then((d) => {
   all = d;
 }).catch(() => {});
