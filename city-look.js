@@ -1,8 +1,8 @@
 import { realCity } from "./city-real.js?v=2028.38";
 // The regional map, where OpenCities does not have the place: plain white buildings on pale ground.
 const TILES = "https://basemaps.arcgis.com/arcgis/rest/services/World_Basemap_v2/VectorTileServer";
-const DAY = { land: "#f3f3f1", water: "#d3d9dd", line: "#ffffff", road: "#b2b2b1", edge: "#858384", wall: "#ffffff" };
-const NIGHT = { land: "#141823", water: "#0a0d15", line: "#232a37", road: "#6e665a", edge: "#1b202c", wall: "#39404f" };
+const DAY = { land: "#f3f3f1", water: "#d3d9dd", line: "#ffffff", road: "#b2b2b1", edge: "#858384", wall: "#ffffff", rim: "#a8a29a" };
+const NIGHT = { land: "#141823", water: "#0a0d15", line: "#232a37", road: "#6e665a", edge: "#1b202c", wall: "#39404f", rim: "#5b6377" };
 
 // Roads need a darker edge to stay legible on sunlit terrain. Leave
 // paths, railways and other linework in the original white palette.
@@ -28,14 +28,17 @@ function plainBase({ VectorTileLayer, Basemap }, c) {
   return bases.get(c);
 }
 
-const walls = (color) => ({
+// Flat clay faces. A thin edge line along every wall and roof gives the plain extruded
+// footprints their definition back, so a stadium or a block of flats reads as a solid thing
+// and not one pale smear — the difference is clearest when the light is low or overcast.
+const walls = (color, rim) => ({
   type: "simple",
-  symbol: { type: "mesh-3d", symbolLayers: [{ type: "fill", material: { color, colorMixMode: "replace" } }] },
+  symbol: { type: "mesh-3d", symbolLayers: [{ type: "fill", material: { color, colorMixMode: "replace" }, ...(rim ? { edges: { type: "solid", color: rim, size: 1 } } : {}) }] },
 });
 
 function plain(view, look, buildings, modules) {
   const c = look === "night" ? NIGHT : DAY;
-  for (const layer of buildings) if (layer && layer.swWall !== c.wall) { layer.swWall = c.wall; layer.renderer = walls(c.wall); }
+  for (const layer of buildings) if (layer && layer.swWall !== c.wall) { layer.swWall = c.wall; layer.renderer = walls(c.wall, c.rim); }
   return c;
 }
 

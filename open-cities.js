@@ -103,7 +103,10 @@ export async function detailedAt(at) {
     if (far < least) { least = far; country = id.split("/")[0]; }
   }
   loadKit().catch(() => {}); // what draws it arrives while it is being made
-  return liveAt({ lat: at.lat, lng: at.lng, name: at.name || at.city || "", country });
+  // A specific landmark was opened (a building, a site, a named venue), not a city or a district: build it even where
+  // its streets run short of houses, since the flat regional fallback serves a stadium or a monument worst of all.
+  const named = at.coordPrecision ? !["city", "district", "region", "country"].includes(at.coordPrecision) : Boolean(at.building || at.venue);
+  return liveAt({ lat: at.lat, lng: at.lng, name: at.name || at.city || "", country, force: named });
 }
 
 /** How high the sun stands at a moment, in degrees, and whether it is still rising. */

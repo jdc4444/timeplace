@@ -1455,7 +1455,7 @@ export async function openLocalCity(selection = {}) {
   overlayEl.hidden = false;
   loadingEl.textContent = flight ? "Flying to " + (selection.city || selection.name || "the city") + "…" : "Loading the map…";
   loadingEl.hidden = false;
-  const [place, landmarks, views, spots] = await Promise.all([detailedAt({ lat, lng }), ensureLandmarks(), ensureCityViews(), ensurePlaceViews()]);
+  const [place, landmarks, views, spots] = await Promise.all([detailedAt({ lat, lng, name: selection.name, venue: selection.venue, building: selection.building, coordPrecision: selection.coordPrecision }), ensureLandmarks(), ensureCityViews(), ensurePlaceViews()]);
   if (token !== requestToken) return;
   currentSelection.outlook = outlookIn(currentSelection, views, place);
   currentSelection.frame = { ...frameSize(), detailed: Boolean(place) };

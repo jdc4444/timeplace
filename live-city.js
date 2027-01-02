@@ -181,7 +181,7 @@ const landOf = async (lat, lng, saved, signal) => {
   return surveyLand(lat, lng, signal).catch(() => [null, null]);
 };
 
-export async function make({ lat, lng, country, name, saved }, id, signal) {
+export async function make({ lat, lng, country, name, saved, force = false }, id, signal) {
   const n = 2 ** ZOOM, kx = M * Math.cos(lat * RAD), edge = REACH * 2, rim = edge + 100;
   // Half meters from the center, east and north, as the engine counts
   const flat = (x, y) => { const [la, ln] = spotAt(x, y, n); return [(ln - lng) * kx * 2, (la - lat) * M * 2]; };
@@ -243,7 +243,7 @@ export async function make({ lat, lng, country, name, saved }, id, signal) {
       }
     }
   }
-  if (!housed(scene)) return null; // open country, or a town whose houses nobody has mapped yet: the page has a better picture of that
+  if (!housed(scene, force)) return null; // open country, or a town whose houses nobody has mapped yet: the page has a better picture of that
   const shaped = shapeLandmarks({ buildings: scene.buildings, parts: scene.parts, outlines: wholes, marks, country, south: lat < 17 });
   Object.assign(scene, { buildings: shaped.buildings, parts: shaped.parts });
   // Between the mapped woods and fields of open country lies grass, unless the land is dry
@@ -355,13 +355,22 @@ function homesIn({ buildings, parts, roads }) {
   }
   return { count, lined: all ? lined / all : 1 };
 }
-const housed = (scene) => { const { count, lined } = homesIn(scene); return count >= 500 && lined >= .88; };
+// A spot is built into a city when enough houses stand close and most of its streets are lined with them.
+// When a specific landmark was opened (not just "near here"), the streets-lined bar is eased: a stadium or a
+// monument often sits against a park, river or rail yard, so its edges go unlined though the place is well built.
+const housed = (scene, force = false) => { const { count, lined } = homesIn(scene); return count >= 500 && lined >= (force ? .72 : .88); };
 
 /** A place round a spot, as `detailedAt` gives them, or null in open country. `country` is its two letters. */
-export async function liveAt({ lat, lng, country = "xx", name = "" }) {
+export async function liveAt({ lat, lng, country = "xx", name = "", force = false }) {
   listen();
-  // Spots close together share one city, so a walk from one to the next doesn't build it again
-  for (const [id, m] of made) if (m.at && Math.abs(m.at[0] - lat) * M < REACH * .4 && Math.abs(m.at[1] - lng) * M * Math.cos(lat * RAD) < REACH * .4) return (await m) && { id, name: m.label, lat: m.at[0], lng: m.at[1], reach: REACH, live: true };
+  // Spots close together share one city, so a walk from one to the next doesn't build it again. Only a city that
+  // was actually built is shared: a spot that came back empty before (too sparse when it was asked without force) is
+  // left to be tried again, so opening its own landmark can build it where merely passing through would not.
+  for (const [id, m] of made) if (m.at && Math.abs(m.at[0] - lat) * M < REACH * .4 && Math.abs(m.at[1] - lng) * M * Math.cos(lat * RAD) < REACH * .4) {
+    const built = await m;
+    if (built) return { id, name: m.label, lat: m.at[0], lng: m.at[1], reach: REACH, live: true };
+    forget(id);
+  }
   // A place of the site is built round the middle its land was kept for
   let saved = false, least = REACH * .4;
   for (const [a, b] of await keptSpots()) {
@@ -369,9 +378,9 @@ export async function liveAt({ lat, lng, country = "xx", name = "" }) {
     if (far < least) { least = far; saved = [a, b]; }
   }
   if (saved) [lat, lng] = saved;
-  const id = `${country}/live_${lat.toFixed(4)}_${lng.toFixed(4)}`.replace(/\./g, "-"), job = make({ lat, lng, country, name, saved }, id, AbortSignal.timeout(9000));
+  const id = `${country}/live_${lat.toFixed(4)}_${lng.toFixed(4)}`.replace(/\./g, "-"), job = make({ lat, lng, country, name, saved, force }, id, AbortSignal.timeout(9000));
   job.at = [lat, lng]; job.label = name;
   made.set(id, job);
   if (made.size > 4) forget(made.keys().next().value);
-  try { return (await job) && { id, name, lat, lng, reach: REACH, live: true }; } catch (e) { forget(id); console.warn("Live city:", e.message); return null; }
+  try { const built = await job; if (!built) { forget(id); return null; } return { id, name, lat, lng, reach: REACH, live: true }; } catch (e) { forget(id); console.warn("Live city:", e.message); return null; }
 }
