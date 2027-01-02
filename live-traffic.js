@@ -21,7 +21,7 @@ export function fromGrid(east, north, zone = 30) {
 
 let posts = null;
 const CITIES = [{
-  box: [22.13, 113.82, 22.57, 114.45], name: "Transport Department, Hong Kong", href: "https://data.gov.hk/en-data/dataset/hk-td-sm_4-traffic-data-strategic-major-roads",
+  box: [22.13, 113.82, 22.57, 114.45], name: "Hong Kong Transport Department", href: "https://data.gov.hk/en-data/dataset/hk-td-sm_4-traffic-data-strategic-major-roads",
   // Every 30 seconds: each lane's speed and how many passed
   async read() {
     posts ??= text("https://static.data.gov.hk/td/traffic-data-strategic-major-roads/info/traffic_speed_volume_occ_info.csv").then((t) => new Map(t.split(/\r?\n/).slice(1).map((line) => {

@@ -31,8 +31,10 @@ function solid() {
   };
   const lamps = (half, y, front, back, w = .2, h = .15) => { for (const s of [-1, 1]) {
     const x = s * (half - w / 2 - .06), a = x - w / 2, b = x + w / 2;
-    face([[a, y, front + .02], [b, y, front + .02], [b, y + h, front + .02], [a, y + h, front + .02]], P.head);
-    face([[b, y, back - .02], [a, y, back - .02], [a, y + h, back - .02], [b, y + h, back - .02]], P.tail);
+    // They stand out a hand's width, so from above there is something to see at night
+    const f = front + .16, r = back - .14, t = y + h;
+    face([[a, y, f], [b, y, f], [b, t, f], [a, t, f]], P.head); face([[a, t, f], [b, t, f], [b, t, front - .06], [a, t, front - .06]], P.head);
+    face([[b, y, r], [a, y, r], [a, t, r], [b, t, r]], P.tail); face([[b, t, r], [a, t, r], [a, t, back + .06], [b, t, back + .06]], P.tail);
   } };
   const lamp = (y, z, way, w = .1) => face(way > 0 ? [[-w, y, z], [w, y, z], [w, y + w * 2, z], [-w, y + w * 2, z]] : [[w, y, z], [-w, y, z], [-w, y + w * 2, z], [w, y + w * 2, z]], way > 0 ? P.head : P.tail);
   /** Someone sitting: hips at y, leaning forward by `lean`. `hat` is a helmet, or hair and skin without one. */
