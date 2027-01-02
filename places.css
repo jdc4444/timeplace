@@ -4,9 +4,9 @@
 .in-places {
   --pl-edge: clamp(20px, 3vw, 40px);
   --pl-above: clamp(20px, 4vh, 50px);
-  --pl-ink: rgba(17, 24, 34, 0.94);
-  --pl-soft: rgba(24, 34, 48, 0.72);
-  --pl-line: rgba(24, 34, 48, 0.3);
+  --pl-ink: light-dark(rgba(17, 24, 34, 0.94), rgb(228 228 229 / 0.94));
+  --pl-soft: light-dark(rgba(24, 34, 48, 0.72), rgb(219 219 220 / 0.72));
+  --pl-line: light-dark(rgba(24, 34, 48, 0.3), rgb(219 219 220 / 0.3));
 }
 
 @media (min-width: 641px) { .in-places .festival-info { width: 340px; } }
@@ -70,7 +70,7 @@
 }
 .pl-book[hidden] { display: none; }
 .pl-book svg { display: block; box-sizing: content-box; padding-bottom: 3px; border-bottom: 1px solid transparent; }
-.pl-book:hover, .pl-book[aria-expanded="true"] { color: #000; }
+.pl-book:hover, .pl-book[aria-expanded="true"] { color: light-dark(#000, rgb(250 250 250)); }
 .pl-book[aria-expanded="true"] svg { border-color: currentColor; }
 .pl-book:focus-visible { outline: none; }
 .pl-book:focus-visible svg { outline: 1px solid currentColor; outline-offset: -1px; border-color: transparent; } /* inside, where the column cannot clip it */
@@ -80,7 +80,7 @@
 .in-places .pl-title-line .pl-type, .in-places .pl-title-line .pl-type:focus-visible { outline: none; box-shadow: none; text-decoration: none; border-radius: 0; }
 .pl-type:focus { border-bottom-color: currentColor; }
 .pl-title-line .city-locate { flex: none; margin: -10px 0; place-items: center end; border-radius: 0; color: var(--pl-soft); }
-.pl-title-line .city-locate:hover { background: none; color: #000; }
+.pl-title-line .city-locate:hover { background: none; color: light-dark(#000, rgb(250 250 250)); }
 .pl-hints { display: flex; flex-wrap: wrap; gap: 0 0.95rem; height: 1.75rem; margin: 0.1rem 0 0.2rem; overflow: hidden; font: 400 13px/1.75rem var(--type); color: var(--pl-soft); pointer-events: auto; }
 .pl-hints[hidden] { display: none; }
 .pl-hints .nt-choice { height: 1.75rem; padding: 0; font: inherit; }
@@ -104,7 +104,7 @@
   cursor: pointer;
 }
 :is(.pl-act, .pl-up, .pl-bar .fi-link):hover {
-  color: #000;
+  color: light-dark(#000, rgb(250 250 250));
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
@@ -117,7 +117,7 @@
   font: 600 11px/1.3 var(--type);
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: rgba(24, 34, 48, 0.68);
+  color: light-dark(rgba(24, 34, 48, 0.68), rgb(219 219 220 / 0.68));
 }
 .pl-group.is-tiny {
   margin: 1.2rem 0 0.2rem;
@@ -147,7 +147,7 @@
 }
 .pl-kind-far { font-size: 13px; color: var(--pl-soft); }
 .pl-kind-at { display: none; }
-.pl-kind-place { grid-row: 2; grid-column: 1 / -1; margin-top: 0.15rem; font-size: 14px; line-height: 1.4; color: rgba(24, 34, 48, 0.78); }
+.pl-kind-place { grid-row: 2; grid-column: 1 / -1; margin-top: 0.15rem; font-size: 14px; line-height: 1.4; color: light-dark(rgba(24, 34, 48, 0.78), rgb(219 219 220 / 0.78)); }
 .pl-kind:not(.is-empty):hover .pl-kind-name, .pl-row:hover .pl-row-name, .pl-event:hover strong, .pl-cell:hover {
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -155,7 +155,7 @@
 }
 
 .in-places :is(.pl-forget, .pl-kind, .pl-row, .pl-act, .pl-up, .pl-name, .pl-cell, .pl-step, .pl-where, .pl-event, .pl-more):focus-visible {
-  outline: 2px solid rgba(24, 36, 52, 0.55);
+  outline: 2px solid light-dark(rgba(24, 36, 52, 0.55), rgb(218 218 218 / 0.55));
   outline-offset: 3px;
   border-radius: 3px;
 }
@@ -194,7 +194,7 @@
 .pl-row { display: flex; align-items: flex-start; gap: 1rem; margin: 0 0 1.3rem; cursor: pointer; }
 .pl-row-words { flex: 1; min-width: 0; }
 .pl-row-line { margin-top: 0.2rem; font-size: 13px; line-height: 1.45; color: var(--pl-soft); }
-.pl-thumb { flex: none; width: 84px; height: 60px; object-fit: cover; border-radius: 8px; background: rgba(36, 48, 64, 0.1); }
+.pl-thumb { flex: none; width: 84px; height: 60px; object-fit: cover; border-radius: 8px; background: light-dark(rgba(36, 48, 64, 0.1), rgb(206 207 207 / 0.1)); }
 .in-places .fi-top-entry { margin-bottom: 1rem; contain-intrinsic-size: auto 3.6rem; }
 .in-places .fi-search-header { margin: 1.6rem 0 0.7rem; }
 
@@ -212,8 +212,8 @@
   cursor: pointer;
 }
 .pl-step.is-away { visibility: hidden; }
-.pl-local { margin: 0 0 0.25rem; font-size: 14px; color: rgba(24, 34, 48, 0.78); }
-.in-places .pl-facts { display: block; margin: 0; white-space: normal; font-size: 13px; line-height: 1.45; color: rgba(24, 34, 48, 0.78); }
+.pl-local { margin: 0 0 0.25rem; font-size: 14px; color: light-dark(rgba(24, 34, 48, 0.78), rgb(219 219 220 / 0.78)); }
+.in-places .pl-facts { display: block; margin: 0; white-space: normal; font-size: 13px; line-height: 1.45; color: light-dark(rgba(24, 34, 48, 0.78), rgb(219 219 220 / 0.78)); }
 .pl-fact { display: flex; flex-wrap: wrap; gap: 0 0.9rem; padding: 0.1rem 0; overflow-wrap: anywhere; }
 .pl-fact strong, .pl-fact:first-child > strong { font-weight: 500; color: var(--pl-ink); }
 .pl-fact .fi-link { margin: 0; font-size: inherit; color: inherit; text-decoration-color: var(--pl-line); text-decoration-thickness: 1px; }
@@ -234,7 +234,7 @@
 }
 .pl-ways .nt-heart[aria-pressed="true"] { color: #c0322b; }
 :is(.pl-insta, .pl-ways .nt-heart) { display: grid; place-items: center; width: 44px; height: 44px; margin: -10px -12px; color: var(--pl-ink); pointer-events: auto; }
-.pl-insta:focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: -6px; border-radius: 8px; }
+.pl-insta:focus-visible { outline: 2px solid light-dark(rgba(24, 36, 52, 0.55), rgb(218 218 218 / 0.55)); outline-offset: -6px; border-radius: 8px; }
 /* The map isn't in the article here, and its full-screen icon is on it. Only where a map waits for a press do words say so. */
 .in-places :is(.pl-front, .pl-list, .pl-page) .sw-preview { height: auto; min-width: 0; margin: 0 0 0.3rem; }
 .in-places .sw-preview > .fi-street { display: none; }
@@ -244,7 +244,7 @@
 .in-places .sw-preview > .sw-preview-play.is-retry::after { content: "Try the 3D map again"; }
 .in-places .sw-preview > .sw-preview-play:disabled::after { content: "Loading the 3D map…"; }
 .in-places .sw-preview > [hidden] { display: none; }
-.pl-summary { margin: 0.9rem 0; font: 400 14px/1.55 var(--type); white-space: pre-line; color: rgba(24, 34, 48, 0.82); }
+.pl-summary { margin: 0.9rem 0; font: 400 14px/1.55 var(--type); white-space: pre-line; color: light-dark(rgba(24, 34, 48, 0.82), rgb(219 219 220 / 0.82)); }
 .pl-more { font: inherit; color: var(--pl-ink); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 
 .pl-event { display: block; width: 100%; margin: 0 0 0.7rem; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: inherit; cursor: pointer; }
@@ -279,8 +279,8 @@
 .viewport:not(:has(:is(.pl-front, .pl-list))) > .pl-peek { display: none; }
 @media (max-width: 900px), (hover: none) { .pl-peek { display: none; } }
 
-.pl-photo-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 60px; padding: 0; border: none; background: none; color: #fff; cursor: pointer; }
-.pl-photo-nav.is-dark { color: #111; }
+.pl-photo-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 60px; padding: 0; border: none; background: none; color: light-dark(#fff, rgb(9 10 12)); cursor: pointer; }
+.pl-photo-nav.is-dark { color: light-dark(#111, rgb(234 234 234)); }
 .pl-photo-nav::before { content: ""; display: block; width: 11px; height: 11px; margin: auto; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: translateX(2px) rotate(45deg); }
 .pl-next::before { transform: translateX(-2px) rotate(225deg); }
 .pl-next { right: 0; }

@@ -1,7 +1,7 @@
 // The Wikipedia article and the photos of an event. Which article it is was settled when the events were compiled
 // (its Wikidata entry, checked for kind, country and place), so nothing is searched for here. It arrives after the
 // page and takes no room before that; an event without an article shows nothing.
-import { el } from "./panel.js?v=2028.34";
+import { el } from "./panel.js?v=look3";
 
 let kept = null; // the page is written again when the weather comes: the same node goes back in
 export function eventArticle(e) {

@@ -1,14 +1,14 @@
 /* City practical guide: flat monochrome icons, clear captions, and non-repetitive local notes. */
 .cb-box { margin: 1.1rem 0; pointer-events: auto; }
-.cb-notes { margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px solid rgba(36, 48, 64, 0.1); }
+.cb-notes { margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px solid light-dark(rgba(36, 48, 64, 0.1), rgb(206 207 207 / 0.1)); }
 .cb-row { margin-bottom: 0.6rem; }
-.cb-label { font: 400 12px/1.4 var(--type); color: rgba(24, 34, 48, 0.62); }
-.cb-value { font: 400 13.5px/1.48 var(--type); font-variant-numeric: lining-nums; color: rgba(17, 24, 34, 0.9); overflow-wrap: anywhere; }
-.cb-dishes { display: flex; flex-wrap: wrap; gap: 0.15rem 0.95rem; margin: 0.15rem 0 0; padding: 0; list-style: none; font: 400 13.5px/1.48 var(--type); color: rgba(17, 24, 34, 0.9); }
+.cb-label { font: 400 12px/1.4 var(--type); color: light-dark(rgba(24, 34, 48, 0.62), rgb(219 219 220 / 0.62)); }
+.cb-value { font: 400 13.5px/1.48 var(--type); font-variant-numeric: lining-nums; color: light-dark(rgba(17, 24, 34, 0.9), rgb(228 228 229 / 0.9)); overflow-wrap: anywhere; }
+.cb-dishes { display: flex; flex-wrap: wrap; gap: 0.15rem 0.95rem; margin: 0.15rem 0 0; padding: 0; list-style: none; font: 400 13.5px/1.48 var(--type); color: light-dark(rgba(17, 24, 34, 0.9), rgb(228 228 229 / 0.9)); }
 .cb-dishes .fi-link { font: inherit; color: inherit; }
-.cb-credit { margin: 0.65rem 0 0; font: 400 12px/1.5 var(--type); font-variant-numeric: lining-nums; color: rgba(24, 34, 48, 0.66); }
+.cb-credit { margin: 0.65rem 0 0; font: 400 12px/1.5 var(--type); font-variant-numeric: lining-nums; color: light-dark(rgba(24, 34, 48, 0.66), rgb(219 219 220 / 0.66)); }
 .cb-credit .fi-link { font-size: inherit; }
-.cb-box :focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
+.cb-box :focus-visible { outline: 2px solid light-dark(rgba(24, 36, 52, 0.55), rgb(218 218 218 / 0.55)); outline-offset: 2px; border-radius: 4px; }
 
 /* At-a-glance grid */
 .cg-grid { display: flex; flex-wrap: wrap; gap: 0.85rem 1.35rem; margin: 0.4rem 0 0.65rem; } /* each as wide as it is, so few lines */
@@ -16,8 +16,8 @@
 .cg-tile.is-wide { max-width: 12.75rem; }
 .cg-tile:has(.has-own) { flex: 1 0 14.2rem; max-width: 17rem; }
 .cg-name { text-wrap: balance; }
-.cg-value { display: flex; align-items: center; min-height: 26px; font: 500 16px/1.25 var(--type); font-variant-numeric: lining-nums; color: rgba(17, 24, 34, 0.94); }
-.cg-name { margin-top: 4px; font: 500 12.5px/1.35 var(--type); font-variant-numeric: lining-nums; color: rgba(17, 24, 34, 0.84); }
+.cg-value { display: flex; align-items: center; min-height: 26px; font: 500 16px/1.25 var(--type); font-variant-numeric: lining-nums; color: light-dark(rgba(17, 24, 34, 0.94), rgb(228 228 229 / 0.94)); }
+.cg-name { margin-top: 4px; font: 500 12.5px/1.35 var(--type); font-variant-numeric: lining-nums; color: light-dark(rgba(17, 24, 34, 0.84), rgb(228 228 229 / 0.84)); }
 .cg-icons { display: flex; gap: 8px; }
 .cg-icons svg { display: block; width: 25px; height: 25px; margin-left: -2px; fill: currentColor; }
 .cg-sign { font-size: 20px; line-height: 26px; font-weight: 500; }
@@ -33,16 +33,16 @@
 .cg-pay-strip.has-own { flex: 1; flex-wrap: wrap; gap: 8px 6px; height: 16px; margin-right: -12px; overflow: hidden; } /* what doesn't fit whole isn't shown */
 .cg-pay { display: inline-flex; align-items: center; line-height: 1; }
 .cg-pay svg { display: block; height: 16px; width: auto; }
-.cg-pay.is-on { color: #141d29; }
-.cg-pay.is-off { color: rgba(24, 34, 48, 0.22); }
+.cg-pay.is-on { color: light-dark(#141d29, rgb(224 224 224)); }
+.cg-pay.is-off { color: light-dark(rgba(24, 34, 48, 0.22), rgb(219 219 220 / 0.22)); }
 
 /* Weather's one line. It opens downward, so nothing under the pointer moves. */
-.cb-line { display: flex; gap: 1.1rem; width: 100%; margin: 0.9rem 0; padding: 0; border: none; background: none; color: rgba(17, 24, 34, 0.94); text-align: left; cursor: pointer; pointer-events: auto; }
+.cb-line { display: flex; gap: 1.1rem; width: 100%; margin: 0.9rem 0; padding: 0; border: none; background: none; color: light-dark(rgba(17, 24, 34, 0.94), rgb(228 228 229 / 0.94)); text-align: left; cursor: pointer; pointer-events: auto; }
 .cb-part { display: grid; grid-template-rows: auto 0fr; flex: none; align-content: start; transition: grid-template-rows 200ms ease; }
 .cb-part.is-words { flex: 0 1 auto; min-width: 0; }
 .cb-top { min-width: 0; font: 500 14px/24px var(--type); font-variant-numeric: lining-nums; white-space: nowrap; }
 .is-words .cb-top { overflow: hidden; text-overflow: ellipsis; }
-.cb-under { min-height: 0; overflow: hidden; opacity: 0; font: 500 12.5px/1.5 var(--type); font-variant-numeric: lining-nums; color: rgba(17, 24, 34, 0.84); transition: opacity 200ms ease; }
+.cb-under { min-height: 0; overflow: hidden; opacity: 0; font: 500 12.5px/1.5 var(--type); font-variant-numeric: lining-nums; color: light-dark(rgba(17, 24, 34, 0.84), rgb(228 228 229 / 0.84)); transition: opacity 200ms ease; }
 .cb-under > span { display: block; padding-top: 2px; }
 .cb-line .cg-plugs { align-items: center; gap: 5px; height: 24px; }
 .cb-line :is(.cg-plug, .cg-plug svg) { width: 20px; height: 20px; }
@@ -54,5 +54,5 @@
   .cb-line:hover .cb-under { opacity: 1; }
   .cb-line:hover .is-words .cb-top { white-space: normal; }
 }
-.cb-line:focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
+.cb-line:focus-visible { outline: 2px solid light-dark(rgba(24, 36, 52, 0.55), rgb(218 218 218 / 0.55)); outline-offset: 2px; border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) { .cb-part, .cb-under { transition: none; } }

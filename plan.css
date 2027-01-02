@@ -1,24 +1,24 @@
 /* Plan: the stops of a trip, one under the other, and the way between them. */
 .plan-name { margin-top: 0.2rem; }
-.plan-start, .plan-from { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; margin: 0.6rem 0; font: 400 14px/1.5 var(--type); font-variant-numeric: lining-nums; color: rgba(24, 34, 48, 0.78); pointer-events: auto; }
-.plan-start input { padding: 0.15rem 0; border: 0; border-bottom: 1px solid rgba(35, 53, 77, 0.44); border-radius: 0; background: none; font: 500 14px/1.4 var(--type); font-variant-numeric: lining-nums tabular-nums; color: rgba(17, 24, 34, 0.94); }
+.plan-start, .plan-from { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; margin: 0.6rem 0; font: 400 14px/1.5 var(--type); font-variant-numeric: lining-nums; color: light-dark(rgba(24, 34, 48, 0.78), rgb(219 219 220 / 0.78)); pointer-events: auto; }
+.plan-start input { padding: 0.15rem 0; border: 0; border-bottom: 1px solid light-dark(rgba(35, 53, 77, 0.44), rgb(203 203 203 / 0.44)); border-radius: 0; background: none; font: 500 14px/1.4 var(--type); font-variant-numeric: lining-nums tabular-nums; color: light-dark(rgba(17, 24, 34, 0.94), rgb(228 228 229 / 0.94)); }
 .plan-start input:focus-visible { outline: none; border-bottom-color: currentColor; }
 .plan-press { padding: 0.2rem 0; border: 0; background: none; font: 400 13px/1.4 var(--type); font-variant-numeric: lining-nums; text-align: left; cursor: pointer; pointer-events: auto; }
-.plan-hint { margin: 0.4rem 0 0.2rem; font: 400 13px/1.45 var(--type); color: rgba(24, 34, 48, 0.72); }
+.plan-hint { margin: 0.4rem 0 0.2rem; font: 400 13px/1.45 var(--type); color: light-dark(rgba(24, 34, 48, 0.72), rgb(219 219 220 / 0.72)); }
 .plan-order { display: block; }
-.plan-leg { margin: 0.9rem 0; padding-left: 0.8rem; border-left: 1px solid rgba(24, 34, 48, 0.35); font: 400 13px/1.9 var(--type); font-variant-numeric: lining-nums; color: rgba(24, 34, 48, 0.72); }
+.plan-leg { margin: 0.9rem 0; padding-left: 0.8rem; border-left: 1px solid light-dark(rgba(24, 34, 48, 0.35), rgb(219 219 220 / 0.35)); font: 400 13px/1.9 var(--type); font-variant-numeric: lining-nums; color: light-dark(rgba(24, 34, 48, 0.72), rgb(219 219 220 / 0.72)); }
 .plan-stop { margin: 0.9rem 0; }
 .plan-stop .fi-name { cursor: pointer; pointer-events: auto; }
-.plan-stay { display: flex; align-items: center; gap: 0.5rem; margin: 0.15rem 0 0.25rem -0.55rem; font: 400 14px/1.4 var(--type); font-variant-numeric: lining-nums; color: rgba(24, 34, 48, 0.78); pointer-events: auto; }
-.plan-step { width: 30px; height: 30px; padding: 0; border: 0; background: none; font: 400 19px/1 var(--type); color: rgba(17, 24, 34, 0.94); cursor: pointer; }
+.plan-stay { display: flex; align-items: center; gap: 0.5rem; margin: 0.15rem 0 0.25rem -0.55rem; font: 400 14px/1.4 var(--type); font-variant-numeric: lining-nums; color: light-dark(rgba(24, 34, 48, 0.78), rgb(219 219 220 / 0.78)); pointer-events: auto; }
+.plan-step { width: 30px; height: 30px; padding: 0; border: 0; background: none; font: 400 19px/1 var(--type); color: light-dark(rgba(17, 24, 34, 0.94), rgb(228 228 229 / 0.94)); cursor: pointer; }
 .plan-event { display: flex; justify-content: space-between; align-items: baseline; gap: 0.8rem; margin: 0.35rem 0; cursor: pointer; pointer-events: auto; }
-.plan-event-name { font: 500 14px/1.35 var(--type); color: rgba(17, 24, 34, 0.94); }
+.plan-event-name { font: 500 14px/1.35 var(--type); color: light-dark(rgba(17, 24, 34, 0.94), rgb(228 228 229 / 0.94)); }
 .plan-event .fi-date { flex: none; }
 .plan-event:hover .plan-event-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .plan-tools { display: flex; gap: 1rem; margin-top: 0.3rem; pointer-events: auto; }
-.plan-tool { padding: 0.25rem 0; border: 0; background: none; font: 400 13px/1.4 var(--type); color: rgba(24, 34, 48, 0.66); cursor: pointer; pointer-events: auto; }
-.plan-tool:hover, .plan-step:hover { color: #000; }
+.plan-tool { padding: 0.25rem 0; border: 0; background: none; font: 400 13px/1.4 var(--type); color: light-dark(rgba(24, 34, 48, 0.66), rgb(219 219 220 / 0.66)); cursor: pointer; pointer-events: auto; }
+.plan-tool:hover, .plan-step:hover { color: light-dark(#000, rgb(250 250 250)); }
 .plan-forget { margin: 1rem 0 0.5rem; }
-:is(.plan-press, .plan-tool, .plan-step, .plan-event):focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
+:is(.plan-press, .plan-tool, .plan-step, .plan-event):focus-visible { outline: 2px solid light-dark(rgba(24, 36, 52, 0.55), rgb(218 218 218 / 0.55)); outline-offset: 2px; border-radius: 4px; }
 .in-plan .festival-info .nt-choices { margin-bottom: 0.6rem; pointer-events: auto; }
 @media (min-width: 641px) { .in-plan .festival-info { width: 340px; } }

@@ -1,3 +1,4 @@
+import { LOOKS, chosen, setLook } from "./look.js?v=look3";
 import { refreshSources } from "./source-note.js?v=2027.84";
 import { t as tr, language, languages, setLanguage, locale } from "./app-language.js?v=2028.25";
 // The Me page: a few questions that unfurl under each other, what they say together, and everything kept with ♡.
@@ -10,7 +11,7 @@ import { cityOfConnection } from "./lookups.js?v=2027.70";
 import { city, cityFor } from "./nicetime.js?v=2027.93";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
 import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.34";
-import { el, openable } from "./panel.js?v=2028.34";
+import { el, openable } from "./panel.js?v=look3";
 
 const listHeader = text => el("h3", "me-section", tr(text));
 const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2027.98", import.meta.url).href });
@@ -139,6 +140,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     show("Preferences", words, deck, clear,
       languageField(),
       language() === "en" ? null : el("p","fi-note",tr("Some content and search examples are in English.")),
+      listHeader("Look"), choices(tr("Look"), LOOKS.map(([id, name]) => [id, tr(name)]), (u) => chosen() === u, (u) => { setLook(u); front(); }),
       listHeader("Units"), choices(tr("Units"), SYSTEMS.map(([id,name])=>[id,tr(name)]), (u) => units() === u, (u) => { setUnits(u); front(); }),
       currencyField(() => { front(); panel.querySelector(".me-currency select").focus({ preventScroll: true }); }),
       ...saved(), kept(),

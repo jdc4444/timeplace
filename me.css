@@ -5,7 +5,7 @@
 .me-words {
   margin: 0.5rem 0 0.9rem;
   font: 500 17px/1.45 var(--type);
-  color: rgba(17, 24, 34, 0.94);
+  color: light-dark(rgba(17, 24, 34, 0.94), rgb(228 228 229 / 0.94));
   font-variant-numeric: lining-nums;
 }
 
@@ -16,25 +16,25 @@
   padding: 0.55rem 1.15rem;
   border: 0;
   border-radius: 999px;
-  background: #18222f;
+  background: light-dark(#18222f, rgb(219 219 220));
   font: 500 13px/1.2 var(--type);
-  color: #fff;
+  color: light-dark(#fff, rgb(9 10 12));
   cursor: pointer;
 }
-.me-go:hover { background: #000; }
+.me-go:hover { background: light-dark(#000, rgb(250 250 250)); }
 
 .me-row {
   padding: 0.5rem 0;
-  border-top: 1px solid rgba(36, 48, 64, 0.1);
+  border-top: 1px solid light-dark(rgba(36, 48, 64, 0.1), rgb(206 207 207 / 0.1));
   cursor: pointer;
 }
 .me-row-sub {
   padding-left: 0.85rem;
-  border-left: 2px solid rgba(24, 34, 48, 0.14);
+  border-left: 2px solid light-dark(rgba(24, 34, 48, 0.14), rgb(219 219 220 / 0.14));
 }
 .me-row:hover .me-said { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.me-said { font: 500 14px/1.4 var(--type); font-variant-numeric: lining-nums; color: rgba(17, 24, 34, 0.94); }
-.me-none { font-weight: 400; color: rgba(24, 34, 48, 0.62); }
+.me-said { font: 500 14px/1.4 var(--type); font-variant-numeric: lining-nums; color: light-dark(rgba(17, 24, 34, 0.94), rgb(228 228 229 / 0.94)); }
+.me-none { font-weight: 400; color: light-dark(rgba(24, 34, 48, 0.62), rgb(219 219 220 / 0.62)); }
 .me-kept { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .me-kept .nt-heart { margin: 0; }
 
@@ -73,7 +73,7 @@
   border: 0;
   background: none;
   font: 500 12px/1.28 var(--type);
-  color: rgba(24, 34, 48, 0.78);
+  color: light-dark(rgba(24, 34, 48, 0.78), rgb(219 219 220 / 0.78));
   text-align: center;
   text-wrap: balance;
   cursor: pointer;
@@ -94,10 +94,10 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: rgba(24, 34, 48, 0.13);
+  background: light-dark(rgba(24, 34, 48, 0.13), rgb(219 219 220 / 0.13));
   font: 500 15px/1 var(--type);
   font-variant-numeric: lining-nums;
-  color: #fff;
+  color: light-dark(#fff, rgb(9 10 12));
   transition: background 140ms ease;
 }
 .me-dot-row i {
@@ -105,9 +105,9 @@
   height: 32px;
   font-size: 14px;
 }
-.me-dot:hover i { background: rgba(24, 34, 48, 0.24); }
-.me-dot[aria-pressed="true"] { color: #000; }
-.me-dot[aria-pressed="true"] i { background: #18222f; }
+.me-dot:hover i { background: light-dark(rgba(24, 34, 48, 0.24), rgb(219 219 220 / 0.24)); }
+.me-dot[aria-pressed="true"] { color: light-dark(#000, rgb(250 250 250)); }
+.me-dot[aria-pressed="true"] i { background: light-dark(#18222f, rgb(219 219 220)); }
 
 .me-home { display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.9rem; }
 .me-home .fi-link { margin-left: auto; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -115,17 +115,17 @@
 .me-back, .me-forget { padding: 0.4rem 0; border: 0; background: none; font: 400 13px/1.4 var(--type); cursor: pointer; text-align: left; }
 .me-forget { margin: 0.4rem 0 1.2rem; }
 
-.me-panel :is(button, .me-row, input):focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
+.me-panel :is(button, .me-row, input):focus-visible { outline: 2px solid light-dark(rgba(24, 36, 52, 0.55), rgb(218 218 218 / 0.55)); outline-offset: 2px; border-radius: 4px; }
 .me-panel .me-go:focus-visible { border-radius: 999px; }
 @media (prefers-reduced-motion: reduce) { .me-dot i { transition: none; } }
 .me-panel .city-field input:focus-visible { outline: none; border-bottom-color: currentColor; border-radius: 0; }
 
 /* The open question. It unfurls where the last one ended, and its answers come up one after another. */
 .me-deck { margin: 0.6rem 0 1.4rem; }
-.me-card { display: grid; grid-template-rows: 1fr; border-top: 1px solid rgba(36, 48, 64, 0.1); }
+.me-card { display: grid; grid-template-rows: 1fr; border-top: 1px solid light-dark(rgba(36, 48, 64, 0.1), rgb(206 207 207 / 0.1)); }
 .me-deck > :first-child { border-top: 0; }
 .me-card-in { min-height: 0; padding: 0.9rem 0 1.2rem; }
-.me-ask { margin: 0.15rem 0 0; font: 500 20px/1.25 var(--type); letter-spacing: -0.02em; color: #172637; outline: none; scroll-margin-top: 3.2rem; }
+.me-ask { margin: 0.15rem 0 0; font: 500 20px/1.25 var(--type); letter-spacing: -0.02em; color: light-dark(#172637, rgb(217 217 217)); outline: none; scroll-margin-top: 3.2rem; }
 .me-card .me-body { margin-top: 0.8rem; }
 .me-card.is-new { animation: me-unfurl 0.42s cubic-bezier(0.22, 0.7, 0.2, 1); }
 .me-card.is-new .me-card-in { overflow: clip; overflow-clip-margin: 4px; animation: me-rise 0.42s cubic-bezier(0.22, 0.7, 0.2, 1); }
@@ -136,7 +136,7 @@
 @media (prefers-reduced-motion: reduce) { .me-card.is-new, .me-card.is-new * { animation: none !important; } }
 
 /* What this browser remembers, quietly under what is saved */
-.me-quiet { margin: 0.9rem 0 1.2rem; font: 400 13px/1.4 var(--type); color: rgba(24, 34, 48, 0.72); }
+.me-quiet { margin: 0.9rem 0 1.2rem; font: 400 13px/1.4 var(--type); color: light-dark(rgba(24, 34, 48, 0.72), rgb(219 219 220 / 0.72)); }
 .me-quiet .me-history { min-height: 36px; }
 .me-quiet .me-history input { appearance: none; display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid currentColor; border-radius: 4px; background: none; cursor: pointer; }
 .me-quiet .me-history input:checked::before { content: ""; width: 4px; height: 8px; margin-top: -2px; border: solid currentColor; border-width: 0 1.3px 1.3px 0; transform: rotate(45deg); }

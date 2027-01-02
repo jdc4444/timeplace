@@ -5,7 +5,7 @@ import { sourceNote } from "./source-note.js?v=2027.84";
 // The 3D preview and the full place details share a single scroll.
 import { venueContext } from "./place-events.js?v=2028.31";
 import { statusLabel, timeLine } from "./events.js?v=2027.84";
-import { dateLine, el, note, openable, streetLink } from "./panel.js?v=2028.34";
+import { dateLine, el, note, openable, streetLink } from "./panel.js?v=look3";
 import { distance } from "./units.js?v=2027.84";
 import { heart } from "./nicetime-view.js?v=2028.34";
 import { allWays, button, creditsOf, fitted, instagramLink, link, OUTDOORS, photos, watchOpening, web, week } from "./places-view.js?v=2028.34";

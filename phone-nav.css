@@ -1,6 +1,6 @@
-#me,.day-step {border:0;background:none;padding:0;color:#192737;cursor:pointer;display:grid;place-items:center;width:44px;height:44px}
-#me {color:#696969;-webkit-tap-highlight-color:transparent}
-#me[aria-expanded=true] {color:#000}
+#me,.day-step {border:0;background:none;padding:0;color:light-dark(#192737, rgb(215 216 216));cursor:pointer;display:grid;place-items:center;width:44px;height:44px}
+#me {color:light-dark(#696969, rgb(151 151 152));-webkit-tap-highlight-color:transparent}
+#me[aria-expanded=true] {color:light-dark(#000, rgb(250 250 250))}
 .viewport .corner:has(#me) {right:calc(clamp(20px,3vw,40px) - 14px);top:calc(clamp(20px,4vh,50px) - 13px);bottom:auto;z-index:10;visibility:visible}
 .viewport:is(.is-loading,[inert],.map-full) .corner:has(#me) {visibility:hidden}
 .preference-sources {margin:18px 0;font-size:16px}
@@ -28,7 +28,7 @@
   .viewport .mode[aria-pressed=true] {font-weight:500;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1.5px}
   .viewport .bottom-bar {bottom:max(6px,env(safe-area-inset-bottom));inset-inline:var(--edge);width:auto;gap:0}
   .viewport .bottom-bar-center {height:44px}
-  .viewport .slider-thumb {width:18px;height:18px;background:#172637}
+  .viewport .slider-thumb {width:18px;height:18px;background:light-dark(#172637, rgb(217 217 217))}
   .slider-thumb::before {content:"";position:absolute;inset:-13px}
   .slider-track {height:4px}
   .slider-fill {height:4px}
@@ -71,21 +71,21 @@
   .viewport:not(.in-places,.is-landing):has(#festival-info .sw-preview) #stage {visibility:hidden}
   .viewport:not(.in-places) .sw-preview {transition:none}
   .viewport .mode {touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-  .viewport .mode:not([aria-pressed=true]):hover {color:rgba(24,34,48,.6)}
-  .viewport .mode:active {color:#172637}
+  .viewport .mode:not([aria-pressed=true]):hover {color:light-dark(rgba(24,34,48,.6), rgb(219 219 220 / .6))}
+  .viewport .mode:active {color:light-dark(#172637, rgb(217 217 217))}
 }
 
 /* Keep the home sky continuous behind all modes, including the map margin. */
 :root {
   --home-sky:
-    radial-gradient(88rem 54rem at 18% -8%, #ffffff6b, transparent 64%),
-    radial-gradient(72rem 52rem at 82% 10%, rgba(226,234,247,.26), transparent 68%),
+    radial-gradient(88rem 54rem at 18% -8%, light-dark(#ffffff6b, rgb(9 10 12 / 0.42)), transparent 64%),
+    radial-gradient(72rem 52rem at 82% 10%, light-dark(rgba(226,234,247,.26), rgb(30 31 33 / .26)), transparent 68%),
     linear-gradient(180deg,var(--bg-top),var(--bg-mid) 58%,var(--bg-bot));
 }
 .opening, main.viewport, main.viewport.in-places:has(.pl-page, > .is-result-map, .pl-page .sw-preview),
 .viewport.map-full:is(.in-places,:not(.in-places)) #festival-info {background:var(--home-sky)}
 main.viewport.in-places:has(.pl-page) {
-  --pl-ink:#172331;--pl-soft:#394554;--pl-line:rgba(24,34,48,.22);
+  --pl-ink:light-dark(#172331, rgb(219 219 219));--pl-soft:light-dark(#394554, rgb(187 187 187));--pl-line:light-dark(rgba(24,34,48,.22), rgb(219 219 220 / .22));
 }
 .viewport .corner:has(#me) {left:auto}
 main.viewport.in-places:has(> .is-result-map:not(.map-ready), .pl-page .sw-preview.requested:not(.ready))::before {background:transparent}
@@ -95,24 +95,24 @@ main.viewport.in-places:has(> .is-result-map:not(.map-ready), .pl-page .sw-previ
 @media(max-width:640px){
   .opening::before {background:none}
   .viewport .go-balance input {height:44px}
-  .viewport .go-balance input::-webkit-slider-thumb {width:18px;height:18px;margin-top:-7.5px;background:#172637}
-  .viewport .go-balance input::-moz-range-thumb {width:18px;height:18px;background:#172637}
+  .viewport .go-balance input::-webkit-slider-thumb {width:18px;height:18px;margin-top:-7.5px;background:light-dark(#172637, rgb(217 217 217))}
+  .viewport .go-balance input::-moz-range-thumb {width:18px;height:18px;background:light-dark(#172637, rgb(217 217 217))}
 }
 
 /* Preferences */
 #me-panel .me-heading {display:flex;align-items:baseline;justify-content:space-between;gap:16px}
-#me-panel .me-heading .fi-name {margin:0;font:500 24px/1.2 var(--type);letter-spacing:-.035em;color:#172637}
-#me-panel .src-back {margin:0;min-height:44px;text-decoration:none;font-size:14px;color:#354659}
+#me-panel .me-heading .fi-name {margin:0;font:500 24px/1.2 var(--type);letter-spacing:-.035em;color:light-dark(#172637, rgb(217 217 217))}
+#me-panel .src-back {margin:0;min-height:44px;text-decoration:none;font-size:14px;color:light-dark(#354659, rgb(187 187 187))}
 #me-panel:has(> .preference-sources):not([hidden]) {display:flex;flex-direction:column;height:100%}
 #me-panel > * {flex:none}
-#me-panel .me-section,.me-language {margin:16px 0 0;padding:13px 0 4px;border-top:1px solid #18223026;font:500 16px/1.3 var(--type);color:#172637}
+#me-panel .me-section,.me-language {margin:16px 0 0;padding:13px 0 4px;border-top:1px solid light-dark(#18223026, rgb(219 219 220 / 0.149));font:500 16px/1.3 var(--type);color:light-dark(#172637, rgb(217 217 217))}
 #me-panel .me-section + .me-row {border-top:0}
 #me-panel .me-section + .nt-choices {margin:0;gap:22px}
 #me-panel .me-section + .nt-choices .nt-choice {min-height:44px;font-size:15px}
 #me-panel .me-section + .fi-note,#me-panel .me-heading + .fi-note {margin:4px 0 10px;font-size:14px;line-height:1.5}
 #me-panel .me-go {min-height:44px;font-size:14px;padding-inline:23px}
-#me-panel .preference-sources {margin:auto 0 0;border-top:1px solid #18223030}
-#me-panel .preference-sources summary {display:flex;align-items:center;justify-content:space-between;list-style:none;font:500 15px/1.4 var(--type);color:#172637;min-height:48px}
+#me-panel .preference-sources {margin:auto 0 0;border-top:1px solid light-dark(#18223030, rgb(219 219 220 / 0.188))}
+#me-panel .preference-sources summary {display:flex;align-items:center;justify-content:space-between;list-style:none;font:500 15px/1.4 var(--type);color:light-dark(#172637, rgb(217 217 217));min-height:48px}
 .preference-sources summary::-webkit-details-marker {display:none}
 .preference-sources summary::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-right:6px}
 .preference-sources[open] summary::after {transform:rotate(225deg)}

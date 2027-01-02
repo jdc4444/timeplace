@@ -1,3 +1,4 @@
+import { pictureFor } from "./pictures.js?v=look3";
 import { t as tr } from "./app-language.js?v=2028.25";
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
 import { breaths } from "./clouds.js?v=2028.08";
@@ -6,7 +7,7 @@ import { kindOf, KINDS as PLACES, loadKinds, ratePlanCity, sayPlaces } from "./p
 import { cityField } from "./city-field.js?v=2028.04";
 import { choices, scoreBar } from "./nicetime-view.js?v=2028.34";
 import { degrees, distance, within } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable } from "./panel.js?v=2028.34";
+import { el, listHeader, note, openable } from "./panel.js?v=look3";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2027.93";
 import { formatVisaShort, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";
@@ -95,7 +96,7 @@ export async function createGo(globe) {
     w.append(`${daysInWords(c.from, c.to)} · `, event ? sky : sky.textContent);
     const far = el("div", "nt-top");
     far.append(el("div", "fi-location", [where.country, where.km > 20 && distance(where.km)].filter(Boolean).join(" · ")), globe.planLink({ name: where.city, country: where.country, lat: where.lat, lng: where.lng }, () => ({ from: isoDay(c.stay?.[0] ?? c.from), to: isoDay(c.stay?.[1] ?? Math.max(c.to, Math.min(LAST, c.from + 1))), ...(event && { event: event.id }) })));
-    r.append(top, far, w);
+    r.append(...[pictureFor(where.lat, where.lng)].filter(Boolean), top, far, w);
     const entryMeta = [
       c.visa && formatVisaShort(c.visa, { multiplePassports: visas.length > 1 }),
       c.advisory && c.advisory.l >= 3 && `U.S. State Dept Level ${c.advisory.l}`,

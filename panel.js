@@ -1,3 +1,4 @@
+import { pictureFor } from "./pictures.js?v=look3";
 import { sourceNote } from "./source-note.js?v=2027.84";
 import { language, locale } from "./app-language.js?v=2028.25";
 import { eventSlot } from "./event-time.js?v=2027.25";
@@ -77,6 +78,8 @@ export function anticipateMap(row, selected) {
 export function eventRow(e, { context, tags, onOpen }) {
   const row = openable(el("div", "fi-top-entry"), onOpen);
   anticipateMap(row, () => e);
+  const photo = pictureFor(e.lat, e.lng);
+  if (photo) row.append(photo);
   row.append(el("div", "fi-name", e.name));
   if (e.subtitle) row.append(el("div", "fi-status", e.subtitle));
   row.append(el("div", "fi-location", cityLine(e)), el("div", "fi-date", whenLine(e, context)));

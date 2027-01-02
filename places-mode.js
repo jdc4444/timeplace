@@ -1,3 +1,4 @@
+import { photosOf } from "./pictures.js?v=look3";
 import { t as tr } from "./app-language.js?v=2028.25";
 import { cityField, locationButton, whereIAm } from "./city-field.js?v=2028.04";
 // Places: what is open, and what each press leads to.
@@ -16,7 +17,7 @@ import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wik
 import * as nicetime from "./nicetime.js?v=2027.93";
 import { choices } from "./nicetime-view.js?v=2028.34";
 import { distance, height, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.34";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=look3";
 import * as venuePage from "./place-draft.js?v=2028.34";
 import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.34";
 
@@ -500,7 +501,7 @@ export function createPlacesMode(globe) {
     const missing = el("details", "pl-unlisted");
     missing.hidden = true;
     const searchKind = t => showKind(t.type, here, {back:toFront()});
-    page.append(...upTo(here.back), ...(brief.book ? [titleLine(title, brief.book), brief.notes, exactly] : [title, exactly, brief.notes]), bar, told, street, wait, ...groups, missing, el("h3", "pl-group", "Every other kind"), kindColumns(activeRest, (t) => {
+    page.append(...upTo(here.back), ...(brief.book ? [titleLine(title, brief.book), photosOf(here), brief.notes, exactly] : [title, photosOf(here), exactly, brief.notes]), bar, told, street, wait, ...groups, missing, el("h3", "pl-group", "Every other kind"), kindColumns(activeRest, (t) => {
       const p = now.found.find((x) => x.type === t.type);
       if (p) open(list.places.indexOf(p)); else showKind(t.type, here, { back: toFront() });
     }, { tiny: true }));

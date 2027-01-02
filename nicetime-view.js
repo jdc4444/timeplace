@@ -2,7 +2,7 @@ import { t as tr, locale } from "./app-language.js?v=2028.25";
 import { forecastFactors } from "./nicetime.js?v=2027.93";
 // What Nicetime shows beside the globe. Everything is set as text, never as HTML.
 import { degrees, distance, figure, setUnits, shown, speed, SYSTEMS, units, wetness } from "./units.js?v=2027.84";
-import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2028.34";
+import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=look3";
 
 // ── Figures ──
 
@@ -14,7 +14,9 @@ function inked(c) {
   const lum = (v) => v.map((x) => ((x /= 255) <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((s, x, k) => s + x * [0.2126, 0.7152, 0.0722][k], 0);
   let d = c;
   while (lum(d) > 0.12) d = d.map((v) => v * 0.94);
-  return `rgb(${d.map(Math.round).join(",")})`;
+  let b = c;
+  while (lum(b) < 0.28) b = b.map((v) => v + (255 - v) * 0.06);
+  return `light-dark(rgb(${d.map(Math.round).join(",")}), rgb(${b.map(Math.round).join(",")}))`;
 }
 const TEMPS = [[32, [100, 116, 139]], [50, [10, 132, 255]], [64, [255, 186, 0]], [80, [255, 159, 10]], [90, [255, 59, 48]]];
 const tempColor = (f) => TEMPS.reduce((best, [t, c]) => (f >= t ? c : best), TEMPS[0][1]);

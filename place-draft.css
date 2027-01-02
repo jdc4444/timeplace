@@ -16,11 +16,11 @@
   border: 0;
   background: none;
   font: 400 13px/1.3 var(--type);
-  color: rgba(24, 34, 48, 0.62);
+  color: light-dark(rgba(24, 34, 48, 0.62), rgb(219 219 220 / 0.62));
   cursor: pointer;
 }
-.pl-trial button[aria-pressed="true"] { color: #000; }
-.pl-trial button:hover { color: #000; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.pl-trial button[aria-pressed="true"] { color: light-dark(#000, rgb(250 250 250)); }
+.pl-trial button:hover { color: light-dark(#000, rgb(250 250 250)); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 
 /* A place has one scrolling column, starting with its live 3D view. */
 .viewport.in-places:not(.map-full):has(.pl-page.is-new) #festival-info {
@@ -66,8 +66,8 @@
 }
 .is-new .pl-local { margin-bottom: 0.5rem; }
 .in-places .is-new .pl-facts { font-size: 14px; font-variant-numeric: lining-nums; }
-.is-new .pl-fact { padding: 0.36rem 0; border-top: 1px solid rgba(24, 34, 48, 0.16); }
-.is-new .pl-facts:not(:empty) { border-bottom: 1px solid rgba(24, 34, 48, 0.16); }
+.is-new .pl-fact { padding: 0.36rem 0; border-top: 1px solid light-dark(rgba(24, 34, 48, 0.16), rgb(219 219 220 / 0.16)); }
+.is-new .pl-facts:not(:empty) { border-bottom: 1px solid light-dark(rgba(24, 34, 48, 0.16), rgb(219 219 220 / 0.16)); }
 .is-new .pl-ways { margin: 0.5rem 0 0.2rem; }
 
 .pd-voice { max-width: 70ch; }

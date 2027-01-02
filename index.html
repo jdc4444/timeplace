@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f2f4f7" />
+    <script>{ let k = null; try { k = localStorage.getItem("small-world.look"); } catch {} const d = k ? k === "dark" : matchMedia("(prefers-color-scheme: dark)").matches, r = document.documentElement; r.style.colorScheme = d ? "dark" : "light"; r.dataset.look = d ? "dark" : "light"; document.querySelector("meta[name=theme-color]").content = d ? "#24272c" : "#f2f4f7"; }</script>
     <link rel="canonical" href="https://world.futuro.studio/" />
     <script>
       // The site moved here from futuro.studio/smallworld. Old links go on to the same page, and bring what
@@ -59,7 +60,7 @@
     <script async type="module" src="./city-preload.js?v=2028.34"></script>
     <script async type="module" src="./globe-assets.js?v=2028.34"></script>
     <link rel="modulepreload" href="./vendor/three.module.js" />
-    <link rel="modulepreload" href="./globe.js?v=2028.36" />
+    <link rel="modulepreload" href="./globe.js?v=look3" />
     <link rel="modulepreload" href="./places-view.js?v=2028.34" />
     <!-- Start the deeper import chains with the globe instead of waiting
          for each parent to be delivered and parsed. -->
@@ -73,7 +74,7 @@
     <link rel="modulepreload" href="./nicetime.js?v=2027.93" />
     <link rel="modulepreload" href="./weather.js?v=2027.84" />
     <link rel="preload" href="./fonts/raleway-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=2028.36" />
+    <link rel="stylesheet" href="./styles.css?v=look3" />
     <link rel="stylesheet" href="./phone-nav.css?v=2028.12">
   </head>
   <body>
@@ -255,6 +256,6 @@
       </div>
 
     </main>
-    <script type="module" src="./globe.js?v=2028.36"></script>
+    <script type="module" src="./globe.js?v=look3"></script>
   </body>
 </html>
