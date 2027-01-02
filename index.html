@@ -83,7 +83,7 @@
     <link rel="modulepreload" href="./nicetime.js?v=2028.74" />
     <link rel="modulepreload" href="./weather.js?v=2027.84" />
     <link rel="preload" href="./fonts/raleway-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=2028.79" />
+    <link rel="stylesheet" href="./styles.css?v=2028.83" />
     <link rel="stylesheet" href="./phone-nav.css?v=2028.51">
   </head>
   <body>
@@ -93,13 +93,13 @@
       <script>
         // The site opens on one of his photographs, edge to edge, from the first moment. The script below lifts it.
         {
-          // Each phrase has a picture of what it says, and stands where that picture is calm: its height in hundredths of the screen.
-          const pairs = {"dark": [["Art in Paris", "ph-100", 50], ["Autumn in Seoul", "ph-491", 54], ["Museums in Copenhagen", "ph-650", 91], ["Summer in Rio", "ph-55", 52], ["Art in New York", "ph-184", 70], ["Art in São Paulo", "ph-349", 37], ["Architecture in Hong Kong", "city-20", 60]], "light": [["Summer in Barcelona", "ph-607", 32], ["Temples in Shanghai", "ph-530", 22], ["Summer in Rio", "ph-398", 36], ["Parks in São Paulo", "ph-354", 40], ["Summer in Copenhagen", "ph-646", 42], ["Islands near Naxos", "ph-405", 42], ["Art in Seville", "ph-599", 43]]}[document.documentElement.dataset.look === "dark" ? "dark" : "light"];
+          // Each phrase has a picture of what it says; the words below bring them in, one pair at a time.
+          const pairs = {"dark": [["Art in Paris", "ph-100"], ["Autumn in Seoul", "ph-491"], ["Museums in Copenhagen", "ph-650"], ["Summer in Rio", "ph-55"], ["Art in New York", "ph-184"], ["Art in São Paulo", "ph-349"], ["Architecture in Hong Kong", "city-20"]], "light": [["Summer in Barcelona", "ph-607"], ["Temples in Shanghai", "ph-530"], ["Summer in Rio", "ph-398"], ["Parks in São Paulo", "ph-354"], ["Summer in Copenhagen", "ph-646"], ["Islands near Naxos", "ph-405"], ["Art in Seville", "ph-599"]]}[document.documentElement.dataset.look === "dark" ? "dark" : "light"];
           const flight = document.querySelector(".his-flight");
           if (!/^#./.test(location.hash)) {
             flight.style.width = flight.style.height = "100%";
             flight.hidden = false;
-            flight.pairs = new Map(pairs.map(([text, src, height, closer]) => [text, { src, height, closer }]));
+            flight.pairs = new Map(pairs.map(([text, src, closer]) => [text, { src, closer }]));
           }
         }
       </script>
@@ -180,26 +180,12 @@
             return Promise.race([turn.finished.catch(() => {}), wait(duration + delay + 1500)]);
           };
           const comes = [{ opacity: 0 }, { opacity: 1 }], goes = [{ opacity: 1 }, { opacity: 0 }];
-          // What is on top lifts, and what is under it stands there sharp. Nothing is ever seen through anything else.
-          // The box goes up and the picture in it goes down almost as much, so it is the edge that moves. Only transforms: they keep time while the globe is built.
-          const GLIDE = "cubic-bezier(.62, 0, .2, 1)";
-          const lift = (sheet, delay = 0) => {
-            sheet.style.willChange = sheet.firstChild.style.willChange = "transform";
-            return Promise.all([
-              play(sheet, [{ transform: "translateY(0)" }, { transform: "translateY(-100%)" }], 600, delay, GLIDE),
-              play(sheet.firstChild, [{ transform: "translateY(0)" }, { transform: "translateY(82%)" }], 600, delay, GLIDE)
-            ]);
+          const layer = (name, ...inside) => {
+            const box = document.createElement("div");
+            box.className = name; box.append(...inside);
+            return box;
           };
-          const sheetOf = (...inside) => {
-            const sheet = document.createElement("div"), inner = document.createElement("div");
-            sheet.className = "opening-sheet"; inner.append(...inside); sheet.append(inner);
-            return sheet;
-          };
-          const say = (text) => {
-            const line = Object.assign(document.createElement("span"), { className: "loading-example", textContent: text });
-            line.style.top = (pictures?.get(text).height ?? 50) - 50 + "%";
-            return example.appendChild(line);
-          };
+          const say = (text) => example.appendChild(Object.assign(document.createElement("span"), { className: "loading-example", textContent: text }));
           let words = null, all = null;
           async function reveal() {
             if (!ready || !complete || leaving) return;
@@ -226,11 +212,12 @@
             if (!destination && !root.classList.contains("is-unavailable")) {
               try { localStorage.setItem(seen, [...past.filter(text => (age.has(text) || pictures?.has(text)) && !shown.includes(text)), ...shown].join("|")); } catch {}
             }
-            // The words go, then the picture, and the app is there.
+            // The words go, then the picture, down to the plain ground. Only then does the app come, so it is never seen through a picture.
             if (all) {
               await play(example, goes, pressed ? 110 : 200);
               example.remove();
-              await lift(all);
+              await play(all.lastChild, goes, 360);
+              await play(all, goes, 320);
               // Gone already if a photograph was opened meanwhile
               if (all.parentNode === flight) { flight.hidden = true; all.remove(); }
             } else {
@@ -273,11 +260,9 @@
               return { either, full };
             };
             // The ground stands under everything, so the app can't be seen before its time.
-            const ground = document.createElement("div");
-            ground.className = "opening-ground";
-            all = sheetOf(ground);
+            const stack = layer("opening-photos");
+            all = layer("opening-all", layer("opening-ground"), stack);
             flight.append(all);
-            const stack = all.firstChild;
             const first = load(queue[0], true);
             // The first words wait a moment for their picture, never long.
             await Promise.race([first, wait(700)]);
@@ -289,7 +274,7 @@
             let pending = firstVisit && queue.length > 1 ? load(queue[1]) : null;
             const begun = first.then(async ({ either, full }) => {
               if (!either || leaving || shown.length > 1) return;
-              const sheet = sheetOf(either);
+              const sheet = layer("opening-sheet", either);
               stack.append(sheet);
               full.then((shot) => { if (shot && shot !== either) either.after(shot); });
               await (turning = Promise.all([turning, play(sheet, comes, 380)]));
@@ -313,14 +298,14 @@
               await wait(still + HOLD - performance.now());
               if (leaving) return;
               if (!shot) continue;
-              const next = sheetOf(shot), before = words, old = sheet;
-              old ? stack.insertBefore(next, old) : stack.append(next);
+              const next = layer("opening-sheet", shot), before = words, old = sheet;
+              stack.append(next);
               words = say(text);
-              // Words, picture, words: each begins when the one before is out of its way.
+              // Words, picture, words: each begins when the one before has ended.
               turning = Promise.all([
                 play(before, goes, 150),
-                old ? lift(old, 150) : play(next, comes, 380, 150),
-                play(words, comes, 190, 600)
+                play(next, comes, 500, 150),
+                play(words, comes, 200, 650)
               ]);
               shown.push(text);
               if (shown.length < 3 && i + 1 < queue.length) pending = load(queue[i + 1]);
