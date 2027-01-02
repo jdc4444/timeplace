@@ -25,7 +25,7 @@ function loadKit() {
 }
 
 let warm = null;
-let backdrop = null;
+const backdrops = new Map();
 
 // Keep only the camera and height hints from the manifest we already load.
 // A missing or slow manifest must not delay opening the city.
@@ -34,18 +34,20 @@ function readScene(id, opts) {
     if (!r.ok) throw new Error("City metadata unavailable");
     return r.json();
   });
-  const entry = backdrop = { id, scene: result.then(({ view, squares, center, photos, photoSpots, files, look, style }) => ({
-    view, ground: { id, center, photos, sharpest: photoSpots?.near, look, style, map: liveShapes(id) ?? baseAsset({ files, squares }, id), homes: homesOf({ files, squares }, id) }, squares: { spots: (squares?.spots || []).map(({ key, high }) => ({ key, high })) },
+  const entry = { id, scene: result.then(({ kind, view, squares, center, photos, photoSpots, files, look, style }) => ({
+    kind, view, ground: { id, center, photos, sharpest: photoSpots?.near, look, style, map: liveShapes(id) ?? baseAsset({ files, squares }, id), homes: homesOf({ files, squares }, id) }, squares: { spots: (squares?.spots || []).map(({ key, high }) => ({ key, high })) },
   })).catch(() => {
-    if (backdrop === entry) backdrop = null;
+    if (backdrops.get(id) === entry) backdrops.delete(id);
     return null;
   }) };
+  backdrops.set(id, entry);
+  if (backdrops.size > 4) backdrops.delete(backdrops.keys().next().value);
   return result;
 }
 
 export function cityBackdrop(id) {
-  if (backdrop?.id !== id) readScene(id, { signal: AbortSignal.timeout(3500) }).catch(() => {});
-  return backdrop.scene;
+  if (!backdrops.has(id)) readScene(id, { signal: AbortSignal.timeout(3500) }).catch(() => {});
+  return backdrops.get(id).scene;
 }
 
 // Read the current release manifest. Only prefetch immutable base geometry
@@ -81,9 +83,12 @@ async function warmPlace(id) {
   const entry = warm = { id, controller, since: performance.now() };
   const timeout = setTimeout(() => controller.abort(), 12000);
   const opts = { priority: "low", signal: controller.signal };
-  if (typeof window !== "undefined") loadKit().catch(() => {});
+
   try {
-    const url = baseAsset(await readScene(id, { ...opts, cache: "no-cache" }), id);
+    // A speculative fetch must never own the opening promise or alter the renderer.
+    const response = await fetch(homeOf(id) + "/" + id + "/place.json", { ...opts, swPassive: true });
+    if (!response.ok) throw new Error("No manifest");
+    const url = baseAsset(await response.json(), id);
     entry.validated = true;
     if (url) {
       const base = await fetch(url, opts);
@@ -104,7 +109,7 @@ const inside = ([, , lat, lng, reach], at) => reach - 111195 * Math.max(Math.abs
 export async function detailedAt(at, opening = true) {
   // Both the hosted and live paths need the renderer. Overlap its module
   // graph with the coordinate lookup and the landmark model index.
-  if (typeof window !== "undefined") {
+  if (opening && typeof window !== "undefined") {
     loadKit().catch(() => {});
     prepareLandmarkIndex().catch(() => {});
   }
@@ -114,6 +119,7 @@ export async function detailedAt(at, opening = true) {
     if (opening && typeof window !== "undefined") cityBackdrop(id).catch(() => {});
     return { id, name, lat, lng, reach };
   }
+  if (!opening) return null;
   // Elsewhere the city is made here, from the open map. The nearest city says which country's building colors fit.
   let country = "xx", least = Infinity;
   for (const [id, , lat, lng] of await listed()) {
@@ -163,7 +169,7 @@ export function stageDetailed(place, camera) {
   const stop = () => { if (staged === entry) discard(entry); };
   entry.timer = setTimeout(stop, 30000);
   document.addEventListener("visibilitychange", stop, { once: true, signal: controller.signal });
-  if (backdrop?.id !== place.id) warmPlace(place.id).catch(() => {});
+  cityBackdrop(place.id);
   entry.ready = mountDetailed(box, place, {
     camera, label: place.name + " in 3D", signal: controller.signal,
   }).then(scene => {
@@ -205,6 +211,15 @@ export async function openDetailed(box, place, options) {
     entry.controller.abort();
     entry.box.remove();
   }
+}
+
+// Keep the subject photo fixed. Shift only the streamed tree and ground plots
+// into the strip between the camera and subject, using the same plot count.
+export function foreground({at, distance, rise, facing}) {
+  const step = Math.min(3200, Math.max(0, distance * Math.cos(rise) - 700) * .85);
+  if (!(distance > 1200 && step > 0 && Number.isFinite(facing))) return at;
+  return [at[0] - Math.cos(facing * RAD) * step / 111320,
+    at[1] - Math.sin(facing * RAD) * step / (111320 * Math.max(.01, Math.cos(at[0] * RAD)))];
 }
 
 async function mountDetailed(box, place, { camera, label, onPick, onCredit, signal }) {
@@ -250,7 +265,7 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
     watch = credit && new ResizeObserver(() => onCredit?.(credit.offsetHeight));
     watch?.observe(credit);
     let height = camera.height, dotted = null;
-    let still = false, near = camera.at;
+    let still = false, near = camera.at, focus = foreground(camera);
     const rest = (on) => { still = on; city.rest?.(on); };
     // A map that rests, or that is out of sight, does not notice that its box grew, and its small picture would be stretched.
     // So once it is seen and its picture does not fit, it wakes until it does.
@@ -283,9 +298,18 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
       });
     };
     // Another place in the same city gets its own ground, once the camera has come to it
-    const moved = ({ at }) => {
+    const moved = (pose) => {
+      const { at } = pose;
       clearTimeout(waiting);
-      if (Math.hypot(at[0] - near[0], at[1] - near[1]) * 111320 > 60) waiting = setTimeout(() => { near = at; plant(at); draw(at).catch(() => {}); sharpen(photoAt(at)).catch(() => {}); }, 400);
+      waiting = setTimeout(() => {
+        focus = foreground(pose);
+        plant(focus);
+        draw(focus).catch(() => {});
+        if (Math.hypot(at[0] - near[0], at[1] - near[1]) * 111320 > 60) {
+          near = at;
+          sharpen(photoAt(at)).catch(() => {});
+        }
+      }, 400);
     };
     sharpen(photo).catch(() => {});
     // The drawn ground follows the eye: once it has come to rest away from the last spot, the shapes are painted again there
@@ -297,7 +321,7 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
       if (!shapes || mine !== drawn || leaving.signal.aborted) return;
       await layShapes(holder.querySelector("canvas"), shapes, redraw);
     };
-    draw(camera.at).catch(() => {});
+    draw(focus).catch(() => {});
     // Its trees, where the map of the world's trees knows more of them than the city does
     let trees = null;
     const plant = (at) => trees?.look(at);
@@ -306,7 +330,7 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
       if (!scene || leaving.signal.aborted) return;
       const { center, map, homes } = scene.ground;
       trees = keepTrees(holder.querySelector("canvas"), { id: place.id, center, map, squares: homes, guessed: place.id.includes("/live_"), kept }, { redraw, signal: leaving.signal, credit: () => name("Meta & WRI CC BY 4.0", "https://registry.opendata.aws/dataforgood-fb-forestsv2/") });
-      plant(near);
+      plant(focus);
     }).catch(() => {});
     return {
       id: place.id,
@@ -351,7 +375,7 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
         city.time(date);
         const see = () => fillAir(holder.querySelector("canvas"), air, sunAt(date, spot).height, city.gaze?.().goal.distance ?? 1500);
         see();
-        holder.onwheel = holder.onpointerup = () => { clearTimeout(looking); looking = setTimeout(() => { see(); const at = city.gaze?.() && orbitFromGaze(city.gaze().cam).at; if (at) { plant(at); draw(at).catch(() => {}); } }, 200); };
+        holder.onwheel = holder.onpointerup = () => { clearTimeout(looking); looking = setTimeout(() => { see(); const gaze = city.gaze?.(); if (gaze) { focus = foreground(orbitFromGaze(gaze.cam)); plant(focus); draw(focus).catch(() => {}); } }, 200); };
         const key = JSON.stringify(air);
         if (key === sky) return;
         sky = key;

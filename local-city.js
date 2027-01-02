@@ -7,7 +7,7 @@
 // - In full screen the page's own column lies over the map: there is no second card and no scene controls.
 
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
-import { isLandscape, landscapeView, skylineBearing, courtyardView, landmarkFor, framing, viewFor, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2028.57";
+import { landscapeView, skylineBearing, courtyardView, landmarkFor, framing, viewFor, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2028.57";
 import { isoDay, today } from "./calendar.js?v=2027.25";
 import { dayAir, readAir, stain, thickness } from "./air.js?v=2028.62";
 import { fetchFromLookups } from "./lookups.js?v=2027.70";
@@ -506,13 +506,13 @@ export async function prepareCity(at, selected = false) {
       target.mark = await landmarkView(target.landmark?.name, place);
       if (turn !== preparation || isLocalCityOpen() || document.hidden) return;
       const saved = savedView(target);
-      if (!saved && isLandscape(target)) target.landscape = landscapeView(target, await cityBackdrop(place.id), place.reach);
+      if (!saved) target.landscape = landscapeView(target, place);
       if (turn !== preparation || isLocalCityOpen() || document.hidden) return;
       stageDetailed(place, saved?.orbit ?? framing(target));
       return;
     }
   } else if (await prepareDetailed(at)) return;
-  if (at.hint || turn !== preparation || isLocalCityOpen()) return;
+  if (!selected || at.hint || turn !== preparation || isLocalCityOpen() || (navigator.deviceMemory ?? 8) <= 4 || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return;
   cancelStagedCity();
   const { WebScene } = await loadArcGisModules();
   if (selected && turn === preparation && !scenePromise && !document.hidden && !regionalScene) {
@@ -1338,10 +1338,7 @@ async function openDetailedCity(place, selection, token) {
   const { lat, lng } = currentSelection;
   const exact = selection.coordPrecision ? !["city", "district"].includes(selection.coordPrecision) : Boolean(selection.building || selection.venue);
   const saved = currentSelection.savedView;
-  if (!saved && !currentSelection.landmark && !currentSelection.view && isLandscape(currentSelection)) {
-    currentSelection.landscape = landscapeView(currentSelection, await cityBackdrop(place.id), place.reach);
-    if (token !== requestToken) return true;
-  }
+  if (!saved) currentSelection.landscape = landscapeView(currentSelection, place);
   const pose = saved ? { ...saved.orbit } : framing(currentSelection);
   // Respect the renderer's radius limit to avoid a snap on the first drag.
   pose.distance = Math.min(pose.distance, place.reach * 1.9);

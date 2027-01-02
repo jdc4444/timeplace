@@ -77,7 +77,7 @@ const squares = new Map();
 const again = (body) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
 // The camera reads the same manifest the renderer asks for moments later.
 // Hand it off once, only after a fresh GET, and never share cancellation.
-let opening = null;
+const openings = new Map();
 /** Lets a hosted city through with our landmarks in it, or null when the request is none of ours. `real` is the browser's own fetch. */
 export function withLandmarks(url, options, real) {
   if (url.startsWith(FILES)) {
@@ -86,10 +86,12 @@ export function withLandmarks(url, options, real) {
   }
   const id = url.startsWith(SITE) && url.match(/places\/([^?]+)\/place\.json/)?.[1];
   if (!id) return null;
+  if (options?.swPassive) return null;
+  const opening = openings.get(url);
   if (!options?.swRetry && !options?.swBackdrop && opening?.url === url && performance.now() - opening.start < 3500 &&
       (!options?.method || options.method === "GET") && !options?.headers && !options?.integrity) {
     const { response } = opening;
-    opening = null;
+    openings.delete(url);
     return response.then((copy) => {
       options?.signal?.throwIfAborted();
       return copy ?? withLandmarks(url, { ...options, swRetry: true }, real);
@@ -104,8 +106,9 @@ export function withLandmarks(url, options, real) {
   });
   if (options?.swBackdrop) {
     const response = result.then(r => r.ok ? r.clone() : null).catch(() => null);
-    const entry = opening = { url, start: performance.now(), response };
-    setTimeout(() => { if (opening === entry) opening = null; }, 3500);
+    const entry = { url, start: performance.now(), response };
+    openings.set(url, entry);
+    setTimeout(() => { if (openings.get(url) === entry) openings.delete(url); }, 3500);
   }
   return result;
 }

@@ -1,3 +1,4 @@
+import { prepareMasks, terrainMasks, traceWrappedLine, unwrapCoordinates, normalizeLon, forEachPolygon, extractRedChannel } from "./terrain-masks.js?v=2028.69";
 import "./pictures.js?v=2028.68";
 import { atNight, nightSkin } from "./light.js?v=2028.51";
 import { language, locale, t as tr } from "./app-language.js?v=2028.44";
@@ -903,8 +904,12 @@ async function boot() {
   const resize = () => {
     const width = Math.max(16, stage.clientWidth);
     const height = Math.max(16, stage.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profile.maxPixelRatio));
-    renderer.setSize(width, height, false);
+    // A size change used to allocate up to four backing stores on every tab switch.
+    const scale = Math.min(window.devicePixelRatio || 1, profile.maxPixelRatio);
+    if (renderer.getPixelRatio() !== scale || renderer.domElement.width !== Math.floor(width * scale) ||
+        renderer.domElement.height !== Math.floor(height * scale)) {
+      renderer.setDrawingBufferSize(width, height, scale);
+    }
     const phone = window.matchMedia("(max-width: 640px)").matches;
     const overview = camera.position.length() >= controls.maxDistance - 0.2 || (phone && !controls.manualZoom && !landing);
     const diameter = 0.94 * Math.min(width,height);
@@ -932,7 +937,7 @@ async function boot() {
       "loading"
     );
     const masks = outlines.then(([countries, , lakes]) =>
-      terrainMasks(countries, lakes, requestedTextureWidth));
+      prepareMasks(countries, lakes, requestedTextureWidth));
     // Position and project the full sphere while elevation bytes are in
     // flight. Keep the geographic angles at double precision until sampled.
     const early = requestedTextureWidth >= 8192 && !profile.isMobile;
@@ -2098,7 +2103,9 @@ function setupFestivalFireworks({
   // What a tab changes on the globe (colors, dots, names, the place it has on a phone) comes at once. So the
   // globe as it was stays on top as a picture, and goes away over the new one, moving along with it.
   let ghost = null;
+  let transition = 0;
   function dissolve() {
+    const turn = ++transition;
     const from = stage.getBoundingClientRect(), look = getComputedStyle(stage), ms = 420, ease = "cubic-bezier(.3, 0, .2, 1)";
     ghost?.remove();
     ghost = null;
@@ -2123,6 +2130,7 @@ function setupFestivalFireworks({
     }
     freezeAutoSpinUntil = Math.max(freezeAutoSpinUntil, performance.now() + ms + 400);
     return () => requestAnimationFrame(() => {
+      if (turn !== transition) return;
       for (const old of document.querySelectorAll(".stage-ghost")) if (old !== shot) old.remove(); // the map's own, as it closed
       const to = stage.getBoundingClientRect(), there = getComputedStyle(stage).visibility === "visible" && to.width > 0;
       const dx = to.left + to.width / 2 - from.left - from.width / 2, dy = to.top + to.height / 2 - from.top - from.height / 2;
@@ -4488,15 +4496,6 @@ function createCompositeHeightSampler(baseSampler, regionalOverlays) {
   };
 }
 
-function extractRedChannel(rgbaData, width, height) {
-  const size = width * height;
-  const out = new Uint8Array(size);
-  for (let i = 0, p = 0; p < size; i += 4, p += 1) {
-    out[p] = rgbaData[i];
-  }
-  return out;
-}
-
 function extractLuminanceChannel(rgbaData, width, height) {
   const size = width * height;
   const out = new Uint8Array(size);
@@ -5166,73 +5165,6 @@ function offsetDirectionInTangentFrame(direction, offsetRight = 0, offsetUp = 0)
   return new THREE.Vector3(sx, sy, sz);
 }
 
-function terrainMasks(countries, lakes, width) {
-  const height = width / 2;
-  function read(canvas) {
-    try {
-      const ctx = canvas.getContext("2d");
-      return ctx && extractRedChannel(ctx.getImageData(0, 0, width, height).data, width, height);
-    } catch (error) {
-      console.warn("Unable to read terrain mask", error);
-      return null;
-    } finally {
-      canvas.width = canvas.height = 1;
-    }
-  }
-  return {
-    landMaskData: read(buildLandMaskCanvas(countries, width, height)),
-    lakeMaskData: read(buildLakeMaskCanvas(lakes, width, height))
-  };
-}
-
-function buildLandMaskCanvas(countriesGeo, width, height) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    return canvas;
-  }
-
-  ctx.fillStyle = "black";
-  ctx.fillRect(0, 0, width, height);
-
-  if (!countriesGeo) {
-    // Fail safe: unknown mask defaults to ocean, not land.
-    console.warn("Country GeoJSON unavailable; land mask fallback set to ocean.");
-    return canvas;
-  }
-
-  ctx.fillStyle = "white";
-  forEachPolygon(countriesGeo, (polygonRings) => {
-    fillWrappedPolygon(ctx, polygonRings, width, height);
-  });
-
-  return canvas;
-}
-
-function buildLakeMaskCanvas(lakesGeo, width, height) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    return canvas;
-  }
-
-  ctx.fillStyle = "black";
-  ctx.fillRect(0, 0, width, height);
-  if (!lakesGeo) {
-    return canvas;
-  }
-
-  ctx.fillStyle = "white";
-  forEachPolygon(lakesGeo, (polygonRings) => {
-    fillWrappedPolygon(ctx, polygonRings, width, height);
-  });
-  return canvas;
-}
-
 function buildBorderCanvas(countriesGeo, stateLinesGeo, width, height) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -5471,130 +5403,12 @@ function sampleTemperatureRamp(value) {
   };
 }
 
-function fillWrappedPolygon(ctx, polygonRings, width, height) {
-  if (!Array.isArray(polygonRings) || !polygonRings.length) {
-    return;
-  }
-
-  const offsets = [-width, 0, width];
-  for (let o = 0; o < offsets.length; o += 1) {
-    const offsetX = offsets[o];
-    ctx.beginPath();
-    for (let ringIndex = 0; ringIndex < polygonRings.length; ringIndex += 1) {
-      traceWrappedLine(ctx, polygonRings[ringIndex], width, height, offsetX, true);
-    }
-    ctx.fill("evenodd");
-  }
-}
-
 function strokeWrappedLine(ctx, lineCoords, width, height) {
   const offsets = [-width, 0, width];
   for (let o = 0; o < offsets.length; o += 1) {
     ctx.beginPath();
     traceWrappedLine(ctx, lineCoords, width, height, offsets[o], false);
     ctx.stroke();
-  }
-}
-
-function traceWrappedLine(ctx, lineCoords, width, height, offsetX = 0, closePath = false) {
-  const unwrapped = unwrapCoordinates(lineCoords);
-  if (unwrapped.length < 2) {
-    return;
-  }
-
-  for (let i = 0; i < unwrapped.length; i += 1) {
-    const point = unwrapped[i];
-    const lon = point[0];
-    const lat = point[1];
-
-    const x = ((lon + 180) / 360) * width + offsetX;
-    const y = ((90 - lat) / 180) * height;
-
-    if (i === 0) {
-      ctx.moveTo(x, y);
-    } else {
-      ctx.lineTo(x, y);
-    }
-  }
-
-  if (closePath) {
-    ctx.closePath();
-  }
-}
-
-function unwrapCoordinates(coords) {
-  if (!Array.isArray(coords)) {
-    return [];
-  }
-
-  const result = [];
-  let prevLon = null;
-
-  for (let i = 0; i < coords.length; i += 1) {
-    const point = coords[i];
-    if (!Array.isArray(point) || point.length < 2) {
-      continue;
-    }
-
-    let lon = Number(point[0]);
-    const lat = Number(point[1]);
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
-      continue;
-    }
-
-    lon = normalizeLon(lon);
-
-    if (prevLon !== null) {
-      while (lon - prevLon > 180) {
-        lon -= 360;
-      }
-      while (lon - prevLon < -180) {
-        lon += 360;
-      }
-    }
-
-    result.push([lon, clamp(lat, -90, 90)]);
-    prevLon = lon;
-  }
-
-  return result;
-}
-
-function normalizeLon(lon) {
-  let normalized = lon;
-  while (normalized > 180) {
-    normalized -= 360;
-  }
-  while (normalized < -180) {
-    normalized += 360;
-  }
-  return normalized;
-}
-
-function forEachPolygon(geojson, visit, featureFilter = null) {
-  const features = Array.isArray(geojson?.features) ? geojson.features : [];
-  for (let i = 0; i < features.length; i += 1) {
-    const feature = features[i];
-    if (typeof featureFilter === "function" && !featureFilter(feature)) {
-      continue;
-    }
-    const geometry = feature?.geometry;
-    if (!geometry) {
-      continue;
-    }
-
-    if (geometry.type === "Polygon") {
-      if (Array.isArray(geometry.coordinates)) {
-        visit(geometry.coordinates, feature);
-      }
-    } else if (geometry.type === "MultiPolygon") {
-      const polygons = Array.isArray(geometry.coordinates) ? geometry.coordinates : [];
-      for (let p = 0; p < polygons.length; p += 1) {
-        if (Array.isArray(polygons[p])) {
-          visit(polygons[p], feature);
-        }
-      }
-    }
   }
 }
 
