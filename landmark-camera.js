@@ -284,7 +284,7 @@ export function courtyardView(sel) {
   const name = norm(sel.venue || sel.building || sel.name);
   if (metres(sel.lat, sel.lng, 41.89929, 12.47689) < 140 &&
       name === "piazza della rotonda") {
-    return { at: [41.89887, 12.47681], facing: 175, rise: .31, distance: fitted(142, 72, sel.frame), height: 29 };
+    return { at: [41.89885, 12.47682], facing: 175, rise: .31, distance: fitted(146, 72, sel.frame), height: 20 };
   }
 }
 

@@ -739,9 +739,13 @@ async function boot() {
     }).catch(() => {});
   }
   setStatus("Loading high-resolution elevation and map data...", "loading");
-  // Direct links need the city index. Ordinary globe visits still skip it.
+  // Every tab uses the same index. Overlap its download with the globe
+  // build, after terrain bytes arrive, instead of starting it after the list.
   const directPlace = addressed();
   if (directPlace) nicetime.loadNicetime().catch(() => {});
+  else if (!document.hidden && canPreload(navigator)) {
+    terrain.then(() => nicetime.loadNicetime()).catch(() => {});
+  }
   const directDetail = directPlace ? regions.then(list => loadRegionalDetailOverlays(list)) : null;
   // Keep the manifest ahead of the versioned dates, but overlap both with terrain.
   const weatherInfo = Promise.all([
