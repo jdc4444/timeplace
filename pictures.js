@@ -106,6 +106,6 @@ new MutationObserver((_, me) => {
 }).observe(view, { attributeFilter: ["inert"] });
 
 view.append(room);
-export const ready = fetch("./pictures/places.json?v=2028.60").then((r) => r.json()).then((d) => {
+export const ready = fetch("./pictures/places.json?v=2028.61").then((r) => r.json()).then((d) => {
   all = d;
 }).catch(() => {});
