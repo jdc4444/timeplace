@@ -40,3 +40,5 @@ OpenCities lays one aerial photo over a whole city, so away from its middle a pi
 ## Towns made in the browser
 
 Where OpenCities has no city, `live-city.js` makes one in its format from OpenFreeMap tiles and Terrain Tiles when the page opens, and `live-landmarks.js` shapes its churches, castles, mosques, temples and town halls. It is only used where the map has the town's houses (`housed`: 500 buildings close by, and houses along 88% of the streets). Everywhere else, and when anything in it fails, the regional map with the city's own colors stays.
+
+The land heights come from a slow, far server, so the towns of the site's own places have theirs in `data/land/`. After new events or places are added, run `node scripts/build-land.mjs`, then `node scripts/build-land.mjs index`. A town without kept land still opens, only later.

@@ -21,6 +21,15 @@ const away = (q, x, y) => {
   }
   return least;
 };
+// The upright box round an outline is kept, so most questions of distance are answered without walking round it
+const frames = new WeakMap();
+const frameOf = (q) => {
+  let f = frames.get(q);
+  if (!f) { f = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i < q.length; i += 2) { const x = q[i], y = q[i + 1]; if (x < f[0]) f[0] = x; if (y < f[1]) f[1] = y; if (x > f[2]) f[2] = x; if (y > f[3]) f[3] = y; } frames.set(q, f); }
+  return f;
+};
+const beyond = (q, x, y, far) => { const f = frameOf(q); return x < f[0] - far || x > f[2] + far || y < f[1] - far || y > f[3] + far; };
+const apart = (p, q, far) => { const a = frameOf(p), b = frameOf(q); return a[0] > b[2] + far || b[0] > a[2] + far || a[1] > b[3] + far || b[1] > a[3] + far; };
 const chance = (x, y, n = 0) => { const v = Math.sin(x * 12.9898 + y * 78.233 + n * 37.719) * 43758.5453; return v - Math.floor(v); };
 const between = (v, low, high) => Math.max(low, Math.min(high, v));
 
@@ -43,6 +52,7 @@ function boxOf(q) {
 /** Gives the landmarks among `buildings` their shapes. `marks` are [x, y, kind, faith, name]. What it takes leaves `buildings` and comes back as parts, with their outlines. */
 export function shapeLandmarks({ buildings, parts, outlines, marks, country, south }) {
   const made = [], taken = new Set(), footprints = [];
+  const rings = buildings.map((o) => o.slice(2)), pieces = parts.map((p) => p.slice(10));
   let group = 50_000, one = 0;
   const stone = (x, y, list) => list[Math.floor(chance(x, y, 5) * list.length)];
   const put = (ring, top, base, roof, rise, wall, cover, look = PLAIN, turn = 0) => {
@@ -93,9 +103,10 @@ export function shapeLandmarks({ buildings, parts, outlines, marks, country, sou
   };
   const towers = (from, reach, wall, cover, kind) => { // those the map draws on their own, touching it or close by
     let found = 0;
-    buildings.forEach((o, i) => {
-      if (taken.has(i)) return;
-      const [, h, ...q] = o, b = slim(q, h);
+    buildings.forEach(([, h], i) => {
+      const q = rings[i];
+      if (taken.has(i) || apart(from, q, reach + 60)) return; // a slim tower is at most 24 long either way
+      const b = slim(q, h);
       if (!b || away(from, b.x, b.y) > reach + b.l) return;
       taken.add(i); footprints.push(q); spire(q, b, h, wall, cover, kind); found++;
     });
@@ -169,34 +180,36 @@ export function shapeLandmarks({ buildings, parts, outlines, marks, country, sou
   };
 
   const near = new Map(), cell = 200, key = (x, y) => `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
-  const index = (list, pick) => list.forEach((o, i) => { const q = pick(o); let x = 0, y = 0; for (let k = 0; k < q.length; k += 2) { x += q[k]; y += q[k + 1]; } const k = key((2 * x) / q.length, (2 * y) / q.length); near.has(k) ? near.get(k).push(i) : near.set(k, [i]); });
-  index(buildings, (o) => o.slice(2));
+  const index = (list) => list.forEach((q, i) => { let x = 0, y = 0; for (let k = 0; k < q.length; k += 2) { x += q[k]; y += q[k + 1]; } const k = key((2 * x) / q.length, (2 * y) / q.length); near.has(k) ? near.get(k).push(i) : near.set(k, [i]); });
+  index(rings);
   const gone = new Set();
   for (const [x, y, kind, faith, name = ""] of marks) {
     // A landmark that someone mapped piece by piece keeps its pieces, in stone and under real roofs
-    const whole = outlines.find((q) => inRing(q, x, y));
+    const whole = outlines.find((q) => !beyond(q, x, y, 0) && inRing(q, x, y));
     if (whole) {
       if (whole.done) continue;
       // A tile's edge can cut one outline in two, so what touches it belongs to it
       const wholes = [whole];
-      for (const a of wholes) for (const o of outlines) if (!wholes.includes(o) && o.some((v, i) => i % 2 === 0 && away(a, v, o[i + 1]) < 1.5)) wholes.push(o);
+      for (const a of wholes) for (const o of outlines) if (!wholes.includes(o) && !apart(a, o, 2) && o.some((v, i) => i % 2 === 0 && away(a, v, o[i + 1]) < 1.5)) wholes.push(o);
       for (const o of wholes) o.done = true;
-      const within = (q) => { let n = 0; for (let k = 0; k < q.length; k += 2) if (wholes.some((o) => away(o, q[k], q[k + 1]) < 1.5)) n++; return n * 2 > q.length * .7; };
+      const within = (q) => { let n = 0; for (let k = 0; k < q.length; k += 2) if (wholes.some((o) => !beyond(o, q[k], q[k + 1], 2) && away(o, q[k], q[k + 1]) < 1.5)) n++; return n * 2 > q.length * .7; };
       one = group++;
       const wall = kind === "castle" ? "#b8aa92" : "#cfc3ac", cover = SLATE.has(country) ? "#565c62" : "#8f5343";
       const piece = (q, top, base, color) => { const b = boxOf(q); if (!b) return false; const tower = top > b.w * 3.2 && b.l < 24 && b.l < b.w * 1.9, rise = tower ? b.w * 2.4 : between(b.w * .7, 2, 18); put(q, top + (tower ? rise : 0), Math.min(base, top - 1), tower ? POINT : faith === "muslim" ? FLAT : GABLE, Math.min(rise, top * .5 + (tower ? rise : 0)), color || wall, cover); if (!tower && !base && b.l > 10) { const eave = top - Math.min(rise, top * .5); windows(q, eave * .3, eave * .85); } return true; };
-      buildings.forEach(([, h, ...q], i) => { if (!taken.has(i) && within(q) && piece(q, h, 0, "")) { taken.add(i); footprints.push(q); } });
-      parts.forEach((p, i) => { const q = p.slice(10); if (!gone.has(i) && within(q) && piece(q, p[0], p[1], p[6])) gone.add(i); });
+      buildings.forEach(([, h], i) => { const q = rings[i]; if (!taken.has(i) && within(q) && piece(q, h, 0, "")) { taken.add(i); footprints.push(q); } });
+      parts.forEach((p, i) => { const q = pieces[i]; if (!gone.has(i) && within(q) && piece(q, p[0], p[1], p[6])) gone.add(i); });
       towers(whole, 50, wall, cover, LATIN.has(country) ? "low" : "usual");
       continue;
     }
     let found = -1, least = 30; // 15 meters: a mark often stands in the yard
     for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const i of near.get(key(x + a * cell, y + c * cell)) ?? []) {
-      const q = buildings[i].slice(2), d = away(q, x, y) + (area(q) < 160 ? 20 : 0);
+      const q = rings[i];
+      if (beyond(q, x, y, least)) continue;
+      const d = away(q, x, y) + (area(q) < 160 ? 20 : 0);
       if (d < least) { least = d; found = i; }
     }
     if (found < 0 || taken.has(found)) continue;
-    const [, h, ...q] = buildings[found], b = boxOf(q);
+    const h = buildings[found][1], q = rings[found], b = boxOf(q);
     if (!b || b.w < 3 || area(q) > 60_000) continue;
     taken.add(found); footprints.push(q); one = group++;
     if (kind === "town_hall") { if (h < 90) council(q, h, b); else taken.delete(found); }
@@ -208,7 +221,8 @@ export function shapeLandmarks({ buildings, parts, outlines, marks, country, sou
     else taken.delete(found);
   }
   // The gates and watchtowers of an old town: slim, tall, and never an office
-  if (OLD.has(country)) buildings.forEach(([, h, ...q], i) => {
+  if (OLD.has(country)) buildings.forEach(([, h], i) => {
+    const q = rings[i];
     if (taken.has(i) || h < 24 || h > 180 || area(q) > 1000) return;
     const b = slim(q, h, h > 90 ? 16 : 11);
     if (b) { taken.add(i); footprints.push(q); one = group++; spire(q, b, h, stone(b.x, b.y, ["#b8aa92", "#c9b897", "#a99b86"]), SLATE.has(country) ? "#565c62" : "#8f5343", "usual"); }
