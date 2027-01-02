@@ -2001,7 +2001,7 @@ input {
 .viewport.in-places:has(> .is-result-map.map-ready) .stage { transition: visibility 0s .5s; } /* until the map has come up over it */
 .stage-ghost { position: absolute; z-index: 1; pointer-events: none; }
 @media (min-width: 641px) {
-  .viewport.in-places > #local-city-stage.is-result-map { inset: 96px min(440px, 45vw) 0 0; }
+  .viewport.in-places > #local-city-stage.is-result-map { inset: 96px max(min(440px, 45vw), 364px + clamp(20px, 3vw, 40px)) 0 0; } /* never under the words */
   /* The credit keeps clear of the words */
   #local-city-stage:is(.is-result-map, .is-expanded) .sw-city-scene :is(.sw-credit-links, .sw-credit-toggle) { left: 0; right: auto; text-align: left; padding-left: clamp(16px, 3vw, 40px) !important; }
   .viewport.in-places:has(> .is-result-map.map-ready) .festival-info { max-height: calc(100dvh - clamp(20px, 4vh, 50px) - 3.8rem - 60px); }

@@ -1178,7 +1178,7 @@ async function boot() {
     const waitingForPlace = destination && !drewGlobe && (!openingReady ||
       (!announceFirstFrame && viewportEl.querySelector(".pl-page .sw-preview")));
     // nobody sees the globe under a picture that covers it
-    const covered = openingReady && viewportEl.querySelector(".pl-page.is-new");
+    const covered = openingReady && !announceFirstFrame && viewportEl.querySelector(".pl-page.is-new");
     if (!landing && (waitingForPlace || covered || streets?.isFullCityOpen() ||
         (drewGlobe && streets?.isResultMapReady()))) {
       renderFrameId = requestAnimationFrame(render);
