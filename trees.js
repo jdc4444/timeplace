@@ -23,7 +23,7 @@ export function watchScenes() {
 
 function send(job, hand = []) {
   if (!worker) {
-    worker = new Worker("./tree-finder.js?v=2028.55");
+    worker = new Worker("./tree-finder.js?v=2028.57");
     worker.onmessage = ({ data }) => { waiting.get(data.turn)?.(data); waiting.delete(data.turn); };
     worker.onerror = () => { for (const done of waiting.values()) done({ error: "No finder" }); waiting.clear(); worker = null; };
   }
@@ -46,7 +46,7 @@ function kitOf(scene) {
 }
 
 /** Keeps the trees of one city. `look` tells where the eye rests, `redraw` asks for a picture, `credit` names the map once. */
-export function keepTrees(canvas, { id, center, map, squares, guessed }, { redraw, credit, signal }) {
+export function keepTrees(canvas, { id, center, map, squares, guessed, kept }, { redraw, credit, signal }) {
   const phone = Math.min(screen.width, screen.height) < 600, REACH = phone ? 750 : 1800, [near, most, shade] = phone ? [320, 2400, 700] : [650, 4200, 1800];
   const plots = new Map(), kx = METERS * Math.cos(center[0] * RAD);
   let one = null, kit = null, started = null, at = null, busy = 0;
@@ -114,7 +114,9 @@ export function keepTrees(canvas, { id, center, map, squares, guessed }, { redra
     for (const [key, list] of groups) show(kit.near.get(key), shape(kit.near.get(key), list), "near");
     const all = shape(kit.far, trees.length ? Array.from({ length: count }, (_, i) => i) : []);
     show(kit.far, all, "far");
-    if (kit.shade) show(kit.shade, all, "shade");
+    // On a steep slope the light runs along the ground, and a flat shade would stretch up into the sky
+    const level = Array.from({ length: count }, (_, i) => i).filter((i) => Math.hypot(trees[i * 7 + 5], trees[i * 7 + 6]) < .4);
+    if (kit.shade && level.length) show(kit.shade, level.length === count ? all : shape(kit.far, level), "shade");
     const start = performance.now();
     (function grow() {
       if (signal.aborted || !plot.meshes && performance.now() - start > 50) return;
@@ -167,7 +169,7 @@ export function keepTrees(canvas, { id, center, map, squares, guessed }, { redra
         plots.set(key, { key, i, j, x: px, z: pz, wide, middle: [px, 0, pz] });
       }
       const first = [...plots.values()].filter((p) => !p.asked).sort(nearest).slice(0, 12);
-      if (first.length) send({ early: { id, center, url: map, homes: squares, plots: first.map((p) => [p.i, p.j]), sparse: phone } });
+      if (first.length) send({ early: { id, center, url: map, homes: squares, kept, plots: first.map((p) => [p.i, p.j]), sparse: phone } });
       // What lies far behind makes room
       for (const [key, p] of plots) if (Math.hypot(p.x - at[0], p.z - at[1]) > REACH * 2.6 && !guessed) drop(key, p);
       work().catch(() => {});

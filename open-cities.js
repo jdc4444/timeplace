@@ -1,14 +1,16 @@
 import { groundShapes } from "./drawn-ground.js?v=2028.34";
 import { groundPhoto, layGround, layShapes } from "./ground.js?v=2028.34";
-import { keepTrees, watchScenes } from "./trees.js?v=2028.55";
+import { keepTrees, watchScenes } from "./trees.js?v=2028.57";
 import { fillAir, watchCanvases } from "./air.js?v=2028.34";
-import { HOME, liveAt, liveShapes } from "./live-city.js?v=2028.47";
-import { orbitFromGaze } from "./landmark-camera.js?v=2028.05";
+import { HOME, listen, liveAt, liveShapes } from "./live-city.js?v=2028.57";
+import { treeless } from "./landmark-models.js?v=2028.57";
+import { orbitFromGaze } from "./landmark-camera.js?v=2028.57";
 // OpenCities (opencities.dev): real cities in fine detail, made by many hands. Where it has a spot, the
 // 3D view opens there. Code MIT, data ODbL: the credit in the corner of its map has to stay readable.
 const SITE = "https://opencities.dev";
 const EDGE = 250; // meters: this close to the end of its map there is too little around a spot
 
+listen(); // our own landmarks join the cities as they come in
 let places = null, kit = null;
 const homeOf = (id) => id.includes("/live_") ? HOME : `${SITE}/places`;
 const listed = () => places ??= fetch("./data/open-cities.json", { signal: AbortSignal.timeout(3500) }).then(r => {
@@ -273,10 +275,11 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
     // Its trees, where the map of the world's trees knows more of them than the city does
     let trees = null;
     const plant = (at) => trees?.look(at);
-    cityBackdrop(place.id).then((scene) => {
+    cityBackdrop(place.id).then(async (scene) => {
+      const kept = scene && await treeless(scene.ground.center).catch(() => []); // a landmark of our own keeps its ground
       if (!scene || leaving.signal.aborted) return;
       const { center, map, homes } = scene.ground;
-      trees = keepTrees(holder.querySelector("canvas"), { id: place.id, center, map, squares: homes, guessed: place.id.includes("/live_") }, { redraw, signal: leaving.signal, credit: () => name("Meta & WRI CC BY 4.0", "https://registry.opendata.aws/dataforgood-fb-forestsv2/") });
+      trees = keepTrees(holder.querySelector("canvas"), { id: place.id, center, map, squares: homes, guessed: place.id.includes("/live_"), kept }, { redraw, signal: leaving.signal, credit: () => name("Meta & WRI CC BY 4.0", "https://registry.opendata.aws/dataforgood-fb-forestsv2/") });
       plant(near);
     }).catch(() => {});
     return {

@@ -115,7 +115,7 @@ async function search(c, x, y) {
   const near = c.squares.filter(({ box: b }) => b[2] > box[0] && b[0] < box[2] && b[3] > box[1] && b[1] < box[3]);
   const [up, map, ...rows] = await Promise.all([heights(x, y), c.map ??= json(c.url).then(open).catch((e) => { c.map = null; throw e; }), ...near.map((s) => s.homes ??= json(s.url).then(homesOf).catch((e) => { s.homes = null; throw e; }))]);
   if (!up) return new Float32Array(0);
-  const shut = closed(map, [...map.homes, ...rows.flat()], { west, north, wide });
+  const shut = closed(map, [...map.homes, ...rows.flat(), ...c.kept], { west, north, wide });
   // A little evener than measured, so a crown has one top
   const soft = new Float32Array(SIDE * SIDE);
   for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
@@ -169,8 +169,8 @@ async function search(c, x, y) {
 
 onmessage = async ({ data }) => {
   if (data.early) {
-    const { id, center, url, homes, plots, sparse } = data.early;
-    if (!cities.has(id)) { cities.clear(); squares.clear(); cities.set(id, { center, url, sparse, squares: homes, stood: new Map(), named: new Map(), plots: new Map() }); }
+    const { id, center, url, homes, kept = [], plots, sparse } = data.early;
+    if (!cities.has(id)) { cities.clear(); squares.clear(); cities.set(id, { center, url, sparse, squares: homes, kept: kept.map(boxed(0)), stood: new Map(), named: new Map(), plots: new Map() }); }
     const c = cities.get(id);
     (c.map ??= json(url).then(open)).catch(() => { c.map = null; });
     for (const [x, y] of plots) if (!c.plots.has(`${x},${y}`)) heights(x, y).catch(() => {});
