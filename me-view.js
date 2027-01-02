@@ -12,9 +12,10 @@ import { city, cityFor } from "./nicetime.js?v=2028.74";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
 import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.79";
 import { el, openable } from "./panel.js?v=2028.79";
+import { light } from "./me-light.js?v=2028.98";
 
 const listHeader = text => el("h3", "me-section", tr(text));
-const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2028.85", import.meta.url).href });
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2028.88", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
 document.head.append(looks);
 
@@ -252,7 +253,8 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       if (typed === null) { field.querySelector("input").focus(); return; }
       if (typed !== undefined) weather.setHome(typed);
       else if (!has(q) && settles()) shown();
-      go();
+      // One question's pictures fold into the light the next one's open out of.
+      if (lights?.leave) { next.disabled = true; lights.leave().then(() => { if (box.isConnected) go(); }); } else go();
     });
     const skip = button("fi-link me-back", "Skip", go);
     const tell = () => {
@@ -263,7 +265,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     };
     foot.append(next, skip);
     // An answer that settles the question by itself needs no second press.
-    (BODY[q.id] ?? pick)(body, q, tell, go);
+    const lights = BODY[q.id] ? BODY[q.id](body, q, tell, go) : pick(body, q, tell);
     tell();
     inner.append(count, ask, body, el("p", "fi-note", DOES[q.id] ?? ""), foot);
     box.append(inner);
@@ -281,7 +283,8 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     });
     headRow.append(hint, resetBtn);
 
-    const row = el("div", "me-dots"), picture = pictured(q);
+    const row = el("div", "me-dots"), picture = pictured(q), all = [];
+    let lights = null;
     row.classList.toggle("me-photos", Boolean(picture));
     row.classList.toggle("me-many", Boolean(picture) && items.length > 9);
     row.setAttribute("role", "group");
@@ -289,25 +292,32 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     const draw = () => {
       const current = you.answer(q.id);
       resetBtn.hidden = current.length === 0;
-      [...row.children].forEach((b, i) => {
+      all.forEach((b, i) => {
         const at = current.indexOf(items[i][0]);
         b.setAttribute("aria-pressed", String(at >= 0));
         b.setAttribute("aria-label", at < 0 ? items[i][1] : `${items[i][1]}, number ${at + 1}`);
         b.querySelector(".me-num").textContent = at < 0 ? "" : at + 1;
       });
+      lights?.set();
     };
     for (const [value, name] of items) {
       const b = button("me-dot", "", () => { you.press(q.id, value); draw(); tell(); });
       if (picture) {
-        const face = el("span", "me-face");
-        face.append(picture(row.children.length), el("b", "me-num"));
-        b.append(face, el("span", "", name));
+        const face = el("span", "me-face"), words = el("span", "me-name");
+        face.append(picture(row.children.length));
+        words.append(el("b", "me-num"), name);
+        b.append(face, words);
       } else b.append(el("i", "me-num"), el("span", "", name));
       b.style.setProperty("--k", row.children.length);
       row.append(b);
+      all.push(b);
     }
     draw();
     box.append(headRow, row);
+    // Chosen, a photograph opens into its light. Where there is no light the photographs stand as they are.
+    const after = picture && you.asked().find((x, k, now) => PICTURES.has(x.id) && k > now.findIndex((y) => y.id === q.id));
+    if (picture) lights = light(row, { next: after && { src: sheet(after.id), count: after.of.length }, src: sheet(q.id), across: ACROSS, count: items.length, on: (i) => you.answer(q.id).includes(items[i][0]) });
+    return lights;
   }
   const pick = (box, q, tell) => dots(box, q, q.of, tell);
 

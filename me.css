@@ -109,31 +109,20 @@
 .me-dot[aria-pressed="true"] { color: light-dark(#000, rgb(250 250 250)); }
 .me-dot[aria-pressed="true"] i { background: light-dark(#18222f, rgb(219 219 220)); }
 
-/* His photographs in the circles. The number stands beside the picture, never on it. */
-.me-photos { gap: 1.15rem 0.45rem; }
-.me-face { position: relative; display: block; width: 76px; height: 76px; }
+/* His photographs in the circles, under glass. me-light.js draws them on one canvas behind the words; without it they stand as they are. */
+.me-photos { position: relative; gap: 1rem 0.3rem; margin-top: 1.3rem; }
+.me-lamp { position: absolute; left: -26px; top: -26px; max-width: none; pointer-events: none; }
+.me-photos .me-dot { position: relative; gap: 0.6rem; padding: 0; }
+.me-face { display: block; width: 92px; height: 92px; }
 .me-dot .me-face i { display: block; width: 100%; height: 100%; }
-.me-dot:hover .me-face i, .me-dot[aria-pressed="true"] .me-face i { background-color: light-dark(rgba(24, 34, 48, 0.13), rgb(219 219 220 / 0.13)); }
-.me-face b {
-  position: absolute;
-  right: -5px;
-  bottom: -3px;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: light-dark(#18222f, rgb(219 219 220));
-  color: light-dark(#fff, rgb(9 10 12));
-  font: 500 14px/1 var(--type);
-  font-variant-numeric: lining-nums;
-}
-.me-face b:empty { display: none; }
+.me-lit .me-face i { visibility: hidden; }
+.me-name b { font-weight: 500; font-variant-numeric: lining-nums; margin-right: 0.42em; }
+.me-name b:empty { display: none; }
 /* Many answers: four across and a little smaller, so they can be seen together. */
-.me-many { grid-template-columns: repeat(4, 1fr); gap: 0.75rem 0.3rem; }
-.me-many .me-dot { padding: 0.1rem 0; gap: 0.35rem; }
-.me-many .me-face { width: 62px; height: 62px; }
-.me-many .me-face b { width: 25px; height: 25px; font-size: 13px; }
+.me-many { grid-template-columns: repeat(4, 1fr); gap: 0.55rem 0.2rem; margin-top: 1rem; }
+.me-many .me-dot { gap: 0.4rem; }
+.me-many .me-face { width: 66px; height: 66px; }
+.me-card.is-new .me-lit .me-dot { animation: me-rise 0.5s ease backwards; animation-delay: calc(0.1s + var(--k, 0) * 30ms); }
 
 .me-home { display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.9rem; }
 .me-home .fi-link { margin-left: auto; padding: 0; border: 0; background: none; cursor: pointer; }
