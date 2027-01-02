@@ -1,4 +1,4 @@
-import { canPreload } from "./city-preload.js?v=2028.64";
+import { canPreload } from "./city-preload.js?v=2028.70";
 
 export function connectBrowser(host, at, open) {
   const title = at.venue || at.building || at.name || at.city || "this place";

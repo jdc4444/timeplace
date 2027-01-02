@@ -3,14 +3,14 @@
 // streets in view, as what really drives there: scooters and tuk-tuks in Bangkok, bicycles in Amsterdam. How many are out
 // follows the local hour. Where a city publishes its counters (live-traffic.js), and the map shows now, the streets are as
 // full and as fast as they are at this moment. If anything here fails, the plain cars stay.
-import { SHAPES, SIZE } from "./vehicles.js?v=new";
-import { readings } from "./live-traffic.js?v=new";
-import { smallStreets } from "./drawn-ground.js?v=new";
-import { sceneWith } from "./trees.js?v=new";
+import { SHAPES, SIZE } from "./vehicles.js?v=2028.70";
+import { readings } from "./live-traffic.js?v=2028.70";
+import { smallStreets } from "./drawn-ground.js?v=2028.70";
+import { sceneWith } from "./trees.js?v=2028.70";
 
 const METERS = 111320, RAD = Math.PI / 180;
 let book = null;
-const mixes = () => book ??= fetch("./data/traffic.json?v=new").then((r) => { if (!r.ok) throw new Error("No vehicle list"); return r.json(); }).catch((e) => { book = null; throw e; });
+const mixes = () => book ??= fetch("./data/traffic.json?v=2028.70").then((r) => { if (!r.ok) throw new Error("No vehicle list"); return r.json(); }).catch((e) => { book = null; throw e; });
 
 /** What drives at a spot: the city's own list within its reach, else what is usual in its country. */
 export function mixAt({ cities, countries }, country, [lat, lng]) {
