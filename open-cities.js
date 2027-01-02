@@ -1,6 +1,7 @@
 import { groundShapes } from "./drawn-ground.js?v=2028.34";
 import { groundPhoto, layGround, layShapes } from "./ground.js?v=2028.34";
 import { fillAir, watchCanvases } from "./air.js?v=2028.34";
+import { HOME, liveAt, liveShapes } from "./live-city.js?v=2028.42";
 import { orbitFromGaze } from "./landmark-camera.js?v=2028.05";
 // OpenCities (opencities.dev): real cities in fine detail, made by many hands. Where it has a spot, the
 // 3D view opens there. Code MIT, data ODbL: the credit in the corner of its map has to stay readable.
@@ -8,12 +9,11 @@ const SITE = "https://opencities.dev";
 const EDGE = 250; // meters: this close to the end of its map there is too little around a spot
 
 let places = null, kit = null;
-const listed = () => places ??= fetch("./data/open-cities.json", { signal: AbortSignal.timeout(3500) })
-  .then(r => {
-    if (!r.ok) throw new Error("City index unavailable");
-    return r.json();
-  })
-  .catch(() => { places = null; return []; });
+const homeOf = (id) => id.includes("/live_") ? HOME : `${SITE}/places`;
+const listed = () => places ??= fetch("./data/open-cities.json", { signal: AbortSignal.timeout(3500) }).then(r => {
+  if (!r.ok) throw new Error("City index unavailable");
+  return r.json();
+}).catch(() => { places = null; return []; });
 
 function loadKit() {
   watchCanvases();
@@ -26,12 +26,12 @@ let backdrop = null;
 // Keep only the camera and height hints from the manifest we already load.
 // A missing or slow manifest must not delay opening the city.
 function readScene(id, opts) {
-  const result = fetch(`${SITE}/places/${id}/place.json`, opts).then(r => {
+  const result = fetch(`${homeOf(id)}/${id}/place.json`, opts).then(r => {
     if (!r.ok) throw new Error("City metadata unavailable");
     return r.json();
   });
   const entry = backdrop = { id, scene: result.then(({ view, squares, center, photos, photoSpots, files, look, style }) => ({
-    view, ground: { id, center, photos, sharpest: photoSpots?.near, look, style, map: baseAsset({ files, squares }, id) }, squares: { spots: (squares?.spots || []).map(({ key, high }) => ({ key, high })) },
+    view, ground: { id, center, photos, sharpest: photoSpots?.near, look, style, map: liveShapes(id) ?? baseAsset({ files, squares }, id) }, squares: { spots: (squares?.spots || []).map(({ key, high }) => ({ key, high })) },
   })).catch(() => {
     if (backdrop === entry) backdrop = null;
     return null;
@@ -95,7 +95,14 @@ const inside = ([, , lat, lng, reach], at) => reach - 111195 * Math.max(Math.abs
 /** The place on OpenCities that has this spot, { id, name }, or null. */
 export async function detailedAt(at) {
   const best = (await listed()).map((p) => [inside(p, at), p]).filter(([m]) => m > EDGE).sort((a, b) => b[0] - a[0])[0];
-  return best ? { id: best[1][0], name: best[1][1], lat: best[1][2], lng: best[1][3], reach: best[1][4] } : null;
+  if (best) return { id: best[1][0], name: best[1][1], lat: best[1][2], lng: best[1][3], reach: best[1][4] };
+  // Elsewhere the city is made here, from the open map. The nearest city says which country's building colors fit.
+  let country = "xx", least = Infinity;
+  for (const [id, , lat, lng] of await listed()) {
+    const far = Math.hypot(lat - at.lat, (lng - at.lng) * Math.cos(lat * RAD));
+    if (far < least) { least = far; country = id.split("/")[0]; }
+  }
+  return liveAt({ lat: at.lat, lng: at.lng, name: at.name || at.city || "", country });
 }
 
 /** How high the sun stands at a moment, in degrees, and whether it is still rising. */
@@ -212,7 +219,7 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
         remove = mountCity(holder, {
           // Allow the provider to use a manifest we just revalidated.
           preloaded: warm?.id === place.id && warm.validated && performance.now() - warm.since < 120000,
-          place: place.id, label, onReady: ready, onError: fail, onPick: item => onPick?.(item),
+          base: homeOf(place.id), place: place.id, label, onReady: ready, onError: fail, onPick: item => onPick?.(item),
           camera,
         });
       }).catch(fail);
