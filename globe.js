@@ -1115,6 +1115,11 @@ async function boot() {
       borderOverlay,
     });
 
+    // Start the city bytes under the introduction. Leave the extra GPU
+    // layers until the picture has lifted. A tap reuses this same request.
+    if (!destination && canPreload(navigator) && !document.hidden) {
+      listings.then(() => nicetime.loadNicetime()).catch(() => {});
+    }
     // Initialize day label
     updateDayLabel(thermalDay);
 
@@ -1750,7 +1755,7 @@ function setupFestivalFireworks({
       if (p?.city && (!searchBox.value || p.city !== place?.city || p.country !== place?.country)) {
         _writeSearch(p.city);
       }
-      place = p; nicetime.mark(p); preloader.select(p);
+      place = p; nicetime.mark(p); if (!p?.guess) preloader.select(p);
     },
     pressLevel: (level) => levels.querySelectorAll(".cat-toggle").forEach((b) => b.classList.toggle("is-on", b.dataset.level === level)),
     showRows, showPage,
@@ -2103,9 +2108,11 @@ function setupFestivalFireworks({
   // What a tab changes on the globe (colors, dots, names, the place it has on a phone) comes at once. So the
   // globe as it was stays on top as a picture, and goes away over the new one, moving along with it.
   let ghost = null;
-  let transition = 0;
+  let transition = 0, movingStage, appearingStage;
   function dissolve() {
     const turn = ++transition;
+    movingStage?.cancel();
+    appearingStage?.cancel();
     const from = stage.getBoundingClientRect(), look = getComputedStyle(stage), ms = 420, ease = "cubic-bezier(.3, 0, .2, 1)";
     ghost?.remove();
     ghost = null;
@@ -2136,8 +2143,8 @@ function setupFestivalFireworks({
       const dx = to.left + to.width / 2 - from.left - from.width / 2, dy = to.top + to.height / 2 - from.top - from.height / 2;
       const moved = seen && there && Math.hypot(dx, dy) > 1;
       // A map has straight edges, so it goes first and the globe comes up after it
-      if (there && !seen) stage.animate([{ opacity: 0 }, {}], { duration: ms, delay: map ? 160 : 0, easing: "ease-out", fill: "backwards" });
-      if (moved) stage.animate([{ transform: `translate(${-dx}px, ${-dy}px)` }, { transform: "none" }], { duration: ms, easing: ease });
+      if (there && !seen) appearingStage = stage.animate([{ opacity: 0 }, {}], { duration: ms, delay: map ? 160 : 0, easing: "ease-out", fill: "backwards" });
+      if (moved) movingStage = stage.animate([{ transform: `translate(${-dx}px, ${-dy}px)` }, { transform: "none" }], { duration: ms, easing: ease });
       if (!shot) return;
       shot.animate([{}, { opacity: 0, transform: moved ? `translate(${dx}px, ${dy}px)` : "none" }], { duration: map ? (onPhone() ? 140 : 220) : ms, easing: ease, fill: "forwards" })
         .finished.catch(() => {}).then(() => { shot.remove(); if (ghost === shot) ghost = null; });
@@ -2222,7 +2229,7 @@ function setupFestivalFireworks({
       if (mode === "events") showFestivalInfo(event, { zoom: true, context });
     },
     place: () => place,
-    setPlace(p) { place = p; nicetime.mark(p); preloader.select(p); },
+    setPlace(p) { place = p; nicetime.mark(p); if (!p?.guess) preloader.select(p); },
     showRows, showPage, leaveSearch,
     scroll: forNicetime.scroll,
     zoomTo: zoomToFestival, zoomOut: zoomOutFromDetail, flyTo: forNicetime.flyTo,
@@ -2250,14 +2257,8 @@ function setupFestivalFireworks({
   function warmCity(e) {
     if (e.target.closest?.(".fi-street")) preloader.select(place, true);
   }
-  // Ahead of any intent: what every regional map needs. A phone waits for a first touch.
-  async function warmRegional() {
-    document.removeEventListener("pointerdown", warmRegional, true);
-    await opened;
-    if (canPreload(navigator) && !document.hidden) import("./local-city.js?v=2028.64").then(m => m.prepareRegional()).catch(() => {});
-  }
-  document.addEventListener("pointerdown", warmRegional, true);
-  if (matchMedia("(hover: hover)").matches) opened.then(() => setTimeout(() => (window.requestIdleCallback ?? setTimeout)(warmRegional), 1500));
+  // A tab tap or a globe drag is not a request for the ArcGIS SDK.
+  // prepareCity resolves coverage first, then warms only the selected renderer.
   document.addEventListener("pointerover", warmCity);
   document.addEventListener("focusin", warmCity);
 
@@ -5688,7 +5689,7 @@ function withoutGlobe() {
   const nothing = () => {};
   return {
     absent: true, domElement: document.createElement("canvas"), capabilities: { maxTextureSize: 8192, getMaxAnisotropy: () => 1 }, info: { programs: [] },
-    setClearColor: nothing, setPixelRatio: nothing, setSize: nothing, render: nothing, dispose: nothing, getContext: () => ({ isContextLost: () => false }),
+    setClearColor: nothing, setPixelRatio: nothing, getPixelRatio: () => 1, setDrawingBufferSize: nothing, setSize: nothing, render: nothing, dispose: nothing, getContext: () => ({ isContextLost: () => false }),
   };
 }
 

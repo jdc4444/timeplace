@@ -65,6 +65,9 @@ const homesOf = (manifest, id) => baseAsset(manifest, id) ? (manifest.squares.sp
   .map(({ key, box, steps, packed }) => ({ box, url: `${manifest.files}/squares/${manifest.squares.made}/${key}${steps ? "-steps" : packed ? "-packed" : ""}.json` })) : [];
 
 export async function prepareDetailed(at) {
+  // Leave the network and memory budget to the foreground on phones.
+  if (typeof navigator !== "undefined" && (navigator.connection?.saveData ||
+      (navigator.deviceMemory ?? 8) <= 4 || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent))) return false;
   let place;
   if (at.hint) {
     const hits = (await listed()).filter(([, name]) => name === at.hint);
@@ -116,7 +119,10 @@ export async function detailedAt(at, opening = true) {
   const best = (await listed()).map((p) => [inside(p, at), p]).filter(([m]) => m > EDGE).sort((a, b) => b[0] - a[0])[0];
   if (best) {
     const [id, name, lat, lng, reach] = best[1];
-    if (opening && typeof window !== "undefined") cityBackdrop(id).catch(() => {});
+    if (opening && typeof window !== "undefined") {
+      if (warm && !warm.validated) { warm.controller.abort(); warm = null; }
+      cityBackdrop(id).catch(() => {});
+    }
     return { id, name, lat, lng, reach };
   }
   if (!opening) return null;
