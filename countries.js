@@ -1,6 +1,6 @@
 // Country shapes: which country a point is in, and their borders and land in the colours a mode gives them.
 import * as THREE from "./vendor/three.module.js";
-import { fadeFar } from "./nicetime.js?v=2027.93";
+import { fadeFar } from "./nicetime.js?v=2028.55";
 
 // Natural Earth draws these inside the country they belong to; the city list has them on their own.
 const APART = { GF: [-55, 2, -51, 6], GP: [-62, 15.7, -60.9, 16.6], MQ: [-61.3, 14.3, -60.7, 15], RE: [55, -21.6, 56, -20.7], YT: [44.9, -13.1, 45.4, -12.5], BQ: [-68.5, 12, -68.1, 12.4] };
@@ -34,13 +34,19 @@ export function createCountries(geojson) {
   return {
     codeOf,
 
-    // The two-letter code of the country at a point, or null at sea.
+    // The two-letter code of the country at a point, or of the closest coast within its own waters (12 nautical miles), or null on the open sea.
     at(lat, lng) {
       for (const { code, rings, box } of shapes) {
         if (lng < box[0] || lng > box[2] || lat < box[1] || lat > box[3]) continue;
         if (crosses(rings[0], lng, lat) && !rings.slice(1).some((hole) => crosses(hole, lng, lat))) return code;
       }
-      return null;
+      const wide = Math.cos(lat * Math.PI / 180), reach = 22.2 / 111.3;
+      let found = null, least = reach;
+      for (const { code, rings, box } of shapes) {
+        if (lng < box[0] - reach / wide || lng > box[2] + reach / wide || lat < box[1] - reach || lat > box[3] + reach) continue;
+        for (const [x, y] of rings[0]) { const d = Math.hypot((x - lng) * wide, y - lat); if (d < least) { least = d; found = code; } }
+      }
+      return found;
     },
 
     // White land, each country washed with its colour, as a map for the globe.

@@ -1,6 +1,6 @@
 // Both “near” views use the same offline city index and accessible controls.
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { city, cityFor, findCities } from "./nicetime.js?v=2027.93";
+import { city, cityFor, findCities } from "./nicetime.js?v=2028.55";
 
 export function locationButton(onLocate) {
   const button = document.createElement("button");

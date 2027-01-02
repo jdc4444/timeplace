@@ -20,6 +20,10 @@ This does not change the design of the site. The globe softens into the page bes
 - No notes about sources or checks on visitors' pages.
 - A 3D city shows the real hour and weather there when the day is today.
 
+## Which town a place is in
+
+A place is labeled with its own town and country (`townOf` in `town.js`), or only the country when the town isn't known. Never label it with the city that happens to rank nearest: `cityFor` in `nicetime.js` always finds one, even in another country. `cityAround` says whether a place is really in a listed city, and `homeCity` gives the one to go by for weather, money and plugs.
+
 ## How a place is framed in 3D
 
 1. The place is the subject: its most telling side faces the camera, in the middle of the picture, whole, with its top clear of the edge.

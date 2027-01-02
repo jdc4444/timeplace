@@ -25,7 +25,7 @@ function valueOf(bytes) {
   each(bytes, { 1: (r) => { v = text.decode(r.bytes()); }, 2: (r) => { v = r.float(); }, 3: (r) => { v = r.double(); }, 4: (r) => { v = r.int(); }, 5: (r) => { v = r.int(); }, 6: (r) => { v = zig(r.int()); }, 7: (r) => { v = !!r.int(); } });
   return v;
 }
-function decode(bytes, wanted) {
+export function decode(bytes, wanted) {
   const out = {};
   each(bytes, { 3: (r) => {
     const layer = r.bytes(), features = [], keys = [], values = [];
@@ -106,7 +106,7 @@ const worldAt = (lat, lng, n) => [((lng + 180) / 360) * n, ((1 - Math.asinh(Math
 const spotAt = (x, y, n) => [Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) / RAD, (x / n) * 360 - 180];
 const ok = (r) => { if (!r.ok) throw new Error(`${new URL(r.url).host}: ${r.status}`); return r; };
 let source = null;
-const tileUrl = () => source ??= fetch(TILES).then(ok).then((r) => r.json()).then((d) => d.tiles[0]).catch((e) => { source = null; throw e; });
+export const tileUrl = () => source ??= fetch(TILES).then(ok).then((r) => r.json()).then((d) => d.tiles[0]).catch((e) => { source = null; throw e; });
 if (typeof document !== "undefined") (window.requestIdleCallback ?? setTimeout)(() => { keptSpots(); tileUrl().catch(() => {}); }); // its address is known by the time a town is wanted
 const WANTED = new Set(["building", "transportation", "water", "landcover", "landuse", "park", "poi"]);
 

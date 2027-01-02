@@ -1,6 +1,6 @@
 import { photosOf } from "./pictures.js?v=2028.51";
 import { t as tr } from "./app-language.js?v=2028.44";
-import { cityField, locationButton, whereIAm } from "./city-field.js?v=2028.04";
+import { cityField, locationButton, whereIAm } from "./city-field.js?v=2028.55";
 // Places: what is open, and what each press leads to.
 // Everything here comes from open data.
 import { eventsAt } from "./place-events.js?v=2028.31";
@@ -13,13 +13,14 @@ import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
 import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
-import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2028.32";
-import * as nicetime from "./nicetime.js?v=2027.93";
-import { choices } from "./nicetime-view.js?v=2028.51";
+import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2028.55";
+import * as nicetime from "./nicetime.js?v=2028.55";
+import { choices } from "./nicetime-view.js?v=2028.55";
+import { townOf } from "./town.js?v=2028.55";
 import { distance, height, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.51";
-import * as venuePage from "./place-draft.js?v=2028.51";
-import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.51";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.55";
+import * as venuePage from "./place-draft.js?v=2028.55";
+import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.55";
 
 let redraw = () => {};
 
@@ -59,7 +60,7 @@ function rankForViewer(places, origin = null) {
   const cDoc = ensurePlacesCosts();
   let cityMidUsd = null;
   if (cDoc && origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng)) {
-    const idx = nicetime.cityFor(origin);
+    const idx = nicetime.homeCity(origin);
     cityMidUsd = cityCosts(cDoc, { cityIndex: idx, cc: nicetime.codeOf(idx) })?.mid ?? null;
   }
   const distPenalty = (km) => (km <= 10 ? km * 0.85 : 8.5 + (km - 10) * 1.65);
@@ -219,13 +220,13 @@ async function acrossTheWorld(text, { type = null, subkind = null } = {}) {
   ]);
   const { results = [], anchor } = remoteRes;
   const same = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
-  const openMapped = results.filter((x) => x?.name && Number.isFinite(Number(x.lat)) && Number.isFinite(Number(x.lng)) && !(anchor && same(x.name, anchor.name))).map((x) => {
-    const lat = Number(x.lat), lng = Number(x.lng), home = nicetime.city(nicetime.cityFor({ lat, lng }));
+  const openMapped = await Promise.all(results.filter((x) => x?.name && Number.isFinite(Number(x.lat)) && Number.isFinite(Number(x.lng)) && !(anchor && same(x.name, anchor.name))).map(async (x) => {
+    const lat = Number(x.lat), lng = Number(x.lng);
     const [, label, href] = SOURCES.find(([form]) => form.test(String(x.id || ""))) ?? [];
     const kind = String(x.type || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-    return { id: String(x.id || ""), name: x.name, type: x.type || "", kind, lat, lng, km: null, city: [home.city, home.country].join(", "), summary: x.summary || "",
+    return { id: String(x.id || ""), name: x.name, type: x.type || "", kind, lat, lng, km: null, city: await townOf({ lat, lng }), summary: x.summary || "",
       credit: label ? { label, href: href(SOURCES.find(([form]) => form.test(String(x.id)))[0].exec(String(x.id))[1]) } : null };
-  });
+  }));
   const combined = [...acclaimedHits];
   for (const op of openMapped) {
     const dup = combined.some((c) => nicetime.kmBetween(c, op) < 0.45 && simple(c.name) === simple(op.name));
@@ -317,7 +318,7 @@ export function createPlacesMode(globe) {
     if (what === "anywhere") { if (parts[0]) searchWide(parts[0]); else showWorld(); return true; }
     const [lat, lng] = (parts[0] ?? "").split(",").map(Number);
     if (!parts[0] || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) return false;
-    const c = cityOf(nicetime.cityFor({ lat, lng }));
+    const c = cityOf(nicetime.homeCity({ lat, lng }));
     if (what === "nearest") {
       const origin = { ...c, lat, lng };
       if (parts[1] && parts[1] !== c.city) origin.name = parts[1].slice(0, 80);
@@ -327,10 +328,13 @@ export function createPlacesMode(globe) {
     const [, type, name, id = ""] = parts;
     if (what !== "place" || !name) return false;
     globe.leaveSearch();
-    here = c;
+    // Out in the country there is no city to measure from: the page says which town it is in, and starts from the place itself.
+    const inCity = nicetime.cityAround({ lat, lng }) >= 0;
+    here = inCity ? c : { ...c, lat, lng, name: name.slice(0, 160), alone: true };
     const feature = history.state?.hash === location.hash ? history.state.feature : undefined;
-    list = { title: frontTitle(c), places: [{ id, feature, name: name.slice(0, 160), type, kind: kindOf.get(type) ?? "", lat, lng, km: nicetime.kmBetween(c, { lat, lng }) }], from: c, again: toFront().go };
+    list = { title: frontTitle(here), places: [{ id, feature, name: name.slice(0, 160), type, kind: kindOf.get(type) ?? "", lat, lng, km: inCity ? nicetime.kmBetween(c, { lat, lng }) : null }], from: inCity ? c : null, again: toFront().go };
     open(0);
+    if (!inCity) { const [p] = list.places; townOf(p).then((town) => { p.city = town; if (list.places[0] === p && at === 0) redraw(); }); }
     return true;
   }
   const largest = (area) => (area.cities ?? nicetime.largest(area)).map(cityOf);
@@ -409,7 +413,7 @@ export function createPlacesMode(globe) {
     setTimeout(() => { if (turn === asked) globe.showPage(bigTitle(tr("Finding where you are…"))); }, 400);
     whereIAm((spot) => {
       if (mine !== asked) return;
-      showNear({ ...cityOf(nicetime.cityFor(spot)), ...spot, name: "you" }, { zoom: true, quiet: true });
+      showNear({ ...cityOf(nicetime.homeCity(spot)), ...spot, name: "you" }, { zoom: true, quiet: true });
       mine = asked;
     }, (error) => { if (mine === asked) no(error); });
     return { still: () => mine === asked, next() { mine = asked; } };
@@ -419,7 +423,7 @@ export function createPlacesMode(globe) {
   function fromMe(h, say, go) {
     say("Finding where you are…");
     whereIAm((spot) => {
-      const me = { ...cityOf(nicetime.cityFor(spot)), ...spot, name: "you" }, km = nicetime.kmBetween(me, h);
+      const me = { ...cityOf(nicetime.homeCity(spot)), ...spot, name: "you" }, km = nicetime.kmBetween(me, h);
       if (km < 60) { go(me); return; }
       const there = el("button", "nt-choice pl-go", `Go to ${me.city}`);
       there.type = "button";
@@ -443,7 +447,7 @@ export function createPlacesMode(globe) {
 
   // Without a position: the city of the connection, else home, the last city, or the city of the clock.
   async function nearestGuess() {
-    const mine = asked, there = await cityOfConnection(), home = globe.home(), city = (spot) => cityOf(nicetime.cityFor(spot));
+    const mine = asked, there = await cityOfConnection(), home = globe.home(), city = (spot) => cityOf(nicetime.homeCity(spot));
     if (mine !== asked) return null;
     const from = (c) => `Distances are from the middle of ${c.city}`;
     if (there) { const c = city(there); return { ...c, guess: true, why: `${from(c)}, where your internet connection is.` }; }
@@ -606,7 +610,7 @@ export function createPlacesMode(globe) {
     }
     async function open() {
       const same = nicetime.findCities(h.city).find((c) => c.exact && nicetime.kmBetween(cityOf(c.i), h) < 60);
-      const center = cityOf(same ? same.i : nicetime.cityFor(h));
+      const center = cityOf(same ? same.i : nicetime.homeCity(h));
       const field = input = el("input", "pl-where pl-type");
       Object.assign(field, { type: "text", autocomplete: "off", enterKeyHint: "search", placeholder: nameOf(h), size: Math.max(12, nameOf(h).length) });
       field.setAttribute("aria-label", "Start from a landmark, an address or a city");
@@ -747,7 +751,7 @@ export function createPlacesMode(globe) {
     at = k;
     address("place", `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, p.type || "-", p.name, p.id || "");
     shot.show(null);
-    globe.setPlace({ name: p.name, city: here?.city ?? list.from?.city ?? nicetime.city(nicetime.cityFor(p)).city, country: (here ?? list.from)?.country ?? nicetime.city(nicetime.cityFor(p)).country, lat: p.lat, lng: p.lng });
+    globe.setPlace({ name: p.name, city: (here?.alone ? here.name : here?.city) ?? list.from?.city ?? nicetime.city(nicetime.homeCity(p)).city, country: (here ?? list.from)?.country ?? nicetime.city(nicetime.homeCity(p)).country, lat: p.lat, lng: p.lng });
     let weather = "", looking = !details.has(keyOf(p));
     // The picture the list had comes first, at once; the others join it.
     const known = () => {
@@ -757,7 +761,7 @@ export function createPlacesMode(globe) {
     // From what is near it, back to the place itself, in the list it was opened from.
     const was = { list, here, ahead }, backHere = () => {
       ({ list, here, ahead } = was);
-      globe.write(here && here.name !== "you" ? nameOf(here) : nicetime.city(nicetime.cityFor(p)).city);
+      globe.write(here && here.name !== "you" ? nameOf(here) : nicetime.city(nicetime.homeCity(p)).city);
       showPlace(k);
     };
     const schedule = globe.schedule(), eventNow = new Date();
@@ -911,8 +915,8 @@ export function createPlacesMode(globe) {
     const began = performance.now();
     slot.hidden = true;
     if (!city) notes.append(slot);
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.51").then(async (m) => {
-      const i = nicetime.cityFor(at);
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.55").then(async (m) => {
+      const i = nicetime.homeCity(at);
       const brief = await m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
       if (city && !slot.hidden && performance.now() - began > 60) unfold(slot);
       if (book && !slot.hidden) book.show(brief?.city ?? brief?.country);
@@ -935,7 +939,7 @@ export function createPlacesMode(globe) {
     const expanded = spot && matchesInitials(spot, text);
     if (spot && Number.isFinite(Number(spot.lat)) && Number.isFinite(Number(spot.lng)) && (expanded || simple(spot.name ?? "").includes(q))) {
       const lat = Number(spot.lat), lng = Number(spot.lng);
-      return { city: { ...cityOf(nicetime.cityFor({ lat, lng })), lat, lng, name: expanded ? spot.name : text.replace(/^./, (c) => c.toUpperCase()) } };
+      return { city: { ...cityOf(nicetime.homeCity({ lat, lng })), lat, lng, name: expanded ? spot.name : text.replace(/^./, (c) => c.toUpperCase()) } };
     }
     return cities.length ? { city: cityOf(cities[0].i) } : areas.length ? { area: areas[0] } : null;
   }
@@ -946,7 +950,7 @@ export function createPlacesMode(globe) {
     if (!spot || (simple(spot.name ?? "") !== simple(what) && !matchesInitials(spot, what))) return null;
     const lat = Number(spot.lat), lng = Number(spot.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || (near && nicetime.kmBetween(near, { lat, lng }) > 60)) return null;
-    const c = cityOf(nicetime.cityFor({ lat, lng }));
+    const c = cityOf(nicetime.homeCity({ lat, lng }));
     return { name: spot.name, kind: "", lat, lng, city: c.city, country: c.country, km: near && Math.round(nicetime.kmBetween(near, { lat, lng }) * 10) / 10 };
   }
 
@@ -992,6 +996,8 @@ export function createPlacesMode(globe) {
       globe.setPlace(null);
       here = null;
       const the = kind ? null : await called(what);
+      if (mine !== asked) return;
+      if (the) the.city = await townOf(the);
       if (mine !== asked) return;
       if (the) { list = { title: "Places", places: [the], from: null, again: back.go }; open(0); return; }
       const places = await acrossTheWorld(what, { type: kind?.type ?? null, subkind });

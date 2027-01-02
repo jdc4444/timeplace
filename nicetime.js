@@ -396,11 +396,12 @@ export function kmBetween(a, b) {
 // The city a place is in: the same name nearby if there is one, else the city with the
 // strongest pull (people over distance squared), so an opera house in the ninth
 // arrondissement is in Paris, while one in Versailles stays in Versailles.
-export function cityFor(place) {
+export function cityFor(place, code = null) {
   plainNames ??= data.names.map(plain);
   const want = cityKey(place.city);
   let named = -1, namedKm = 150, home = 0, pull = 0;
   for (let i = 0; i < data.n; i++) {
+    if (code && codeOf(i) !== code) continue;
     const kmNorth = Math.abs(data.lat[i] - place.lat) * 111;
     if ((!want || kmNorth > namedKm) && data.pop[i] / kmNorth ** 2 < pull) continue;
     const km = kmBetween(place, { lat: data.lat[i], lng: data.lng[i] });
@@ -411,15 +412,34 @@ export function cityFor(place) {
   return named >= 0 ? named : home;
 }
 
+// Which country a spot is in, once the globe has read the borders.
+let countryAt = () => null;
+export const knowCountries = (at) => { countryAt = at; };
+export const countryOf = (place) => countryAt(place.lat, place.lng);
+
+// How far a city reaches from its middle, in km, if people live in it as densely as in an ordinary built-up area.
+const reachOf = (i) => Math.sqrt(data.pop[i] / (Math.PI * 2000)) + 1;
+// The listed city a place is really in, or -1. A great city has no claim on a place far outside it, nor across a border.
+export function cityAround(place) {
+  const code = countryOf(place), i = cityFor(place, code);
+  if (place.city && plainNames[i] === cityKey(place.city)) return i;
+  return kmBetween(place, { lat: data.lat[i], lng: data.lng[i] }) <= reachOf(i) && (!code || code === codeOf(i)) ? i : -1;
+}
+// The city to go by for a place: the one it is in, or else the closest one in its country.
+export function homeCity(place) {
+  const i = cityAround(place);
+  return i >= 0 ? i : closestCity(place, countryOf(place));
+}
+
 // The closest city, whatever its size: for the weather of a small place that isn't in the list itself.
-export function closestCity(place) {
-  let best = 0, least = Infinity;
+export function closestCity(place, code = null) {
+  let best = -1, least = Infinity;
   for (let i = 0; i < data.n; i++) {
-    if (Math.abs(data.lat[i] - place.lat) * 111 > least) continue;
+    if (Math.abs(data.lat[i] - place.lat) * 111 > least || (code && codeOf(i) !== code)) continue;
     const km = kmBetween(place, { lat: data.lat[i], lng: data.lng[i] });
     if (km < least) { best = i; least = km; }
   }
-  return best;
+  return best < 0 ? (code ? closestCity(place) : 0) : best;
 }
 
 export function bigCities() {
