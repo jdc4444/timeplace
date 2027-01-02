@@ -69,21 +69,21 @@
     <script async type="module" src="./city-preload.js?v=2028.87"></script>
     <script async type="module" src="./globe-assets.js?v=2028.87"></script>
     <link rel="modulepreload" href="./vendor/three.module.js" />
-    <link rel="modulepreload" href="./globe.js?v=2028.89" />
-    <link rel="modulepreload" href="./places-view.js?v=2028.89" />
+    <link rel="modulepreload" href="./globe.js?v=2028.90" />
+    <link rel="modulepreload" href="./places-view.js?v=2028.90" />
     <!-- Start the deeper import chains with the globe instead of waiting
          for each parent to be delivered and parsed. -->
     <link rel="modulepreload" href="./search.js?v=2028.31" />
-    <link rel="modulepreload" href="./places-mode.js?v=2028.89" />
-    <link rel="modulepreload" href="./place-draft.js?v=2028.89" />
+    <link rel="modulepreload" href="./places-mode.js?v=2028.90" />
+    <link rel="modulepreload" href="./place-draft.js?v=2028.90" />
     <link rel="modulepreload" href="./travel-guide.js?v=2027.74" />
-    <link rel="modulepreload" href="./reviews.js?v=2028.89" />
+    <link rel="modulepreload" href="./reviews.js?v=2028.90" />
     <link rel="modulepreload" href="./thermal-layer.js?v=2027.93" />
     <link rel="modulepreload" href="./festival-labels.js?v=2028.31" />
     <link rel="modulepreload" href="./nicetime.js?v=2028.74" />
     <link rel="modulepreload" href="./weather.js?v=2027.84" />
     <link rel="preload" href="./fonts/raleway-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=2028.89" />
+    <link rel="stylesheet" href="./styles.css?v=2028.90" />
     <link rel="stylesheet" href="./phone-nav.css?v=2028.51">
   </head>
   <body>
@@ -191,12 +191,15 @@
           const light = pictures && !reduced && window.OffscreenCanvas ? (() => {
             try {
               const lamp = Object.assign(document.createElement("canvas"), { className: "opening-light" }), small = Math.min(screen.width, screen.height) < 600, sharp = Math.min(devicePixelRatio || 1, small ? 1.6 : 1.5);
-              lamp.width = Math.round(innerWidth * sharp); lamp.height = Math.round(innerHeight * sharp); lamp.style.visibility = "hidden";
-              const sheet = lamp.transferControlToOffscreen(), beside = new Worker("./opening-light.js?v=2028.89", { type: "module" }), known = new Set(), waiting = new Map(), looks = new Set();
+              lamp.width = lamp.height = 1; lamp.style.visibility = "hidden";
+              const sheet = lamp.transferControlToOffscreen(), beside = new Worker("./opening-light.js?v=2028.90", { type: "module" }), known = new Set(), waiting = new Map(), looks = new Set();
               beside.onmessage = ({ data }) => { if (data.knows) { known.add(data.knows); for (const look of [...looks]) look(); } else waiting.get(data.id)?.(data); };
               beside.onerror = () => known.clear();
               beside.postMessage({ canvas: sheet, small, open: document.documentElement.dataset.look !== "dark" }, [sheet]);
-              const size = innerWidth + "x" + innerHeight;
+              // Safari, just started, runs this before its window has a size, and its bars change it once more. The light follows.
+              let size = "";
+              const here = () => innerWidth + "x" + innerHeight, fit = () => { if (!innerWidth || !innerHeight || size === here()) return; size = here(); known.clear(); beside.postMessage({ size: [Math.round(innerWidth * sharp), Math.round(innerHeight * sharp)] }); };
+              fit(); addEventListener("resize", fit);
               let id = 0;
               // The canvas stands in for the picture from its first moment to its last. after() puts the next picture in its place.
               const go = (ask, after) => new Promise((ok) => {
@@ -209,10 +212,10 @@
                 beside.postMessage({ ...ask, id: mine });
               });
               return {
-                lamp, learn: (src) => beside.postMessage({ learn: { src, url: new URL("./pictures/" + src + ".webp", location.href).href } }),
+                lamp, learn: (src) => { fit(); beside.postMessage({ learn: { src, url: new URL("./pictures/" + src + ".webp", location.href).href } }); },
                 // Whether it has these pictures, or has them within a moment
-                knows: (ms, ...list) => new Promise((ok) => { const has = () => size === innerWidth + "x" + innerHeight && list.every((src) => known.has(src)), look = () => { if (has()) say(true); }, say = (yes) => { clearTimeout(limit); looks.delete(look); ok(yes); }, limit = setTimeout(() => say(has()), ms); looks.add(look); look(); }),
-                turn: (a, b, after) => go({ turn: [a, b] }, after), leave: (a) => go({ leave: a }), end: () => beside.terminate(),
+                knows: (ms, ...list) => new Promise((ok) => { fit(); const has = () => size === here() && list.every((src) => known.has(src)), look = () => { if (has()) say(true); }, say = (yes) => { clearTimeout(limit); looks.delete(look); ok(yes); }, limit = setTimeout(() => say(has()), ms); looks.add(look); look(); }),
+                turn: (a, b, after) => go({ turn: [a, b] }, after), leave: (a) => go({ leave: a }), end: () => { removeEventListener("resize", fit); beside.terminate(); },
               };
             } catch { return null; }
           })() : null;
@@ -431,6 +434,6 @@
       </div>
 
     </main>
-    <script type="module" src="./globe.js?v=2028.89"></script>
+    <script type="module" src="./globe.js?v=2028.90"></script>
   </body>
 </html>

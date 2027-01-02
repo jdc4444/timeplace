@@ -19,7 +19,7 @@ function reel(films) {
   const cut = (to) => { const was = all[n]; n = to; all.forEach((v, i) => v.classList.toggle("is-on", i === n)); if (was !== all[n]) { was.pause(); was.currentTime = 0; } };
   const awake = new Set([all[0]]), wake = (v) => { if (awake.has(v)) return; awake.add(v); v.preload = "auto"; v.play().then(() => setTimeout(() => { if (v !== all[n] && v !== light?.next) { v.pause(); v.currentTime = 0; } }, 180), () => {}); }; // Safari loads a film only when it is to play, and needs a moment to start it, so that happens out of sight. One that the light has asked for by then goes on
   all.forEach((v, i) => { if (i) v.preload = "none"; v.onplaying = () => { if (v === all[n]) wake(all[(i + 1) % all.length]); }; v.onended = () => { if (light?.busy) return; const to = (i + 1) % all.length; all[to].play().then(() => cut(to), () => {}); }; }); // the last picture stays until the next film runs
-  let light = null; if (!calm.matches) import("./light-reel.js?v=2028.89").then((m) => { light = m.lightReel({ box, all, on: () => n, cut, sits: (i) => ({ x: films[i].x, y: films[i].y }) }); if (!all[n].paused) light?.play(); }).catch(() => {}); // the light from one film to the next
+  let light = null; if (!calm.matches) import("./light-reel.js?v=2028.90").then((m) => { light = m.lightReel({ box, all, on: () => n, cut, sits: (i) => ({ x: films[i].x, y: films[i].y }) }); if (!all[n].paused) light?.play(); }).catch(() => {}); // the light from one film to the next
   Object.assign(box, { play: () => { light?.play(); return all[n].play(); }, pause: () => { light?.rest(); all.forEach((v) => v.pause()); }, now: () => films[n], cue: (p) => cut(films.indexOf(p)) });
   box.append(...all); cut(0); seen.observe(box); return box;
 }
@@ -60,9 +60,9 @@ export function photosOf(at) {
 
 // ── One picture on the whole screen, the others beside it: swipe, press an edge, or use the arrow keys.
 const room = el("div", "his-room"), gallery = el("div", "his-gallery"), leave = el("button", "his-leave", { type: "button" }), lamp = el("canvas", "his-light"), still_ = el("canvas", "his-light"); room.hidden = true; lamp.hidden = true; still_.hidden = true; room.append(gallery, still_, lamp, leave);
-const between = (what) => (calm.matches ? null : import("./light-room.js?v=2028.89").then((m) => m.lightBetween({ gallery, lamp, still: still_, ...what })).catch(() => null)); // the light from one picture to the next
+const between = (what) => (calm.matches ? null : import("./light-room.js?v=2028.90").then((m) => m.lightBetween({ gallery, lamp, still: still_, ...what })).catch(() => null)); // the light from one picture to the next
 room.setAttribute("role", "dialog"); room.setAttribute("aria-modal", "true"); gallery.tabIndex = -1;
-let back = null, turn = null;
+let back = null, turn = null, arrived = null;
 const rectOf = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, whole = () => [0, 0, view.clientWidth, view.clientHeight];
 // A picture fills the screen when little of it is lost that way. Otherwise all of it is shown.
 const fills = (p) => { const k = (p.w / p.h) / (view.clientWidth / view.clientHeight); return k > .68 && k < 1.5; };
@@ -79,7 +79,7 @@ async function enter(place, list, n, strip) {
     else if (close && !film && e.loading === "lazy" && !e.complete) e.replaceWith(still(p));
     else if (!close && film) { seen.unobserve(e); e.pause(); e.replaceWith(still(p)); e.removeAttribute("src"); e.load(); }
   });
-  turn = (d) => { const to = (at() + d + list.length) % list.length; light ? light.go(at(), to) : gallery.scrollTo({ left: gallery.clientWidth * to, behavior: calm.matches ? "auto" : "smooth" }); };
+  turn = (d) => { arrived?.(); const to = (at() + d + list.length) % list.length; light ? light.go(at(), to) : gallery.scrollTo({ left: gallery.clientWidth * to, behavior: calm.matches ? "auto" : "smooth" }); };
   leave.textContent = place.name; leave.append(el("span", "", { textContent: "×", ariaHidden: "true" })); leave.setAttribute("aria-label", `Back to ${place.name}`); room.setAttribute("aria-label", `Photographs of ${place.name}`);
   back = async () => {
     back = null; const i = at(), shot = shots[i]; light?.end(); light = null; ended = true; if (!shot.isConnected) { room.hidden = true; gallery.replaceChildren(); return; }
@@ -89,7 +89,10 @@ async function enter(place, list, n, strip) {
   };
   const node = el("div", "his-carry"), first = still(list[n], true); node.append(first, still(list[n])); await Promise.race([first.decode().catch(() => {}), new Promise((ok) => setTimeout(ok, 250))]); if (!shots[n].isConnected) return; shots[n].classList.add("is-away"); for (const b of strip.children) b.reel?.pause(); // the picture is ready before its place is left empty
   const ok = await fly(node, from, [() => standsAt(list[n]), calm.matches ? 1 : 800]); shots[n].classList.remove("is-away"); if (!ok) return;
-  gallery.replaceChildren(...figures); room.hidden = false; gallery.scrollLeft = gallery.clientWidth * n; let on = n; gallery.onscroll = () => { if (ended) return; write(); if (light) light.follow(); else if (on !== at()) near(on = at()); }; write(); between({ figures, at, near, sits: (i) => ({ all: !fills(list[i]), x: list[i].x, y: list[i].y }), ink: (d) => { if (d !== dark) { dark = d; write(); } } })?.then((x) => { if (ended) x?.end(); else light = x; }); gallery.focus({ preventScroll: true }); setTimeout(land, 80);
+  gallery.replaceChildren(...figures); room.hidden = false; gallery.scrollLeft = gallery.clientWidth * n; let on = n; gallery.onscroll = () => { if (ended) return; if (Math.abs(gallery.scrollLeft - gallery.clientWidth * n) > 2) arrived?.(); write(); if (light) light.follow(); else if (on !== at()) near(on = at()); }; write(); between({ figures, at, near, sits: (i) => ({ all: !fills(list[i]), x: list[i].x, y: list[i].y }), ink: (d) => { if (d !== dark) { dark = d; write(); } } })?.then((x) => { if (ended) x?.end(); else light = x; }); gallery.focus({ preventScroll: true });
+  // The picture that flew here stays until the one under it has drawn. On a slow line that takes longer than a blink.
+  const film = figures[n].firstChild, id = flying, drawn = film.tagName !== "VIDEO" ? film.decode().catch(() => {}) : new Promise((ok) => film.requestVideoFrameCallback ? film.requestVideoFrameCallback(ok) : film.addEventListener("timeupdate", ok, { once: true }));
+  const mine = arrived = () => { arrived = null; if (id === flying) land(); }; Promise.race([drawn, new Promise((ok) => setTimeout(ok, 1500))]).then(() => setTimeout(() => { if (arrived === mine) mine(); }, 80));
 }
 leave.onclick = () => back?.();
 gallery.onclick = (e) => turn?.(e.clientX < view.clientWidth * .3 ? -1 : 1);
@@ -110,6 +113,6 @@ async function fly(node, from, ...legs) {
 }
 const land = () => { flight.hidden = true; flight.replaceChildren(); };
 view.append(room);
-export const ready = fetch("./pictures/places.json?v=2028.89").then((r) => r.json()).then((d) => {
+export const ready = fetch("./pictures/places.json?v=2028.90").then((r) => r.json()).then((d) => {
   all = d;
 }).catch(() => {});
