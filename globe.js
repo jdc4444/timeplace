@@ -28,7 +28,7 @@ import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weat
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay, eventScene } from "./events.js?v=2027.84";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2028.31";
 import { eventArticle } from "./event-wiki.js?v=2028.39";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.39";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=look3";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.84";
 import { tileRelief } from "./relief-tiles.js?v=2027.93";
 import { breaths, createClouds } from "./clouds.js?v=2028.08";
@@ -43,7 +43,7 @@ import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.39";
 import { heart } from "./nicetime-view.js?v=2028.39";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.39";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=look3";
 import {
   besideParent,
   parentEvent,
@@ -1914,7 +1914,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.39"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=look3"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };

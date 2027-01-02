@@ -4,7 +4,7 @@ import { cityField, NOT_PLACED, whichCity } from "./city-field.js?v=2028.04";
 // The globe itself comes in as `globe`, so this file never touches the camera or the scene.
 import * as nicetime from "./nicetime.js?v=2027.93";
 import { areaRow, charts, choices, niceRow, pageHead, prefsView, withHeart, yearBars, yearTable } from "./nicetime-view.js?v=2028.39";
-import { anticipateMap, listHeader, monthName, note, openable, textRow } from "./panel.js?v=2028.39";
+import { anticipateMap, listHeader, monthName, note, openable, textRow } from "./panel.js?v=look3";
 import { units } from "./units.js?v=2027.84";
 
 const KEEP = "small-world.nicetime";

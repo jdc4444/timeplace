@@ -7,7 +7,7 @@ import { kindOf, KINDS as PLACES, loadKinds, ratePlanCity, sayPlaces } from "./p
 import { cityField } from "./city-field.js?v=2028.04";
 import { choices, scoreBar } from "./nicetime-view.js?v=2028.39";
 import { degrees, distance, within } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable } from "./panel.js?v=2028.39";
+import { el, listHeader, note, openable } from "./panel.js?v=look3";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2027.93";
 import { formatVisaShort, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";

@@ -17,7 +17,7 @@ import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wik
 import * as nicetime from "./nicetime.js?v=2027.93";
 import { choices } from "./nicetime-view.js?v=2028.39";
 import { distance, height, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.39";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=look3";
 import * as venuePage from "./place-draft.js?v=2028.39";
 import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.39";
 
