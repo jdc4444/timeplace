@@ -19,9 +19,7 @@ jobs:
       - name: Check the order of search results
         run: node .github/check-order.mjs
       - name: Check The World's visual replay
-        env:
-          PREVIOUS_RELEASE: ${{ github.event.before }}
-        run: python3 .github/check-world-visual.py verify "$PREVIOUS_RELEASE" "$GITHUB_SHA"
+        run: python3 .github/check-world-visual.py verify "$GITHUB_SHA"
       # Each release in its own folder: see the script
       - name: Put this release in its own folder
         run: node .github/pack-release.mjs
