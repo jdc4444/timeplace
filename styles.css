@@ -807,7 +807,7 @@ summary {
   min-height: 36px;
   list-style: none;
   font: 400 13px/1.4 var(--type);
-  color: rgba(24, 34, 48, 0.78);
+  color: light-dark(rgba(24, 34, 48, 0.78), rgb(219 219 220 / 0.78));
   text-decoration: none;
   cursor: pointer;
   pointer-events: auto;
@@ -825,8 +825,8 @@ summary::after {
   transform: rotate(45deg);
 }
 details[open] > summary::after { margin-top: 3px; transform: rotate(225deg); }
-@media (hover: hover) { summary:hover { color: #000; } }
-summary:focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
+@media (hover: hover) { summary:hover { color: light-dark(#000, #fff); } }
+summary:focus-visible { outline: 2px solid light-dark(rgba(24, 36, 52, 0.55), rgb(219 219 220 / 0.55)); outline-offset: 2px; border-radius: 4px; }
 @media (max-width: 640px) { summary { min-height: 44px; } }
 
 .nt-year + .nt-table { margin-top: -0.35rem; }
@@ -2111,9 +2111,3 @@ html[data-look="dark"] :is(.viewport, .opening)::before { background: none; }
   .fi-top-entry:has(> .row-picture) { content-visibility: visible; }
   .his-leave { left: 16px; top: calc(14px + env(safe-area-inset-top, 0px)); }
 }
-
-/* Safari draws the folding arrow as an emoji: a plain drawn one instead. */
-summary { list-style: none; }
-summary::-webkit-details-marker { display: none; }
-summary::before { content: ""; display: inline-block; width: .5em; height: .56em; margin-right: .5em; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); transition: rotate .2s; }
-details[open] > summary::before { rotate: 90deg; }
