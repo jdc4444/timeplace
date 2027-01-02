@@ -99,9 +99,11 @@ async function fly(node, from, ...legs) {
   return true;
 }
 const land = () => { flight.hidden = true; flight.replaceChildren(); };
-new MutationObserver((_, me) => {
+new MutationObserver(async (_, me) => {
   if (view.inert) return; me.disconnect(); if (flight.hidden) return;
-  const lift = flight.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm.matches ? 1 : 700, easing: "ease", fill: "forwards" });
+  await flight.calm; // index.html says when the app draws evenly
+  if (flying) return;
+  const lift = flight.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm.matches ? 1 : 900, easing: "ease-in-out", fill: "forwards" });
   lift.finished.then(() => { if (!flying) land(); lift.cancel(); });
 }).observe(view, { attributeFilter: ["inert"] });
 

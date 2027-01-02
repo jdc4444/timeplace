@@ -60,15 +60,15 @@
     <script async type="module" src="./city-preload.js?v=2028.64"></script>
     <script async type="module" src="./globe-assets.js?v=2028.64"></script>
     <link rel="modulepreload" href="./vendor/three.module.js" />
-    <link rel="modulepreload" href="./globe.js?v=2028.64" />
-    <link rel="modulepreload" href="./places-view.js?v=2028.64" />
+    <link rel="modulepreload" href="./globe.js?v=2028.69" />
+    <link rel="modulepreload" href="./places-view.js?v=2028.68" />
     <!-- Start the deeper import chains with the globe instead of waiting
          for each parent to be delivered and parsed. -->
     <link rel="modulepreload" href="./search.js?v=2028.31" />
-    <link rel="modulepreload" href="./places-mode.js?v=2028.64" />
-    <link rel="modulepreload" href="./place-draft.js?v=2028.64" />
+    <link rel="modulepreload" href="./places-mode.js?v=2028.68" />
+    <link rel="modulepreload" href="./place-draft.js?v=2028.68" />
     <link rel="modulepreload" href="./travel-guide.js?v=2027.74" />
-    <link rel="modulepreload" href="./reviews.js?v=2028.64" />
+    <link rel="modulepreload" href="./reviews.js?v=2028.68" />
     <link rel="modulepreload" href="./thermal-layer.js?v=2027.93" />
     <link rel="modulepreload" href="./festival-labels.js?v=2028.31" />
     <link rel="modulepreload" href="./nicetime.js?v=2028.59" />
@@ -162,21 +162,38 @@
           const started = [];
           hint.textContent = destination ? "Search places" : search;
           const began = performance.now();
-          const beat = 1500;
+          const beat = pictures ? 1900 : 1500;
           const interactions = new AbortController();
-          let ready = false, complete = !firstVisit, closing = false;
+          let ready = false, complete = !firstVisit, closing = false, pressed = false;
           function reveal() {
             if (!ready || !complete || closing) return;
             closing = true;
             interactions.abort();
             done.disconnect();
             root.inert = false;
-            example.classList.add("is-leaving");
+            // The app does its heaviest work as it appears. The picture stays until it draws evenly, then lifts. A press doesn't wait.
+            flight.calm = !pictures || pressed || reduced ? Promise.resolve() : new Promise((go) => {
+              const until = performance.now() + 1800;
+              let last = performance.now(), even = 0;
+              const look = (now) => {
+                even = now - last < 26 ? even + 1 : 0;
+                last = now;
+                even > 14 || now > until ? go() : requestAnimationFrame(look);
+              };
+              requestAnimationFrame(look);
+            });
+            flight.calm.then(() => {
+              example.classList.add("is-leaving");
+              setTimeout(() => example.remove(), reduced ? 0 : 380);
+            });
             const shown = pictures ? queue.slice(0, Math.max(1, started.filter((t) => t <= performance.now()).length)) : queue.slice(0, 1 + Math.floor((performance.now() - began) / beat));
             if (!destination && !pictures) hint.textContent = shown.at(-1);
             // No new one starts while the cover fades
-            for (const turn of [...example.getAnimations({subtree: true}), ...flight.getAnimations({subtree: true})]) if (turn.effect.target !== example) turn.pause();
-            setTimeout(() => example.remove(), reduced ? 0 : 380);
+            for (const turn of [...example.getAnimations({subtree: true}), ...flight.getAnimations({subtree: true})]) {
+              if (turn.effect.target === example) continue;
+              if (!pictures) turn.pause();
+              else if (turn.currentTime < (turn.effect.getTiming().delay || 0)) turn.cancel();
+            }
             if (!destination && !root.classList.contains("is-unavailable")) {
               try { localStorage.setItem(seen, [...past.filter(text => (age.has(text) || pictures?.has(text)) && !shown.includes(text)), ...shown].join("|")); } catch {}
             }
@@ -192,7 +209,7 @@
           root.inert = true;
           for (const event of ["pointerdown", "keydown", "wheel"]) {
             document.addEventListener(event, () => {
-              complete = true;
+              complete = pressed = true;
               reveal();
             }, {capture: true, passive: true, signal: interactions.signal});
           }
@@ -214,15 +231,16 @@
               const small = i ? null : shotOf("-s"), shot = shotOf("");
               if (small) { small.decoding = "sync"; small.onload = () => { small.style.opacity = ""; }; small.style.opacity = shot.style.opacity = 0; flight.append(small, shot); }
               try { await shot.decode(); } catch { shot.remove(); continue; }
-              shot.style.opacity = "";
+              shot.style.opacity = i ? 0 : ""; // unseen until its turn
               if (closing) return;
               if (!i) { free = performance.now() + beat; continue; }
-              const now = performance.now(), start = Math.max(free, now), delay = start - now, soft = {duration: reduced ? 1 : 260, delay, fill: "both"};
+              const now = performance.now(), start = Math.max(free, now), delay = start - now, slow = (duration, late = 0) => ({duration: reduced ? 1 : duration, delay: delay + (reduced ? 0 : late), easing: "ease-in-out", fill: "both"});
               flight.append(shot);
-              shot.animate([{opacity: 0}, {opacity: 1}], soft);
+              // One picture melts into the next. The words go first and the new ones come last, so two are never on top of each other.
+              shot.animate([{opacity: 0}, {opacity: 1}], slow(900));
               const next = say(text);
-              next.animate([{opacity: 0}, {opacity: 1}], soft);
-              before.animate([{opacity: 1}, {opacity: 0}], {duration: 1, delay, fill: "forwards"});
+              next.animate([{opacity: 0}, {opacity: 1}], slow(450, 450));
+              before.animate([{opacity: 1}, {opacity: 0}], {...slow(350), fill: "forwards"});
               before = next; started.push(start);
               free = start + beat;
             }
@@ -304,6 +322,6 @@
       </div>
 
     </main>
-    <script type="module" src="./globe.js?v=2028.64"></script>
+    <script type="module" src="./globe.js?v=2028.69"></script>
   </body>
 </html>

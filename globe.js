@@ -1,4 +1,4 @@
-import "./pictures.js?v=2028.61";
+import "./pictures.js?v=2028.68";
 import { atNight, nightSkin } from "./light.js?v=2028.51";
 import { language, locale, t as tr } from "./app-language.js?v=2028.44";
 import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.25";
@@ -27,23 +27,23 @@ import {
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay, eventScene } from "./events.js?v=2027.84";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2028.31";
-import { eventArticle } from "./event-wiki.js?v=2028.64";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.64";
+import { eventArticle } from "./event-wiki.js?v=2028.68";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.68";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.84";
 import { tileRelief } from "./relief-tiles.js?v=2027.93";
 import { breaths, createClouds } from "./clouds.js?v=2028.08";
-import { setupSheet, setupSources } from "./sources.js?v=2028.64";
+import { setupSheet, setupSources } from "./sources.js?v=2028.68";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2028.03";
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2028.59";
 import { asksWhere, opensPlan, readQuestion, readWish } from "./go.js?v=2028.59";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2028.59";
 import * as nicetime from "./nicetime.js?v=2028.59";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.64";
-import { heart } from "./nicetime-view.js?v=2028.64";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.68";
+import { heart } from "./nicetime-view.js?v=2028.68";
 import { wholeLines } from "./whole-lines.js?v=2028.53";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.64";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.68";
 import {
   besideParent,
   parentEvent,
@@ -74,6 +74,11 @@ import { suggestCity, parseSearchQuery, searchFestivals, autoCapitalize, SEARCH_
 
 // Module-level flag: suppresses controls.update() during zoom animations
 let _zoomAnimating = false;
+// What only gets the app ready for later waits until the opening picture has lifted: it would make it stutter.
+const opened = new Promise((go) => {
+  const look = () => (document.querySelector(".opening, .viewport.is-loading") || document.querySelector(".his-flight")?.hidden === false ? setTimeout(look, 250) : setTimeout(go, 300));
+  look();
+});
 
 const RADIUS = 1.2;
 const AUTO_SPIN_SPEED = 0.012;
@@ -1055,7 +1060,7 @@ async function boot() {
       showClouds();
       readyModes?.().then(() => renderer.compileAsync(scene, camera)).catch((error) => console.warn("Weather waits for its press:", error.message));
     };
-    setTimeout(ahead, 400);
+    opened.then(ahead);
     globeMaterialRef = globeMaterial;
     nightSkin(globeMaterial);
     shellMaterialRef = sheenShell.material;
@@ -1576,10 +1581,9 @@ function setupFestivalFireworks({
       const warmTabs = () => {
         if (document.hidden || mode !== "events") return;
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
-          import("./plan-mode.js?v=2028.64"), import("./trip-line.js?v=2027.48")]);
+          import("./plan-mode.js?v=2028.68"), import("./trip-line.js?v=2027.48")]);
       };
-      if (window.requestIdleCallback) window.requestIdleCallback(warmTabs, { timeout: 1500 });
-      else setTimeout(warmTabs, 600);
+      opened.then(() => (window.requestIdleCallback ? window.requestIdleCallback(warmTabs, { timeout: 1500 }) : setTimeout(warmTabs, 600)));
     }
     if (pressedEarly && pressedEarly !== mode) {
       const run = typedEarly;
@@ -1774,7 +1778,7 @@ function setupFestivalFireworks({
   let plan = null, tripLine = null;
   let planning = null;
   const makePlan = () => planning ??= (async () => {
-    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.64"), import("./trip-line.js?v=2027.48")]);
+    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.68"), import("./trip-line.js?v=2027.48")]);
     tripLine ??= createTripLine(globeGroup);
     plan = await createPlanMode(forPlan);
   })().catch((error) => { planning = null; throw error; });
@@ -1921,7 +1925,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.64"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.68"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -2239,12 +2243,13 @@ function setupFestivalFireworks({
     if (e.target.closest?.(".fi-street")) preloader.select(place, true);
   }
   // Ahead of any intent: what every regional map needs. A phone waits for a first touch.
-  function warmRegional() {
+  async function warmRegional() {
     document.removeEventListener("pointerdown", warmRegional, true);
+    await opened;
     if (canPreload(navigator) && !document.hidden) import("./local-city.js?v=2028.64").then(m => m.prepareRegional()).catch(() => {});
   }
   document.addEventListener("pointerdown", warmRegional, true);
-  if (matchMedia("(hover: hover)").matches) setTimeout(() => (window.requestIdleCallback ?? setTimeout)(warmRegional), 2500);
+  if (matchMedia("(hover: hover)").matches) opened.then(() => setTimeout(() => (window.requestIdleCallback ?? setTimeout)(warmRegional), 1500));
   document.addEventListener("pointerover", warmCity);
   document.addEventListener("focusin", warmCity);
 
