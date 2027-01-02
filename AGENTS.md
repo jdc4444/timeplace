@@ -34,6 +34,10 @@ The 167 landmarks have a chosen view each in `landmark-camera.js`. Listed venues
 
 OpenCities lays one aerial photo over a whole city, so away from its middle a pixel is 3 to 6 meters wide. `ground.js` gives the land within 280 m of the place its own sharp photo: the country's open survey, or `data/ground/` for listed US places (USDA NAIP, public domain, 30 to 60 cm a pixel; the fourth channel says how much grows there, from infrared). Keep those files at full detail and compress them once, from the original. Grass gets a natural green and fine blades, paving keeps its own pattern, and tree shade printed on lawns is lifted. Elsewhere the smear is evened and gets a fine grain. The photo fades in after the city has opened and must never delay it. Each survey is named in the map's credit.
 
+## Trees in 3D
+
+OpenCities knows only the trees a city has listed, often a few street trees, so woods and parks lay flat in the aerial photo. `trees.js` stands the missing ones up, anywhere on Earth, from the open map of tree heights by Meta & WRI (CC BY 4.0, about 1.2 m a point; the copy at Source Cooperative, because browsers may read it). `tree-finder.js` does the work beside the page: each treetop in the heights becomes one tree of that height, never in water, on a street, a pitch or a roof, and never where a listed tree already stands. They use the city's own tree models, so sun, night, rain and shadows are the same. In towns made in the browser they replace the guessed trees. They grow in after the city has opened and must never delay it; if anything fails, the city stays as it was. Meta & WRI is named in the map's credit.
+
 ## Cities without a detailed model
 
 `city-real.js` gives the regional map the city's own colors: roofs, streets and gardens from pictures taken from above, walls worked out from each building's height and kind, the real sun and shadow over it. If anything in it fails, the plain map stays. Its picture makers are named in the map's credit. In the enlarged map another city is never left standing while the next one loads.
