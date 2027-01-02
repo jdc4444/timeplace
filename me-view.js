@@ -12,7 +12,7 @@ import { city, cityFor } from "./nicetime.js?v=2028.74";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
 import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.86";
 import { el, openable } from "./panel.js?v=2028.86";
-import { light } from "./me-light.js?v=2029.06";
+import { light } from "./me-light.js?v=2029.13";
 
 const listHeader = text => el("h3", "me-section", tr(text));
 const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2029.01", import.meta.url).href });
@@ -246,7 +246,7 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       if (reached && !now.some((x) => x.id === reached)) reached = now.find((x) => !has(x))?.id ?? null;
       turn(follow.shift() ?? reached, steady === true);
     };
-    // A little glass comes over one question's pictures, and the next question's stand under it.
+    // One question's pictures go into their light, and the next question's open out of it.
     const onward = () => { if (!lights?.leave) return go(); next.disabled = true; lights.leave().then(() => { if (box.isConnected) go(true); }); };
     const shown = SHOWN[q.id]; // what it shows by itself is an answer when it is left as it is
     const settles = () => Boolean(shown) && (q.id !== "home" || (near?.i != null && !weather.homeRemoved()));
