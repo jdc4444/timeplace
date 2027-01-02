@@ -798,14 +798,41 @@ input {
   color: #000;
 }
 
-.nt-table {
-  margin-bottom: 1rem;
+/* What folds out: quiet words and a fine chevron, the same everywhere */
+summary {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: fit-content;
+  min-height: 36px;
+  list-style: none;
+  font: 400 13px/1.4 var(--type);
+  color: rgba(24, 34, 48, 0.78);
+  text-decoration: none;
+  cursor: pointer;
   pointer-events: auto;
 }
+summary::-webkit-details-marker { display: none; }
+.preference-sources summary { width: auto; }
+summary::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border: solid currentColor;
+  border-width: 0 1.2px 1.2px 0;
+  transform: rotate(45deg);
+}
+details[open] > summary::after { margin-top: 3px; transform: rotate(225deg); }
+@media (hover: hover) { summary:hover { color: #000; } }
+summary:focus-visible { outline: 2px solid rgba(24, 36, 52, 0.55); outline-offset: 2px; border-radius: 4px; }
+@media (max-width: 640px) { summary { min-height: 44px; } }
 
-.nt-table summary {
-  width: fit-content;
-  cursor: pointer;
+.nt-year + .nt-table { margin-top: -0.35rem; }
+.nt-table {
+  margin-bottom: 0.6rem;
+  pointer-events: auto;
 }
 
 .nt-table table {

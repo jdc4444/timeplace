@@ -55,7 +55,7 @@ const copy = {
   "wet day": ["día de lluvia","jour de pluie","个雨天"],
   "wet days": ["días de lluvia","jours de pluie","个雨天"],
   "h of light": ["h de luz","h de lumière","小时日照"],
-  "Every month in numbers": ["Datos de cada mes","Les mois en chiffres","各月数据"],
+  "Month by month": ["Mes a mes","Mois par mois","逐月数据"],
   "Usual year": ["Año típico","Année type","常年天气"],
   "Next 15 days": ["Próximos 15 días","15 prochains jours","未来 15 天"],
   "Sunny": ["Soleado","Soleil","晴天"],
