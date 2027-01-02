@@ -70,6 +70,10 @@
 #local-city-stage .sw-credit-source { visibility: hidden !important; }
 #local-city-stage .sw-city-scene > :is(.sw-credit-toggle, .sw-credit-links) { z-index: 1; }
 
+/* The city before is gone at once; the next one comes up when it is drawn */
+.sw-city-scene { transition: opacity 400ms ease; }
+.is-away > .sw-city-scene { opacity: 0; transition: none; }
+
 .sw-city-loading {
   position: absolute;
   top: 50%;
@@ -117,7 +121,7 @@
   cursor: pointer;
 }
 /* White on a dark picture, as the icon that opens it */
-:is(.on-dark, .is-detailed) > .sw-city-exit { filter: brightness(0) invert(1); }
+:is(.on-dark, .is-dark-top, .is-detailed) > .sw-city-exit { filter: brightness(0) invert(1); }
 .sw-city-exit:focus-visible { outline: 2px solid #182230; outline-offset: 2px; }
 
 /* ── Full screen: the same page, its column over the map ── */

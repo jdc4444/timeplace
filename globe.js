@@ -4,7 +4,7 @@ import { language, locale, t as tr } from "./app-language.js?v=2028.25";
 import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.25";
 import { coversLand } from "./terrain-pack.js?v=2027.25";
 import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.25";
-import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2028.34";
+import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2028.38";
 import { eventSlot } from "./event-time.js?v=2027.25";
 import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2028.34";
 import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.25";
@@ -27,23 +27,23 @@ import {
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay, eventScene } from "./events.js?v=2027.84";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2028.31";
-import { eventArticle } from "./event-wiki.js?v=2028.34";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=look3";
+import { eventArticle } from "./event-wiki.js?v=2028.39";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.39";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.84";
 import { tileRelief } from "./relief-tiles.js?v=2027.93";
 import { breaths, createClouds } from "./clouds.js?v=2028.08";
-import { setupSheet, setupSources } from "./sources.js?v=2028.34";
+import { setupSheet, setupSources } from "./sources.js?v=2028.39";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2028.03";
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2028.04";
-import { asksWhere, readQuestion, readWish } from "./go.js?v=2028.35";
+import { asksWhere, opensPlan, readQuestion, readWish } from "./go.js?v=2028.40";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2027.93";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.34";
-import { heart } from "./nicetime-view.js?v=2028.34";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.39";
+import { heart } from "./nicetime-view.js?v=2028.39";
 import { wholeLines } from "./whole-lines.js?v=2027.77";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=look3";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.39";
 import {
   besideParent,
   parentEvent,
@@ -678,7 +678,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async (at, selected) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2028.34");
+  const city = await import("./local-city.js?v=2028.38");
   if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected);
 });
 
@@ -699,6 +699,20 @@ boot().catch((error) => {
 
 // A reload goes to the front page (see index.html), unless the page itself asked for it.
 function keepPage() { try { sessionStorage.setItem("small-world.keep-page", "1"); } catch {} }
+
+// A page left open can outlive its release: once the files of that one are gone, it goes on to the new one, on the same page.
+async function leaveOldRelease() {
+  const own = import.meta.url, key = "small-world.left-release";
+  if (document.hidden || !/\/r\/[0-9a-f]+\//.test(own) || document.getElementById("search-input")?.matches(":focus")) return;
+  try {
+    if (sessionStorage.getItem(key) === own || (await fetch(own, { method: "HEAD", cache: "no-store" })).status !== 404) return;
+    sessionStorage.setItem(key, own); // once, so a fault of the server's can't turn into a loop
+  } catch { return; }
+  keepPage();
+  location.reload();
+}
+document.addEventListener("visibilitychange", leaveOldRelease);
+addEventListener("small-world:file-missing", leaveOldRelease);
 
 async function boot() {
   const destination = linkedPlace && document.querySelector(".opening")?.dataset.place;
@@ -1555,7 +1569,7 @@ function setupFestivalFireworks({
       const warmTabs = () => {
         if (document.hidden || mode !== "events") return;
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
-          import("./plan-mode.js?v=2028.35"), import("./trip-line.js?v=2027.48")]);
+          import("./plan-mode.js?v=2028.40"), import("./trip-line.js?v=2027.48")]);
       };
       if (window.requestIdleCallback) window.requestIdleCallback(warmTabs, { timeout: 1500 });
       else setTimeout(warmTabs, 600);
@@ -1753,7 +1767,7 @@ function setupFestivalFireworks({
   let plan = null, tripLine = null;
   let planning = null;
   const makePlan = () => planning ??= (async () => {
-    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.35"), import("./trip-line.js?v=2027.48")]);
+    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.40"), import("./trip-line.js?v=2027.48")]);
     tripLine ??= createTripLine(globeGroup);
     plan = await createPlanMode(forPlan);
   })().catch((error) => { planning = null; throw error; });
@@ -1765,6 +1779,7 @@ function setupFestivalFireworks({
         await makePlan();
       } catch (error) {
         console.error("Plan unavailable", error);
+        dispatchEvent(new Event("small-world:file-missing"));
         if (mode === "plan") showRows("", [], () => null, [note("This page couldn't be loaded. Check the connection and try again.")]);
         return;
       } finally { clearTimeout(slow); }
@@ -1899,7 +1914,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=look3"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.39"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -2219,7 +2234,7 @@ function setupFestivalFireworks({
   // Ahead of any intent: what every regional map needs. A phone waits for a first touch.
   function warmRegional() {
     document.removeEventListener("pointerdown", warmRegional, true);
-    if (canPreload(navigator) && !document.hidden) import("./local-city.js?v=2028.34").then(m => m.prepareRegional()).catch(() => {});
+    if (canPreload(navigator) && !document.hidden) import("./local-city.js?v=2028.38").then(m => m.prepareRegional()).catch(() => {});
   }
   document.addEventListener("pointerdown", warmRegional, true);
   if (matchMedia("(hover: hover)").matches) setTimeout(() => (window.requestIdleCallback ?? setTimeout)(warmRegional), 2500);
@@ -2233,7 +2248,7 @@ function setupFestivalFireworks({
 
   async function openStreets(sel, host, full = false) {
     if (host) {
-      streets ??= await import("./local-city.js?v=2028.34");
+      streets ??= await import("./local-city.js?v=2028.38");
       if (landing || !host.isConnected) return;
       return streets.browseCity(host, full, {
         date: mapDay(), ...sel, name: sel.name || sel.city,
@@ -2269,7 +2284,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2028.34");
+      streets ??= await import("./local-city.js?v=2028.38");
       await streets.openLocalCity({
         date: mapDay(),
         ...sel,
@@ -3080,7 +3095,12 @@ function setupFestivalFireworks({
 
     // ── Cycling placeholder (pre-shuffled pool from search.js) ──
     let phIndex = 0, cityIdeas = null;
-    const PLAN_IDEAS = ["Art in Asia in March", "Somewhere warm in February", "Carnival", "Near Lisbon in May", "Music in Europe in July", "Food in Mexico", "Where should I go next weekend", "Film in May", "Nicest weather in October", "A marathon in April"];
+    // Months still to come, so that an example never asks for one that is over
+    const ahead = (n) => new Date(2027, Math.min(11, new Date().getMonth() + n)).toLocaleDateString("en-US", { month: "long" });
+    // Trips are suggested on every tab: these open Plan from wherever they are typed.
+    const TRIP_IDEAS = ["Where should I go next weekend", `Plan a trip to Japan in ${ahead(3)}`, `Somewhere warm in ${ahead(1)}`, `Plan a trip near Lisbon in ${ahead(4)}`, `Nicest weather in ${ahead(5)}`, "Plan a week in Mexico"];
+    const PLAN_IDEAS = [TRIP_IDEAS[0], `Art in Asia in ${ahead(2)}`, TRIP_IDEAS[1], "Carnival", TRIP_IDEAS[2], `Music in Europe in ${ahead(6)}`, TRIP_IDEAS[3], "Food in Mexico", TRIP_IDEAS[4], `A marathon in ${ahead(3)}`, TRIP_IDEAS[5], `Film in ${ahead(4)}`];
+    let shown = 0;
     const typing = () => document.activeElement === input;
 
     // The examples keep playing until something is typed. In a chosen box the real
@@ -3102,8 +3122,12 @@ function setupFestivalFireworks({
       if (cursorEl) cursorEl.classList.add("is-hidden");
       setTimeout(() => {
         const ideas = mode === "events" ? SEARCH_PLACEHOLDERS : mode === "plan" ? PLAN_IDEAS : mode === "places" ? examples : (cityIdeas ??= nicetime.cityIdeas());
-        phIndex = (phIndex + 1) % ideas.length;
-        placeholderEl.textContent = (mode === "events" && eventIdeas?.next().value) || ideas[phIndex];
+        // Every third one is a trip
+        if (mode !== "plan" && ++shown % 3 === 0) placeholderEl.textContent = TRIP_IDEAS[(shown / 3 - 1) % TRIP_IDEAS.length];
+        else {
+          phIndex = (phIndex + 1) % ideas.length;
+          placeholderEl.textContent = (mode === "events" && eventIdeas?.next().value) || ideas[phIndex];
+        }
         placeholderEl.classList.remove("is-fading");
         showIdeas();
       }, 200);
@@ -3260,6 +3284,7 @@ function setupFestivalFireworks({
     }
 
     function executeSearch(query, final = false, ordinary = false) {
+      if (final && opensPlan(query)) { _leaveSearch(); setMode("plan"); return; }
       if (wanted !== mode || (mode === "events" && !getFestivals())) {
         typedEarly = () => { const now = input.value.trim(); if (final) input.blur(); if (now) executeSearch(now, final && now.toLowerCase() === query.toLowerCase()); };
         return;

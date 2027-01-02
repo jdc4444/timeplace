@@ -1,3 +1,4 @@
+import { realCity } from "./city-real.js?v=2028.38";
 // The regional map, where OpenCities does not have the place: plain white buildings on pale ground.
 const TILES = "https://basemaps.arcgis.com/arcgis/rest/services/World_Basemap_v2/VectorTileServer";
 const DAY = { land: "#f3f3f1", water: "#d3d9dd", line: "#ffffff", road: "#b2b2b1", edge: "#858384", wall: "#ffffff" };
@@ -32,12 +33,32 @@ const walls = (color) => ({
   symbol: { type: "mesh-3d", symbolLayers: [{ type: "fill", material: { color, colorMixMode: "replace" } }] },
 });
 
-/** Dresses the scene. `look` is white, night, or the name of an ordinary basemap. */
-export async function dress(view, look, buildings, modules) {
+function plain(view, look, buildings, modules) {
   const c = look === "night" ? NIGHT : DAY;
   for (const layer of buildings) if (layer && layer.swWall !== c.wall) { layer.swWall = c.wall; layer.renderer = walls(c.wall); }
-  if (view.swLook === look) return;
+  return c;
+}
+
+/**
+ * Dresses the scene. `look` is white, night, or the name of an ordinary basemap. White and night start as the
+ * plain map, and take on the city's own colors once its pictures are there. `lying` is the snow on the ground, in meters.
+ */
+export async function dress(view, look, buildings, modules, lying = 0) {
+  const own = look === "white" || look === "night";
+  view.swDressing = { look, buildings };
+  const real = view.swReal ??= realCity(view, modules, () => {
+    const now = view.swDressing;
+    view.swLook = null;
+    dress(view, now.look, now.buildings, modules).catch(() => {});
+  });
+  if (!own) real.hide();
+  const c = real.on ? null : plain(view, look, buildings, modules);
+  if (view.swLook !== look && !(own && real.on)) {
+    view.swLook = look;
+    const base = own ? await plainBase(modules, c) : look;
+    if (view.swLook !== look || view.destroyed) return;
+    view.map.basemap = base;
+  }
   view.swLook = look;
-  const base = look === "white" || look === "night" ? await plainBase(modules, c) : look;
-  if (view.swLook === look && !view.destroyed) view.map.basemap = base;
+  if (own && !real.dead) await real.show(look, buildings, Math.min(1, lying / 0.06));
 }

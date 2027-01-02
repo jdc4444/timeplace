@@ -3,6 +3,7 @@
 // ratings, so nothing here is stored. Capped on the lookup side; when the day's share is used up the list simply
 // ranks without Google. Drafted behind ?rated=1 until it is turned on for everyone.
 // On for everyone; ?rated=0 turns it off (for a before/after look or if a day's share runs out and we want to check).
+import { ownerTag } from "./owner.js?v=2028.37";
 export let ratedOn = typeof location === "undefined" || new URLSearchParams(location.search).get("rated") !== "0";
 export const _setRatedOn = (v) => { ratedOn = v; }; // tests only
 
@@ -37,7 +38,7 @@ export function ratingsNear(here, type) {
   const key = `${here.lat.toFixed(3)},${here.lng.toFixed(3)},${t}`;
   if (!kept.has(key)) {
     const q = new URLSearchParams({ lat: here.lat, lng: here.lng, ...(t ? { type: t } : {}) });
-    kept.set(key, fetch(`https://lookups.futuro.studio/api/rated?${q}`, { cache: "no-store", signal: AbortSignal.timeout(12000) })
+    kept.set(key, fetch(`https://lookups.futuro.studio/api/rated?${q}${ownerTag()}`, { cache: "no-store", signal: AbortSignal.timeout(12000) })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => (d && d.ok ? d.places : []))
       .catch(() => { kept.delete(key); return []; }));

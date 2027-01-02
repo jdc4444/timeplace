@@ -11,7 +11,8 @@ import { skylineBearing, courtyardView, landmarkFor, framing, viewFor, savedView
 import { isoDay, today } from "./calendar.js?v=2027.25";
 import { dayAir, readAir, stain, thickness } from "./air.js?v=2028.34";
 import { fetchFromLookups } from "./lookups.js?v=2027.70";
-import { dress } from "./city-look.js?v=2027.65";
+import { dress } from "./city-look.js?v=2028.38";
+import { PICTURE_CREDITS } from "./city-real.js?v=2028.38";
 import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.34";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.93";
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
@@ -91,7 +92,7 @@ function ensureStylesheets(withArc = false) {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2027.98";
+    link.href = "./local-city.css?v=2028.38";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }
@@ -397,7 +398,8 @@ function applyEnvironment() {
   sceneContainerEl.classList.toggle("is-night", night && look === "satellite");
   overlayEl.classList.toggle("on-dark", night || look === "satellite"); // the credit is white on these
   inkPlace();
-  dress(view, look, regionalBuildings, arcModules).catch(() => {});
+  dress(view, look, regionalBuildings, arcModules, (air ?? dayAir()).lying).then(inkCorners).catch(() => {});
+  inkCorners();
 
   // A dark sky too. The daytime haze would turn the whole night pale.
   view.environment.atmosphereEnabled = !night;
@@ -417,7 +419,7 @@ function applyEnvironment() {
 
   const sky = air ?? dayAir(), cover = 1 - (1 - sky.low) * (1 - sky.mid) * (1 - sky.high * .4), cloudCover = dark ? cover * .3 : cover * .85;
   const { all } = thickness(sky), { much, color } = stain(sky), falls = Math.min(1, .2 + .24 * Math.log1p(sky.rain || sky.snow));
-  const snowCover = sky.lying > .02 ? "enabled" : "disabled";
+  const snowCover = sky.lying > .02 && !view.swReal?.on ? "enabled" : "disabled"; // the colored city lays its own snow
   // Smoke and dust color the picture itself. This map has no air of its own to put them in.
   sceneContainerEl.style.setProperty("--smoke", (much * (color[2] < .8 ? .5 : .3)).toFixed(3));
   sceneContainerEl.classList.toggle("is-smoky", much > .08);
@@ -427,7 +429,7 @@ function applyEnvironment() {
   sceneContainerEl.style.setProperty("--haze-color", much > .2 ? "#6b6152" : "#565c69");
   try {
     view.environment.weather = sky.rain ? { type: "rainy", cloudCover, precipitation: falls }
-      : sky.snow ? { type: "snowy", cloudCover, precipitation: falls, snowCover: "enabled" }
+      : sky.snow ? { type: "snowy", cloudCover, precipitation: falls, snowCover: view.swReal?.on ? "disabled" : "enabled" }
       : all > 4.5e-4 ? { type: "foggy", fogStrength: Math.min(.24, all * 120) }
       : cover > .6 ? { type: "cloudy", cloudCover, snowCover } : { type: "sunny", cloudCover, snowCover };
   } catch {
@@ -682,6 +684,22 @@ function drawRoute(path) {
 }
 
 // One ink says "here", on every map: dark on a light picture, white on a dark one.
+// Over the city's own colors the words in the corners are dark or white, whichever the picture there can carry
+async function inkCorners() {
+  const mine = view, real = mine?.swReal;
+  if (real) real.settled = () => { if (mine === view && detailSceneEl?.hidden && (!browserView || browserView.ready)) presentCredit(); inkCorners(); }; // after a detailed city the credit still has to be folded away
+  let dark = null;
+  if (real?.on && !overlayEl.classList.contains("on-dark")) {
+    const all = mine.container.getBoundingClientRect(), box = (...names) => {
+      const r = names.map((name) => document.querySelector(name)?.getBoundingClientRect()).find((r) => r?.width && r.height);
+      return r && all.width && [(r.left - all.left) / all.width, (r.top - all.top) / all.height, (r.right - all.left) / all.width, (r.bottom - all.top) / all.height];
+    };
+    dark = await real.darkBehind([box(".sw-city-larger", ".sw-city-exit"), box(".sw-credit-links:not([inert])", ".sw-credit-toggle")]).catch(() => null);
+  }
+  if (mine !== view || !overlayEl) return;
+  overlayEl.classList.toggle("is-dark-top", Boolean(dark?.[0]));
+  overlayEl.classList.toggle("is-dark-foot", Boolean(dark?.[1]));
+}
 const hereInk = () => (overlayEl?.classList.contains("on-dark") ? [255, 255, 255] : [24, 34, 48]);
 function inkPlace() {
   for (const h of view?.highlights ?? []) {
@@ -936,6 +954,7 @@ function browserReady(token) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (entry !== browserView || token !== requestToken) return;
     entry.ready = true;
+    overlayEl.classList.remove("is-away");
     overlayEl.classList.add("map-ready");
     presentCredit();
     entry.host.classList.add("ready");
@@ -1012,7 +1031,10 @@ export async function browseCity(host, full, selection) {
   if (before && !before.full) closeLocalCity();
   if (!browserView && isLocalCityOpen()) return;
   buildDom();
-  const entry = browserView = { host, key, ready: Boolean(before?.full && before.ready), full };
+  // The large map stays for another place close by and glides there. Another city is never shown under this page's name.
+  const near = before?.full && before.ready && currentSelection && haversineKm(currentSelection.lat, currentSelection.lng, selection.lat, selection.lng) < 30;
+  const entry = browserView = { host, key, ready: Boolean(near), full };
+  overlayEl.classList.toggle("is-away", Boolean(before?.full && !near));
   placeViewer(full);
   try {
     // Starting the renderer holds everything for a moment: not while the globe or the last picture is still gliding
@@ -1042,6 +1064,7 @@ function creditNames(source, regional) {
   if (regional) {
     add("Esri", "https://www.esri.com");
     add("OpenStreetMap", "https://www.openstreetmap.org/copyright");
+    if (view?.swReal?.on) for (const name of PICTURE_CREDITS) add(name);
     for (const part of (source.querySelector(".esri-attribution__sources")?.textContent ?? "").split(/\s*[|,]\s*/)) add(part);
   } else for (const a of source.querySelectorAll("a")) add(a.textContent, a.href);
   return [...seen.values()];
@@ -1081,6 +1104,8 @@ function presentCredit() {
     links.inert = !open;
     button.tabIndex = open ? -1 : 0;
     overlayEl.style.setProperty("--credit", (open ? links : button).offsetHeight + "px");
+    view?.swReal?.pale(open);
+    inkCorners();
   }
   function later(delay) {
     clearTimeout(timer);
@@ -1149,7 +1174,7 @@ async function frameContext(camera, current) {
   try {
     const loading = view.updating;
     const sample = await Promise.race([
-      view.takeScreenshot({ width: Math.max(1, Math.min(200, Math.round(200 * view.width / view.height))) }).catch(() => null),
+      (view.swReal?.plainly ?? ((what) => what()))(() => view.takeScreenshot({ width: Math.max(1, Math.min(200, Math.round(200 * view.width / view.height))) })).catch(() => null),
       new Promise(resolve => { timer = setTimeout(resolve, 500); }),
     ]);
     if (!covered()) return;
@@ -1228,7 +1253,7 @@ async function arrive(camera, { lat, lng, flight, checkContext }, token) {
         if (elapsed > 12000) throw new Error("Regional view did not start");
         continue;
       }
-      stable = view.updating ? 0 : stable + 1;
+      stable = view.updating || view.swBusy ? 0 : stable + 1;
       if (elapsed >= most) break;
       if (stable < 3 || elapsed < 250) continue;
       if (twice || view.interacting) break;
@@ -1534,7 +1559,7 @@ export function closeLocalCity() {
   if (browserView) {
     browserView = null;
     overlayEl.hidden = true;
-    overlayEl.classList.remove("is-embedded", "is-expanded", "is-result-map", "map-ready");
+    overlayEl.classList.remove("is-embedded", "is-expanded", "is-result-map", "map-ready", "is-away");
     document.body.append(overlayEl);
   }
   clearTimeout(leaving);

@@ -8,18 +8,18 @@ import * as you from "./about-you.js?v=2028.03";
 import { listsForKind, matchAcclaimedClient, mergeAcclaimedNear, searchAcclaimedWorldwide } from "./acclaimed-client.js?v=2028.03";
 import { cityCosts, loadCosts } from "./costs.js?v=2028.03";
 import { hasPersonalPlacesPrefs, orderGroupsForMe, personalPlaceMultiplier, rankPlaceWorth } from "./place-rank.js?v=2028.03";
-import { weighByGoogle } from "./city-ratings.js?v=2028.17";
+import { weighByGoogle } from "./city-ratings.js?v=2028.37";
 import { CHOSEN } from "./chosen.js?v=2027.25";
 import { KINDS } from "./kinds.js?v=2027.25";
 import { cityOfConnection, reach, whyNoAnswer } from "./lookups.js?v=2027.70";
 import { resolvePlace, searchAnywhere } from "./places-client.js?v=2027.70";
 import { findLeads, isEnglishProse, leadOf, shorten, tidy, wikiFor } from "./wiki.js?v=2028.32";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { choices } from "./nicetime-view.js?v=2028.34";
+import { choices } from "./nicetime-view.js?v=2028.39";
 import { distance, height, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=look3";
-import * as venuePage from "./place-draft.js?v=2028.34";
-import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.34";
+import { el, listHeader, note, openable, streetLink, textRow } from "./panel.js?v=2028.39";
+import * as venuePage from "./place-draft.js?v=2028.39";
+import { bigKind, bigTitle, bookButton, HOW, kindColumns, peek, pinButton, placePage, placeRow, titleLine } from "./places-view.js?v=2028.39";
 
 let redraw = () => {};
 
@@ -895,7 +895,7 @@ export function createPlacesMode(globe) {
     const began = performance.now();
     slot.hidden = true;
     if (!city) notes.append(slot);
-    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.34").then(async (m) => {
+    if (Number.isFinite(at?.lat) && Number.isFinite(at.lng)) import("./city-briefs.js?v=2028.39").then(async (m) => {
       const i = nicetime.cityFor(at);
       const brief = await m.fillCityBrief(slot, { cityIndex: i, country: nicetime.city(i).country }, isCurrent);
       if (city && !slot.hidden && performance.now() - began > 60) unfold(slot);

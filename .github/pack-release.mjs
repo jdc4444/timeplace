@@ -72,7 +72,7 @@ const head = git("rev-parse", "HEAD").toString().trim(), now = pack(head), kept 
 // The release before this one stays, however old it is, and so does everything since yesterday.
 const since = Date.now() / 1000 - KEEP_HOURS * 3600;
 let before = 0;
-for (const line of git("log", "-60", "--first-parent", "--format=%H %ct", "HEAD~1").toString().trim().split("\n")) {
+for (const line of git("log", "-60", "--format=%H %ct", "HEAD~1").toString().trim().split("\n")) {
   const [commit, time] = line.split(" ");
   if (+time < since && before) break;
   const { id } = pack(commit);

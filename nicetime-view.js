@@ -2,7 +2,7 @@ import { t as tr, locale } from "./app-language.js?v=2028.25";
 import { forecastFactors } from "./nicetime.js?v=2027.93";
 // What Nicetime shows beside the globe. Everything is set as text, never as HTML.
 import { degrees, distance, figure, setUnits, shown, speed, SYSTEMS, units, wetness } from "./units.js?v=2027.84";
-import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=look3";
+import { el, openable, streetLink, monthName, listHeader as heading } from "./panel.js?v=2028.39";
 
 // ── Figures ──
 
@@ -108,7 +108,7 @@ export function choices(label, items, isOn, onPick) {
     b.setAttribute("aria-pressed", String(isOn(value)));
     b.addEventListener("click", () => {
       onPick(value);
-      for (const [k, [each]] of items.entries()) row.children[k].setAttribute("aria-pressed", String(isOn(each))); // other buttons may follow
+      for (const [k, [each]] of items.entries()) row.children[k]?.setAttribute("aria-pressed", String(isOn(each))); // other buttons may follow, and none are left where the press drew another page
     });
     row.append(b);
   }

@@ -7,7 +7,7 @@ import { inferAccess, isOff, VALID_CATEGORIES } from "./events.js?v=2027.84";
 import { parseSearchQuery, searchFestivals } from "./search.js?v=2028.31";
 import { lookupRegion, countryMatches } from "./data/un-subregions.js";
 import * as nicetime from "./nicetime.js?v=2027.93";
-import { around, kindOf, kindsFor, takeKinds } from "./place-kinds.js?v=2028.35";
+import { around, kindOf, kindsFor, takeKinds } from "./place-kinds.js?v=2028.36";
 import { bestVisaFor, isNoAdvanceVisa } from "./visas.js?v=2027.55";
 
 const clamp = (low, high, v) => Math.max(low, Math.min(high, v));
@@ -32,8 +32,15 @@ const LOOSE = [ // these only count when everything in them was understood
 const OTHER = /\b(?:eat|dinner|lunch|breakfast|brunch|drink|coffee|sleep|stay|park|buy)\b/; // a question for Places
 
 const tidy = (text) => text.toLowerCase().replace(/[’`]/g, "'").replace(/[?!.]+(?=\s|$)/g, " ").replace(/\bmid-(?=\w)/g, "mid ").replace(/\b(\d{1,2})(?:st|nd|rd|th)\b/g, "$1").replace(/\s+/g, " ").trim();
+// "Plan a trip to Japan in April", "a weekend getaway near Lisbon": what is left is the question. Null when it isn't one.
+const TRIP = "(?:trips?|travels?|holidays?|vacations?|getaways?|journeys?|weekends?|weeks?|days?|months?|summers?|winters?|springs?|autumns?)";
+const SOME = "(?:(?:a|an|my|our|the|some|few|one|two|three|four|\\d+|long|short|little|nice|quick|week|weekend|day|days|road|city|summer|winter|spring|autumn|family|next)[\\s-]+){0,4}";
+const PLANS = new RegExp(`^(?:please\\s+)?(?:(?:help\\s+(?:me|us)\\s+(?:to\\s+)?|i\\s+want\\s+to\\s+|let's\\s+)?plan(?:\\s+(?:me|us))?(?:\\s+${SOME}${TRIP})?|${SOME}(?:trip|vacation|getaway))\\s+(?=(?:to|in|at|near|around|for|from|somewhere|within|during|next|this|early|mid|late)\\b)`);
+const planned = (text) => { const q = tidy(text), rest = q.replace(PLANS, ""); return rest === q ? null : rest; };
+// "Plan", "plan a trip" and no more: it opens Plan, once it is entered.
+export const opensPlan = (text) => new RegExp(`^plan(?:\\s+(?:me|us))?(?:\\s+${SOME}${TRIP})?$`).test(tidy(text));
 // Quick, and without any data: is this worth loading the cities for?
-export const asksWhere = (text) => { const q = tidy(text); return !OTHER.test(q) && (ASKS.some((r) => r.test(q)) || LOOSE.some((r) => r.test(q))); };
+export const asksWhere = (text) => { const q = tidy(text); return planned(text) != null || !OTHER.test(q) && (ASKS.some((r) => r.test(q)) || LOOSE.some((r) => r.test(q))); };
 
 // ── What does it say? ──
 
@@ -94,6 +101,8 @@ const FREE_ADMISSION = /\b(?:free(?:\s+admission|\s+entry)?|without\s+tickets?)\
 
 // For Plan, where any words are a question: "Art in Asia in March" asks for the cities. Null when nothing in them was read.
 export function readWish(text, options) {
+  const trip = planned(text);
+  if (trip != null) text = trip.replace(/^to\s+/, "in ");
   const asked = readQuestion(text, options);
   if (asked) return asked;
   // A city in it means the cities around it: "Art in Paris", "Singapore in June".
@@ -111,6 +120,7 @@ function isCity(name, sure) {
 
 // Null when it is an ordinary search. `here` is what "near me" and no place at all mean: home, if it is known.
 export function readQuestion(text, { now = new Date(), home = null, here = home, sure = false } = {}) {
+  if (!sure && planned(text) != null) return readWish(text, { now, home, here });
   if (!sure && !asksWhere(text)) return null;
   const all = tidy(text), loose = !ASKS.some((r) => r.test(all));
   let rest = all, near = null, within = null, missing = false;
