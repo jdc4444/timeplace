@@ -1,3 +1,4 @@
+import { count } from "./measure.js?v=new";
 import { regionalHeights, prepareMasks, terrainMasks, traceWrappedLine, unwrapCoordinates, normalizeLon, forEachPolygon, extractRedChannel } from "./terrain-masks.js?v=2028.72";
 import "./pictures.js?v=2028.68";
 import { atNight, nightSkin } from "./light.js?v=2028.51";
@@ -2051,6 +2052,7 @@ function setupFestivalFireworks({
     wanted = next;
     typedEarly = null;
     pressMode(next);
+    count("tab", next);
     // A tab switch keeps the input editable while the city index arrives.
     // Back, shared links and explicit panel actions supply their own destination.
     if (!keepSearch) leaveSearch();
@@ -3012,6 +3014,7 @@ function setupFestivalFireworks({
   function showFestivalInfo(festival, { zoom = false, context = currentSearchQuery?._context } = {}) {
     if (!festivalInfoEl || !festival) return;
     shownEvent = [festival, { context }];
+    count("event", festival.name);
     if (history.state?.event && history.state.event.id !== festival.id) history.replaceState(null, "");
     hideTopList();
     const venue = festival.coordPrecision !== "city" && (festival.building || festival.venue);
@@ -3599,6 +3602,7 @@ function setupFestivalFireworks({
       hideDetail();
 
       const n = results.length;
+      count("search", n ? "events found" : "no events found");
       showList(
         parsed?._day != null ? (["tonight","now"].includes(parsed._context?.period)
           ? (n ? "" : "No verified times · ") + (parsed.period === "tonight" ? "Tonight" : "Now") + " · "

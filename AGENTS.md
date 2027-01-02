@@ -58,6 +58,14 @@ Every source is asked as seldom as its data changes. Before adding a `fetch` to 
 
 Wikipedia and Wikidata answers show where someone has been: with "Remember recent places and searches" off they are not kept, and turning it off removes them.
 
+## What is measured
+
+`measure.js` counts what a visit did, each thing once: tabs, cities and events opened, whether a search found something, how long the first picture, a 3D city and the slowest press took, and what broke. `lookups.futuro.studio` keeps daily totals only. Read them with `node scripts/visits.mjs [days]`.
+
+- To count something new, call `count(what, value)` or `took(what, ms)`, and add `what` to `KINDS` in the relay's `tally.mjs`.
+- Never send typed words, coordinates, an address or anything that marks one person. A city counts only if it is in our own list. Browsers that ask not to be tracked, the owner's and automatic ones are not counted.
+- No outside analytics, no cookies, no consent banner.
+
 ## Traffic in 3D
 
 OpenCities moves 900 plain cars along the real streets. `traffic.js` takes those same 900 and brings them to the streets in view as what really drives there (`vehicles.js`: cars, taxis in the city's colors, buses, double-deckers, trucks, tuk-tuks, scooters, bicycles, cycle rickshaws), on the side people drive there. `data/traffic.json` holds the mix for 72 cities and every country; `basis` says whether it is a count, a survey or an estimate from national registrations, and estimates may be corrected at any time. How many are out follows the local hour and the day of the week, and the street length in view, so nothing stands bumper to bumper by accident. Small streets, which the provider leaves empty, come from its own map through `ground-painter.js`. Nothing on two or three wheels goes on a freeway.

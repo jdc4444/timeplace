@@ -12,6 +12,7 @@ const LIST = [
   ["Air in 3D cities", [["Open-Meteo", "https://open-meteo.com", " and "], ["Copernicus Atmosphere Monitoring Service", "https://atmosphere.copernicus.eu", " (CC BY 4.0)"]]],
   ["Exchange rates", [["European Central Bank", "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/", ", daily, by way of "], ["Frankfurter", "https://frankfurter.dev", ""]]],
   ["Events", [["", "", "Each event links to the pages its dates and details come from"]]],
+  ["Visits", [["", "", "Counted as daily totals, without cookies and without anything you type. Nobody else is told"]]],
   ["Places in Plan", [["Wikidata", "https://www.wikidata.org", " and "], ["© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright", " ("], ["ODbL", "https://opendatacommons.org/licenses/odbl/", "). Every city scored by how many places of a kind it has and how well known they are"]]],
   ["Places", [
     ["© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright", " and "],

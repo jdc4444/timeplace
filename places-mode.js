@@ -1,3 +1,4 @@
+import { count } from "./measure.js?v=new";
 import { photosOf } from "./pictures.js?v=2028.68";
 import { t as tr } from "./app-language.js?v=2028.44";
 import { cityField, locationButton, whereIAm } from "./city-field.js?v=2028.74";
@@ -310,6 +311,10 @@ export function createPlacesMode(globe) {
   const inOrNear = (h, places = []) => (isCity(h) && !(places.length && places.filter((p) => p.km > 15).length * 2 > places.length) ? "in" : "near");
   const frontTitle = (h) => (isCity(h) ? nameOf(h) : `${tr("Places near")} ${nameOf(h)}`);
   function address(...parts) {
+    const city = parts[0] === "nearest" && parts[2] ? nicetime.findCities(parts[2])[0] : null;
+    if (city?.exact) count("city", parts[2]); // only a city everybody knows, never a spot
+    if (parts[0] === "place") count("place", "opened");
+    if (parts[0] === "anywhere") count("search", "anywhere");
     const next = `#${parts.map((s) => encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3A/g, ":")).join("/")}`, step = next.startsWith("#place/") && location.hash.startsWith("#place/");
     if (next !== location.hash) history[step ? "replaceState" : "pushState"](null, "", next); // the arrows don't fill the history
   }

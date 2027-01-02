@@ -1,3 +1,4 @@
+import { count, took } from "./measure.js?v=new";
 import { groundShapes } from "./drawn-ground.js?v=2028.71";
 import { groundPhoto, layGround, layShapes } from "./ground.js?v=2028.71";
 import { keepTrees, watchScenes } from "./trees.js?v=2028.76";
@@ -249,9 +250,10 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
     finally { remove = null; holder.remove(); }
   };
   try {
+    const began = performance.now();
     const city = await new Promise((ready, fail) => {
       let stopped = false;
-      const stop = error => { stopped = true; fail(error); };
+      const stop = error => { stopped = true; if (!signal?.aborted) count("map", "3D city failed"); fail(error); };
       abort = () => stop(new DOMException("Flight cancelled", "AbortError"));
       if (signal?.aborted) return abort();
       signal?.addEventListener("abort", abort, { once: true });
@@ -271,6 +273,7 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
     const credit = holder.querySelector('a[href*="opencities"]')?.parentElement;
     watch = credit && new ResizeObserver(() => onCredit?.(credit.offsetHeight));
     watch?.observe(credit);
+    count("map", "3D city shown"); took("map shown", performance.now() - began);
     let height = camera.height, dotted = null;
     let still = false, near = camera.at, focus = foreground(camera);
     const rest = (on) => { still = on; city.rest?.(on); };
