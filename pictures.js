@@ -85,8 +85,8 @@ leave.onclick = () => back?.();
 gallery.onclick = (e) => turn?.(e.clientX < view.clientWidth * .3 ? -1 : 1);
 addEventListener("keydown", (e) => { if (room.hidden) return; const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) turn(d); else if (e.key === "Escape") back?.(); else return; e.preventDefault(); e.stopPropagation(); }, true);
 
-// ── The app opens on one of his films or photographs, edge to edge. When the app is ready the picture lifts, as the app's own cover does.
-const flight = view.querySelector(".his-flight"); // index.html has put the picture in it
+// ── A picture on its way from one place to another. index.html opens the app on one and lifts it itself.
+const flight = view.querySelector(".his-flight");
 let flying = 0;
 const put = (r) => { flight.style.transform = `translate(${r[0]}px, ${r[1]}px)`; flight.style.width = r[2] + "px"; flight.style.height = r[3] + "px"; };
 async function fly(node, from, ...legs) {
@@ -99,14 +99,6 @@ async function fly(node, from, ...legs) {
   return true;
 }
 const land = () => { flight.hidden = true; flight.replaceChildren(); };
-new MutationObserver(async (_, me) => {
-  if (view.inert) return; me.disconnect(); if (flight.hidden) return;
-  await flight.calm; // index.html says when the app draws evenly
-  if (flying) return;
-  const lift = flight.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm.matches ? 1 : 600, easing: "ease-in-out", fill: "forwards" });
-  lift.finished.then(() => { if (!flying) land(); lift.cancel(); });
-}).observe(view, { attributeFilter: ["inert"] });
-
 view.append(room);
 export const ready = fetch("./pictures/places.json?v=2028.61").then((r) => r.json()).then((d) => {
   all = d;

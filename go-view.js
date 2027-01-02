@@ -1,13 +1,13 @@
-import { pictureFor } from "./pictures.js?v=2028.68";
+import { pictureFor } from "./pictures.js?v=2028.79";
 import { t as tr } from "./app-language.js?v=2028.44";
 // "Where should I go?": how the question was read, one slider, and the places. The thinking is in go.js.
 import { breaths } from "./clouds.js?v=2028.08";
 import { daysInWords, kindsNeeded, learnPlaces, shareOf, suggest, ADVICE } from "./go.js?v=2028.74";
 import { kindOf, KINDS as PLACES, loadKinds, ratePlanCity, sayPlaces } from "./place-kinds.js?v=2028.74";
 import { cityField } from "./city-field.js?v=2028.74";
-import { choices, scoreBar } from "./nicetime-view.js?v=2028.78";
+import { choices, scoreBar } from "./nicetime-view.js?v=2028.79";
 import { degrees, distance, within } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable } from "./panel.js?v=2028.78";
+import { el, listHeader, note, openable } from "./panel.js?v=2028.79";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { city, findCities, loadForecastFor, nicenessColor } from "./nicetime.js?v=2028.74";
 import { formatVisaShort, loadAdvisories, loadPassports } from "./visas.js?v=2027.55";

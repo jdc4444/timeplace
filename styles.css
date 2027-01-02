@@ -291,7 +291,6 @@ input {
   display: grid;
   place-items: center;
   isolation: isolate;
-  transition: opacity 340ms ease;
   overflow: hidden;
 }
 .opening[data-place] .loading-example {
@@ -300,7 +299,6 @@ input {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.opening.is-leaving { opacity: 0; pointer-events: none; }
 .loading-example {
   grid-area: 1 / 1;
   position: relative;
@@ -309,9 +307,6 @@ input {
   color: light-dark(rgba(24, 36, 52, 0.88), rgb(218 218 218 / 0.88));
   letter-spacing: 0.025em;
   white-space: nowrap;
-}
-@media (prefers-reduced-motion: reduce) {
-  .opening { transition: none; }
 }
 /* All controls are in place by the time the cover lifts. */
 .viewport[inert] :is(.search-container, .bottom-bar, .modes, .zoom, .sources, .festival-info) {
@@ -2081,8 +2076,14 @@ html[data-look="dark"] :is(.viewport, .opening)::before { background: none; }
 
 .his-flight { position: absolute; left: 0; top: 0; z-index: 100; overflow: hidden; pointer-events: none; will-change: transform, width, height; }
 .his-flight[hidden] { display: none; }
-/* The app opens on one of them, edge to edge, with the opening words straight on it. Then it lifts, as the app's own cover does. */
-.opening { background: none !important; z-index: 42; }
+/* The app opens on one of them, edge to edge, with the opening words straight on it. Each lifts off the next, and the last off the app: none is ever seen through another. */
+.opening { z-index: 42; }
+.opening.on-picture { background: none !important; }
+.opening.on-picture::before { content: none; }
+.opening-sheet, .opening-sheet > div, .opening-sheet img, .opening-ground { position: absolute; inset: 0; width: 100%; height: 100%; }
+.opening-sheet { overflow: hidden; }
+.opening-sheet img { object-fit: cover; display: block; }
+.opening-ground { background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 58%, var(--bg-bot) 100%); }
 .loading-example { color: light-dark(#0a0907, #fffaf1) !important; }
 .viewport[inert]:not(.is-landing):has(> .his-flight[hidden]) > * { opacity: 0 !important; }
 
