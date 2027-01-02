@@ -122,7 +122,9 @@
 .me-many { grid-template-columns: repeat(4, 1fr); gap: 0.55rem 0.2rem; margin-top: 1rem; }
 .me-many .me-dot { gap: 0.4rem; }
 .me-many .me-face { width: 66px; height: 66px; }
-.me-card.is-new .me-lit .me-dot { animation: me-rise 0.5s ease backwards; animation-delay: calc(0.1s + var(--k, 0) * 30ms); }
+.me-card.is-new .me-lit .me-dot { animation: none; }
+.me-lit .me-name { animation: me-rise 0.45s ease backwards; }
+@media (prefers-reduced-motion: reduce) { .me-lit .me-name { animation: none; } }
 
 .me-home { display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.9rem; }
 .me-home .fi-link { margin-left: auto; padding: 0; border: 0; background: none; cursor: pointer; }

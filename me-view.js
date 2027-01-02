@@ -12,10 +12,10 @@ import { city, cityFor } from "./nicetime.js?v=2028.74";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
 import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.86";
 import { el, openable } from "./panel.js?v=2028.86";
-import { light } from "./me-light.js?v=2028.98";
+import { light } from "./me-light.js?v=2029.06";
 
 const listHeader = text => el("h3", "me-section", tr(text));
-const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2028.88", import.meta.url).href });
+const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2029.01", import.meta.url).href });
 const ready = new Promise((ok) => { looks.onload = looks.onerror = ok; });
 document.head.append(looks);
 
@@ -186,9 +186,10 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       return row;
     }));
   }
-  function turn(id) {
+  // steady: pictures turn into the next question's pictures where they stand, so the card does not unfurl.
+  function turn(id, steady = false) {
     open = id;
-    deal(true);
+    deal(!(steady && PICTURES.has(id)));
     const at = deck.querySelector(id ? ".me-card .me-ask" : ".me-row");
     at?.focus({ preventScroll: true });
     at?.scrollIntoView({ block: id ? "start" : "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -231,20 +232,22 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
     const box = el("section", unfurl ? "me-card is-new" : "me-card"), inner = el("div", "me-card-in"), body = el("div", "me-body"), foot = el("div", "me-foot");
     const ask = el("h3", "me-ask", tr(q.ask)), count = el("div", "fi-date"), latest = q.id === reached, before = new Set(you.asked().map((x) => x.id));
     ask.tabIndex = -1;
-    const go = () => {
+    const go = (steady) => {
       const now = you.asked();
       if (latest) {
         const next = now[now.findIndex((x) => x.id === q.id) + 1];
         if (!next) you.finish(now.some((x) => has(x)));
         reached = next?.id ?? null;
-        turn(reached);
+        turn(reached, steady === true);
         return;
       }
       // An earlier answer was changed: first what it has opened, then back to where the questions were.
       follow = [...follow, ...now.filter((x) => x.under && !before.has(x.id) && !has(x)).map((x) => x.id)].filter((id) => now.some((x) => x.id === id));
       if (reached && !now.some((x) => x.id === reached)) reached = now.find((x) => !has(x))?.id ?? null;
-      turn(follow.shift() ?? reached);
+      turn(follow.shift() ?? reached, steady === true);
     };
+    // A little glass comes over one question's pictures, and the next question's stand under it.
+    const onward = () => { if (!lights?.leave) return go(); next.disabled = true; lights.leave().then(() => { if (box.isConnected) go(true); }); };
     const shown = SHOWN[q.id]; // what it shows by itself is an answer when it is left as it is
     const settles = () => Boolean(shown) && (q.id !== "home" || (near?.i != null && !weather.homeRemoved()));
     const next = button("me-go", "", () => {
@@ -253,10 +256,9 @@ export async function createMe(panel, { weather, places, openCity, openPlace, op
       if (typed === null) { field.querySelector("input").focus(); return; }
       if (typed !== undefined) weather.setHome(typed);
       else if (!has(q) && settles()) shown();
-      // One question's pictures fold into the light the next one's open out of.
-      if (lights?.leave) { next.disabled = true; lights.leave().then(() => { if (box.isConnected) go(); }); } else go();
+      onward();
     });
-    const skip = button("fi-link me-back", "Skip", go);
+    const skip = button("fi-link me-back", "Skip", () => onward());
     const tell = () => {
       const now = you.asked(), last = now.at(-1).id === q.id, answered = has(q) || settles();
       next.textContent = tr(!latest || (last && answered) ? "Done" : answered ? "Next" : last ? "Finish" : "Skip");
