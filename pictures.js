@@ -19,7 +19,7 @@ function reel(films) {
   const cut = (to) => { const was = all[n]; n = to; all.forEach((v, i) => v.classList.toggle("is-on", i === n)); if (was !== all[n]) { was.pause(); was.currentTime = 0; } };
   const awake = new Set([all[0]]), wake = (v) => { if (awake.has(v)) return; awake.add(v); v.preload = "auto"; v.play().then(() => setTimeout(() => { if (v !== all[n] && v !== light?.next) { v.pause(); v.currentTime = 0; } }, 180), () => {}); }; // Safari loads a film only when it is to play, and needs a moment to start it, so that happens out of sight. One that the light has asked for by then goes on
   all.forEach((v, i) => { if (i) v.preload = "none"; v.onplaying = () => { if (v === all[n]) wake(all[(i + 1) % all.length]); }; v.onended = () => { if (light?.busy) return; const to = (i + 1) % all.length; all[to].play().then(() => cut(to), () => {}); }; }); // the last picture stays until the next film runs
-  let light = null; if (!calm.matches) import("./light-reel.js?v=2028.88").then((m) => { light = m.lightReel({ box, all, on: () => n, cut, sits: (i) => ({ x: films[i].x, y: films[i].y }) }); if (!all[n].paused) light?.play(); }).catch(() => {}); // the light from one film to the next
+  let light = null; if (!calm.matches) import("./light-reel.js?v=2028.89").then((m) => { light = m.lightReel({ box, all, on: () => n, cut, sits: (i) => ({ x: films[i].x, y: films[i].y }) }); if (!all[n].paused) light?.play(); }).catch(() => {}); // the light from one film to the next
   Object.assign(box, { play: () => { light?.play(); return all[n].play(); }, pause: () => { light?.rest(); all.forEach((v) => v.pause()); }, now: () => films[n], cue: (p) => cut(films.indexOf(p)) });
   box.append(...all); cut(0); seen.observe(box); return box;
 }
@@ -60,7 +60,7 @@ export function photosOf(at) {
 
 // ── One picture on the whole screen, the others beside it: swipe, press an edge, or use the arrow keys.
 const room = el("div", "his-room"), gallery = el("div", "his-gallery"), leave = el("button", "his-leave", { type: "button" }), lamp = el("canvas", "his-light"), still_ = el("canvas", "his-light"); room.hidden = true; lamp.hidden = true; still_.hidden = true; room.append(gallery, still_, lamp, leave);
-const between = (what) => (calm.matches ? null : import("./light-room.js?v=2028.88").then((m) => m.lightBetween({ gallery, lamp, still: still_, ...what })).catch(() => null)); // the light from one picture to the next
+const between = (what) => (calm.matches ? null : import("./light-room.js?v=2028.89").then((m) => m.lightBetween({ gallery, lamp, still: still_, ...what })).catch(() => null)); // the light from one picture to the next
 room.setAttribute("role", "dialog"); room.setAttribute("aria-modal", "true"); gallery.tabIndex = -1;
 let back = null, turn = null;
 const rectOf = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, whole = () => [0, 0, view.clientWidth, view.clientHeight];

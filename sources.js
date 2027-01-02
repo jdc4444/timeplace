@@ -1,5 +1,5 @@
 // Where everything on the page comes from. One page of words that opens over any mode and changes nothing else.
-import { el } from "./panel.js?v=2028.87";
+import { el } from "./panel.js?v=2028.89";
 
 const LIST = [
   ["Temperatures", [
