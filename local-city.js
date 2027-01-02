@@ -92,7 +92,7 @@ function ensureStylesheets(withArc = false) {
   if (!document.querySelector('link[data-sw-local-city="1"]')) {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./local-city.css?v=2028.38";
+    link.href = "./local-city.css?v=2028.42";
     link.dataset.swLocalCity = "1";
     document.head.append(link);
   }

@@ -1,5 +1,5 @@
 // His photographs and films in the app. It opens on one, the lists show them, and on a city's page they stand with the words, beside the 3D city. They never stand on the globe or cover the 3D city.
-import { onLook, isDark } from "./look.js?v=new";
+import { onLook, isDark } from "./look.js?v=2028.42";
 const km = (a, b, c, d) => Math.hypot(a - c, ((b - d + 540) % 360 - 180) * Math.cos((a + c) / 2 * Math.PI / 180)) * 111;
 const view = document.querySelector(".viewport"), stage = document.querySelector("#stage"), calm = matchMedia("(prefers-reduced-motion: reduce)");
 const el = (tag, className, more) => Object.assign(document.createElement(tag), { className }, more);
@@ -91,7 +91,7 @@ new MutationObserver((_, me) => {
 }).observe(view, { attributeFilter: ["inert"] });
 
 stage.after(flight); view.append(room);
-export const ready = fetch("./pictures/places.json?v=new").then((r) => r.json()).then((d) => {
+export const ready = fetch("./pictures/places.json?v=2028.42").then((r) => r.json()).then((d) => {
   all = d; if (!view.inert || /^#./.test(location.hash)) return; // a link straight to a place opens on that place
   const good = all.places.flatMap((place) => place[look()].map((s) => all.pictures[s])).filter((p) => p.ground === look() && p.words?.[wide.matches ? 0 : 1] >= CLEAR), p = good[Math.floor(Math.random() * good.length)]; if (!p) return;
   flight.replaceChildren(show(p)); flight.hidden = false; put(whole()); addEventListener("resize", () => view.inert && put(whole()));

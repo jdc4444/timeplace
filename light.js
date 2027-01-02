@@ -1,5 +1,5 @@
 // The globe keeps its own white and its own temperatures. By day it has the app's light; in dark mode the room goes dark and one lamp is left, high on the left, so it turns into its own shadow as a real planet does.
-import { onLook } from "./look.js?v=new";
+import { onLook } from "./look.js?v=2028.42";
 const NIGHT = { ambientIntensity: .03, hemiIntensity: .02, frontIntensity: .02, keyIntensity: 2.3, keyAzimuth: -62, keyElevation: 30, fillIntensity: .02, rimIntensity: .06, accentIntensity: .02 };
 const SHINE = .07; let skin = null, usual = null; // how much of the room the globe itself reflects
 export const nightSkin = (material) => { skin = material; };

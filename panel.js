@@ -1,4 +1,4 @@
-import { pictureFor } from "./pictures.js?v=new";
+import { pictureFor } from "./pictures.js?v=2028.42";
 import { sourceNote } from "./source-note.js?v=2027.84";
 import { language, locale } from "./app-language.js?v=2028.41";
 import { eventSlot } from "./event-time.js?v=2027.25";
