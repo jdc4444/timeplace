@@ -174,16 +174,31 @@ jobs:
           console.log("Wrote validated data/forecast.bin:", { bytes: out.byteLength, run: metaObj.run, days: validDays, endpoint: base });
           EOF
 
+      # How the counted streets usually run, hour by hour: collected by keep-traffic.yml, renewed on the site once a week
+      - name: Read the kept traffic
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: .traffic
+          key: traffic-none
+          restore-keys: traffic-
+      - name: Write the usual traffic
+        continue-on-error: true
+        run: |
+          node scripts/keep-traffic.mjs publish .traffic
+          rm -rf .traffic
+
       - name: Commit updated forecast.bin
         id: commit
         run: |
-          if git diff --quiet -- data/forecast.bin; then
-            echo "No change in data/forecast.bin"
+          git add data/forecast.bin
+          if [ -d data/traffic-hours ]; then git add data/traffic-hours; fi
+          if git diff --cached --quiet; then
+            echo "No change in the kept data"
             echo "pushed=false" >> "$GITHUB_OUTPUT"
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data/forecast.bin
             RUN_TS=$(node -e 'const b=require("fs").readFileSync("data/forecast.bin"); console.log(JSON.parse(b.subarray(4,4+b.readUInt32LE(0)).toString()).run);')
             git commit -m "Refresh 16-day ECMWF forecast ($RUN_TS)"
             git pull --rebase origin main

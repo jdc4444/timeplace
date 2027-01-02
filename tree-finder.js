@@ -2,8 +2,10 @@
 // measured how high the plants stand on each 1.2 meters of land (Canopy Height Maps v2, CC BY 4.0). Each treetop in it
 // becomes one tree: where it stands, how tall it is and how high the ground is there. Source Cooperative's copy can be
 // read in small squares of 512 points. Streets, buildings and water come from the city's own map.
+import { kept } from "./keep.js?v=new";
 const MAP = "https://data.source.coop/tge-labs/meta-chm-v2/chm/", SIDE = 512, EACH = 64, ZOOM = 16, METERS = 111320, RAD = Math.PI / 180;
 const HEAD = 36000, LIST = 4 * EACH * EACH; // the start of a file says where its squares lie and how long each is
+// A second visit finds them here: see keep.js
 const heads = new Map(), cities = new Map();
 const ok = (r) => { if (!r.ok) throw new Error(`Trees: ${r.status}`); return r; };
 const json = (url) => fetch(url).then(ok).then((r) => r.json());
@@ -20,7 +22,7 @@ async function read(x, y) {
   for (let i = 9; i >= 0; i--) name += ((x >> 6 >> i) & 1) + 2 * ((y >> 6 >> i) & 1);
   const url = `${MAP}${name}.tif`;
   // A file that isn't there is open sea
-  if (!heads.has(url)) heads.set(url, fetch(url, { headers: { Range: `bytes=0-${HEAD - 1}` } }).then((r) => r.status === 404 ? null : ok(r).arrayBuffer()).then((b) => {
+  if (!heads.has(url)) heads.set(url, kept("trees", `${url} 0`, () => fetch(url, { headers: { Range: `bytes=0-${HEAD - 1}` } })).then((r) => r.status === 404 ? null : ok(r).arrayBuffer()).then((b) => {
     if (!b) return null;
     const v = new DataView(b), tag = (at) => v.getUint16(at, true);
     // Only the one form these files have: squares of 512, packed with deflate, one byte a point
@@ -35,7 +37,7 @@ async function read(x, y) {
   const k = ((y % EACH) * EACH + (x % EACH)) * 4, from = head.v.getUint32(head.places + k, true), size = head.v.getUint32(head.sizes + k, true);
   if (size < 600) return null; // nothing grows in it
   // Without no-store the browser waits for one piece of a file before it asks for the next
-  const body = await fetch(url, { cache: "no-store", headers: { Range: `bytes=${from}-${from + size - 1}` } }).then(ok).then((r) => r.arrayBuffer());
+  const body = await kept("trees", `${url} ${from}`, () => fetch(url, { cache: "no-store", headers: { Range: `bytes=${from}-${from + size - 1}` } })).then(ok).then((r) => r.arrayBuffer());
   const out = new Uint8Array(await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
   if (out.length !== SIDE * SIDE) throw new Error("Another kind of square");
   return out;

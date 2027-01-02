@@ -77,7 +77,7 @@ const isCars = (m) => m.isInstancedMesh && m.material?.fragmentShader?.includes(
 /** Keeps the traffic of one city. `cars` is the provider's own live list of them. */
 export function keepTraffic(canvas, { center, country, zone, map, cars }, { signal, credit, eye }) {
   const phone = Math.min(screen.width, screen.height) < 600, kx = METERS * Math.cos(center[0] * RAD);
-  let hour = fullness(12, false), now = false, weekend = false, live = null, asked = -1e9, started = false;
+  let hour = fullness(12, false), now = false, weekend = false, live = null, slot = 12, asked = -Infinity, started = false;
   const start = async () => {
     const [list, one] = await Promise.all([mixes(), sceneWith(canvas, isCars, signal)]);
     const plain = one?.scene.deref()?.children.find(isCars);
@@ -287,12 +287,14 @@ export function keepTraffic(canvas, { center, country, zone, map, cars }, { sign
       }
       under.count = shades; under.visible = shades > 0 && plain.visible; under.instanceMatrix.needsUpdate = true;
       for (const s of slots) s.fresh = false;
-      if (now && t - asked > 60000) refresh(t);
+      if (asked === -Infinity || now && t - asked > 60000) refresh(t);
     }
     async function refresh(t) {
       asked = t;
-      const got = await readings(center, [...routes.values()]).catch(() => null);
-      if (signal.aborted || !now) return;
+      const wanted = now ? "now" : slot;
+      // If the city does not answer now, its usual traffic at this hour stands in
+      const got = await readings(center, [...routes.values()], wanted).catch(() => now ? readings(center, [...routes.values()], slot) : null).catch(() => null);
+      if (signal.aborted || wanted !== (now ? "now" : slot)) return;
       live = got;
       if (got) credit(got.name, got.href);
     }
@@ -309,7 +311,9 @@ export function keepTraffic(canvas, { center, country, zone, map, cars }, { sign
       const c = clockAt(date, place?.zone ?? zone, center[1]);
       hour = fullness(c.hour, weekend = c.weekend);
       const current = Math.abs(date - Date.now()) < 20 * 60000;
-      if (current !== now) { now = current; asked = -1e9; if (!now) live = null; }
+      const at = Math.floor(c.hour) % 24 + (c.weekend ? 24 : 0);
+      if (current !== now || !current && at !== slot) { asked = -Infinity; live = null; }
+      now = current; slot = at;
       if (!started) { started = true; start().catch(() => {}); }
     },
   };

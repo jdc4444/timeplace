@@ -1,6 +1,7 @@
 // The summary and photos of one place. The visitor's own browser asks Wikipedia, Wikidata and Wikimedia
 // Commons for them, a few requests a place, without cookies. Nothing here goes through our lookups.
 import { kmBetween } from "./nicetime.js?v=2028.59";
+import { kept } from "./keep.js?v=new";
 
 const FREE = /^(cc0|cc[ -]by(-sa)?\b|public domain|pd\b|pdm|no restrictions|gfdl|fal\b|free art|copyrighted free use|attribution$|ogl|godl|kogl type 1|mit$|open government)/i;
 const NOT_FREE = /\b(nc|nd|noncommercial|noderiv|fair use|non-free)\b/i;
@@ -17,13 +18,15 @@ const clean = (href) => String(href || "").replace(/[?#].*$/, "");
 
 async function api(host, params) {
   const q = new URLSearchParams({ action: "query", format: "json", formatversion: "2", origin: "*", ...params });
-  const ask = () => fetch(`https://${host}/w/api.php?${q}`, { credentials: "omit", signal: AbortSignal.timeout(10000) });
-  let resp = await ask();
-  if (resp.status === 429) { await new Promise((done) => setTimeout(done, 4000)); resp = await ask(); } // too many at once: once more, a little later
+  const url = `https://${host}/w/api.php?${q}`, ask = () => fetch(url, { credentials: "omit", signal: AbortSignal.timeout(10000) });
+  const resp = await kept("articles", url, async () => {
+    let r = await ask();
+    if (r.status === 429) { await new Promise((done) => setTimeout(done, 4000)); r = await ask(); } // too many at once: once more, a little later
+    if (r.ok) { const { error } = await r.clone().json(); if (error) throw new Error(`${host}: ${error.code}`); } // never kept
+    return r;
+  });
   if (!resp.ok) throw new Error(`${host}: ${resp.status}`);
-  const answer = await resp.json();
-  if (answer.error) throw new Error(`${host}: ${answer.error.code}`);
-  return answer;
+  return resp.json();
 }
 
 // Fast check that a place summary is written in English rather than an untranslated local OSM/Wikipedia tag.
@@ -202,7 +205,7 @@ const namesOf = (p) => [...new Set([p.name, p.local].filter((n) => n && n.length
 async function entries(names) {
   const values = names.flatMap((n) => (TONGUES.find(([letters]) => letters.test(n))?.[1] ?? LATIN).split(" ").map((l) => `${JSON.stringify(n)}@${l}`)).join(" ");
   const query = `SELECT ?n ?c ?p ?i WHERE { VALUES ?n { ${values} } ?i rdfs:label|skos:altLabel ?n; wdt:P625 ?c; wdt:P18 ?p. }`;
-  const resp = await fetch("https://query.wikidata.org/sparql", { method: "POST", credentials: "omit", headers: { accept: "application/sparql-results+json" }, body: new URLSearchParams({ query }), signal: AbortSignal.timeout(12000) });
+  const resp = await kept("articles", query, () => fetch("https://query.wikidata.org/sparql", { method: "POST", credentials: "omit", headers: { accept: "application/sparql-results+json" }, body: new URLSearchParams({ query }), signal: AbortSignal.timeout(12000) }));
   if (!resp.ok) throw new Error(`query.wikidata.org: ${resp.status}`);
   return (await resp.json()).results.bindings.map(({ n, c, p, i }) => {
     const [lng, lat] = (/^Point\((\S+) (\S+)\)$/.exec(c.value) ?? []).slice(1).map(Number);

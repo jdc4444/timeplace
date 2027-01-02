@@ -1,0 +1,40 @@
+name: Keep the hour's traffic
+
+# Reads the open traffic counters once an hour and adds them to the averages in the Actions cache. Nothing is committed or
+# published here: the forecast's run puts the averages on the site once a week (refresh-forecast.yml).
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-traffic
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            counters.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache/restore@v4
+        with:
+          path: .traffic
+          key: traffic-${{ github.run_id }}
+          restore-keys: traffic-
+      - run: node scripts/keep-traffic.mjs collect .traffic
+      - uses: actions/cache/save@v4
+        with:
+          path: .traffic
+          key: traffic-${{ github.run_id }}

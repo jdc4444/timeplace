@@ -33,7 +33,7 @@ export async function sceneWith(canvas, test, signal) {
 
 function send(job, hand = []) {
   if (!worker) {
-    worker = new Worker("./tree-finder.js?v=2028.57");
+    worker = new Worker("./tree-finder.js?v=new", { type: "module" });
     worker.onmessage = ({ data }) => { waiting.get(data.turn)?.(data); waiting.delete(data.turn); };
     worker.onerror = () => { for (const done of waiting.values()) done({ error: "No finder" }); waiting.clear(); worker = null; };
   }
