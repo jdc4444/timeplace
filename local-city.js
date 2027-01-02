@@ -333,7 +333,14 @@ async function fetchPointWeatherWithFallback(lat, lng, isoDate) {
 }
 
 // What it is like there at this moment, or that day's forecast when nobody can say
-async function weatherFor(lat, lng, day) {
+// It is asked as soon as a place is chosen, so that its city opens in its own weather. Whoever asks again gets the same answer.
+let asked = null;
+function weatherFor(lat, lng, day) {
+  const key = [lat, lng, day, currentLocalHour, currentSelection?.time].join();
+  if (asked?.key !== key || performance.now() - asked.since > 60000) asked = { key, since: performance.now(), answer: askWeather(lat, lng, day) };
+  return asked.answer;
+}
+async function askWeather(lat, lng, day) {
   if (isNow()) { const now = await readAir(lat, lng).catch(() => null); if (now) return now; }
   // A day gone by is shown as it was, and an event at its own hour. Any other day falls out as our own forecast or
   // its usual weather says, in the mist, smoke and lying snow expected at that hour.
@@ -372,7 +379,7 @@ function applyEnvironment() {
   });
 
   const arriving = Boolean(overlayEl?.classList.contains("is-arriving"));
-  const air = arriving ? null : currentAir;
+  const air = arriving && !detailed ? null : currentAir;
 
   const sunElev = currentSelection ? sunAt(solarDate, currentSelection).height : 25;
   const needsWinterLightFloor = !now && !currentSelection?.time && sunElev < 8;
@@ -945,7 +952,7 @@ function stir() {
   clearTimeout(settling);
   const small = browserView && overlayEl.classList.contains("is-embedded") && !overlayEl.classList.contains("is-result-map");
   detailed?.rest?.(false);
-  if (small && browserView.ready && !visited) settling = setTimeout(() => detailed?.rest?.(true), 3500);
+  if (small && browserView.ready && !visited) settling = setTimeout(() => detailed?.rest?.(true), 5000); // its weather takes 4.2 s to turn
 }
 
 // A city chosen from the globe is first seen from high above, as the globe falls toward it, and settles into its view.
@@ -1358,8 +1365,8 @@ async function openDetailedCity(place, selection, token) {
       }
       pendingDetail = null;
       detailed = opened;
-      // It opens in daylight and night falls over a second: that is waited for, not shown
-      if (applyEnvironment() && !flight) await new Promise((done) => setTimeout(done, 1200));
+      // It opens in fair daylight, and night or its weather comes over a second: that is waited for, not shown
+      if ((applyEnvironment() || currentAir?.rain || currentAir?.snow) && !flight) await new Promise((done) => setTimeout(done, 1200));
       if (token !== requestToken || !isLocalCityOpen()) return true;
     } catch (error) {
       if (token !== requestToken) return true;
@@ -1448,6 +1455,11 @@ export async function openLocalCity(selection = {}) {
 
   buildDom();
   currentAir = null;
+  weatherFor(lat, lng, currentDateIso).then((air) => {
+    if (token !== requestToken || currentAir || !air) return;
+    currentAir = air;
+    if (detailed && !pendingDetail) applyEnvironment();
+  }).catch(() => {});
 
   overlayEl.classList.toggle("is-arriving", !!flight);
   sceneContainerEl.style.removeProperty("visibility");

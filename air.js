@@ -65,14 +65,81 @@ export function stain(air) {
 
 // OpenCities works its sky out from air, haze and two layers of cloud, and its distance from how clear the air is, but only takes a word like "rain".
 // This hands it the real amounts on their way to the graphics card. Should its names ever change, nothing matches and it simply looks as it always did.
-const NAMES = new Set(["uFar", "uHorizon", "uMid", "uBeam", "uAir", "uCloud", "uMore", "uLevel", "uSnow"]);
+const NAMES = new Set(["uFar", "uHorizon", "uMid", "uBeam", "uAir", "uCloud", "uMore", "uLevel", "uSnow", "uStorm", "uSky", "uGlare", "uShade", "uGround", "uRain", "uFrost"]);
 const held = new WeakMap();
+
+// Weather turns in its own order: the sky first, the light under it, then the distance, and what falls comes last. It
+// leaves the other way round. OpenCities turns all of it at once, fastest in the first moment. It still does, and this
+// shows it at the weather's own pace: from when to when each part moves, as shares of the whole turn.
+const COMES = { sky: [0, .82], light: [.06, .86], far: [.2, .96], falls: [.5, 1], lies: [.5, 1] }, GOES = { sky: [.12, 1], light: [.2, 1], far: [.04, .76], falls: [0, .4], lies: [.24, 1] };
+const PART = { uStorm: "sky", uAir: "sky", uSky: "sky", uMid: "sky", uHorizon: "sky", uGlare: "sky", uBeam: "light", uShade: "light", uGround: "light", uFar: "far", uRain: "lies", uSnow: "lies", uFrost: "lies" };
+const TURN = 4200; // ms
+const ease = (u) => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+
+// A storm in OpenCities is one even gray laid over the whole sky. Here it is cloud: it comes up from the horizon, heaped
+// at its edge, and hangs in soft folds that drift.
+const FRONT = `
+  uniform float swTime;
+  float swDot(vec2 p) { vec3 q = fract(p.xyx * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float swSoft(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(swDot(i), swDot(i + vec2(1, 0)), f.x), mix(swDot(i + vec2(0, 1)), swDot(i + 1.), f.x), f.y); }
+  float swHeap(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * swSoft(p); p = mat2(1.62, 1.18, -1.18, 1.62) * p + 7.3; a *= .5; } return s * 1.066; }
+  vec2 swOver(vec3 d) { return d.xz / (max(d.y, 0.) + .2); }
+  float swFront(vec3 d) {
+    if (uStorm <= .001 || uStorm >= .999) return uStorm;
+    float heaps = swHeap(swOver(d) * 1.35 + swTime * vec2(.03, .012));
+    float late = clamp(.06 + .56 * smoothstep(0., .62, d.y) + .12 * d.x + .95 * (heaps - .5), 0., 1.);
+    return smoothstep(0., 1., uStorm * 1.9 - .9 * late);
+  }
+  vec3 swFolds(vec3 c, vec3 d, float storm) {
+    if (storm <= .001) return c;
+    vec2 p = swOver(d) * vec2(.9, 1.3) + swTime * vec2(.02, .008);
+    float folds = swHeap(p + .9 * swHeap(p * .6 + 3.1)) - .5, deep = smoothstep(.0, .2, d.y);
+    return c * (1. + storm * deep * (.62 * folds) - .5 * storm * (1. - storm) * deep);
+  }
+`;
+/** The sky's own program with that in it, or as it was when it reads differently than expected. */
+function clouded(source) {
+  const start = /varying vec3 vDir;\s*void main\(\) \{\s*vec3 d = normalize\(vDir\);\s*float up = d\.y;/, end = /\n\s*\/\/ A little noise hides the bands/;
+  const a = start.exec(source), b = a && end.exec(source);
+  if (!b || !source.includes("mix(uMid, uHorizon * 0.88, uStorm)")) return source;
+  const body = source.slice(a.index + a[0].length, b.index).replace(/\buStorm\b/g, "storm").replace(/\buAir\b/g, "drawn");
+  return source.slice(0, a.index) + "varying vec3 vDir;\n" + FRONT + "  void main() {\n    vec3 d = normalize(vDir);\n    float up = d.y, storm = swFront(d), drawn = min(1., uAir / max(1. - uStorm, .02)) * (1. - storm);"
+    + body + "\n    c = swFolds(c, d, storm);" + source.slice(b.index);
+}
+
 function takeHold(gl) {
-  const at = new Map(), state = { change: null, again };
-  const real = { find: gl.getUniformLocation, 1: gl.uniform1f, 3: gl.uniform3f, 4: gl.uniform4f };
-  const put = (spot, one, raw) => real[raw.length].call(gl, spot, ...(state.change?.(one, raw) ?? raw));
+  const at = new Map(), state = { change: null, again, turn };
+  const real = { find: gl.getUniformLocation, 1: gl.uniform1f, 3: gl.uniform3f, 4: gl.uniform4f, use: gl.useProgram, write: gl.shaderSource };
+  let sky = null, move = null;
+  /** How much of its way a part has gone. */
+  const gone = (part) => { const [a, b] = move.order[part]; return ease(((performance.now() - move.since) / TURN - a) / (b - a)); };
+  const put = (spot, one, raw) => {
+    let now = state.change?.(one, raw) ?? raw;
+    const part = raw.length === 4 || (one.falls && one.name !== "uHorizon") ? null : PART[one.name];
+    // How far one sees closes in evenly for the eye when it is counted in times, not in meters
+    if (move && part && one.from) { const k = gone(part); now = now.map((v, i) => { const u = one.from[i]; return part === "far" && u > 0 && v > 0 ? u * (v / u) ** k : u + (v - u) * k; }); }
+    if (move && one.falls && one.name === "uLevel" && move.starts) now = [now[0] * gone("falls")];
+    real[raw.length].call(gl, spot, ...(one.shown = now));
+  };
+  /** Everything the change touches goes there from how it looks now. */
+  function turn(comes, starts) {
+    for (const one of at.values()) one.from = one.shown;
+    const mine = move = { since: performance.now(), order: comes ? COMES : GOES, starts };
+    requestAnimationFrame(function step() {
+      if (move !== mine) return;
+      if (performance.now() - mine.since >= TURN) { move = null; for (const one of at.values()) one.from = null; }
+      again();
+      if (move) requestAnimationFrame(step);
+    });
+  }
+  gl.shaderSource = (shader, source) => real.write.call(gl, shader, clouded(source));
+  gl.useProgram = function (program) {
+    real.use.call(gl, program);
+    if (program && program === sky?.program) real[1].call(gl, sky.spot, (performance.now() / 1000) % 3600);
+  };
   gl.getUniformLocation = function (program, name) {
     const spot = real.find.call(gl, program, name);
+    if (spot && name === "swTime") sky = { program, spot };
     if (spot && NAMES.has(name)) at.set(spot, { name, program, falls: Boolean(real.find.call(gl, program, "uMoved")), raw: null });
     return spot;
   };
@@ -85,6 +152,7 @@ function takeHold(gl) {
   const drop = gl.deleteProgram;
   gl.deleteProgram = function (program) {
     for (const [spot, one] of at) if (one.program === program) at.delete(spot);
+    if (sky?.program === program) sky = null;
     return drop.call(gl, program);
   };
   // The renderer only sends what changed on its side, so a change on this side is sent again here
@@ -94,10 +162,10 @@ function takeHold(gl) {
     let now = before;
     for (const [spot, one] of at) {
       if (!one.raw) continue;
-      if (now !== one.program) gl.useProgram(now = one.program);
+      if (now !== one.program) real.use.call(gl, now = one.program);
       put(spot, one, one.raw);
     }
-    if (now !== before) gl.useProgram(before);
+    if (now !== before) real.use.call(gl, before);
   }
   return state;
 }
@@ -122,17 +190,22 @@ export function watchCanvases() {
 export function fillAir(canvas, air, height, away) {
   const state = held.get(canvas);
   if (!state) return;
+  // The first air it gets it opens in. After that the weather turns, unless only the sun or the eye has moved.
+  const key = JSON.stringify(air ?? null), turns = state.key !== undefined && key !== state.key && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wet = (a) => a?.rain || a?.snow || 0, shut = (a) => a ? 1 - (1 - a.low) * (1 - a.mid) : 0, was = state.air;
+  if (turns) state.turn(wet(air) > wet(was) || (!wet(was) && shut(air) >= shut(was)), !wet(was));
+  state.key = key; state.air = air;
   if (!air) { state.change = null; state.again(); return; }
   const { all } = thickness(air), { much, color } = stain(air), sun = sunColor(height, air);
   // However thick the air, the place itself stays in sight
   const far = all ? Math.max(2.3 / all, 1400, away * 1.6) : Infinity;
-  const falls = .35 + .34 * Math.log1p(air.rain || air.snow), lies = air.rain ? 0 : Math.min(1, air.lying / .06);
+  const falls = .35 + .34 * Math.log1p(wet(air) || wet(was)), lies = air.rain ? 0 : Math.min(1, air.lying / .06);
   const low = 1 - (1 - air.low) * (1 - air.mid);
   const tint = (c) => { const l = light(c); return c.map((v, k) => v + (l * color[k] - v) * much * .85); };
   state.change = ({ name, falls: drop }, raw) => {
     if (raw.length === 1) return name === "uFar" ? [Math.min(raw[0], far)] : name === "uLevel" && drop ? [raw[0] * falls] : name === "uSnow" && !drop ? [Math.max(raw[0], lies)] : raw;
     if (raw.length === 3) {
-      if (name !== "uBeam") return tint(raw);
+      if (name !== "uBeam") return name === "uHorizon" || name === "uMid" ? tint(raw) : raw;
       if (height <= 0) return raw;
       const l = light(raw) / light(sun.color) * Math.max(.45, sun.left);
       return sun.color.map((v, k) => raw[k] + (v * l - raw[k]) * Math.min(1, height / 3));
