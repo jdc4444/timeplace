@@ -80,6 +80,23 @@
   <body>
     <main class="viewport is-loading in-events" aria-label="The World">
       <div id="stage" class="stage"></div>
+      <div class="his-flight" hidden></div>
+      <script>
+        // The site opens on one of his photographs, edge to edge, from the first moment. pictures.js lifts it.
+        {
+          const all = /* opening pictures */ {"dark":[[["ph-67",50,50],["ph-181",50,50],["ph-365",50,50],["ph-443",50,50],["clip-180",50,50,1],["clip-201",50,50,1],["ph-657",50,50],["ph-474",50,50],["ph-291",50,50]],[["ph-67",50,50],["ph-181",50,50],["ph-443",50,50],["clip-180",50,50,1],["ph-657",50,50],["ph-474",50,50],["ph-291",50,50]]],"light":[[["ph-469",50,50],["ph-599",50,50],["ph-466",50,50,0,1.18]],[["ph-469",50,50],["ph-599",50,50],["ph-466",50,50,0,1.18]]]};
+          const flight = document.querySelector(".his-flight"), list = all[document.documentElement.dataset.look]?.[matchMedia("(min-width: 641px)").matches ? 0 : 1];
+          if (list?.length && !/^#./.test(location.hash)) {
+            const [src, x, y, moves, closer] = list[Math.floor(Math.random() * list.length)], film = moves && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const shot = film ? Object.assign(document.createElement("video"), { muted: true, playsInline: true, autoplay: true, poster: "./pictures/" + src + ".webp", src: "./pictures/" + src + ".mp4" })
+              : Object.assign(new Image(), { fetchPriority: "high", alt: "", draggable: false, src: "./pictures/" + src + ".webp" });
+            shot.style.objectPosition = x + "% " + y + "%";
+            if (closer) { shot.style.scale = closer; shot.style.transformOrigin = "0 100%"; }
+            flight.style.width = flight.style.height = "100%";
+            flight.append(shot); flight.hidden = false;
+          }
+        }
+      </script>
       <h1 class="unseen">The World</h1>
 
       <!-- One globe. A mode changes what it draws and lists, never the day or the chosen place. -->

@@ -1,7 +1,7 @@
 // His photographs and films in the app. It opens on one, the lists show them, and on a city's page they stand with the words, beside the 3D city. They never stand on the globe or cover the 3D city.
 import { onLook, isDark } from "./look.js?v=2028.42";
 const km = (a, b, c, d) => Math.hypot(a - c, ((b - d + 540) % 360 - 180) * Math.cos((a + c) / 2 * Math.PI / 180)) * 111;
-const view = document.querySelector(".viewport"), stage = document.querySelector("#stage"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+const view = document.querySelector(".viewport"), calm = matchMedia("(prefers-reduced-motion: reduce)");
 const el = (tag, className, more) => Object.assign(document.createElement(tag), { className }, more);
 let all = null; // places.json
 const look = () => (isDark() ? "dark" : "light"), at = (p) => `${p.x ?? 50}% ${p.y ?? 50}%`, file = (p, kind = ".webp") => "./pictures/" + p.src + kind;
@@ -71,7 +71,7 @@ gallery.onclick = (e) => turn?.(e.clientX < view.clientWidth * .3 ? -1 : 1);
 addEventListener("keydown", (e) => { if (room.hidden) return; const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) turn(d); else if (e.key === "Escape") back?.(); else return; e.preventDefault(); e.stopPropagation(); }, true);
 
 // ── The app opens on one of his films or photographs, edge to edge. When the app is ready the picture lifts, as the app's own cover does.
-const flight = el("div", "his-flight"); flight.hidden = true;
+const flight = view.querySelector(".his-flight"); // index.html has put the picture in it
 let flying = 0;
 const put = (r) => { flight.style.transform = `translate(${r[0]}px, ${r[1]}px)`; flight.style.width = r[2] + "px"; flight.style.height = r[3] + "px"; };
 async function fly(node, from, ...legs) {
@@ -90,9 +90,7 @@ new MutationObserver((_, me) => {
   lift.finished.then(() => { if (!flying) land(); lift.cancel(); });
 }).observe(view, { attributeFilter: ["inert"] });
 
-stage.after(flight); view.append(room);
+view.append(room);
 export const ready = fetch("./pictures/places.json?v=2028.42").then((r) => r.json()).then((d) => {
-  all = d; if (!view.inert || /^#./.test(location.hash)) return; // a link straight to a place opens on that place
-  const good = all.places.flatMap((place) => place[look()].map((s) => all.pictures[s])).filter((p) => p.ground === look() && p.words?.[wide.matches ? 0 : 1] >= CLEAR), p = good[Math.floor(Math.random() * good.length)]; if (!p) return;
-  flight.replaceChildren(show(p)); flight.hidden = false; put(whole()); addEventListener("resize", () => view.inert && put(whole()));
+  all = d;
 }).catch(() => {});

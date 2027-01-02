@@ -82,8 +82,7 @@
     radial-gradient(72rem 52rem at 82% 10%, light-dark(rgba(226,234,247,.26), rgb(30 31 33 / .26)), transparent 68%),
     linear-gradient(180deg,var(--bg-top),var(--bg-mid) 58%,var(--bg-bot));
 }
-.opening, main.viewport, main.viewport.in-places:has(.pl-page, > .is-result-map, .pl-page .sw-preview),
-.viewport.map-full:is(.in-places,:not(.in-places)) #festival-info {background:none}
+.opening, main.viewport, main.viewport.in-places:has(.pl-page, > .is-result-map, .pl-page .sw-preview) {background:var(--home-sky)}
 main.viewport.in-places:has(.pl-page) {
   --pl-ink:light-dark(#172331, rgb(219 219 219));--pl-soft:light-dark(#394554, rgb(187 187 187));--pl-line:light-dark(rgba(24,34,48,.22), rgb(219 219 220 / .22));
 }

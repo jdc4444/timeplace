@@ -1999,6 +1999,9 @@ input {
 .viewport:not(.in-places) > #local-city-stage.is-result-map { visibility: hidden; } /* on its way out, or into the column of another tab */
 .viewport.in-places:has(> .is-result-map.map-ready) :is(.stage, .zoom, .bottom-bar) { visibility: hidden; }
 .viewport.in-places:has(> .is-result-map.map-ready) .stage { transition: visibility 0s .5s; } /* until the map has come up over it */
+/* As the globe falls to a city, it goes as the map comes up, also where the map does not cover it. */
+.viewport.in-places.is-falling .stage { opacity: 0; transition: opacity .42s ease .3s, visibility 0s .8s !important; }
+.viewport.is-falling > #local-city-stage.is-result-map { transition: opacity .42s ease .3s; }
 .stage-ghost { position: absolute; z-index: 1; pointer-events: none; }
 @media (min-width: 641px) {
   .viewport.in-places > #local-city-stage.is-result-map { inset: 96px max(min(440px, 45vw), 364px + clamp(20px, 3vw, 40px)) 0 0; }

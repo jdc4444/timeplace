@@ -1184,7 +1184,7 @@ async function boot() {
     // nobody sees the globe under a picture that covers it
     const covered = openingReady && !announceFirstFrame && viewportEl.querySelector(".pl-page.is-new");
     if (!landing && (waitingForPlace || covered || streets?.isFullCityOpen() ||
-        (drewGlobe && streets?.isResultMapReady()))) {
+        (drewGlobe && streets?.isResultMapReady() && !viewportEl.classList.contains("is-falling")))) {
       renderFrameId = requestAnimationFrame(render);
       return;
     }
@@ -2763,9 +2763,10 @@ function setupFestivalFireworks({
   function sink() {
     const view = document.querySelector(".viewport");
     if (matchMedia("(prefers-reduced-motion: reduce)").matches || landing) return null;
-    let id, turn, from = 0, since = 0, falling = 0, over = false, last;
+    let id, turn, from = 0, since = 0, falling = 0, over = false, wanted = false, last, met;
+    const meeting = new Promise((done) => { met = done; });
     const floor = RADIUS * 1.24, level = () => { camera.zoom = 1; camera.clearViewOffset(); camera.updateProjectionMatrix(); };
-    const end = () => { if (over) return; over = true; if (turn !== undefined) level(); };
+    const end = () => { if (over) return; over = true; met(); view.classList.remove("is-falling"); if (turn !== undefined) level(); };
     function step(now) {
       if (over) return;
       if (turn !== undefined && id !== motion.id) return end();
@@ -2773,12 +2774,16 @@ function setupFestivalFireworks({
         if (_zoomAnimating) { requestAnimationFrame(step); return; }
         turn = id = ++motion.id; _zoomAnimating = true; from = camera.position.length(); last = now;
       }
+      if (wanted && !falling) {
+        if (!view.classList.contains("in-places")) { _zoomAnimating = false; return end(); }
+        falling = now; view.classList.add("is-falling"); met();
+      }
       since += Math.min(64, now - last); last = now;
       freezeAutoSpinUntil = now + 4000;
       const slow = since / 1000, low = Math.max(floor, RADIUS + (from - RADIUS) * .42);
       let far = low + (from - low) * Math.exp(-(slow * slow) / (1.6 + 2.2 * slow));
       if (falling) {
-        const t = Math.min(1, (now - falling) / 620), e = t * t, box = document.querySelector("#local-city-stage.is-result-map")?.getBoundingClientRect(), all = stage.getBoundingClientRect();
+        const t = Math.min(1, (now - falling) / 760), e = t * (.3 + .7 * t), box = document.querySelector("#local-city-stage.is-result-map")?.getBoundingClientRect(), all = stage.getBoundingClientRect();
         far = floor + (far - floor) * (1 - e) ** 1.5;
         camera.zoom = 1 + 1.9 * e;
         if (box?.width) { const m = smoothFlight(t); camera.setViewOffset(all.width, all.height, ((all.left + all.right) - (box.left + box.right)) / 2 * m, ((all.top + all.bottom) - (box.top + box.bottom)) / 2 * m, all.width, all.height); }
@@ -2794,10 +2799,11 @@ function setupFestivalFireworks({
     }
     requestAnimationFrame(step);
     return {
-      fall() { if (!over && turn !== undefined && view.classList.contains("in-places")) falling = performance.now(); },
+      // Settles when the map may come: the globe first finishes turning to the city.
+      fall() { wanted = !over; return Promise.race([meeting, new Promise((done) => setTimeout(done, 2200))]); },
       rise() { // no map came
-        if (over || falling) return;
-        over = true;
+        if (over || wanted) return;
+        over = true; met();
         if (turn === undefined || id !== motion.id) return;
         camera.position.setLength(from); _zoomAnimating = false; controls.clearDamping();
       },

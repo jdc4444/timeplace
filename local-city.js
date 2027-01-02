@@ -958,7 +958,7 @@ async function settleDetailed(pose, reach, token) {
   const hold = () => { held = true; };
   for (const what of ["pointerdown", "wheel", "keydown"]) overlayEl.addEventListener(what, hold, { once: true, passive: true });
   mine.setCamera(high);
-  browserReady(token);
+  await browserReady(token);
   let spent = 0, last = performance.now();
   while (spent < SETTLE && !held && token === requestToken && detailed === mine) {
     await new Promise(requestAnimationFrame);
@@ -973,16 +973,17 @@ async function settleDetailed(pose, reach, token) {
 function browserReady(token) {
   const entry = browserView;
   if (!entry || token !== requestToken) return;
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(async () => {
+    if (!entry.ready && entry === browserView && token === requestToken) await currentSelection?.onDrawn?.();
+    done();
     if (entry !== browserView || token !== requestToken) return;
     entry.ready = true;
-    currentSelection?.onDrawn?.();
     overlayEl.classList.remove("is-away");
     overlayEl.classList.add("map-ready");
     presentCredit();
     entry.host.classList.add("ready");
     stir();
-  }));
+  })));
 }
 
 function returnFromCity() {
@@ -1291,7 +1292,8 @@ async function arrive(camera, { lat, lng, flight, checkContext }, token) {
       const wait = performance.now();
       do await new Promise(requestAnimationFrame); while (current() && view.updating && performance.now() - wait < 1200);
       if (!current()) return;
-      browserReady(token);
+      await browserReady(token);
+      if (!current()) return;
       await view.goTo(end, { duration: SETTLE, easing: "out-cubic" }).catch(() => {});
     } else if (current()) browserReady(token);
     return contextZoom;

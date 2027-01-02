@@ -36,3 +36,10 @@ OpenCities lays one aerial photo over a whole city, so away from its middle a pi
 ## Cities without a detailed model
 
 `city-real.js` gives the regional map the city's own colors: roofs, streets and gardens from pictures taken from above, walls worked out from each building's height and kind, the real sun and shadow over it. If anything in it fails, the plain map stays. Its picture makers are named in the map's credit. In the enlarged map another city is never left standing while the next one loads.
+
+## Photographs, dark mode and the fall to a city
+
+- `pictures.js` and `pictures/` hold the owner's photographs and films. They stand in lists over a city's name and in a row on a city's page. They never stand on the globe or cover the 3D city.
+- The site opens on one of them. `index.html` picks it, so it is there from the first moment; after `pictures/places.json` changes run `node .github/opening-pictures.mjs`. It fades into the app. It never shrinks onto the globe.
+- Light is the app's own look. Dark is plain black (`look.js`, and `light-dark()` in the stylesheets). Give every new color both values.
+- When a city opens in Places, the globe turns to it, falls, and the map comes up from high above (`sink` in `globe.js`, `fromAbove` in `local-city.js`). The map waits for the globe, at most about two seconds. A hand on the globe or the map ends it, and reduced motion skips it.
