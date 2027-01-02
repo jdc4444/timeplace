@@ -279,7 +279,7 @@ export function cityKey(text) {
   const prefix = q.slice(0, comma);
   return (cityAliases.get(prefix) ?? prefix) + q.slice(comma);
 }
-let plainNames = null;
+let plainNames = null, citiesNamed = null;
 
 // Regions, countries and American states whose name starts with the words typed.
 export function findAreas(text) {
@@ -399,17 +399,34 @@ export function kmBetween(a, b) {
 export function cityFor(place, code = null) {
   plainNames ??= data.names.map(plain);
   const want = cityKey(place.city);
-  let named = -1, namedKm = 150, home = 0, pull = 0;
+  // An exact name within 150 km always wins. Look at its namesakes
+  // before considering every city in the world for every event in Plan.
+  if (want) {
+    if (!citiesNamed) {
+      citiesNamed = new Map();
+      plainNames.forEach((key, i) => {
+        if (!citiesNamed.has(key)) citiesNamed.set(key, []);
+        citiesNamed.get(key).push(i);
+      });
+    }
+    let named = -1, namedKm = 150;
+    for (const i of citiesNamed.get(want) ?? []) {
+      if (code && codeOf(i) !== code) continue;
+      const km = kmBetween(place, {lat:data.lat[i], lng:data.lng[i]});
+      if (km < namedKm) { named = i; namedKm = km; }
+    }
+    if (named >= 0) return named;
+  }
+  let home = 0, pull = 0;
   for (let i = 0; i < data.n; i++) {
     if (code && codeOf(i) !== code) continue;
     const kmNorth = Math.abs(data.lat[i] - place.lat) * 111;
-    if ((!want || kmNorth > namedKm) && data.pop[i] / kmNorth ** 2 < pull) continue;
+    if ((data.pop[i] || 1) / kmNorth ** 2 < pull) continue;
     const km = kmBetween(place, { lat: data.lat[i], lng: data.lng[i] });
     const p = (data.pop[i] || 1) / (km + 1) ** 2;
     if (p > pull) { home = i; pull = p; }
-    if (want && km < namedKm && plainNames[i] === want) { named = i; namedKm = km; }
   }
-  return named >= 0 ? named : home;
+  return home;
 }
 
 // Which country a spot is in, once the globe has read the borders.

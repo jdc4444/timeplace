@@ -5,6 +5,7 @@ import { inTheWay, landmarkAt, landmarksFor, withLandmarks } from "./landmark-mo
 // the open Terrain Tiles. They are written the way OpenCities writes its own places, so its engine draws both alike.
 const TILES = "https://tiles.openfreemap.org/planet", LAND = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
 const REACH = 2000, ZOOM = 14, UP = 12, FAR = 20000, RAD = Math.PI / 180, M = 111320;
+const MAX_TILE_LAT = Math.atan(Math.sinh(Math.PI)) / RAD;
 export const HOME = "https://live.small-world.invalid/places"; // never asked over the network: `answer` stands in for it
 
 // ---- Vector tiles: the small part of the format that is needed ----
@@ -116,7 +117,7 @@ async function heights(lat, lng, half, across, signal, zoom = UP, soft = 2) {
   const n = 2 ** zoom, kx = M * Math.cos(lat * RAD), cell = (2 * half) / (across - 1), images = new Map();
   const at = (i, j) => worldAt(lat + (half - j * cell) / M, lng + (i * cell - half) / kx, n);
   const [x0, y0] = at(0, 0), [x1, y1] = at(across - 1, across - 1), jobs = [];
-  for (let x = Math.floor(x0); x <= x1; x++) for (let y = Math.floor(y0); y <= y1; y++) jobs.push(
+  for (let x = Math.floor(x0); x <= x1; x++) for (let y = Math.max(0, Math.floor(y0)); y <= y1 && y < n; y++) jobs.push(
     fetch(`${LAND}/${zoom}/${((x % n) + n) % n}/${y}.png`, { signal }).then(ok).then((r) => r.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: "none", premultiplyAlpha: "none" })).then((b) => {
       const pen = new OffscreenCanvas(256, 256).getContext("2d", { willReadFrequently: true });
       pen.drawImage(b, 0, 0); b.close();
@@ -192,16 +193,42 @@ const landOf = async (lat, lng, saved, signal) => {
   return surveyLand(lat, lng, signal).catch(() => [null, null]);
 };
 
-export async function make({ lat, lng, country, name, saved, force = false }, id, signal) {
+async function vectorTiles(tiles, focus, n, signal) {
+  const url = await tileUrl();
+  signal?.throwIfAborted();
+  const [x, y] = focus;
+  // Use the distance to the tile bounds so a subject on a seam gets both sides.
+  const distance = ([tx, ty]) => Math.hypot(Math.max(tx - x, x - tx - 1, 0), Math.max(ty - y, y - ty - 1, 0));
+  const queue = tiles.map((tile, index) => ({ tile, index, distance: distance(tile) }));
+  queue.sort((a, b) => a.distance - b.distance);
+  const parts = new Array(tiles.length);
+  await Promise.all(queue.map(async ({ tile: [tx, ty], index, distance }) => {
+    const address = url.replace("{z}", ZOOM).replace("{x}", ((tx % n) + n) % n).replace("{y}", ty);
+    const response = await fetch(address, { signal, priority: distance < .35 ? "high" : "auto" }).then(ok);
+    const bytes = await response.arrayBuffer();
+    signal?.throwIfAborted();
+    // Keep scene assembly deterministic when request order or transit times differ.
+    parts[index] = [tx, ty, decode(new Uint8Array(bytes), WANTED)];
+  }));
+  return parts;
+}
+
+export async function make({ lat, lng, country, name, saved, force = false, opening }, id, signal) {
+  // These tiles end before the poles. Let the regional view handle those coordinates.
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > MAX_TILE_LAT || Math.abs(lng) > 180) return null;
   const n = 2 ** ZOOM, kx = M * Math.cos(lat * RAD), edge = REACH * 2, rim = edge + 100;
   // Half meters from the center, east and north, as the engine counts
   const flat = (x, y) => { const [la, ln] = spotAt(x, y, n); return [(ln - lng) * kx * 2, (la - lat) * M * 2]; };
   const [x0, y0] = worldAt(lat + (REACH + 50) / M, lng - (REACH + 50) / kx, n), [x1, y1] = worldAt(lat - (REACH + 50) / M, lng + (REACH + 50) / kx, n), tiles = [];
-  for (let x = Math.floor(x0); x <= x1; x++) for (let y = Math.floor(y0); y <= y1; y++) tiles.push([x, y]);
+  for (let x = Math.floor(x0); x <= x1; x++) for (let y = Math.max(0, Math.floor(y0)); y <= y1 && y < n; y++) tiles.push([x, y]);
   let across = ACROSS;
   const half = HALF, ring = RING, wide = WIDE_GRID, outer = half + ring * STEP;
   const land = landOf(lat, lng, saved, signal), own = landmarksFor([lat, lng], REACH), famous = landmarkAt(lat, lng); // asked for at once and waited for last
-  const parts = await tileUrl().then((url) => Promise.all(tiles.map(([x, y]) => fetch(url.replace("{z}", ZOOM).replace("{x}", ((x % n) + n) % n).replace("{y}", y), { signal }).then(ok).then((r) => r.arrayBuffer()).then((b) => [x, y, decode(new Uint8Array(b), WANTED)]))));
+  const focus = worldAt(...(opening ?? [lat, lng]), n);
+  const center = worldAt(lat, lng, n)[0];
+  // Keep the focus in the same wrapped world as the tiles.
+  focus[0] += Math.round((center - focus[0]) / n) * n;
+  const parts = await vectorTiles(tiles, focus, n, signal);
   const scene = { reach: REACH, buildings: [], stadiums: [], parts: [], roads: [], green: [], fields: [], water: [], land: [], piers: [], sand: [], islands: [], decks: [], deckColors: [], oneWay: [] }, woods = [], parks = [];
   const round = (ring) => { const out = []; for (const [x, y] of ring) { const a = Math.round(x), b = Math.round(y); if (a !== out.at(-2) || b !== out.at(-1)) out.push(a, b); } return out; };
   let sea = false;
@@ -421,8 +448,9 @@ export async function liveAt({ lat, lng, country = "xx", name = "", force = fals
     const far = Math.max(Math.abs(a - lat), Math.abs(b - lng) * Math.cos(lat * RAD)) * M;
     if (far < least) { least = far; saved = [a, b]; }
   }
+  const opening = [lat, lng];
   if (saved) [lat, lng] = saved;
-  const id = `${country}/live_${lat.toFixed(4)}_${lng.toFixed(4)}`.replace(/\./g, "-"), job = make({ lat, lng, country, name, saved, force }, id, AbortSignal.timeout(9000));
+  const id = `${country}/live_${lat.toFixed(4)}_${lng.toFixed(4)}`.replace(/\./g, "-"), job = make({ lat, lng, country, name, saved, force, opening }, id, AbortSignal.timeout(9000));
   job.at = [lat, lng]; job.label = name;
   made.set(id, job);
   if (made.size > 4) forget(made.keys().next().value);

@@ -1,12 +1,13 @@
+import { prepareMasks, terrainMasks, traceWrappedLine, unwrapCoordinates, normalizeLon, forEachPolygon, extractRedChannel } from "./terrain-masks.js?v=2028.69";
 import "./pictures.js?v=2028.68";
 import { atNight, nightSkin } from "./light.js?v=2028.51";
 import { language, locale, t as tr } from "./app-language.js?v=2028.44";
 import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.25";
 import { coversLand } from "./terrain-pack.js?v=2027.25";
 import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.25";
-import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2028.70";
+import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2028.71";
 import { eventSlot } from "./event-time.js?v=2027.25";
-import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2028.70";
+import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2028.71";
 import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.25";
 import * as THREE from "./vendor/three.module.js";
 import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.25";
@@ -27,23 +28,23 @@ import {
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay, eventScene } from "./events.js?v=2027.84";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2028.31";
-import { eventArticle } from "./event-wiki.js?v=2028.70";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.70";
+import { eventArticle } from "./event-wiki.js?v=2028.71";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.71";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.84";
 import { tileRelief } from "./relief-tiles.js?v=2027.93";
 import { breaths, createClouds } from "./clouds.js?v=2028.08";
-import { setupSheet, setupSources } from "./sources.js?v=2028.70";
+import { setupSheet, setupSources } from "./sources.js?v=2028.71";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2028.03";
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2028.59";
 import { asksWhere, opensPlan, readQuestion, readWish } from "./go.js?v=2028.59";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2028.59";
 import * as nicetime from "./nicetime.js?v=2028.59";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.70";
-import { heart } from "./nicetime-view.js?v=2028.70";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.71";
+import { heart } from "./nicetime-view.js?v=2028.71";
 import { wholeLines } from "./whole-lines.js?v=2028.53";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.70";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.71";
 import {
   besideParent,
   parentEvent,
@@ -683,7 +684,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async (at, selected) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2028.70");
+  const city = await import("./local-city.js?v=2028.71");
   if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected);
 });
 
@@ -903,8 +904,12 @@ async function boot() {
   const resize = () => {
     const width = Math.max(16, stage.clientWidth);
     const height = Math.max(16, stage.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profile.maxPixelRatio));
-    renderer.setSize(width, height, false);
+    // A size change used to allocate up to four backing stores on every tab switch.
+    const scale = Math.min(window.devicePixelRatio || 1, profile.maxPixelRatio);
+    if (renderer.getPixelRatio() !== scale || renderer.domElement.width !== Math.floor(width * scale) ||
+        renderer.domElement.height !== Math.floor(height * scale)) {
+      renderer.setDrawingBufferSize(width, height, scale);
+    }
     const phone = window.matchMedia("(max-width: 640px)").matches;
     const overview = camera.position.length() >= controls.maxDistance - 0.2 || (phone && !controls.manualZoom && !landing);
     const diameter = 0.94 * Math.min(width,height);
@@ -932,7 +937,7 @@ async function boot() {
       "loading"
     );
     const masks = outlines.then(([countries, , lakes]) =>
-      terrainMasks(countries, lakes, requestedTextureWidth));
+      prepareMasks(countries, lakes, requestedTextureWidth));
     // Position and project the full sphere while elevation bytes are in
     // flight. Keep the geographic angles at double precision until sampled.
     const early = requestedTextureWidth >= 8192 && !profile.isMobile;
@@ -1110,6 +1115,11 @@ async function boot() {
       borderOverlay,
     });
 
+    // Start the city bytes under the introduction. Leave the extra GPU
+    // layers until the picture has lifted. A tap reuses this same request.
+    if (!destination && canPreload(navigator) && !document.hidden) {
+      listings.then(() => nicetime.loadNicetime()).catch(() => {});
+    }
     // Initialize day label
     updateDayLabel(thermalDay);
 
@@ -1581,7 +1591,7 @@ function setupFestivalFireworks({
       const warmTabs = () => {
         if (document.hidden || mode !== "events") return;
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
-          import("./plan-mode.js?v=2028.70"), import("./trip-line.js?v=2027.48")]);
+          import("./plan-mode.js?v=2028.71"), import("./trip-line.js?v=2027.48")]);
       };
       opened.then(() => (window.requestIdleCallback ? window.requestIdleCallback(warmTabs, { timeout: 1500 }) : setTimeout(warmTabs, 600)));
     }
@@ -1745,7 +1755,7 @@ function setupFestivalFireworks({
       if (p?.city && (!searchBox.value || p.city !== place?.city || p.country !== place?.country)) {
         _writeSearch(p.city);
       }
-      place = p; nicetime.mark(p); preloader.select(p);
+      place = p; nicetime.mark(p); if (!p?.guess) preloader.select(p);
     },
     pressLevel: (level) => levels.querySelectorAll(".cat-toggle").forEach((b) => b.classList.toggle("is-on", b.dataset.level === level)),
     showRows, showPage,
@@ -1778,7 +1788,7 @@ function setupFestivalFireworks({
   let plan = null, tripLine = null;
   let planning = null;
   const makePlan = () => planning ??= (async () => {
-    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.70"), import("./trip-line.js?v=2027.48")]);
+    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.71"), import("./trip-line.js?v=2027.48")]);
     tripLine ??= createTripLine(globeGroup);
     plan = await createPlanMode(forPlan);
   })().catch((error) => { planning = null; throw error; });
@@ -1925,7 +1935,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.70"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.71"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -2098,7 +2108,11 @@ function setupFestivalFireworks({
   // What a tab changes on the globe (colors, dots, names, the place it has on a phone) comes at once. So the
   // globe as it was stays on top as a picture, and goes away over the new one, moving along with it.
   let ghost = null;
+  let transition = 0, movingStage, appearingStage;
   function dissolve() {
+    const turn = ++transition;
+    movingStage?.cancel();
+    appearingStage?.cancel();
     const from = stage.getBoundingClientRect(), look = getComputedStyle(stage), ms = 420, ease = "cubic-bezier(.3, 0, .2, 1)";
     ghost?.remove();
     ghost = null;
@@ -2123,13 +2137,14 @@ function setupFestivalFireworks({
     }
     freezeAutoSpinUntil = Math.max(freezeAutoSpinUntil, performance.now() + ms + 400);
     return () => requestAnimationFrame(() => {
+      if (turn !== transition) return;
       for (const old of document.querySelectorAll(".stage-ghost")) if (old !== shot) old.remove(); // the map's own, as it closed
       const to = stage.getBoundingClientRect(), there = getComputedStyle(stage).visibility === "visible" && to.width > 0;
       const dx = to.left + to.width / 2 - from.left - from.width / 2, dy = to.top + to.height / 2 - from.top - from.height / 2;
       const moved = seen && there && Math.hypot(dx, dy) > 1;
       // A map has straight edges, so it goes first and the globe comes up after it
-      if (there && !seen) stage.animate([{ opacity: 0 }, {}], { duration: ms, delay: map ? 160 : 0, easing: "ease-out", fill: "backwards" });
-      if (moved) stage.animate([{ transform: `translate(${-dx}px, ${-dy}px)` }, { transform: "none" }], { duration: ms, easing: ease });
+      if (there && !seen) appearingStage = stage.animate([{ opacity: 0 }, {}], { duration: ms, delay: map ? 160 : 0, easing: "ease-out", fill: "backwards" });
+      if (moved) movingStage = stage.animate([{ transform: `translate(${-dx}px, ${-dy}px)` }, { transform: "none" }], { duration: ms, easing: ease });
       if (!shot) return;
       shot.animate([{}, { opacity: 0, transform: moved ? `translate(${dx}px, ${dy}px)` : "none" }], { duration: map ? (onPhone() ? 140 : 220) : ms, easing: ease, fill: "forwards" })
         .finished.catch(() => {}).then(() => { shot.remove(); if (ghost === shot) ghost = null; });
@@ -2214,7 +2229,7 @@ function setupFestivalFireworks({
       if (mode === "events") showFestivalInfo(event, { zoom: true, context });
     },
     place: () => place,
-    setPlace(p) { place = p; nicetime.mark(p); preloader.select(p); },
+    setPlace(p) { place = p; nicetime.mark(p); if (!p?.guess) preloader.select(p); },
     showRows, showPage, leaveSearch,
     scroll: forNicetime.scroll,
     zoomTo: zoomToFestival, zoomOut: zoomOutFromDetail, flyTo: forNicetime.flyTo,
@@ -2242,14 +2257,8 @@ function setupFestivalFireworks({
   function warmCity(e) {
     if (e.target.closest?.(".fi-street")) preloader.select(place, true);
   }
-  // Ahead of any intent: what every regional map needs. A phone waits for a first touch.
-  async function warmRegional() {
-    document.removeEventListener("pointerdown", warmRegional, true);
-    await opened;
-    if (canPreload(navigator) && !document.hidden) import("./local-city.js?v=2028.70").then(m => m.prepareRegional()).catch(() => {});
-  }
-  document.addEventListener("pointerdown", warmRegional, true);
-  if (matchMedia("(hover: hover)").matches) opened.then(() => setTimeout(() => (window.requestIdleCallback ?? setTimeout)(warmRegional), 1500));
+  // A tab tap or a globe drag is not a request for the ArcGIS SDK.
+  // prepareCity resolves coverage first, then warms only the selected renderer.
   document.addEventListener("pointerover", warmCity);
   document.addEventListener("focusin", warmCity);
 
@@ -2260,7 +2269,7 @@ function setupFestivalFireworks({
 
   async function openStreets(sel, host, full = false) {
     if (host) {
-      streets ??= await import("./local-city.js?v=2028.70");
+      streets ??= await import("./local-city.js?v=2028.71");
       if (landing || !host.isConnected) return;
       const dive = mode === "places" && !full && !streets.isLocalCityOpen() && host.closest(".pl-front, .pl-list") ? sink() : null;
       return streets.browseCity(host, full, {
@@ -2298,7 +2307,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2028.70");
+      streets ??= await import("./local-city.js?v=2028.71");
       await streets.openLocalCity({
         date: mapDay(),
         ...sel,
@@ -4488,15 +4497,6 @@ function createCompositeHeightSampler(baseSampler, regionalOverlays) {
   };
 }
 
-function extractRedChannel(rgbaData, width, height) {
-  const size = width * height;
-  const out = new Uint8Array(size);
-  for (let i = 0, p = 0; p < size; i += 4, p += 1) {
-    out[p] = rgbaData[i];
-  }
-  return out;
-}
-
 function extractLuminanceChannel(rgbaData, width, height) {
   const size = width * height;
   const out = new Uint8Array(size);
@@ -5166,73 +5166,6 @@ function offsetDirectionInTangentFrame(direction, offsetRight = 0, offsetUp = 0)
   return new THREE.Vector3(sx, sy, sz);
 }
 
-function terrainMasks(countries, lakes, width) {
-  const height = width / 2;
-  function read(canvas) {
-    try {
-      const ctx = canvas.getContext("2d");
-      return ctx && extractRedChannel(ctx.getImageData(0, 0, width, height).data, width, height);
-    } catch (error) {
-      console.warn("Unable to read terrain mask", error);
-      return null;
-    } finally {
-      canvas.width = canvas.height = 1;
-    }
-  }
-  return {
-    landMaskData: read(buildLandMaskCanvas(countries, width, height)),
-    lakeMaskData: read(buildLakeMaskCanvas(lakes, width, height))
-  };
-}
-
-function buildLandMaskCanvas(countriesGeo, width, height) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    return canvas;
-  }
-
-  ctx.fillStyle = "black";
-  ctx.fillRect(0, 0, width, height);
-
-  if (!countriesGeo) {
-    // Fail safe: unknown mask defaults to ocean, not land.
-    console.warn("Country GeoJSON unavailable; land mask fallback set to ocean.");
-    return canvas;
-  }
-
-  ctx.fillStyle = "white";
-  forEachPolygon(countriesGeo, (polygonRings) => {
-    fillWrappedPolygon(ctx, polygonRings, width, height);
-  });
-
-  return canvas;
-}
-
-function buildLakeMaskCanvas(lakesGeo, width, height) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    return canvas;
-  }
-
-  ctx.fillStyle = "black";
-  ctx.fillRect(0, 0, width, height);
-  if (!lakesGeo) {
-    return canvas;
-  }
-
-  ctx.fillStyle = "white";
-  forEachPolygon(lakesGeo, (polygonRings) => {
-    fillWrappedPolygon(ctx, polygonRings, width, height);
-  });
-  return canvas;
-}
-
 function buildBorderCanvas(countriesGeo, stateLinesGeo, width, height) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -5471,130 +5404,12 @@ function sampleTemperatureRamp(value) {
   };
 }
 
-function fillWrappedPolygon(ctx, polygonRings, width, height) {
-  if (!Array.isArray(polygonRings) || !polygonRings.length) {
-    return;
-  }
-
-  const offsets = [-width, 0, width];
-  for (let o = 0; o < offsets.length; o += 1) {
-    const offsetX = offsets[o];
-    ctx.beginPath();
-    for (let ringIndex = 0; ringIndex < polygonRings.length; ringIndex += 1) {
-      traceWrappedLine(ctx, polygonRings[ringIndex], width, height, offsetX, true);
-    }
-    ctx.fill("evenodd");
-  }
-}
-
 function strokeWrappedLine(ctx, lineCoords, width, height) {
   const offsets = [-width, 0, width];
   for (let o = 0; o < offsets.length; o += 1) {
     ctx.beginPath();
     traceWrappedLine(ctx, lineCoords, width, height, offsets[o], false);
     ctx.stroke();
-  }
-}
-
-function traceWrappedLine(ctx, lineCoords, width, height, offsetX = 0, closePath = false) {
-  const unwrapped = unwrapCoordinates(lineCoords);
-  if (unwrapped.length < 2) {
-    return;
-  }
-
-  for (let i = 0; i < unwrapped.length; i += 1) {
-    const point = unwrapped[i];
-    const lon = point[0];
-    const lat = point[1];
-
-    const x = ((lon + 180) / 360) * width + offsetX;
-    const y = ((90 - lat) / 180) * height;
-
-    if (i === 0) {
-      ctx.moveTo(x, y);
-    } else {
-      ctx.lineTo(x, y);
-    }
-  }
-
-  if (closePath) {
-    ctx.closePath();
-  }
-}
-
-function unwrapCoordinates(coords) {
-  if (!Array.isArray(coords)) {
-    return [];
-  }
-
-  const result = [];
-  let prevLon = null;
-
-  for (let i = 0; i < coords.length; i += 1) {
-    const point = coords[i];
-    if (!Array.isArray(point) || point.length < 2) {
-      continue;
-    }
-
-    let lon = Number(point[0]);
-    const lat = Number(point[1]);
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
-      continue;
-    }
-
-    lon = normalizeLon(lon);
-
-    if (prevLon !== null) {
-      while (lon - prevLon > 180) {
-        lon -= 360;
-      }
-      while (lon - prevLon < -180) {
-        lon += 360;
-      }
-    }
-
-    result.push([lon, clamp(lat, -90, 90)]);
-    prevLon = lon;
-  }
-
-  return result;
-}
-
-function normalizeLon(lon) {
-  let normalized = lon;
-  while (normalized > 180) {
-    normalized -= 360;
-  }
-  while (normalized < -180) {
-    normalized += 360;
-  }
-  return normalized;
-}
-
-function forEachPolygon(geojson, visit, featureFilter = null) {
-  const features = Array.isArray(geojson?.features) ? geojson.features : [];
-  for (let i = 0; i < features.length; i += 1) {
-    const feature = features[i];
-    if (typeof featureFilter === "function" && !featureFilter(feature)) {
-      continue;
-    }
-    const geometry = feature?.geometry;
-    if (!geometry) {
-      continue;
-    }
-
-    if (geometry.type === "Polygon") {
-      if (Array.isArray(geometry.coordinates)) {
-        visit(geometry.coordinates, feature);
-      }
-    } else if (geometry.type === "MultiPolygon") {
-      const polygons = Array.isArray(geometry.coordinates) ? geometry.coordinates : [];
-      for (let p = 0; p < polygons.length; p += 1) {
-        if (Array.isArray(polygons[p])) {
-          visit(polygons[p], feature);
-        }
-      }
-    }
   }
 }
 
@@ -5874,7 +5689,7 @@ function withoutGlobe() {
   const nothing = () => {};
   return {
     absent: true, domElement: document.createElement("canvas"), capabilities: { maxTextureSize: 8192, getMaxAnisotropy: () => 1 }, info: { programs: [] },
-    setClearColor: nothing, setPixelRatio: nothing, setSize: nothing, render: nothing, dispose: nothing, getContext: () => ({ isContextLost: () => false }),
+    setClearColor: nothing, setPixelRatio: nothing, getPixelRatio: () => 1, setDrawingBufferSize: nothing, setSize: nothing, render: nothing, dispose: nothing, getContext: () => ({ isContextLost: () => false }),
   };
 }
 

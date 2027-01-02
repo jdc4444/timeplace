@@ -57,18 +57,18 @@
     <link rel="modulepreload" href="./events.js?v=2027.84" />
     <link rel="modulepreload" href="./outline-format.js?v=2027.25" />
     <link rel="modulepreload" href="./terrain-pack.js?v=2027.25" />
-    <script async type="module" src="./city-preload.js?v=2028.70"></script>
-    <script async type="module" src="./globe-assets.js?v=2028.70"></script>
+    <script async type="module" src="./city-preload.js?v=2028.71"></script>
+    <script async type="module" src="./globe-assets.js?v=2028.71"></script>
     <link rel="modulepreload" href="./vendor/three.module.js" />
-    <link rel="modulepreload" href="./globe.js?v=2028.70" />
-    <link rel="modulepreload" href="./places-view.js?v=2028.70" />
+    <link rel="modulepreload" href="./globe.js?v=2028.71" />
+    <link rel="modulepreload" href="./places-view.js?v=2028.71" />
     <!-- Start the deeper import chains with the globe instead of waiting
          for each parent to be delivered and parsed. -->
     <link rel="modulepreload" href="./search.js?v=2028.31" />
-    <link rel="modulepreload" href="./places-mode.js?v=2028.70" />
-    <link rel="modulepreload" href="./place-draft.js?v=2028.70" />
+    <link rel="modulepreload" href="./places-mode.js?v=2028.71" />
+    <link rel="modulepreload" href="./place-draft.js?v=2028.71" />
     <link rel="modulepreload" href="./travel-guide.js?v=2027.74" />
-    <link rel="modulepreload" href="./reviews.js?v=2028.70" />
+    <link rel="modulepreload" href="./reviews.js?v=2028.71" />
     <link rel="modulepreload" href="./thermal-layer.js?v=2027.93" />
     <link rel="modulepreload" href="./festival-labels.js?v=2028.31" />
     <link rel="modulepreload" href="./nicetime.js?v=2028.59" />
@@ -162,7 +162,7 @@
           const started = [];
           hint.textContent = destination ? "Search places" : search;
           const began = performance.now();
-          const beat = pictures ? 1900 : 1500;
+          const beat = pictures ? 1450 : 1500;
           const interactions = new AbortController();
           let ready = false, complete = !firstVisit, closing = false, pressed = false;
           function reveal() {
@@ -178,7 +178,7 @@
               const look = (now) => {
                 even = now - last < 26 ? even + 1 : 0;
                 last = now;
-                even > 14 || now > until ? go() : requestAnimationFrame(look);
+                even >= 8 || now > until ? go() : requestAnimationFrame(look);
               };
               requestAnimationFrame(look);
             });
@@ -219,6 +219,9 @@
             const say = (text) => example.appendChild(Object.assign(document.createElement("span"), { className: "loading-example", textContent: text }));
             let free = 0, before = null;
             for (const [i, text] of queue.entries()) {
+              // Keep at most one decoded picture waiting for its turn.
+              if (i > 1 && free > performance.now() + beat) await new Promise(go => setTimeout(go, free - performance.now() - beat));
+              if (closing) break;
               const { src, closer } = pictures.get(text), phrase = i ? null : say(text);
               phrase?.animate([{opacity: 0}, {opacity: 1}], {duration: 1, fill: "both"});
               if (!i) { before = phrase; started.push(free = performance.now()); free += beat; }
@@ -233,14 +236,14 @@
               try { await shot.decode(); } catch { shot.remove(); continue; }
               shot.style.opacity = i ? 0 : ""; // unseen until its turn
               if (closing) return;
-              if (!i) { free = performance.now() + beat; continue; }
+              if (!i) { free = Math.max(free, performance.now() + 500); continue; }
               const now = performance.now(), start = Math.max(free, now), delay = start - now, slow = (duration, late = 0) => ({duration: reduced ? 1 : duration, delay: delay + (reduced ? 0 : late), easing: "ease-in-out", fill: "both"});
               flight.append(shot);
               // One picture melts into the next. The words go first and the new ones come last, so two are never on top of each other.
-              shot.animate([{opacity: 0}, {opacity: 1}], slow(900));
+              shot.animate([{opacity: 0}, {opacity: 1}], slow(660));
               const next = say(text);
-              next.animate([{opacity: 0}, {opacity: 1}], slow(450, 450));
-              before.animate([{opacity: 1}, {opacity: 0}], {...slow(350), fill: "forwards"});
+              next.animate([{opacity: 0}, {opacity: 1}], slow(330, 330));
+              before.animate([{opacity: 1}, {opacity: 0}], {...slow(275), fill: "forwards"});
               before = next; started.push(start);
               free = start + beat;
             }
@@ -267,7 +270,19 @@
               {clipPath: "inset(0 0% 0 0)", offset: 1}
             ], {...timing, easing: "steps(32, end)"});
           }
-          if (firstVisit) setTimeout(() => { complete = true; reveal(); }, beat * 3 - 120);
+          if (firstVisit) {
+            const finishIntro = () => {
+              if (pressed || closing) return;
+              // A slow decode can move the third turn. Keep it readable, but never trap a visitor on a failed image.
+              if (pictures && performance.now() - began < 5900 && (started.length < 3 || performance.now() < started[2] + 1120)) {
+                setTimeout(finishIntro, 80);
+                return;
+              }
+              complete = true;
+              reveal();
+            };
+            setTimeout(finishIntro, beat * 3 - 120);
+          }
           done.observe(root, { attributes: true, attributeFilter: ["class"] });
         }
       </script>
@@ -322,6 +337,6 @@
       </div>
 
     </main>
-    <script type="module" src="./globe.js?v=2028.70"></script>
+    <script type="module" src="./globe.js?v=2028.71"></script>
   </body>
 </html>
