@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f2f4f7" />
     <script>{ let k = null; try { k = localStorage.getItem("small-world.look"); } catch {} const d = k === "auto" ? matchMedia("(prefers-color-scheme: dark)").matches : k === "dark", r = document.documentElement; r.style.colorScheme = d ? "dark" : "light"; r.dataset.look = d ? "dark" : "light"; document.querySelector("meta[name=theme-color]").content = d ? "#000000" : "#f2f4f7"; }</script>
+    <link rel="preconnect" href="https://lookups.futuro.studio" crossorigin />
     <link rel="canonical" href="https://world.futuro.studio/" />
     <script>
       // The site moved here from futuro.studio/smallworld. Old links go on to the same page, and bring what
@@ -57,24 +58,32 @@
     <link rel="modulepreload" href="./events.js?v=2027.84" />
     <link rel="modulepreload" href="./outline-format.js?v=2027.25" />
     <link rel="modulepreload" href="./terrain-pack.js?v=2027.25" />
-    <script async type="module" src="./city-preload.js?v=2028.76"></script>
-    <script async type="module" src="./globe-assets.js?v=2028.76"></script>
+    <script>
+      // A direct place link always needs these origins, including on phones.
+      if (location.hash.startsWith("#place/") && !navigator.connection?.saveData) {
+        for (const href of ["https://opencities.dev", "https://maps.opencities.dev"]) {
+          document.head.append(Object.assign(document.createElement("link"), { rel:"preconnect", href, crossOrigin:"anonymous" }));
+        }
+      }
+    </script>
+    <script async type="module" src="./city-preload.js?v=2028.86"></script>
+    <script async type="module" src="./globe-assets.js?v=2028.86"></script>
     <link rel="modulepreload" href="./vendor/three.module.js" />
-    <link rel="modulepreload" href="./globe.js?v=2028.76" />
-    <link rel="modulepreload" href="./places-view.js?v=2028.76" />
+    <link rel="modulepreload" href="./globe.js?v=2028.86" />
+    <link rel="modulepreload" href="./places-view.js?v=2028.86" />
     <!-- Start the deeper import chains with the globe instead of waiting
          for each parent to be delivered and parsed. -->
     <link rel="modulepreload" href="./search.js?v=2028.31" />
-    <link rel="modulepreload" href="./places-mode.js?v=2028.76" />
-    <link rel="modulepreload" href="./place-draft.js?v=2028.76" />
+    <link rel="modulepreload" href="./places-mode.js?v=2028.86" />
+    <link rel="modulepreload" href="./place-draft.js?v=2028.86" />
     <link rel="modulepreload" href="./travel-guide.js?v=2027.74" />
-    <link rel="modulepreload" href="./reviews.js?v=2028.76" />
+    <link rel="modulepreload" href="./reviews.js?v=2028.86" />
     <link rel="modulepreload" href="./thermal-layer.js?v=2027.93" />
     <link rel="modulepreload" href="./festival-labels.js?v=2028.31" />
     <link rel="modulepreload" href="./nicetime.js?v=2028.74" />
     <link rel="modulepreload" href="./weather.js?v=2027.84" />
     <link rel="preload" href="./fonts/raleway-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=2028.75" />
+    <link rel="stylesheet" href="./styles.css?v=2028.84" />
     <link rel="stylesheet" href="./phone-nav.css?v=2028.51">
   </head>
   <body>
@@ -82,7 +91,7 @@
       <div id="stage" class="stage"></div>
       <div class="his-flight" hidden></div>
       <script>
-        // The site opens on one of his photographs, edge to edge, from the first moment. pictures.js lifts it.
+        // The site opens on one of his photographs, edge to edge, from the first moment. The script below lifts it.
         {
           // Each phrase has a picture of what it says; the words below bring them in, one pair at a time.
           const pairs = {"dark": [["Art in Paris", "ph-100"], ["Autumn in Seoul", "ph-491"], ["Museums in Copenhagen", "ph-650"], ["Summer in Rio", "ph-55"], ["Art in New York", "ph-184"], ["Art in São Paulo", "ph-349"], ["Architecture in Hong Kong", "city-20"]], "light": [["Summer in Barcelona", "ph-607"], ["Temples in Shanghai", "ph-530"], ["Summer in Rio", "ph-398"], ["Parks in São Paulo", "ph-354"], ["Summer in Copenhagen", "ph-646"], ["Islands near Naxos", "ph-405"], ["Art in Seville", "ph-599"]]}[document.documentElement.dataset.look === "dark" ? "dark" : "light"];
@@ -159,20 +168,37 @@
           if (destination) queue.splice(0, queue.length, destination);
           const flight = root.querySelector(".his-flight"), pictures = flight.pairs, search = queue[0]; // what the pictures say isn't always a search, so the box keeps one that is
           if (pictures) queue.splice(0, queue.length, ...[...pictures.keys()].map((text) => [past.lastIndexOf(text) + Math.random(), text]).sort((a, b) => a[0] - b[0]).map(([, text]) => text));
-          const started = [];
+          const shown = [];
           hint.textContent = destination ? "Search places" : search;
-          const began = performance.now();
-          const beat = pictures ? 1450 : 1500;
+          const HOLD = 700; // how long a pair stands still
           const interactions = new AbortController();
-          let ready = false, complete = !firstVisit, closing = false, pressed = false;
-          function reveal() {
-            if (!ready || !complete || closing) return;
-            closing = true;
+          let ready = false, complete = !firstVisit, leaving = false, pressed = false, turning = null, still = 0;
+          const wait = (ms) => new Promise((go) => setTimeout(go, ms));
+          // A hidden tab may never finish an animation; the time limit does.
+          const play = (node, frames, duration, delay = 0, easing = "ease-in-out") => {
+            const turn = node.animate(frames, { duration: reduced ? 1 : duration, delay: reduced ? 0 : delay, easing, fill: "both" });
+            return Promise.race([turn.finished.catch(() => {}), wait(duration + delay + 1500)]);
+          };
+          const comes = [{ opacity: 0 }, { opacity: 1 }], goes = [{ opacity: 1 }, { opacity: 0 }];
+          const layer = (name, ...inside) => {
+            const box = document.createElement("div");
+            box.className = name; box.append(...inside);
+            return box;
+          };
+          const say = (text) => example.appendChild(Object.assign(document.createElement("span"), { className: "loading-example", textContent: text }));
+          let words = null, all = null;
+          async function reveal() {
+            if (!ready || !complete || leaving) return;
+            leaving = true;
             interactions.abort();
             done.disconnect();
             root.inert = false;
-            // The app does its heaviest work as it appears. The picture stays until it draws evenly, then lifts. A press doesn't wait.
-            flight.calm = !pictures || pressed || reduced ? Promise.resolve() : new Promise((go) => {
+            // A change that has begun ends first. Then the picture stays until the app, which does its heaviest work now, draws evenly. A press waits for neither.
+            if (!pressed) {
+              await turning;
+              await wait(Math.min(HOLD, still + HOLD - performance.now()));
+            }
+            if (!pressed && !reduced && pictures) await new Promise((go) => {
               const until = performance.now() + 1800;
               let last = performance.now(), even = 0;
               const look = (now) => {
@@ -181,21 +207,24 @@
                 even >= 8 || now > until ? go() : requestAnimationFrame(look);
               };
               requestAnimationFrame(look);
+              setTimeout(go, 2600);
             });
-            flight.calm.then(() => {
-              example.classList.add("is-leaving");
-              setTimeout(() => example.remove(), reduced ? 0 : 380);
-            });
-            const shown = pictures ? queue.slice(0, Math.max(1, started.filter((t) => t <= performance.now()).length)) : queue.slice(0, 1 + Math.floor((performance.now() - began) / beat));
-            if (!destination && !pictures) hint.textContent = shown.at(-1);
-            // No new one starts while the cover fades
-            for (const turn of [...example.getAnimations({subtree: true}), ...flight.getAnimations({subtree: true})]) {
-              if (turn.effect.target === example) continue;
-              if (!pictures) turn.pause();
-              else if (turn.currentTime < (turn.effect.getTiming().delay || 0)) turn.cancel();
-            }
             if (!destination && !root.classList.contains("is-unavailable")) {
               try { localStorage.setItem(seen, [...past.filter(text => (age.has(text) || pictures?.has(text)) && !shown.includes(text)), ...shown].join("|")); } catch {}
+            }
+            // The words go, then the picture, down to the plain ground. Only then does the app come, so it is never seen through a picture.
+            if (all) {
+              await play(example, goes, pressed ? 110 : 200);
+              example.remove();
+              await play(all.lastChild, goes, 360);
+              await play(all, goes, 320);
+              // Gone already if a photograph was opened meanwhile
+              if (all.parentNode === flight) { flight.hidden = true; all.remove(); }
+            } else {
+              if (words) await play(words, goes, pressed ? 110 : 200);
+              example.style.pointerEvents = "none";
+              await play(example, goes, 340);
+              example.remove();
             }
           }
           const done = new MutationObserver(() => {
@@ -213,76 +242,104 @@
               reveal();
             }, {capture: true, passive: true, signal: interactions.signal});
           }
-          // A picture and its words come in together, once the picture is there. Until then the pair before stays.
-          // Only the first words don't wait. Each picture is fetched after the one before it, so the first has the line to itself.
           if (pictures) (async () => {
-            const say = (text) => example.appendChild(Object.assign(document.createElement("span"), { className: "loading-example", textContent: text }));
-            let free = 0, before = null;
-            for (const [i, text] of queue.entries()) {
-              // Keep at most one decoded picture waiting for its turn.
-              if (i > 1 && free > performance.now() + beat) await new Promise(go => setTimeout(go, free - performance.now() - beat));
-              if (closing) break;
-              const { src, closer } = pictures.get(text), phrase = i ? null : say(text);
-              phrase?.animate([{opacity: 0}, {opacity: 1}], {duration: 1, fill: "both"});
-              if (!i) { before = phrase; started.push(free = performance.now()); free += beat; }
+            example.classList.add("on-picture");
+            const load = async (text, first) => {
+              const { src, closer } = pictures.get(text);
               const shotOf = (size) => {
-                const shot = Object.assign(new Image(), { alt: "", draggable: false, fetchPriority: i ? "low" : "high", src: "./pictures/" + src + size + ".webp" });
+                const shot = Object.assign(new Image(), { alt: "", draggable: false, fetchPriority: first ? "high" : "low", src: "./pictures/" + src + size + ".webp" });
                 if (closer) { shot.style.scale = closer; shot.style.transformOrigin = "0 100%"; }
                 return shot;
               };
-              // The first comes as its small copy, and the full one covers it. Neither shows before all of it is there.
-              const small = i ? null : shotOf("-s"), shot = shotOf("");
-              if (small) { small.decoding = "sync"; small.onload = () => { small.style.opacity = ""; }; small.style.opacity = shot.style.opacity = 0; flight.append(small, shot); }
-              try { await shot.decode(); } catch { shot.remove(); continue; }
-              shot.style.opacity = i ? 0 : ""; // unseen until its turn
-              if (closing) return;
-              if (!i) { free = Math.max(free, performance.now() + 500); continue; }
-              const now = performance.now(), start = Math.max(free, now), delay = start - now, slow = (duration, late = 0) => ({duration: reduced ? 1 : duration, delay: delay + (reduced ? 0 : late), easing: "ease-in-out", fill: "both"});
-              flight.append(shot);
-              // One picture melts into the next. The words go first and the new ones come last, so two are never on top of each other.
-              shot.animate([{opacity: 0}, {opacity: 1}], slow(660));
-              const next = say(text);
-              next.animate([{opacity: 0}, {opacity: 1}], slow(330, 330));
-              before.animate([{opacity: 1}, {opacity: 0}], {...slow(275), fill: "forwards"});
-              before = next; started.push(start);
-              free = start + beat;
-            }
-          })();
-          else for (const [i, text] of queue.entries()) {
-            const phrase = document.createElement("span");
-            phrase.className = "loading-example";
-            phrase.textContent = text;
-            example.append(phrase);
-            // Non-overlapping turns, with the whole line laid out before its first letter.
-            // No recentering on each keystroke or waiting for main-thread timers.
-            // If even the last has played, it stays.
-            const last = i === queue.length - 1;
-            const timing = {duration: beat, delay: i * beat, fill: last ? "forwards" : "none"};
-            phrase.animate([
-              {opacity: 0, offset: 0}, {opacity: 1, offset: reduced ? 0 : .096},
-              // Leave one frame between cuts.
-              {opacity: 1, offset: reduced ? .987 : .87}, {opacity: last ? 1 : 0, offset: .987},
-              {opacity: last ? 1 : 0, offset: 1}
-            ], timing);
-            if (!reduced && firstVisit) phrase.animate([
-              {clipPath: "inset(0 100% 0 0)", offset: 0},
-              {clipPath: "inset(0 0% 0 0)", offset: .345},
-              {clipPath: "inset(0 0% 0 0)", offset: 1}
-            ], {...timing, easing: "steps(32, end)"});
-          }
-          if (firstVisit) {
-            const finishIntro = () => {
-              if (pressed || closing) return;
-              // A slow decode can move the third turn. Keep it readable, but never trap a visitor on a failed image.
-              if (pictures && performance.now() - began < 5900 && (started.length < 3 || performance.now() < started[2] + 1120)) {
-                setTimeout(finishIntro, 80);
-                return;
-              }
-              complete = true;
-              reveal();
+              const shot = shotOf("");
+              if (!first) return shot.decode().then(() => shot, () => null);
+              // The first comes as whichever of its two copies is there first; the full one then covers the small one, the same picture.
+              const small = shotOf("-s");
+              const full = shot.decode().then(() => shot, () => null);
+              const either = await Promise.any([small.decode().then(() => small), full.then((s) => s ?? Promise.reject())]).catch(() => null);
+              return { either, full };
             };
-            setTimeout(finishIntro, beat * 3 - 120);
+            // The ground stands under everything, so the app can't be seen before its time.
+            const stack = layer("opening-photos");
+            all = layer("opening-all", layer("opening-ground"), stack);
+            flight.append(all);
+            const first = load(queue[0], true);
+            // The first words wait a moment for their picture, never long.
+            await Promise.race([first, wait(700)]);
+            words = say(queue[0]);
+            shown.push(queue[0]);
+            turning = play(words, comes, 280, 100);
+            // Only the next picture is decoded ahead. Never hold the reveal
+            // for a fourth picture or for the full copy of the first.
+            let pending = firstVisit && queue.length > 1 ? load(queue[1]) : null;
+            const begun = first.then(async ({ either, full }) => {
+              if (!either || leaving || shown.length > 1) return;
+              const sheet = layer("opening-sheet", either);
+              stack.append(sheet);
+              full.then((shot) => { if (shot && shot !== either) either.after(shot); });
+              await (turning = Promise.all([turning, play(sheet, comes, 380)]));
+              still = performance.now();
+            });
+            await turning;
+            still ||= performance.now();
+            await Promise.race([begun, wait(3000)]);
+            let sheet = stack.querySelector(".opening-sheet");
+            for (let i = 1; i < queue.length; i++) {
+              if (leaving) return;
+              const text = queue[i];
+              if (shown.length >= 3) {
+                await wait(still + HOLD - performance.now());
+                complete = true;
+                reveal();
+                if (leaving) return;
+              }
+              const shot = await (pending ?? load(text));
+              pending = null;
+              await wait(still + HOLD - performance.now());
+              if (leaving) return;
+              if (!shot) continue;
+              const next = layer("opening-sheet", shot), before = words, old = sheet;
+              stack.append(next);
+              words = say(text);
+              // Words, picture, words: each begins when the one before has ended.
+              turning = Promise.all([
+                play(before, goes, 150),
+                play(next, comes, 500, 150),
+                play(words, comes, 200, 650)
+              ]);
+              shown.push(text);
+              if (shown.length < 3 && i + 1 < queue.length) pending = load(queue[i + 1]);
+              await turning;
+              turning = null;
+              before.remove(); old?.remove();
+              sheet = next; still = performance.now();
+            }
+            await wait(HOLD);
+            complete = true;
+            reveal();
+          })();
+          else {
+            // The name of a linked place, or a few searches, one after another.
+            (async () => {
+              for (const [i, text] of queue.entries()) {
+                if (leaving) return;
+                const before = words;
+                turning = (async () => {
+                  if (before) { await play(before, goes, 200); before.remove(); }
+                  words = say(text);
+                  shown.push(text);
+                  await play(words, comes, 260);
+                })();
+                await turning;
+                turning = null;
+                still = performance.now();
+                await wait(HOLD);
+                if (i === 2 || i === queue.length - 1) { complete = true; reveal(); }
+              }
+            })();
           }
+          // Never trap a visitor on a slow picture.
+          if (firstVisit) setTimeout(() => { complete = true; reveal(); }, 7000);
           done.observe(root, { attributes: true, attributeFilter: ["class"] });
         }
       </script>
@@ -337,6 +394,6 @@
       </div>
 
     </main>
-    <script type="module" src="./globe.js?v=2028.76"></script>
+    <script type="module" src="./globe.js?v=2028.86"></script>
   </body>
 </html>

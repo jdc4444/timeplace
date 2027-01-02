@@ -1,10 +1,10 @@
-import { count, took } from "./measure.js?v=new";
-import { groundShapes } from "./drawn-ground.js?v=2028.71";
-import { groundPhoto, layGround, layShapes } from "./ground.js?v=2028.71";
+import { count, took } from "./measure.js?v=2028.86";
+import { groundShapes } from "./drawn-ground.js?v=2028.78";
+import { groundPhoto, layGround, layShapes } from "./ground.js?v=2028.78";
 import { keepTrees, watchScenes } from "./trees.js?v=2028.76";
-import { keepTraffic } from "./traffic.js?v=2028.76";
-import { fillAir, watchCanvases } from "./air.js?v=2028.71";
-import { HOME, listen, liveAt, liveShapes } from "./live-city.js?v=2028.62";
+import { keepTraffic } from "./traffic.js?v=2028.78";
+import { fillAir, watchCanvases } from "./air.js?v=2028.78";
+import { HOME, listen, liveAt, liveShapes } from "./live-city.js?v=2028.78";
 import { prepareLandmarkIndex, treeless } from "./landmark-models.js?v=2028.62";
 import { orbitFromGaze } from "./landmark-camera.js?v=2028.57";
 // OpenCities (opencities.dev): real cities in fine detail, made by many hands. Where it has a spot, the
@@ -13,7 +13,8 @@ const SITE = "https://opencities.dev";
 const EDGE = 250; // meters: this close to the end of its map there is too little around a spot
 
 listen(); // our own landmarks join the cities as they come in
-let places = null, kit = null;
+const coverage = /* @coverage */ null;
+let places = coverage && Promise.resolve(coverage), kit = null;
 const homeOf = (id) => id.includes("/live_") ? HOME : `${SITE}/places`;
 const listed = () => places ??= fetch("./data/open-cities.json", { signal: AbortSignal.timeout(3500) }).then(r => {
   if (!r.ok) throw new Error("City index unavailable");
@@ -29,10 +30,23 @@ function loadKit() {
 let warm = null;
 const backdrops = new Map();
 
+// Start immutable terrain while the renderer and custom models download.
+// Let the browser match the exact URL and enforce the viewer's fetch policy.
+function preloadBase(manifest, id) {
+  if (typeof document === "undefined" || navigator.connection?.saveData || warm?.id === id) return;
+  const href = baseAsset(manifest, id);
+  if (!href) return;
+  const link = Object.assign(document.createElement("link"), {
+    rel: "preload", as: "fetch", crossOrigin: "anonymous", href,
+  });
+  document.head.append(link);
+  setTimeout(() => link.remove(), 12000);
+}
+
 // Keep only the camera and height hints from the manifest we already load.
 // A missing or slow manifest must not delay opening the city.
 function readScene(id, opts) {
-  const result = fetch(`${homeOf(id)}/${id}/place.json`, { ...opts, cache: "no-cache", swBackdrop: true }).then(r => {
+  const result = fetch(`${homeOf(id)}/${id}/place.json`, { ...opts, cache: "no-cache", swBackdrop: true, swBase: preloadBase }).then(r => {
     if (!r.ok) throw new Error("City metadata unavailable");
     return r.json();
   });
@@ -109,6 +123,14 @@ async function warmPlace(id) {
 const RAD = Math.PI / 180;
 // How far inside a place's square a spot is, in meters. Below zero is outside.
 const inside = ([, , lat, lng, reach], at) => reach - 111195 * Math.max(Math.abs(at.lat - lat), Math.abs(at.lng - lng) * Math.cos(lat * RAD));
+
+// Resolve the same coverage as detailedAt, without building an unlisted city.
+export async function beginHosted(at) {
+  const place = await detailedAt(at, false);
+  if (!place || document.hidden) return;
+  loadKit().catch(() => {});
+  cityBackdrop(place.id).catch(() => {});
+}
 
 /** The place on OpenCities that has this spot, { id, name }, or null. */
 export async function detailedAt(at, opening = true) {

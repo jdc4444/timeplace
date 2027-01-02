@@ -1,3 +1,4 @@
+import { decode } from "./vector-tiles.js?v=2028.78";
 import { shapeLandmarks } from "./live-landmarks.js?v=2028.47";
 import { inTheWay, landmarkAt, landmarksFor, withLandmarks } from "./landmark-models.js?v=2028.62";
 // A 3D city for any spot on Earth that OpenCities hasn't reached yet, made in the browser while the page opens.
@@ -6,60 +7,8 @@ import { inTheWay, landmarkAt, landmarksFor, withLandmarks } from "./landmark-mo
 const TILES = "https://tiles.openfreemap.org/planet", LAND = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
 const REACH = 2000, ZOOM = 14, UP = 12, FAR = 20000, RAD = Math.PI / 180, M = 111320;
 const MAX_TILE_LAT = Math.atan(Math.sinh(Math.PI)) / RAD;
+export { decode };
 export const HOME = "https://live.small-world.invalid/places"; // never asked over the network: `answer` stands in for it
-
-// ---- Vector tiles: the small part of the format that is needed ----
-function reader(bytes) {
-  let at = 0;
-  const int = () => { let v = 0, s = 1, b; do { b = bytes[at++]; v += (b & 127) * s; s *= 128; } while (b > 127); return v; };
-  return {
-    int, get more() { return at < bytes.length; },
-    bytes() { const n = int(); return bytes.subarray(at, at += n); },
-    skip(kind) { if (kind === 0) int(); else if (kind === 1) at += 8; else if (kind === 2) at += int(); else at += 4; },
-    double() { at += 8; return new DataView(bytes.buffer, bytes.byteOffset + at - 8, 8).getFloat64(0, true); },
-    float() { at += 4; return new DataView(bytes.buffer, bytes.byteOffset + at - 4, 4).getFloat32(0, true); },
-  };
-}
-const text = new TextDecoder(), zig = (n) => (n % 2 ? -(n + 1) / 2 : n / 2);
-function each(bytes, on) { const r = reader(bytes); while (r.more) { const k = r.int(); if (!on[k >> 3]) r.skip(k & 7); else on[k >> 3](r); } }
-function valueOf(bytes) {
-  let v = null;
-  each(bytes, { 1: (r) => { v = text.decode(r.bytes()); }, 2: (r) => { v = r.float(); }, 3: (r) => { v = r.double(); }, 4: (r) => { v = r.int(); }, 5: (r) => { v = r.int(); }, 6: (r) => { v = zig(r.int()); }, 7: (r) => { v = !!r.int(); } });
-  return v;
-}
-export function decode(bytes, wanted) {
-  const out = {};
-  each(bytes, { 3: (r) => {
-    const layer = r.bytes(), features = [], keys = [], values = [];
-    let name = "", extent = 4096;
-    each(layer, { 1: (q) => { name = text.decode(q.bytes()); }, 2: (q) => features.push(q.bytes()), 3: (q) => keys.push(text.decode(q.bytes())), 4: (q) => values.push(q.bytes()), 5: (q) => { extent = q.int(); } });
-    if (!wanted.has(name)) return;
-    const known = [];
-    out[name] = features.map((f) => {
-      const tags = {}, lines = [];
-      let type = 0;
-      each(f, {
-        2: (q) => { const list = reader(q.bytes()); while (list.more) { const k = list.int(), v = list.int(); tags[keys[k]] = known[v] ??= valueOf(values[v]); } },
-        3: (q) => { type = q.int(); },
-        4: (q) => {
-          const g = reader(q.bytes());
-          let x = 0, y = 0, line = null;
-          while (g.more) {
-            const c = g.int(), times = c >> 3;
-            if ((c & 7) === 7) continue; // a ring closes by itself
-            for (let n = 0; n < times; n++) {
-              x += zig(g.int()); y += zig(g.int());
-              if ((c & 7) === 1) lines.push(line = []);
-              line.push([x / extent, y / extent]);
-            }
-          }
-        },
-      });
-      return { type, tags, lines };
-    });
-  } });
-  return out;
-}
 
 // ---- Shapes ----
 const area = (ring) => { let a = 0; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1]; return a / 2; };
@@ -294,7 +243,8 @@ export async function make({ lat, lng, country, name, saved, force = false, open
   // Between the mapped woods and fields of open country lies grass, unless the land is dry
   const built = scene.buildings.reduce((sum, [, , ...q]) => { let a = 0; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) a += q[j] * q[i + 1] - q[i] * q[j + 1]; return sum + Math.abs(a) / 8; }, 0) / (2 * REACH) ** 2;
   if (dry) { scene.green.length = woods.length = parks.length = 0; }
-  if (!dry && built < .07 && STYLE[country] !== "dubai" && !DRY.has(country)) scene.green.unshift([-rim, -rim, rim, -rim, rim, rim, -rim, rim]);
+  const lawn = !dry && built < .07 && STYLE[country] !== "dubai" && !DRY.has(country);
+  if (lawn) scene.green.unshift([-rim, -rim, rim, -rim, rim, rim, -rim, rim]);
   delete scene.oneWay; // its form differs; cars keep to both sides until it is written
   // Trees where the map has woods and parks, and none in a building or on a street
   const trees = [], side = 1600, grid = new Uint8Array(side * side), cellAt = (x, y) => (Math.round(y / 6) + side / 2) * side + Math.round(x / 6) + side / 2, key = (x, y) => `${Math.floor(x / 60)},${Math.floor(y / 60)}`;
@@ -347,7 +297,7 @@ export async function make({ lat, lng, country, name, saved, force = false, open
     scene.inland = !sea;
     if (around) {
       let last = 0;
-      scene.beyond = { half: outer, across: wide, ring, bare: true, steps: Array.from(around, (h) => { const v = Math.round(((sea ? Math.max(h, 0) : h) - low) * 10), s = v - last; last = v; return s; }) };
+      scene.beyond = { half: outer, across: wide, ring, steps: Array.from(around, (h) => { const v = Math.round(((sea ? Math.max(h, 0) : h) - low) * 10), s = v - last; last = v; return s; }) };
     }
     const cell = (2 * half) / (across - 1), ground = (x, y) => { const c = Math.max(0, Math.min(across - 1.001, (x / 2 + half) / cell)), r = Math.max(0, Math.min(across - 1.001, (half - y / 2) / cell)), i = Math.floor(c), j = Math.floor(r), u = c - i, v = r - j, k = j * across + i; return (up[k] * (1 - u) + up[k + 1] * u) * (1 - v) + (up[k + across] * (1 - u) + up[k + across + 1] * u) * v - low; };
     level = ground;
@@ -370,11 +320,41 @@ export async function make({ lat, lng, country, name, saved, force = false, open
   };
   const shapes = JSON.stringify(scene);
   outlines.set(id, URL.createObjectURL(new Blob([shapes], { type: "application/json" })));
-  return { low: scene.hills?.low ?? 0, feet: Object.fromEntries(grand.map((g) => [g.mark.id, g.foot(level)])), "place.json": JSON.stringify(place), "scene.json": shapes, "trees.bin": new Int16Array(trees).buffer };
+  // The picture of the country round it is only painted once the town stands and the engine asks for it
+  const outside = { lat, lng, half: outer, near: REACH, style: place.style, lawn, dry: dry || DRY.has(country), sea };
+  return { low: scene.hills?.low ?? 0, round: outside, feet: Object.fromEntries(grand.map((g) => [g.mark.id, g.foot(level)])), "place.json": JSON.stringify(place), "scene.json": shapes, "trees.bin": new Int16Array(trees).buffer };
+}
+
+/** The country round a town, painted beside the page from the same map. Without it that country stays bare, as before. */
+async function paintRound(round, small, signal) {
+  const none = () => new Response("", { status: 404 });
+  if (typeof Worker === "undefined" || navigator.connection?.saveData) return none();
+  const url = await tileUrl().catch(() => null);
+  if (!url || signal?.aborted) return none();
+  return new Promise((done) => {
+    const painter = new Worker("./country-round.js?v=2028.78", { type: "module" });
+    const end = (answer) => { clearTimeout(late); painter.terminate(); done(answer); };
+    const late = setTimeout(() => end(none()), 30000);
+    signal?.addEventListener("abort", () => end(none()), { once: true });
+    painter.onerror = () => end(none());
+    painter.onmessage = ({ data }) => end(data ? new Response(data, { headers: { "Content-Type": data.type } }) : none());
+    painter.postMessage({ ...round, small, url });
+  });
 }
 
 // ---- The engine asks for files, so a made place answers like a server ----
 const made = new Map(), outlines = new Map();
+/** The beaches round a spot, for a city whose own map has none. Rings in half meters from `center`, as the engine counts. */
+export async function sandsNear([lat, lng], [x, y], half) {
+  const n = 2 ** ZOOM, kx = M * Math.cos(lat * RAD), only = new Set(["landcover"]), tiles = [];
+  const [x0, y0] = worldAt(lat + (y + half) / M, lng + (x - half) / kx, n), [x1, y1] = worldAt(lat + (y - half) / M, lng + (x + half) / kx, n), url = await tileUrl();
+  for (let i = Math.floor(x0); i <= x1; i++) for (let j = Math.floor(y0); j <= y1; j++) tiles.push([i, j]);
+  return (await Promise.all(tiles.map(async ([i, j]) => {
+    const r = await fetch(url.replace("{z}", ZOOM).replace("{x}", ((i % n) + n) % n).replace("{y}", j), { signal: AbortSignal.timeout(6000) }).then(ok), t = decode(new Uint8Array(await r.arrayBuffer()), only);
+    return (t.landcover ?? []).filter((f) => f.type === 3 && f.tags.class === "sand").flatMap((f) => f.lines.filter((line) => area(line) > 0).map((line) => clip(line, 0, 0, 1, 1)).filter((ring) => ring.length > 2)
+      .map((ring) => ring.flatMap(([a, b]) => { const [la, ln] = spotAt(i + a, j + b, n); return [(ln - lng) * kx * 2, (la - lat) * M * 2]; })));
+  }))).flat();
+}
 /** Where the outlines of a made place can be read from, also by a worker, or null for any other place. */
 export const liveShapes = (id) => outlines.get(id) ?? null;
 const forget = (id) => { made.delete(id); if (outlines.has(id)) URL.revokeObjectURL(outlines.get(id)); outlines.delete(id); };
@@ -392,6 +372,7 @@ export function listen() {
     const [country, spot, file] = url.slice(HOME.length + 1).split("?")[0].split("/");
     return (made.get(`${country}/${spot}`) ?? Promise.resolve(null)).then((files) => {
       if (options?.signal?.aborted) throw new DOMException("Flight cancelled", "AbortError");
+      if (files?.round && /^beyond(-small)?\.webp$/.test(file)) return paintRound(files.round, file.includes("small"), options?.signal);
       const body = files?.[file];
       return body ? new Response(body, { headers: { "Content-Type": file.endsWith(".json") ? "application/json" : "application/octet-stream" } }) : new Response("", { status: 404 });
     });

@@ -21,6 +21,7 @@ const ATLAS_COLS = 16;
 
 let worker = null;
 let atlasTexture = null;
+let strips = null;
 let atlasNumDays = 0;
 let atlasRows = 0;
 
@@ -202,36 +203,44 @@ export function setAtlasRenderer(r) { renderer = r; }
 function atlasByRows(buffer, numDays, THREE, downscale) {
   if (!renderer || typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") return Promise.resolve(null);
   return new Promise((resolve) => {
-    const by = downscale ? 2 : 1, w = ATLAS_COLS * ATLAS_FRAME_W / by, h = ATLAS_FRAME_H / by, came = [], at = new THREE.Vector2();
+    // A single 8192 x 5888 allocation can stall the first tab animation.
+    // Keep the exact pixels, one 16-day strip per texture. Each upload gets
+    // its own frame and switching days only changes the UVs and texture.
+    const h = ATLAS_FRAME_H / (downscale ? 2 : 1), came = [], rows = [];
     const helper = new Worker("./thermal-worker.js?v=2027.93");
-    let texture = null, done = 0, total = Infinity;
+    let done = 0, frame = 0, ended = false;
     const end = (result) => {
+      if (ended) return;
+      ended = true;
       clearTimeout(late);
+      cancelAnimationFrame(frame);
       helper.terminate();
-      if (!result) texture?.dispose();
+      for (const {bitmap} of came) bitmap.close();
+      if (!result) rows.forEach(t => t.dispose());
+      else strips = rows;
       resolve(result);
     };
     const late = setTimeout(end, 25000, null);
     const place = () => {
-      const { row, bitmap } = came.shift();
-      renderer.copyTextureToTexture(at.set(0, (total - 1 - row) * h), new THREE.Texture(bitmap), texture);
-      bitmap.close();
-      if (++done === total) end(texture);
-      else if (came.length) requestAnimationFrame(place);
+      frame = 0;
+      const { row, bitmap, rows: total } = came.shift();
+      try {
+        const texture = rows[row] = atlasFrom(new THREE.Texture(bitmap), THREE, h, downscale);
+        texture.flipY = false; // the worker already turned the row
+        renderer.initTexture(texture);
+        if (++done === total) end(rows[0]);
+        else if (came.length) frame = requestAnimationFrame(place);
+      } catch { end(null); }
+      finally { bitmap.close(); }
     };
     helper.onmessage = ({ data }) => {
       if (data.type !== "row") return;
-      if (!texture) {
-        total = data.rows;
-        // All its settings come first: changing one later would give it new, empty memory
-        texture = atlasFrom(new THREE.FramebufferTexture(w, total * h), THREE, total * h, downscale);
-        texture.flipY = false; // a row is turned over as it is made
-      }
+      if (ended) { data.bitmap.close(); return; }
       came.push(data);
-      if (came.length === 1) requestAnimationFrame(place);
+      if (!frame) frame = requestAnimationFrame(place);
     };
     helper.onerror = helper.onmessageerror = () => end(null);
-    helper.postMessage({ type: "mask", buffer, numDays, downscale, sea: seaAt(ATLAS_FRAME_W / by, h) });
+    helper.postMessage({ type: "mask", buffer, numDays, downscale, sea: seaAt(h * 2, h) });
   });
 }
 
@@ -302,7 +311,8 @@ export function setAtlasDay(day) {
   const d = Math.max(0, Math.min(day, atlasNumDays - 1));
   const col = d % ATLAS_COLS;
   const row = Math.floor(d / ATLAS_COLS);
-  atlasTexture.offset.set(col / ATLAS_COLS, 1 - (row + 1) / atlasRows);
+  if (strips) atlasTexture = strips[row];
+  atlasTexture.offset.set(col / ATLAS_COLS, strips ? 0 : 1 - (row + 1) / atlasRows);
 }
 
 export function getAtlasTexture() {
@@ -397,10 +407,9 @@ export function stopAtlas() {
     worker.terminate();
     worker = null;
   }
-  if (atlasTexture) {
-    atlasTexture.dispose();
-    atlasTexture = null;
-  }
+  if (strips) strips.forEach(texture => texture.dispose());
+  else atlasTexture?.dispose();
+  strips = atlasTexture = null;
   atlasNumDays = 0;
   atlasRows = 0;
 }

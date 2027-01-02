@@ -1,3 +1,4 @@
+import { softenDomes } from "./city-skin.js?v=2028.85";
 // Real trees in every detailed city and every town made here. OpenCities draws fine trees but knows only some of them:
 // the Battery in New York had 60. tree-finder.js reads where they stand, and here they are planted into the city's own
 // scene with its own trunks, leaves and shade, so light, wind, seasons and snow treat them alike. They come after the city
@@ -14,6 +15,7 @@ export function watchScenes() {
   tools.sw = true;
   tools.addEventListener("observe", ({ detail: scene }) => {
     if (!scene?.isScene) return;
+    scene.addEventListener("childadded", softenDomes);
     const one = { scene: new WeakRef(scene), canvas: null, each: null };
     scene.onBeforeRender = (renderer, _, camera) => { one.canvas = renderer.domElement; one.each?.(camera); one.also?.(camera); };
     scenes.add(one);

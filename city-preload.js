@@ -32,7 +32,7 @@ export function canPreload(browser) {
 // key navigation and avoid downloading a succession of cities while browsing.
 export function cityPreloader(prepare) {
   let selected = false, timer;
-  const run = at => { if (at) prepare(at, selected).catch(() => {}); };
+  const run = (at, immediate = false) => { if (at) prepare(at, selected, immediate).catch(() => {}); };
   return {
     async start(find) {
       const hint = await find();
@@ -42,7 +42,7 @@ export function cityPreloader(prepare) {
       if (!at) return;
       selected = true;
       clearTimeout(timer);
-      if (immediate) run(at);
+      if (immediate) run(at, true);
       else timer = setTimeout(() => run(at), 90);
     },
   };
@@ -59,5 +59,7 @@ export function placeFromHash(hash) {
 
 export const linkedPlace = placeFromHash(globalThis.location?.hash);
 if (linkedPlace && canPreload(navigator) && !document.hidden) {
-  import("./open-cities.js?v=2028.76").then(city => city.prepareDetailed(linkedPlace)).catch(() => {});
+  // This is an explicit navigation. Only warm a hosted city's essentials
+  // here. globe-assets takes care of staging it once; no guessed live map.
+  import("./open-cities.js?v=2028.86").then(city => city.beginHosted(linkedPlace)).catch(() => {});
 }

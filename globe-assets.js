@@ -1,5 +1,5 @@
 import { unpackTerrain } from "./terrain-pack.js?v=2027.25";
-import { canPreload, linkedPlace } from "./city-preload.js?v=2028.76";
+import { canPreload, linkedPlace } from "./city-preload.js?v=2028.86";
 import { fetchEvents } from "./events.js?v=2027.84";
 import { unpackOutlines } from "./outline-format.js?v=2027.25";
 
@@ -224,10 +224,13 @@ async function fetchTerrain(width) {
   }
 }
 export const terrain = fetchTerrain(profile.textureWidth).finally(startEvents);
+// The same forecast promise is consumed by the globe. Don't wait for the
+// entire UI module tree to arrive before starting its network request.
+if (!linkedPlace) import("./weather.js?v=2027.84").then(m => m.loadForecast()).catch(() => {});
 
 if (linkedPlace && canPreload(navigator) && !document.hidden) {
   const hash = location.hash;
-  import("./local-city.js?v=2028.76").then(city => {
+  import("./local-city.js?v=2028.86").then(city => {
     if (location.hash === hash && !document.hidden && !city.isLocalCityOpen()) {
       return city.prepareCity(linkedPlace, true);
     }

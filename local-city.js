@@ -9,12 +9,12 @@
 import { matchedBuilding, insideFootprint } from "./city-flight.js?v=2027.25";
 import { landscapeView, skylineBearing, courtyardView, landmarkFor, framing, viewFor, savedView, contextZoomOut, outlookFor, regionalFraming as regionalPose, interpolateOrbit } from "./landmark-camera.js?v=2028.57";
 import { isoDay, today } from "./calendar.js?v=2027.25";
-import { dayAir, readAir, stain, thickness } from "./air.js?v=2028.71";
+import { dayAir, readAir, stain, thickness } from "./air.js?v=2028.78";
 import { fetchFromLookups } from "./lookups.js?v=2027.70";
 import { dress } from "./city-look.js?v=2028.38";
 import { PICTURE_CREDITS } from "./city-real.js?v=2028.38";
 import { landmarkView, makersAt } from "./landmark-models.js?v=2028.62";
-import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.76";
+import { cancelStagedCity, cityBackdrop, detailedAt, openDetailed, prepareDetailed, stageDetailed, sunAt } from "./open-cities.js?v=2028.86";
 import { loadSeasonalDates, loadSeasonalTemps, loadWeatherManifest } from "./thermal-layer.js?v=2027.93";
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 
@@ -494,15 +494,17 @@ export async function prepareCity(at, selected = false) {
   // A location guess may warm static data, never a second WebGL context.
   // On a selected place, prepare the actual renderer and its street tiles.
   if (selected && (navigator.deviceMemory ?? 8) > 4 && !/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-    const place = await detailedAt(at);
+    const [place, landmarks, views, spots] = await Promise.all([
+      detailedAt(at), ensureLandmarks(), ensureCityViews(), at.name ? ensurePlaceViews() : null,
+    ]);
     if (turn !== preparation || isLocalCityOpen() || document.hidden) return;
     if (place) {
       const target = { ...at, coordPrecision: at.name ? "site" : "city" };
-      target.landmark = landmarkFor(target, await ensureLandmarks());
-      target.outlook = outlookIn(target, await ensureCityViews(), place);
+      target.landmark = landmarkFor(target, landmarks);
+      target.outlook = outlookIn(target, views, place);
       target.frame = { ...frameSize(), detailed: true };
       target.low = place.low ?? 0;
-      target.view = exactSpot(target) ? viewFor(target, await ensurePlaceViews(), place) : null;
+      target.view = spots ? viewFor(target, spots, place) : null;
       target.mark = await landmarkView(target.landmark?.name, place);
       if (turn !== preparation || isLocalCityOpen() || document.hidden) return;
       const saved = savedView(target);

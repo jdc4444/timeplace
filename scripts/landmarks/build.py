@@ -26,6 +26,12 @@ def hull(s, more=1.5): return [sg.MultiPoint([p[:2] for l in s.tris.values() for
 SKETCH = 'https://sketchfab.com/3d-models/'
 STONE, WARM, PALE, SAND, LEAD = '#cfc5b0', '#d9cba9', '#e9e3d6', '#d8be90', '#8d979b'
 
+@mark(45, 'pantheon', view=[175,.29,132,18,67,-2.5,28])
+def _(s):
+    from pantheon import make
+    make(s)
+    return hull(s, .35)
+
 @mark(1, 'statue-of-liberty', by='gravityjack', href=SKETCH + '84094e8d5e724b5c882cf576ca12e44e', far=300)
 def _(s):
     b, g = site(osm(1), at(1), 90, lambda g, t, k: g.distance(sg.Point(0, 0)) < 40, wall='#cdbfa4', roof='#bdb199')
@@ -183,7 +189,7 @@ def main():
     index = {m['n']: m for m in json.load(open(path))} if os.path.exists(path) else {}
     hosted = {int(k): v for k, v in json.load(open(f'{RAW}/hosted.json')).items()}; M = 111320
     for n in want:
-        slug, f = MAKE[n]; s = Shape(); s.fine = 10 if n in (1, 10, 15, 21, 22, 63, 68, 76, 86, 87, 108, 113, 119, 122, 126, 136, 143, 146, 153, 47, 164) else 1; ground = [p for g in f(s) for p in parts(g)]; more = dict(MORE[n])
+        slug, f = MAKE[n]; s = Shape(); s.fine = 10 if n in (1, 10, 15, 21, 22, 45, 63, 68, 76, 86, 87, 108, 113, 119, 122, 126, 136, 143, 146, 153, 47, 164) else 1; ground = [p for g in f(s) for p in parts(g)]; more = dict(MORE[n])
         if n in hosted: more['city'] = hosted[n]; more['foot'] = foot(hosted[n], at(n))
         la, lo = more.pop('spot', None) or at(n); k = M * math.cos(math.radians(la)); facts = f'{RAW}/new/land/{n}-land.json'
         if os.path.exists(facts): more.update(json.load(open(facts)))

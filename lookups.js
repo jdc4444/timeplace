@@ -13,6 +13,8 @@ let pcDownUntil = 0;
 // Browsers may refuse that to a public page, or first ask whether it is allowed. The same questions then go through
 // a second public address, which passes them on to the same PC. Everyone else never needs it.
 const second = globalThis.smallWorldLookups || !isPublicStaticSite ? "" : "https://lookups.futuro.studio";
+// The forecast is identical for every visitor and has no query or location.
+export const publicForecast = second && second + "/api/weather/forecast.bin";
 let answered = false, refused = false, why = "";
 
 /** Why the last question had no answer, in words for the page. */

@@ -1,6 +1,6 @@
 // The air over a city: how much rain, snow, cloud, mist and smoke there really is, for both 3D maps.
-import { weathered } from "./city-skin.js?v=2028.62";
-import { holdGround } from "./ground.js?v=2028.71";
+import { lit, weathered } from "./city-skin.js?v=2028.85";
+import { holdGround } from "./ground.js?v=2028.78";
 const ask = async (host, path, at, when, names) => {
   const q = new URLSearchParams({ latitude: at.lat.toFixed(2), longitude: at.lng.toFixed(2) });
   if (when) { const hour = when.toISOString().slice(0, 13) + ":00"; q.set("start_hour", hour); q.set("end_hour", hour); }
@@ -133,7 +133,7 @@ function takeHold(gl) {
       if (move) requestAnimationFrame(step);
     });
   }
-  gl.shaderSource = (shader, source) => real.write.call(gl, shader, weathered(clouded(source)));
+  gl.shaderSource = (shader, source) => real.write.call(gl, shader, lit(weathered(clouded(source))));
   gl.useProgram = function (program) {
     real.use.call(gl, program);
     if (program && program === sky?.program) real[1].call(gl, sky.spot, (performance.now() / 1000) % 3600);

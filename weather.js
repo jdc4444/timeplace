@@ -3,7 +3,7 @@
 //   2. seasonal: ECMWF SEAS5 ~7-month ensemble outlook
 //   3. normals:  20-year ERA5 daily climatology (2006–2026) with tau=90 anomaly decay
 import { isoDay } from "./calendar.js?v=2027.25";
-import { fetchFromLookups } from "./lookups.js?v=2027.70";
+import { fetchFromLookups, publicForecast } from "./lookups.js?v=2027.70";
 import { NUM_LNG, NUM_POINTS } from "./thermal-render.js?v=2027.25";
 
 const MAX_AGE = 48 * 3600000;
@@ -28,12 +28,19 @@ export function decodeForecast(buffer, now = Date.now()) {
   if (
     !ALLOWED_FORECAST_MODELS.has(meta.model) ||
     meta.units !== "0.1 C" ||
-    raw.length !== NUM_POINTS * meta.dates.length ||
-    raw.some((t) => t < -1100 || t > 700)
+    raw.length !== NUM_POINTS * meta.dates.length
   ) {
     throw new Error("Invalid forecast file");
   }
-  return { ...meta, temps: Float32Array.from(raw, (t) => t / 10) };
+  // Validate and convert in one pass, without allocating an intermediate
+  // array of boxed temperatures on the first frame.
+  const temps = new Float32Array(raw.length);
+  for (let i = 0; i < raw.length; i++) {
+    const t = raw[i];
+    if (t < -1100 || t > 700) throw new Error("Invalid forecast file");
+    temps[i] = t / 10;
+  }
+  return { ...meta, temps };
 }
 
 async function readForecast(url, wait, viaLookups = false) {
@@ -48,7 +55,10 @@ async function readForecast(url, wait, viaLookups = false) {
 // twice a day too so the 16-day thermal globe stays current even when the PC sleeps.
 let coming = null;
 export function loadForecast() {
-  return (coming ??= readForecast("/api/weather/forecast.bin", 4500, true)
+  // Avoid the private-network permission delay on the public site. A slow,
+  // invalid or stale public response still gets both existing fallbacks.
+  const primary = () => readForecast("/api/weather/forecast.bin", publicForecast ? 2700 : 4500, true);
+  return (coming ??= (publicForecast ? readForecast(publicForecast, 1600).catch(primary) : primary())
     .catch(() => readForecast("./data/forecast.bin", 10000, false))
     .catch((error) => { console.warn("Showing seasonal/ERA5 temperatures only:", error.message); return null; }));
 }
