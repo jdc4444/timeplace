@@ -12,7 +12,8 @@ const SITE = "https://opencities.dev";
 const EDGE = 250; // meters: this close to the end of its map there is too little around a spot
 
 listen(); // our own landmarks join the cities as they come in
-let places = null, kit = null;
+const coverage = /* @coverage */ null;
+let places = coverage && Promise.resolve(coverage), kit = null;
 const homeOf = (id) => id.includes("/live_") ? HOME : `${SITE}/places`;
 const listed = () => places ??= fetch("./data/open-cities.json", { signal: AbortSignal.timeout(3500) }).then(r => {
   if (!r.ok) throw new Error("City index unavailable");
@@ -28,10 +29,23 @@ function loadKit() {
 let warm = null;
 const backdrops = new Map();
 
+// Start immutable terrain while the renderer and custom models download.
+// Let the browser match the exact URL and enforce the viewer's fetch policy.
+function preloadBase(manifest, id) {
+  if (typeof document === "undefined" || navigator.connection?.saveData || warm?.id === id) return;
+  const href = baseAsset(manifest, id);
+  if (!href) return;
+  const link = Object.assign(document.createElement("link"), {
+    rel: "preload", as: "fetch", crossOrigin: "anonymous", href,
+  });
+  document.head.append(link);
+  setTimeout(() => link.remove(), 12000);
+}
+
 // Keep only the camera and height hints from the manifest we already load.
 // A missing or slow manifest must not delay opening the city.
 function readScene(id, opts) {
-  const result = fetch(`${homeOf(id)}/${id}/place.json`, { ...opts, cache: "no-cache", swBackdrop: true }).then(r => {
+  const result = fetch(`${homeOf(id)}/${id}/place.json`, { ...opts, cache: "no-cache", swBackdrop: true, swBase: preloadBase }).then(r => {
     if (!r.ok) throw new Error("City metadata unavailable");
     return r.json();
   });

@@ -104,10 +104,13 @@ export function withLandmarks(url, options, real) {
       .map(async mark => ({ mark, shape: await shapeOf(mark.id) })));
     return ready.filter(item => item.status === "fulfilled").map(item => item.value);
   });
-  const result = Promise.all([real(url, options), marks]).then(async ([r, marks]) => {
-    if (!r.ok || !marks.length) return r;
-    const place = await r.json();
-    try { for (const [n, { mark, shape }] of marks.entries()) settle(place, mark, shape, 900000 + n); } catch (e) { console.warn("Landmark:", e.message); }
+  const result = real(url, options).then(async r => {
+    if (!r.ok) return r;
+    const place = await r.clone().json();
+    options?.swBase?.(place, id);
+    const ready = await marks;
+    if (!ready.length) return r;
+    try { for (const [n, { mark, shape }] of ready.entries()) settle(place, mark, shape, 900000 + n); } catch (e) { console.warn("Landmark:", e.message); }
     return again(place);
   });
   if (options?.swBackdrop) {

@@ -31,6 +31,10 @@ function pack(commit) {
     let text = code[name].toString().replace(/(\.(?:js|css))\?v=[\w.]+/g, "$1"); // one folder, one copy: no marks
     // Hosted maps need only the handful of models inserted into those cities.
     // Take them from this exact release. Local development reads the full list.
+    if (name === "open-cities.js" && text.includes("/* @coverage */ null")) {
+      const cities = JSON.parse(git("show", commit + ":data/open-cities.json"));
+      text = text.replace("/* @coverage */ null", () => JSON.stringify(cities));
+    }
     if (name === "landmark-models.js" && text.includes("/* @hosted */ null")) {
       const hosted = JSON.parse(git("show", commit + ":data/landmarks/index.json")).filter(m => m.city);
       text = text.replace("/* @hosted */ null", () => JSON.stringify(hosted));

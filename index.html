@@ -69,7 +69,7 @@
     <script async type="module" src="./city-preload.js?v=2028.78"></script>
     <script async type="module" src="./globe-assets.js?v=2028.78"></script>
     <link rel="modulepreload" href="./vendor/three.module.js" />
-    <link rel="modulepreload" href="./globe.js?v=2028.80" />
+    <link rel="modulepreload" href="./globe.js?v=2028.81" />
     <link rel="modulepreload" href="./places-view.js?v=2028.79" />
     <!-- Start the deeper import chains with the globe instead of waiting
          for each parent to be delivered and parsed. -->
@@ -170,7 +170,7 @@
           if (pictures) queue.splice(0, queue.length, ...[...pictures.keys()].map((text) => [past.lastIndexOf(text) + Math.random(), text]).sort((a, b) => a[0] - b[0]).map(([, text]) => text));
           const shown = [];
           hint.textContent = destination ? "Search places" : search;
-          const HOLD = 800; // how long a pair stands still
+          const HOLD = 700; // how long a pair stands still
           const interactions = new AbortController();
           let ready = false, complete = !firstVisit, leaving = false, pressed = false, turning = null, still = 0;
           const wait = (ms) => new Promise((go) => setTimeout(go, ms));
@@ -186,8 +186,8 @@
           const lift = (sheet, delay = 0) => {
             sheet.style.willChange = sheet.firstChild.style.willChange = "transform";
             return Promise.all([
-              play(sheet, [{ transform: "translateY(0)" }, { transform: "translateY(-100%)" }], 760, delay, GLIDE),
-              play(sheet.firstChild, [{ transform: "translateY(0)" }, { transform: "translateY(82%)" }], 760, delay, GLIDE)
+              play(sheet, [{ transform: "translateY(0)" }, { transform: "translateY(-100%)" }], 600, delay, GLIDE),
+              play(sheet.firstChild, [{ transform: "translateY(0)" }, { transform: "translateY(82%)" }], 600, delay, GLIDE)
             ]);
           };
           const sheetOf = (...inside) => {
@@ -318,9 +318,9 @@
               words = say(text);
               // Words, picture, words: each begins when the one before is out of its way.
               turning = Promise.all([
-                play(before, goes, 200),
-                old ? lift(old, 160) : play(next, comes, 380, 200),
-                play(words, comes, 260, 640)
+                play(before, goes, 150),
+                old ? lift(old, 150) : play(next, comes, 380, 150),
+                play(words, comes, 190, 600)
               ]);
               shown.push(text);
               if (shown.length < 3 && i + 1 < queue.length) pending = load(queue[i + 1]);
@@ -409,6 +409,6 @@
       </div>
 
     </main>
-    <script type="module" src="./globe.js?v=2028.80"></script>
+    <script type="module" src="./globe.js?v=2028.81"></script>
   </body>
 </html>
