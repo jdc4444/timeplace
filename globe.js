@@ -1,4 +1,4 @@
-import { count } from "./measure.js?v=2028.86";
+import { count } from "./measure.js?v=2028.87";
 import { regionalHeights, prepareMasks, terrainMasks, traceWrappedLine, unwrapCoordinates, normalizeLon, forEachPolygon, extractRedChannel } from "./terrain-masks.js?v=2028.72";
 import "./pictures.js?v=2028.79";
 import { atNight, nightSkin } from "./light.js?v=2028.51";
@@ -6,9 +6,9 @@ import { language, locale, t as tr } from "./app-language.js?v=2028.44";
 import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.25";
 import { coversLand } from "./terrain-pack.js?v=2027.25";
 import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.25";
-import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2028.86";
+import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2028.87";
 import { eventSlot } from "./event-time.js?v=2027.25";
-import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2028.86";
+import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2028.87";
 import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.25";
 import * as THREE from "./vendor/three.module.js";
 import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.25";
@@ -29,23 +29,23 @@ import {
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay, eventScene } from "./events.js?v=2027.84";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2028.31";
-import { eventArticle } from "./event-wiki.js?v=2028.86";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.86";
+import { eventArticle } from "./event-wiki.js?v=2028.87";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.87";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.84";
 import { tileRelief } from "./relief-tiles.js?v=2027.93";
 import { breaths, createClouds } from "./clouds.js?v=2028.08";
-import { setupSheet, setupSources } from "./sources.js?v=2028.86";
+import { setupSheet, setupSources } from "./sources.js?v=2028.87";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2028.03";
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2028.74";
 import { asksWhere, opensPlan, readQuestion, readWish } from "./go.js?v=2028.74";
 import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2028.74";
 import * as nicetime from "./nicetime.js?v=2028.74";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.86";
-import { heart } from "./nicetime-view.js?v=2028.86";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.87";
+import { heart } from "./nicetime-view.js?v=2028.87";
 import { wholeLines } from "./whole-lines.js?v=2028.53";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.86";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.87";
 import {
   besideParent,
   parentEvent,
@@ -685,7 +685,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async (at, selected, immediate) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2028.86");
+  const city = await import("./local-city.js?v=2028.87");
   // A location carried across tabs only needs data. A deep link or an
   // explicit map action can start a renderer before its container appears.
   if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected && immediate);
@@ -1611,7 +1611,7 @@ function setupFestivalFireworks({
       const warmTabs = () => {
         if (document.hidden || mode !== "events") return;
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
-          import("./plan-mode.js?v=2028.86"), import("./trip-line.js?v=2027.48")]);
+          import("./plan-mode.js?v=2028.87"), import("./trip-line.js?v=2027.48")]);
       };
       opened.then(() => (window.requestIdleCallback ? window.requestIdleCallback(warmTabs, { timeout: 1500 }) : setTimeout(warmTabs, 600)));
     }
@@ -1808,7 +1808,7 @@ function setupFestivalFireworks({
   let plan = null, tripLine = null;
   let planning = null;
   const makePlan = () => planning ??= (async () => {
-    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.86"), import("./trip-line.js?v=2027.48")]);
+    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.87"), import("./trip-line.js?v=2027.48")]);
     tripLine ??= createTripLine(globeGroup);
     plan = await createPlanMode(forPlan);
   })().catch((error) => { planning = null; throw error; });
@@ -1955,7 +1955,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.86"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.87"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -2321,7 +2321,7 @@ function setupFestivalFireworks({
   async function openStreets(sel, host, full = false) {
     hideHint();
     if (host) {
-      streets ??= await import("./local-city.js?v=2028.86");
+      streets ??= await import("./local-city.js?v=2028.87");
       if (landing || !host.isConnected) return;
       const dive = mode === "places" && !full && !streets.isLocalCityOpen() && host.closest(".pl-front, .pl-list") ? sink() : null;
       return streets.browseCity(host, full, {
@@ -2359,7 +2359,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2028.86");
+      streets ??= await import("./local-city.js?v=2028.87");
       await streets.openLocalCity({
         date: mapDay(),
         ...sel,

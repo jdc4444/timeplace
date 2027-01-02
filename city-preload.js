@@ -61,5 +61,5 @@ export const linkedPlace = placeFromHash(globalThis.location?.hash);
 if (linkedPlace && canPreload(navigator) && !document.hidden) {
   // This is an explicit navigation. Only warm a hosted city's essentials
   // here. globe-assets takes care of staging it once; no guessed live map.
-  import("./open-cities.js?v=2028.86").then(city => city.beginHosted(linkedPlace)).catch(() => {});
+  import("./open-cities.js?v=2028.87").then(city => city.beginHosted(linkedPlace)).catch(() => {});
 }
