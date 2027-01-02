@@ -36,3 +36,7 @@ OpenCities lays one aerial photo over a whole city, so away from its middle a pi
 ## Cities without a detailed model
 
 `city-real.js` gives the regional map the city's own colors: roofs, streets and gardens from pictures taken from above, walls worked out from each building's height and kind, the real sun and shadow over it. If anything in it fails, the plain map stays. Its picture makers are named in the map's credit. In the enlarged map another city is never left standing while the next one loads.
+
+## Towns made in the browser
+
+Where OpenCities has no city, `live-city.js` makes one in its format from OpenFreeMap tiles and Terrain Tiles when the page opens, and `live-landmarks.js` shapes its churches, castles, mosques, temples and town halls. It is only used where the map has the town's houses (`housed`: 500 buildings close by, and houses along 88% of the streets). Everywhere else, and when anything in it fails, the regional map with the city's own colors stays.
