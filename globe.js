@@ -1,4 +1,4 @@
-import { prepareMasks, terrainMasks, traceWrappedLine, unwrapCoordinates, normalizeLon, forEachPolygon, extractRedChannel } from "./terrain-masks.js?v=2028.69";
+import { regionalHeights, prepareMasks, terrainMasks, traceWrappedLine, unwrapCoordinates, normalizeLon, forEachPolygon, extractRedChannel } from "./terrain-masks.js?v=2028.71";
 import "./pictures.js?v=2028.68";
 import { atNight, nightSkin } from "./light.js?v=2028.51";
 import { language, locale, t as tr } from "./app-language.js?v=2028.44";
@@ -38,7 +38,7 @@ import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2028.59";
 import { asksWhere, opensPlan, readQuestion, readWish } from "./go.js?v=2028.59";
-import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2028.59";
+import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2028.71";
 import * as nicetime from "./nicetime.js?v=2028.59";
 import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.71";
 import { heart } from "./nicetime-view.js?v=2028.71";
@@ -1029,6 +1029,7 @@ async function boot() {
     const globeMaterial = reliefMesh.material;
     globeGroup.add(globe);
     if (borderOverlay.group) {
+      if (borderOverlay.countryLayer) prepareBorders(borderOverlay.countryLayer);
       globeGroup.add(borderOverlay.group);
     }
 
@@ -2023,12 +2024,6 @@ function setupFestivalFireworks({
     if (!nice) {
       makeCities();
       if (mode === "events") nicetime.showCities(false);
-    }
-    await idle();
-    const layer = borderOverlay.countryLayer;
-    if (layer && mode !== "nicetime") {
-      prepareBorders(layer);
-      for (const material of [layer.painted, layer.plain]) { layer.line.material = material; renderer.compile(layer.line, camera, globeGroup.parent); }
     }
     await idle();
     await prepareNames(nicetime.bigCities(), camera, globeGroup.parent, breaths(4));
@@ -4310,15 +4305,18 @@ async function loadRegionalDetailOverlays(list, samples) {
 
     try {
       const sparse = samples?.[region.id];
-      const texture = sparse ? null : await withTimeout(
+      // Skip a main-thread PNG decode and full image readback on tab change.
+      const pixels = sparse || (path.endsWith(".png") && region.width && region.height
+        ? await regionalHeights(path, region.width, region.height) : null);
+      const texture = pixels ? null : await withTimeout(
         loadTexture(path),
         26000,
         `Regional overlay load timed out: ${path}`
       );
-      const imageSize = sparse ? {} : getImageIntrinsicSize(texture.image);
+      const imageSize = pixels ? {} : getImageIntrinsicSize(texture.image);
       const width = Math.max(2, Number(region.width) || imageSize.width || 0);
       const height = Math.max(2, Number(region.height) || imageSize.height || 0);
-      const sampler = sparse ? scalarSampler(sparse, width, height)
+      const sampler = pixels ? scalarSampler(pixels, width, height)
         : createHeightSampler(texture.image, width, height);
       const result = {
         sparse: !!sparse,

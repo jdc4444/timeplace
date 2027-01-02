@@ -19,8 +19,38 @@ export async function prepareMasks(countries, lakes, width) {
   return terrainMasks(countries, lakes, width);
 }
 
+export async function regionalHeights(path, width, height) {
+  if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined") return null;
+  let worker, timer;
+  try {
+    worker = new Worker(new URL("./terrain-masks.js", import.meta.url), {type:"module"});
+    return await new Promise((resolve, reject) => {
+      timer = setTimeout(reject, 8000);
+      worker.onmessage = ({data}) => resolve(data.pixels);
+      worker.onerror = reject;
+      worker.postMessage({url: new URL(path, document.baseURI).href, width, height});
+    });
+  } catch { return null; }
+  finally { clearTimeout(timer); worker?.terminate(); }
+}
+
 if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) {
-  self.onmessage = ({data:{countries,lakes,width}}) => {
+  self.onmessage = async ({data:{countries,lakes,width,height,url}}) => {
+    if (url) {
+      let image;
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("Elevation unavailable");
+        image = await createImageBitmap(await response.blob());
+        if (image.width !== width || image.height !== height) throw new Error("Grid requires resampling");
+        const ctx = new OffscreenCanvas(width, height).getContext("2d", {willReadFrequently:true});
+        ctx.drawImage(image, 0, 0);
+        const pixels = extractRedChannel(ctx.getImageData(0, 0, width, height).data, width, height);
+        self.postMessage({pixels}, [pixels.buffer]);
+      } catch { self.postMessage({pixels:null}); }
+      finally { image?.close(); }
+      return;
+    }
     const result = terrainMasks(countries,lakes,width);
     self.postMessage(result, Object.values(result).filter(Boolean).map(mask => mask.buffer));
   };
