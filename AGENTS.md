@@ -78,6 +78,8 @@ Where OpenCities has no city, `live-city.js` makes one in its format from OpenFr
 
 The land heights come from a slow, far server, so the towns of the site's own places have theirs in `data/land/`. After new events or places are added, run `node scripts/build-land.mjs`, then `node scripts/build-land.mjs index`. A town without kept land still opens, only later.
 
+Such a town is four kilometers across. `country-round.js` paints the land for twenty kilometers round it from the same map, in the town's colors, so there is no edge: small streets close by, main roads, water, woods and fields farther out. The picture's transparency says where lamps stand, and `lit` in `city-skin.js` makes them glow at night. It is painted beside the page after the town has opened; if it fails, that land stays plain.
+
 ## Photographs, dark mode and the fall to a city
 
 - `pictures.js` and `pictures/` hold the owner's photographs and films. They stand in lists over a city's name and in a row on a city's page. They never stand on the globe or cover the 3D city. A city's films share one frame and play one after another with straight cuts, never a fade (`reel`). `"film": "-s"` means the row uses a smaller copy of a heavy film.

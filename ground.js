@@ -2,7 +2,7 @@
 // pixel is 3 to 6 meters wide, and near the ground that is a smear. Here the land round the place gets
 // its own sharp aerial photo from the country's open survey, in the colors the city already has.
 // Without one the smear is evened out, and grass and soil get a fine grain. Nothing here delays the city.
-import { drawnIn } from "./drawn-ground.js?v=2028.77";
+import { drawnIn } from "./drawn-ground.js?v=2028.78";
 const METERS = 111320, HALF = 280;
 const held = new WeakMap();
 

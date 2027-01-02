@@ -53,6 +53,13 @@ const AGED = `
 `;
 const TONE = /\n\s*\/\/ The "needs help" view tints each building[^\n]*\n\s*vec3 tone = uTone\[0\];/;
 const END = /\n\s*gl_FragColor = vec4\(haze\(lit, vDist, vPos\) \+ lamps/;
+// The picture of the country round a town says in its transparency where lamps stand (see country-round.js). Other pictures have none.
+const ROUND = "vec3 c = mix(uWild, texture2D(uBeyond, vec2(vPos.x, -vPos.z) / (2.0 * uHalf) + 0.5).rgb, uSeen);", LAST = "gl_FragColor = vec4(haze(c, vDist, vPos), 1.0);";
+export function lit(source) {
+  if (!source.includes(ROUND) || !source.includes(LAST) || !source.includes("uniform float uNight")) return source;
+  return source.replace(ROUND, "vec4 swRound = texture2D(uBeyond, vec2(vPos.x, -vPos.z) / (2.0 * uHalf) + 0.5); vec3 c = mix(uWild, swRound.rgb, uSeen);")
+    .replace(LAST, "gl_FragColor = vec4(haze(c, vDist, vPos) + vec3(1.0, 0.66, 0.30) * (1.0 - swRound.a) * 2.2 * uSeen * uNight, 1.0);");
+}
 export function weathered(source) {
   const light = "vec3 ambient = uShade * skylight(n);\n    vec3 light = ambient + uBeam * sun * 0.7;", start = "// Soft uneven patches, one to a unit.";
   if (!TONE.test(source) || !END.test(source) || !source.includes(light) || !source.includes(start)) return source;
