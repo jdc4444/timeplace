@@ -3,7 +3,7 @@
 //   2. seasonal: ECMWF SEAS5 ~7-month ensemble outlook
 //   3. normals:  20-year ERA5 daily climatology (2006–2026) with tau=90 anomaly decay
 import { isoDay } from "./calendar.js?v=2027.25";
-import { fetchFromLookups } from "./lookups.js?v=2027.70";
+import { fetchFromLookups, publicForecast } from "./lookups.js?v=2027.70";
 import { NUM_LNG, NUM_POINTS } from "./thermal-render.js?v=2027.25";
 
 const MAX_AGE = 48 * 3600000;
@@ -55,7 +55,10 @@ async function readForecast(url, wait, viaLookups = false) {
 // twice a day too so the 16-day thermal globe stays current even when the PC sleeps.
 let coming = null;
 export function loadForecast() {
-  return (coming ??= readForecast("/api/weather/forecast.bin", 4500, true)
+  // Avoid the private-network permission delay on the public site. A slow,
+  // invalid or stale public response still gets both existing fallbacks.
+  const primary = () => readForecast("/api/weather/forecast.bin", publicForecast ? 2700 : 4500, true);
+  return (coming ??= (publicForecast ? readForecast(publicForecast, 1600).catch(primary) : primary())
     .catch(() => readForecast("./data/forecast.bin", 10000, false))
     .catch((error) => { console.warn("Showing seasonal/ERA5 temperatures only:", error.message); return null; }));
 }
