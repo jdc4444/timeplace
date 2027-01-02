@@ -243,6 +243,15 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
     let height = camera.height, dotted = null;
     let still = false, near = camera.at;
     const rest = (on) => { still = on; city.rest?.(on); };
+    // A map at rest does not notice that its box grew, and its small picture would be stretched. So it wakes for a moment.
+    let fitting = 0;
+    const fit = new ResizeObserver(() => {
+      if (!still) return;
+      clearTimeout(fitting); city.rest?.(false);
+      fitting = setTimeout(() => { if (still) city.rest?.(true); }, 600);
+    });
+    fit.observe(holder);
+    leaving.signal.addEventListener("abort", () => { clearTimeout(fitting); fit.disconnect(); }, { once: true });
     const name = (text, href) => {
       if (credit && ![...credit.querySelectorAll("a")].some((a) => a.textContent === text)) credit.append(" ", Object.assign(document.createElement("a"), { href, textContent: text }));
     };

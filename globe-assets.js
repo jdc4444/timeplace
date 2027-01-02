@@ -1,5 +1,5 @@
 import { unpackTerrain } from "./terrain-pack.js?v=2027.25";
-import { canPreload, linkedPlace } from "./city-preload.js?v=2028.62";
+import { canPreload, linkedPlace } from "./city-preload.js?v=2028.63";
 import { fetchEvents } from "./events.js?v=2027.84";
 import { unpackOutlines } from "./outline-format.js?v=2027.25";
 
@@ -227,7 +227,7 @@ export const terrain = fetchTerrain(profile.textureWidth).finally(startEvents);
 
 if (linkedPlace && canPreload(navigator) && !document.hidden) {
   const hash = location.hash;
-  import("./local-city.js?v=2028.62").then(city => {
+  import("./local-city.js?v=2028.63").then(city => {
     if (location.hash === hash && !document.hidden && !city.isLocalCityOpen()) {
       return city.prepareCity(linkedPlace, true);
     }
