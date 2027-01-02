@@ -1,4 +1,4 @@
-import { regionalHeights, prepareMasks, terrainMasks, traceWrappedLine, unwrapCoordinates, normalizeLon, forEachPolygon, extractRedChannel } from "./terrain-masks.js?v=2028.71";
+import { regionalHeights, prepareMasks, terrainMasks, traceWrappedLine, unwrapCoordinates, normalizeLon, forEachPolygon, extractRedChannel } from "./terrain-masks.js?v=2028.72";
 import "./pictures.js?v=2028.68";
 import { atNight, nightSkin } from "./light.js?v=2028.51";
 import { language, locale, t as tr } from "./app-language.js?v=2028.44";
@@ -38,7 +38,7 @@ import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2028.59";
 import { asksWhere, opensPlan, readQuestion, readWish } from "./go.js?v=2028.59";
-import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2028.71";
+import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2028.72";
 import * as nicetime from "./nicetime.js?v=2028.59";
 import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.71";
 import { heart } from "./nicetime-view.js?v=2028.71";
@@ -1059,12 +1059,18 @@ async function boot() {
     const prepareSky = (mesh, texture) => { renderer.initTexture(texture); renderer.compileAsync(mesh, camera, scene); };
     clouds = createClouds(THREE, globeGroup, RADIUS * 1.012, () => isoDay(today()), prepareSky);
     setInterval(showClouds, 600000);
+    // Start the first tab's shaders and elevation grids during the opening
+    // sequence. Both early taps and the idle fallback reuse this work.
+    let warming;
+    const warmModes = () => warming ??= readyModes?.()
+      .then(() => renderer.compileAsync(scene, camera))
+      .catch((error) => console.warn("Weather waits for its press:", error.message));
     const ahead = () => {
       if (document.hidden || document.querySelector(".viewport").classList.contains("is-loading")) return setTimeout(ahead, 400);
       skyEarly = canPreload(navigator);
       if (!skyEarly) return;
       showClouds();
-      readyModes?.().then(() => renderer.compileAsync(scene, camera)).catch((error) => console.warn("Weather waits for its press:", error.message));
+      warmModes();
     };
     opened.then(ahead);
     globeMaterialRef = globeMaterial;
@@ -1116,10 +1122,9 @@ async function boot() {
       borderOverlay,
     });
 
-    // Start the city bytes under the introduction. Leave the extra GPU
-    // layers until the picture has lifted. A tap reuses this same request.
+    // A direct place link gives its 3D renderer priority.
     if (!destination && canPreload(navigator) && !document.hidden) {
-      listings.then(() => nicetime.loadNicetime()).catch(() => {});
+      listings.then(() => { if (!document.hidden) warmModes(); }).catch(() => {});
     }
     // Initialize day label
     updateDayLabel(thermalDay);
