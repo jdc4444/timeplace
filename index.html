@@ -186,7 +186,36 @@
             return box;
           };
           const say = (text) => example.appendChild(Object.assign(document.createElement("span"), { className: "loading-example", textContent: text }));
-          let words = null, all = null;
+          let words = null, all = null, stack = null, showing = null, moved = false;
+          // Each picture turns into the next through its light, and the last one goes out as light. That runs beside the page (opening-light.js), so it keeps time while the app loads. Until it is ready, and where there is none, pictures melt as they do in the plain way.
+          const light = pictures && !reduced && window.OffscreenCanvas ? (() => {
+            try {
+              const lamp = Object.assign(document.createElement("canvas"), { className: "opening-light" }), small = Math.min(screen.width, screen.height) < 600, sharp = Math.min(devicePixelRatio || 1, small ? 1.6 : 1.5);
+              lamp.width = Math.round(innerWidth * sharp); lamp.height = Math.round(innerHeight * sharp); lamp.style.visibility = "hidden";
+              const sheet = lamp.transferControlToOffscreen(), beside = new Worker("./opening-light.js?v=2028.88", { type: "module" }), known = new Set(), waiting = new Map(), looks = new Set();
+              beside.onmessage = ({ data }) => { if (data.knows) { known.add(data.knows); for (const look of [...looks]) look(); } else waiting.get(data.id)?.(data); };
+              beside.onerror = () => known.clear();
+              beside.postMessage({ canvas: sheet, small, open: document.documentElement.dataset.look !== "dark" }, [sheet]);
+              const size = innerWidth + "x" + innerHeight;
+              let id = 0;
+              // The canvas stands in for the picture from its first moment to its last. after() puts the next picture in its place.
+              const go = (ask, after) => new Promise((ok) => {
+                const mine = ++id, end = (done) => { clearTimeout(limit); waiting.delete(mine); if (done) after?.(); stack.style.visibility = done === "gone" ? "hidden" : ""; requestAnimationFrame(() => requestAnimationFrame(() => { lamp.style.visibility = "hidden"; ok(!!done); })); };
+                let limit = setTimeout(end, 700, false);
+                waiting.set(mine, (told) => {
+                  if (told.begun) { clearTimeout(limit); limit = setTimeout(end, 5000, true); lamp.style.visibility = ""; stack.style.visibility = "hidden"; }
+                  else end(told.done && (after ? true : "gone"));
+                });
+                beside.postMessage({ ...ask, id: mine });
+              });
+              return {
+                lamp, learn: (src) => beside.postMessage({ learn: { src, url: new URL("./pictures/" + src + ".webp", location.href).href } }),
+                // Whether it has these pictures, or has them within a moment
+                knows: (ms, ...list) => new Promise((ok) => { const has = () => size === innerWidth + "x" + innerHeight && list.every((src) => known.has(src)), look = () => { if (has()) say(true); }, say = (yes) => { clearTimeout(limit); looks.delete(look); ok(yes); }, limit = setTimeout(() => say(has()), ms); looks.add(look); look(); }),
+                turn: (a, b, after) => go({ turn: [a, b] }, after), leave: (a) => go({ leave: a }), end: () => beside.terminate(),
+              };
+            } catch { return null; }
+          })() : null;
           async function reveal() {
             if (!ready || !complete || leaving) return;
             leaving = true;
@@ -216,8 +245,9 @@
             if (all) {
               await play(example, goes, pressed ? 110 : 200);
               example.remove();
-              await play(all.lastChild, goes, 360);
+              if (pressed || !(await light?.knows(400, showing)) || !(await light.leave(showing))) await play(stack, goes, stack.style.visibility ? 1 : 360);
               await play(all, goes, 320);
+              light?.end();
               // Gone already if a photograph was opened meanwhile
               if (all.parentNode === flight) { flight.hidden = true; all.remove(); }
             } else {
@@ -260,8 +290,8 @@
               return { either, full };
             };
             // The ground stands under everything, so the app can't be seen before its time.
-            const stack = layer("opening-photos");
-            all = layer("opening-all", layer("opening-ground"), stack);
+            stack = layer("opening-photos");
+            all = layer("opening-all", layer("opening-ground"), ...(light ? [light.lamp] : []), stack);
             flight.append(all);
             const first = load(queue[0], true);
             // The first words wait a moment for their picture, never long.
@@ -271,15 +301,19 @@
             turning = play(words, comes, 280, 100);
             // Only the next picture is decoded ahead. Never hold the reveal
             // for a fourth picture or for the full copy of the first.
-            let pending = firstVisit && queue.length > 1 ? load(queue[1]) : null;
+            const learned = (text) => load(text).then((shot) => { if (shot && !pictures.get(text).closer) light?.learn(pictures.get(text).src); return shot; });
+            let pending = null;
             const begun = first.then(async ({ either, full }) => {
               if (!either || leaving || shown.length > 1) return;
               const sheet = layer("opening-sheet", either);
               stack.append(sheet);
+              showing = pictures.get(queue[0]).src;
+              if (!pictures.get(queue[0]).closer) light?.learn(showing);
               full.then((shot) => { if (shot && shot !== either) either.after(shot); });
               await (turning = Promise.all([turning, play(sheet, comes, 380)]));
               still = performance.now();
             });
+            first.then(() => { if (firstVisit && queue.length > 1 && !leaving) pending = learned(queue[1]); });
             await turning;
             still ||= performance.now();
             await Promise.race([begun, wait(3000)]);
@@ -287,29 +321,32 @@
             for (let i = 1; i < queue.length; i++) {
               if (leaving) return;
               const text = queue[i];
-              if (shown.length >= 3) {
+              if (shown.length >= (moved ? 2 : 3)) { // a turn through light takes longer than a melt: two pictures then, where there were three
                 await wait(still + HOLD - performance.now());
                 complete = true;
                 reveal();
                 if (leaving) return;
               }
-              const shot = await (pending ?? load(text));
+              const shot = await (pending ?? learned(text));
+              await light?.knows(900, showing, pictures.get(text).src);
               pending = null;
               await wait(still + HOLD - performance.now());
               if (leaving) return;
               if (!shot) continue;
-              const next = layer("opening-sheet", shot), before = words, old = sheet;
-              stack.append(next);
-              words = say(text);
+              const next = layer("opening-sheet", shot), before = words, old = sheet, src = pictures.get(text).src;
               // Words, picture, words: each begins when the one before has ended.
-              turning = Promise.all([
-                play(before, goes, 150),
-                play(next, comes, 500, 150),
-                play(words, comes, 200, 650)
-              ]);
+              turning = (async () => {
+                await play(before, goes, 150);
+                if (!(await light?.knows(0, showing, src)) || !(await light.turn(showing, src, () => stack.append(next)))) { stack.append(next); await play(next, comes, 500); }
+                else moved = true;
+                showing = src;
+                words = say(text);
+                await play(words, comes, 200);
+              })();
               shown.push(text);
-              if (shown.length < 3 && i + 1 < queue.length) pending = load(queue[i + 1]);
               await turning;
+              // Only now: to learn a picture in the middle of a turn would hold the turn up
+              if (shown.length < 3 && i + 1 < queue.length) pending = learned(queue[i + 1]);
               turning = null;
               before.remove(); old?.remove();
               sheet = next; still = performance.now();

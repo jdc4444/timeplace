@@ -2080,7 +2080,7 @@ html[data-look="dark"] :is(.viewport, .opening)::before { background: none; }
 .opening { z-index: 42; }
 .opening.on-picture { background: none !important; }
 .opening.on-picture::before { content: none; }
-.opening-all, .opening-photos, .opening-sheet, .opening-sheet img, .opening-ground { position: absolute; inset: 0; width: 100%; height: 100%; }
+.opening-all, .opening-photos, .opening-light, .opening-sheet, .opening-sheet img, .opening-ground { position: absolute; inset: 0; width: 100%; height: 100%; }
 .opening-sheet { overflow: hidden; will-change: opacity; }
 .opening-sheet img { object-fit: cover; display: block; }
 .opening-ground { background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 58%, var(--bg-bot) 100%); }
@@ -2099,6 +2099,7 @@ html[data-look="dark"] :is(.viewport, .opening)::before { background: none; }
 .his-shot > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .his-reel > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
 .his-reel > .is-on { opacity: 1; }
+.his-shot:has(> .is-turning) { background: none; } .his-reel.is-turning > video { opacity: 0; } /* on a light page, while one film turns into the next, the page itself is behind its light */
 .his-shot:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 .his-shot.is-away > * { opacity: 0; }
 .his-strip.is-few .his-shot { flex: var(--ratio) 1 0; width: auto; height: var(--tall); }
@@ -2106,6 +2107,8 @@ html[data-look="dark"] :is(.viewport, .opening)::before { background: none; }
 /* One of them on the whole screen */
 .his-room { position: absolute; inset: 0; z-index: 40; background: #000; }
 .his-room[hidden] { display: none; }
+.his-light { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+.his-light[hidden] { display: none; }
 .his-gallery { position: absolute; inset: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; cursor: pointer; overscroll-behavior: contain; outline: none; }
 .his-gallery::-webkit-scrollbar { display: none; }
 .his-gallery figure { position: relative; flex: 0 0 100%; height: 100%; margin: 0; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; }

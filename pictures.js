@@ -9,7 +9,7 @@ const placeNear = (lat, lng) => all?.places.map((p) => [km(lat, lng, ...p.at), p
 const wide = matchMedia("(min-width: 641px)");
 
 // A few seconds of film. Alone, it plays once when it comes on screen and rests on its last picture.
-const seen = new IntersectionObserver((list) => { for (const { target, isIntersecting } of list) isIntersecting ? target.play().catch(() => {}) : target.pause(); });
+const seen = new IntersectionObserver((list) => { for (const { target, intersectionRatio } of list) if (!target.inLight) intersectionRatio > 0 ? target.play().catch(() => {}) : target.pause(); }, { threshold: [0, .01] }); // one that only touches the edge is not seen yet
 function film(p, small) {
   const v = el("video", "", { src: file(p, small ? "-s.mp4" : ".mp4"), muted: true, playsInline: true, preload: "auto", poster: file(p, small ? "-s.webp" : ".webp") }); v.style.objectPosition = at(p); seen.observe(v); return v;
 }
@@ -17,9 +17,10 @@ function film(p, small) {
 function reel(films) {
   const box = el("div", "his-reel"), all = films.map((p) => { const v = film(p, true); seen.unobserve(v); return v; }); let n = 0;
   const cut = (to) => { const was = all[n]; n = to; all.forEach((v, i) => v.classList.toggle("is-on", i === n)); if (was !== all[n]) { was.pause(); was.currentTime = 0; } };
-  const awake = new Set([all[0]]), wake = (v) => { if (awake.has(v)) return; awake.add(v); v.preload = "auto"; v.addEventListener("canplay", () => v.play().then(() => { if (v !== all[n]) { v.pause(); v.currentTime = 0; } }, () => {}), { once: true }); }; // Safari needs a moment to start a film for the first time, so that happens out of sight
-  all.forEach((v, i) => { if (i) v.preload = "none"; v.onplaying = () => { if (v === all[n]) wake(all[(i + 1) % all.length]); }; v.onended = () => { const to = (i + 1) % all.length; all[to].play().then(() => cut(to), () => {}); }; }); // the last picture stays until the next film runs
-  Object.assign(box, { play: () => all[n].play(), pause: () => all.forEach((v) => v.pause()), now: () => films[n], cue: (p) => cut(films.indexOf(p)) });
+  const awake = new Set([all[0]]), wake = (v) => { if (awake.has(v)) return; awake.add(v); v.preload = "auto"; v.play().then(() => setTimeout(() => { if (v !== all[n] && v !== light?.next) { v.pause(); v.currentTime = 0; } }, 180), () => {}); }; // Safari loads a film only when it is to play, and needs a moment to start it, so that happens out of sight. One that the light has asked for by then goes on
+  all.forEach((v, i) => { if (i) v.preload = "none"; v.onplaying = () => { if (v === all[n]) wake(all[(i + 1) % all.length]); }; v.onended = () => { if (light?.busy) return; const to = (i + 1) % all.length; all[to].play().then(() => cut(to), () => {}); }; }); // the last picture stays until the next film runs
+  let light = null; if (!calm.matches) import("./light-reel.js?v=2028.88").then((m) => { light = m.lightReel({ box, all, on: () => n, cut, sits: (i) => ({ x: films[i].x, y: films[i].y }) }); if (!all[n].paused) light?.play(); }).catch(() => {}); // the light from one film to the next
+  Object.assign(box, { play: () => { light?.play(); return all[n].play(); }, pause: () => { light?.rest(); all.forEach((v) => v.pause()); }, now: () => films[n], cue: (p) => cut(films.indexOf(p)) });
   box.append(...all); cut(0); seen.observe(box); return box;
 }
 const still = (p, small) => { const i = el("img", "", { draggable: false, src: file(p, small ? "-s.webp" : ".webp"), alt: "", decoding: "async" }); i.style.objectPosition = at(p); return i; };
@@ -58,7 +59,8 @@ export function photosOf(at) {
 }
 
 // ── One picture on the whole screen, the others beside it: swipe, press an edge, or use the arrow keys.
-const room = el("div", "his-room"), gallery = el("div", "his-gallery"), leave = el("button", "his-leave", { type: "button" }); room.hidden = true; room.append(gallery, leave);
+const room = el("div", "his-room"), gallery = el("div", "his-gallery"), leave = el("button", "his-leave", { type: "button" }), lamp = el("canvas", "his-light"), still_ = el("canvas", "his-light"); room.hidden = true; lamp.hidden = true; still_.hidden = true; room.append(gallery, still_, lamp, leave);
+const between = (what) => (calm.matches ? null : import("./light-room.js?v=2028.88").then((m) => m.lightBetween({ gallery, lamp, still: still_, ...what })).catch(() => null)); // the light from one picture to the next
 room.setAttribute("role", "dialog"); room.setAttribute("aria-modal", "true"); gallery.tabIndex = -1;
 let back = null, turn = null;
 const rectOf = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, whole = () => [0, 0, view.clientWidth, view.clientHeight];
@@ -68,18 +70,26 @@ const standsAt = (p) => { const [, , W, H] = whole(); if (fills(p)) return whole
 async function enter(place, list, n, strip) {
   const shots = list.map((p) => [...strip.children].find((b) => b.holds.includes(p))), from = rectOf(shots[n]), figures = list.map((p, i) => { const f = el("figure", fills(p) ? "" : "is-all"); f.append(Math.abs(i - n) < 2 ? show(p) : Object.assign(still(p), { loading: "lazy" })); return f; });
   const at = () => Math.max(0, Math.min(list.length - 1, Math.round(gallery.scrollLeft / gallery.clientWidth)));
-  const write = () => { const p = list[at()]; room.dataset.ink = fills(p) && carries(p) ? ink(p) : "white"; };
-  turn = (d) => gallery.scrollTo({ left: gallery.clientWidth * ((at() + d + list.length) % list.length), behavior: calm.matches ? "auto" : "smooth" });
+  let dark = false; const write = () => { const p = list[at()]; room.dataset.ink = !dark && fills(p) && carries(p) ? ink(p) : "white"; };
+  let light = null, ended = false;
+  // Only the picture on the screen and the ones beside it are there in full. The others wait as stills, so a long row of films stays light.
+  const near = (i, from = i) => figures.forEach((f, k) => {
+    const p = list[k], e = f.firstChild, d = Math.abs(k - i), close = k === from || Math.min(d, list.length - d) < 2, film = e.tagName === "VIDEO";
+    if (close && p.film && !film) e.replaceWith(show(p));
+    else if (close && !film && e.loading === "lazy" && !e.complete) e.replaceWith(still(p));
+    else if (!close && film) { seen.unobserve(e); e.pause(); e.replaceWith(still(p)); e.removeAttribute("src"); e.load(); }
+  });
+  turn = (d) => { const to = (at() + d + list.length) % list.length; light ? light.go(at(), to) : gallery.scrollTo({ left: gallery.clientWidth * to, behavior: calm.matches ? "auto" : "smooth" }); };
   leave.textContent = place.name; leave.append(el("span", "", { textContent: "×", ariaHidden: "true" })); leave.setAttribute("aria-label", `Back to ${place.name}`); room.setAttribute("aria-label", `Photographs of ${place.name}`);
   back = async () => {
-    back = null; const i = at(), shot = shots[i]; if (!shot.isConnected) { room.hidden = true; gallery.replaceChildren(); return; }
+    back = null; const i = at(), shot = shots[i]; light?.end(); light = null; ended = true; if (!shot.isConnected) { room.hidden = true; gallery.replaceChildren(); return; }
     shot.reel?.cue(list[i]); strip.scrollTo({ left: shot.offsetLeft - strip.offsetLeft - (strip.clientWidth - shot.clientWidth) / 2 }); const node = figures[i].firstChild, start = standsAt(list[i]); shot.classList.add("is-away");
     const small = shot.querySelector("img"); if (small) small.loading = "eager"; const there = Promise.race([small?.decode().catch(() => {}), new Promise((ok) => setTimeout(ok, 2500))]); // its place in the row may not have loaded yet
     fly(node, start, [() => rectOf(shot), calm.matches ? 1 : 700]).then(async (ok) => { await there; shot.classList.remove("is-away"); for (const b of strip.children) b.reel?.play().catch(() => {}); if (ok && back === null) land(); }); room.hidden = true; gallery.replaceChildren(); shot.focus({ preventScroll: true });
   };
-  const node = el("div", "his-carry"); node.append(still(list[n], true), still(list[n])); shots[n].classList.add("is-away"); for (const b of strip.children) b.reel?.pause();
+  const node = el("div", "his-carry"), first = still(list[n], true); node.append(first, still(list[n])); await Promise.race([first.decode().catch(() => {}), new Promise((ok) => setTimeout(ok, 250))]); if (!shots[n].isConnected) return; shots[n].classList.add("is-away"); for (const b of strip.children) b.reel?.pause(); // the picture is ready before its place is left empty
   const ok = await fly(node, from, [() => standsAt(list[n]), calm.matches ? 1 : 800]); shots[n].classList.remove("is-away"); if (!ok) return;
-  gallery.replaceChildren(...figures); room.hidden = false; gallery.scrollLeft = gallery.clientWidth * n; gallery.onscroll = write; write(); gallery.focus({ preventScroll: true }); setTimeout(land, 80);
+  gallery.replaceChildren(...figures); room.hidden = false; gallery.scrollLeft = gallery.clientWidth * n; let on = n; gallery.onscroll = () => { if (ended) return; write(); if (light) light.follow(); else if (on !== at()) near(on = at()); }; write(); between({ figures, at, near, sits: (i) => ({ all: !fills(list[i]), x: list[i].x, y: list[i].y }), ink: (d) => { if (d !== dark) { dark = d; write(); } } })?.then((x) => { if (ended) x?.end(); else light = x; }); gallery.focus({ preventScroll: true }); setTimeout(land, 80);
 }
 leave.onclick = () => back?.();
 gallery.onclick = (e) => turn?.(e.clientX < view.clientWidth * .3 ? -1 : 1);
