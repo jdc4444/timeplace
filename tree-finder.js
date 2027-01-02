@@ -2,7 +2,7 @@
 // measured how high the plants stand on each 1.2 meters of land (Canopy Height Maps v2, CC BY 4.0). Each treetop in it
 // becomes one tree: where it stands, how tall it is and how high the ground is there. Source Cooperative's copy can be
 // read in small squares of 512 points. Streets, buildings and water come from the city's own map.
-import { kept } from "./keep.js?v=2028.73";
+import { kept } from "./keep.js?v=2028.76";
 const MAP = "https://data.source.coop/tge-labs/meta-chm-v2/chm/", SIDE = 512, EACH = 64, ZOOM = 16, METERS = 111320, RAD = Math.PI / 180;
 const HEAD = 36000, LIST = 4 * EACH * EACH; // the start of a file says where its squares lie and how long each is
 // A second visit finds them here: see keep.js

@@ -1,18 +1,18 @@
 import { t as tr } from "./app-language.js?v=2028.44";
 // Plan: a trip of several stops, with the days in each, the weather and events of those days and the way between.
 // The travel times are in plan.js, what is kept is in trips.js, and the globe comes in as `globe`.
-import { buildPlan, estimateTravel, formatDuration, checkTrip, respectsDates, connectionWarnings } from "./plan.js?v=2028.59";
-import { daysInWords, readQuestion, readWish, stays } from "./go.js?v=2028.59";
+import { buildPlan, estimateTravel, formatDuration, checkTrip, respectsDates, connectionWarnings } from "./plan.js?v=2028.74";
+import { daysInWords, readQuestion, readWish, stays } from "./go.js?v=2028.74";
 import * as kept from "./trips.js?v=2027.84";
-import { kindOf } from "./place-kinds.js?v=2028.59";
-import { createGo, inWords } from "./go-view.js?v=2028.73";
-import { cityField } from "./city-field.js?v=2028.59";
-import { choices, scoreBar } from "./nicetime-view.js?v=2028.73";
+import { kindOf } from "./place-kinds.js?v=2028.74";
+import { createGo, inWords } from "./go-view.js?v=2028.76";
+import { cityField } from "./city-field.js?v=2028.74";
+import { choices, scoreBar } from "./nicetime-view.js?v=2028.76";
 import { degrees, distance, units } from "./units.js?v=2027.84";
-import { el, listHeader, note, openable } from "./panel.js?v=2028.73";
+import { el, listHeader, note, openable } from "./panel.js?v=2028.76";
 import { civilDay, dayIndex, isoDay, LAST } from "./calendar.js?v=2027.25";
 import { inferAccess } from "./events.js?v=2027.84";
-import * as nicetime from "./nicetime.js?v=2028.59";
+import * as nicetime from "./nicetime.js?v=2028.74";
 import { bestVisaFor, formatVisaSummary, loadAdvisories, loadPassports, maxStayDays } from "./visas.js?v=2027.55";
 
 const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./plan.css?v=2028.51", import.meta.url).href });

@@ -2,7 +2,7 @@ import { pictureFor } from "./pictures.js?v=2028.68";
 import { sourceNote } from "./source-note.js?v=2027.84";
 import { language, locale } from "./app-language.js?v=2028.44";
 import { eventSlot } from "./event-time.js?v=2027.25";
-import { canPreload } from "./city-preload.js?v=2028.73";
+import { canPreload } from "./city-preload.js?v=2028.76";
 // Event list rows and the single-event view. Everything is set as text, never
 // as HTML, because names and descriptions come from outside sources.
 import { civilDay, dayDate, span, dayIndex, isoDay } from "./calendar.js?v=2027.25";
@@ -65,7 +65,7 @@ export function anticipateMap(row, selected) {
   const start = () => {
     cancel();
     hoverTimer = setTimeout(() => {
-      if (row.isConnected && canPreload(navigator)) import("./open-cities.js?v=2028.73").then(m => m.prepareDetailed(selected())).catch(() => {});
+      if (row.isConnected && canPreload(navigator)) import("./open-cities.js?v=2028.76").then(m => m.prepareDetailed(selected())).catch(() => {});
     }, 250);
   };
   row.addEventListener("pointerenter", start);
@@ -126,7 +126,7 @@ export function streetLink(what, onStreet, place, scene) {
   host.append(play, button);
   if (globalThis.customElements) {
     button.onclick = () => host.openStreet();
-    import("./city-browser.js?v=2028.73").then(({ connectBrowser }) => {
+    import("./city-browser.js?v=2028.76").then(({ connectBrowser }) => {
       if (host.isConnected) connectBrowser(host, { ...place, ...(what === "City" ? {coordPrecision:"city"} : {}) }, (...args) => host.openStreet(...args));
     }).catch(() => { host.remove(); dispatchEvent(new Event("small-world:file-missing")); });
   }
@@ -135,7 +135,7 @@ export function streetLink(what, onStreet, place, scene) {
 
 const STAGES = ["venue_stage", "fan_zone", "public_viewing"];
 
-export function eventView(e, { context, tags, weather, heart, parent, programme, plan, article, related = [], onOpen, onClose, onStreet, onVenue, scene }) {
+export function eventView(e, { context, tags, weather, heart, parent, programme, plan, article, related = [], onOpen, onClose, onStreet, onCity, onVenue, scene }) {
   const view = document.createDocumentFragment();
   const name = openable(el("h2", "fi-name", e.name), onClose);
   name.setAttribute("aria-label", `${e.name}. Back to the list`);
@@ -144,7 +144,14 @@ export function eventView(e, { context, tags, weather, heart, parent, programme,
   if (e.subtitle) view.append(el("div", "fi-status", e.subtitle));
   if (parent) view.append(openable(el("div", "fi-link", `Part of ${parent.name}`), () => onOpen(parent)));
 
-  view.append(el("div", "fi-location", cityLine(e)));
+  const where = el("div", "fi-location", onCity ? "" : cityLine(e));
+  if (onCity) {
+    const city = el("button", "fi-city", e.city);
+    city.type = "button";
+    city.addEventListener("click", onCity);
+    where.append(city, e.country ? `, ${e.country}` : "");
+  }
+  view.append(where);
   const place = placeLine(e);
   if (place) {
     const label = el(onVenue ? "button" : "div", onVenue ? "fi-place fi-venue" : "fi-place", place);

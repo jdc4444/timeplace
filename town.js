@@ -1,5 +1,5 @@
 // The town a place is really in, and its country. Small towns come from OpenStreetMap, through the map tiles the 3D towns are made of.
-import * as nicetime from "./nicetime.js?v=2028.59";
+import * as nicetime from "./nicetime.js?v=2028.74";
 
 const ZOOM = 11, N = 2 ** ZOOM, RAD = Math.PI / 180, TOWNS = new Set(["city", "town", "village"]), kept = new Map();
 const line = (town, country) => [town, country].filter((x, i, all) => x && all.indexOf(x) === i).join(", ");

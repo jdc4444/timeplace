@@ -443,6 +443,7 @@ export function cityAround(place) {
   return kmBetween(place, { lat: data.lat[i], lng: data.lng[i] }) <= reachOf(i) && (!code || code === codeOf(i)) ? i : -1;
 }
 // The city to go by for a place: the one it is in, or else the closest one in its country.
+export const sameCity = (a, b) => cityKey(a) === cityKey(b);
 export function homeCity(place) {
   const i = cityAround(place);
   return i >= 0 ? i : closestCity(place, countryOf(place));

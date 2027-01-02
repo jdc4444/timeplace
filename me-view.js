@@ -6,12 +6,12 @@ import { t as tr, language, languages, setLanguage, locale } from "./app-languag
 import * as you from "./about-you.js?v=2028.03";
 import { DAILY_BUDGET_STEPS, dailyBudgetTier, formatDailyBudget, loadCosts } from "./costs.js?v=2028.03";
 import { currencies, currency, loadRates, money, setCurrency } from "./money.js?v=2028.03";
-import { cityField, NOT_PLACED } from "./city-field.js?v=2028.59";
+import { cityField, NOT_PLACED } from "./city-field.js?v=2028.74";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { city, cityFor } from "./nicetime.js?v=2028.59";
+import { city, cityFor } from "./nicetime.js?v=2028.74";
 import { degrees, setUnits, SYSTEMS, units } from "./units.js?v=2027.84";
-import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.73";
-import { el, openable } from "./panel.js?v=2028.73";
+import { choices, heart, withHeart } from "./nicetime-view.js?v=2028.76";
+import { el, openable } from "./panel.js?v=2028.76";
 
 const listHeader = text => el("h3", "me-section", tr(text));
 const looks = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./me.css?v=2028.51", import.meta.url).href });

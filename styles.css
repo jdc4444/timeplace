@@ -1125,9 +1125,7 @@ summary:focus-visible { outline: 2px solid light-dark(rgba(24, 36, 52, 0.55), rg
   position: fixed;
   z-index: 9;
   max-width: 240px;
-  padding: 0.45rem 0.65rem;
-  border-radius: 6px;
-  background: light-dark(#fff, rgb(9 10 12));
+  color: light-dark(#111822, rgb(238 238 239));
   font-size: 12px;
   line-height: 1.45;
   pointer-events: none;
@@ -1442,6 +1440,15 @@ summary:focus-visible { outline: 2px solid light-dark(rgba(24, 36, 52, 0.55), rg
   background: currentColor;
   mask: center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M128,66a38,38,0,1,0,38,38A38,38,0,0,0,128,66Zm0,64a26,26,0,1,1,26-26A26,26,0,0,1,128,130Zm0-112a86.1,86.1,0,0,0-86,86c0,30.91,14.34,63.74,41.47,94.94a252.32,252.32,0,0,0,41.09,38,6,6,0,0,0,6.88,0,252.32,252.32,0,0,0,41.09-38c27.13-31.2,41.47-64,41.47-94.94A86.1,86.1,0,0,0,128,18Zm0,206.51C113,212.93,54,163.62,54,104a74,74,0,0,1,148,0C202,163.62,143,212.93,128,224.51Z'/%3E%3C/svg%3E");
 }
+/* The lines under an event's name stand evenly apart, and a long venue keeps its own lines together. */
+.fi-detail > :is(.fi-name, .nt-top) { margin-bottom: 0.5rem; }
+.fi-detail > .nt-top .fi-name { margin-bottom: 0; }
+.fi-detail > :is(.fi-location, .fi-place, .fi-date) { margin-top: 0; line-height: 1.4; }
+.fi-detail > :is(.fi-place, .fi-date) { margin-top: 0.4rem; }
+.fi-detail > .fi-venue { margin: 0.1rem 0 -0.3rem; }
+.fi-city { margin: -0.3rem 0; padding: 0.3rem 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }
+.fi-city:hover { color: light-dark(#000, rgb(250 250 250)); }
+.fi-city:focus-visible { outline: 2px solid light-dark(rgba(24, 36, 52, 0.55), rgb(218 218 218 / 0.55)); outline-offset: 2px; border-radius: 4px; }
 .fi-venue:hover { color: light-dark(#000, rgb(250 250 250)); }
 .fi-venue:focus-visible { outline: 2px solid light-dark(rgba(24, 36, 52, 0.55), rgb(218 218 218 / 0.55)); outline-offset: 2px; border-radius: 4px; }
 
