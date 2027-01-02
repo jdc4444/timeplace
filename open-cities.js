@@ -243,15 +243,23 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
     let height = camera.height, dotted = null;
     let still = false, near = camera.at;
     const rest = (on) => { still = on; city.rest?.(on); };
-    // A map at rest does not notice that its box grew, and its small picture would be stretched. So it wakes for a moment.
+    // A map that rests, or that is out of sight, does not notice that its box grew, and its small picture would be stretched.
+    // So once it is seen and its picture does not fit, it wakes until it does.
     let fitting = 0;
-    const fit = new ResizeObserver(() => {
-      if (!still) return;
-      clearTimeout(fitting); city.rest?.(false);
-      fitting = setTimeout(() => { if (still) city.rest?.(true); }, 600);
-    });
-    fit.observe(holder);
-    leaving.signal.addEventListener("abort", () => { clearTimeout(fitting); fit.disconnect(); }, { once: true });
+    const fits = () => { const c = holder.querySelector("canvas"); return !c?.clientWidth || Math.abs(c.width - c.clientWidth * Math.min(devicePixelRatio, 2)) < 3 && Math.abs(c.height - c.clientHeight * Math.min(devicePixelRatio, 2)) < 3; };
+    const fit = () => {
+      if (!still || fits()) return;
+      clearInterval(fitting); city.rest?.(false);
+      let tries = 0;
+      fitting = setInterval(() => {
+        if (!fits() && ++tries < 20) return;
+        clearInterval(fitting);
+        setTimeout(() => { if (still) city.rest?.(true); }, 300); // one more moment, for the sharp picture to be drawn
+      }, 150);
+    };
+    const size = new ResizeObserver(fit), seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) fit(); });
+    size.observe(holder); seen.observe(holder);
+    leaving.signal.addEventListener("abort", () => { clearInterval(fitting); size.disconnect(); seen.disconnect(); }, { once: true });
     const name = (text, href) => {
       if (credit && ![...credit.querySelectorAll("a")].some((a) => a.textContent === text)) credit.append(" ", Object.assign(document.createElement("a"), { href, textContent: text }));
     };
