@@ -9,6 +9,7 @@ from pathlib import Path
 RECEIPT = ".github/world-visual-receipt.json"
 SUITE = "world-opening-467"
 SIZE = 467
+COHORT = "5dd0a8117b94836d0721104805784ede65fdd11df27c4385f3feffdd73fc9f38"
 # Live renderer before this check was introduced. Later renderers carry their receipt.
 INITIAL_RENDERER = "630f09cf508423c23918f9198d55d4aaa843f3979b2bc6711d1e7baafed0cc83"
 
@@ -43,13 +44,17 @@ def read_receipt(build):
     return json.loads(data)
 
 
+def passing_receipt(renderer):
+    return {"suite": SUITE, "cases": SIZE, "cohort": COHORT, "blocking": 0, "renderer": renderer}
+
+
 def verify(deploy):
     current = fingerprint(deploy)
     if current == INITIAL_RENDERER:
         print("Renderer matches the live baseline from before the replay check.")
         return
     receipt = read_receipt(deploy)
-    if receipt != {"suite": SUITE, "cases": SIZE, "blocking": 0, "renderer": current}:
+    if receipt != passing_receipt(current):
         raise ValueError("Renderer changed without a passing full visual replay receipt for this revision")
     print(f"Visual replay verified for the released renderer ({SIZE} cases).")
 
@@ -61,10 +66,11 @@ def make_receipt(build, capture_report, manifest):
             ["git", "rev-parse", build], text=True).strip():
         raise ValueError("Capture manifest is for a different commit")
     counts = result["counts"]
-    if (result["mode"] != "opening" or sum(counts.values()) != SIZE
+    if (result["mode"] != "opening" or result.get("cohort") != COHORT
+            or sum(counts.values()) != SIZE
             or result["blocking"] or counts.get("missing") or counts.get("error")):
-        raise ValueError("A complete, passing opening replay is required for the release receipt")
-    return {"suite": SUITE, "cases": SIZE, "blocking": 0, "renderer": fingerprint(build)}
+        raise ValueError("The release receipt requires a passing replay of the fixed 467-place cohort")
+    return passing_receipt(fingerprint(build))
 
 
 def main():
