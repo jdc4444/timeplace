@@ -2,7 +2,7 @@
 // pixel is 3 to 6 meters wide, and near the ground that is a smear. Here the land round the place gets
 // its own sharp aerial photo from the country's open survey, in the colors the city already has.
 // Without one the smear is evened out, and grass and soil get a fine grain. Nothing here delays the city.
-import { drawnIn } from "./drawn-ground.js?v=2028.34";
+import { drawnIn } from "./drawn-ground.js?v=2028.70";
 const METERS = 111320, HALF = 280;
 const held = new WeakMap();
 
@@ -77,6 +77,7 @@ const WHERE = /* glsl */ `
   float swHere(vec2 at) { vec2 off = abs(vec2(at.x, -at.y) - swBox.xy) / swBox.z; return swBox.w * (1.0 - smoothstep(0.72, 0.98, max(off.x, off.y))); }
 `;
 const ABOVE = /* glsl */ `
+  float swSeen(float size, float m) { return 1.0 - smoothstep(0.18, 0.5, m / size); }
   float swHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float swNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(swHash(i), swHash(i + vec2(1.0, 0.0)), f.x), mix(swHash(i + vec2(0.0, 1.0)), swHash(i + 1.0), f.x), f.y); }
   // Between the photo's own points the land goes smooth, not in streaks: a cubic in four readings
@@ -94,9 +95,15 @@ const ABOVE = /* glsl */ `
   // land: 1 on the ground, 0 on a roof, where nothing grows
   vec3 swAbove(vec2 at, float land) {
     float m = max(length(dFdx(at)), length(dFdy(at))), here = swHere(at), rough1 = swRough(at);
-    vec3 even = swPlain(at, 5.5), soft = mix(swPlain(at, 0.0), even, 0.8 * rough1);
+    vec3 soft = swPlain(at, 0.0);
+    if (m >= 3.0 && here <= 0.0 && rough1 <= 0.0) return soft;
+    vec3 even = swPlain(at, 5.5);
+    soft = mix(soft, even, 0.8 * rough1);
     float green = smoothstep(0.98, 1.10, soft.g / max(max(soft.r, soft.b), 0.001));
-    float fine = (swNoise(at * 2.3) - 0.5) * (1.0 - smoothstep(0.15, 0.5, m)) * 0.34 + (swNoise(at * 0.7 + 7.0) - 0.5) * (1.0 - smoothstep(0.5, 1.6, m)) * 0.28 + (swNoise(at * 0.17 + 3.0) - 0.5) * (1.0 - smoothstep(2.0, 7.0, m)) * 0.20 * rough1;
+    float fine = 0.0;
+    if (m < 3.0) fine += (swNoise(at * 0.17 + 3.0) - 0.5) * swSeen(5.8, m) * 0.20 * rough1;
+    if (m < 0.72) fine += (swNoise(at * 0.7 + 7.0) - 0.5) * swSeen(1.42, m) * 0.28;
+    if (m < 0.22) fine += (swNoise(at * 2.3) - 0.5) * swSeen(0.43, m) * 0.34;
     fine *= mix(0.6, 1.0, green);
     soft *= 1.0 + fine;
     if (here <= 0.0) return soft;
@@ -106,7 +113,7 @@ const ABOVE = /* glsl */ `
     float points = float(textureSize(swGround, 0).x) / (2.0 * swBox.z);
     vec3 some = textureLod(swGround, uv, log2(6.0 * points)).rgb, wide = textureLod(swGround, uv, log2(70.0 * points)).rgb;
     // The edge of a lawn is a little ragged, never a soft line
-    float ragged = 1.0 - smoothstep(0.1, 0.35, m);
+    float ragged = swSeen(0.32, m);
     vec2 stir = (vec2(swNoise(at * 3.1), swNoise(at * 3.1 + 40.0)) - 0.5) * 0.35 * ragged / (2.0 * swBox.z);
     vec3 sharp = swSharp(uv + stir), near = textureLod(swGround, uv, log2(1.6 * points)).rgb;
     sharp = max(sharp + (sharp - near) * 0.5 * ragged, 0.0);
@@ -130,8 +137,8 @@ const ABOVE = /* glsl */ `
     lit = lit > 0.55 ? 0.55 + 0.33 * (1.0 - exp(-(lit - 0.55) / 0.33)) : lit;
     // Blades up close, in tufts; stone stays as it is but for a trace of grit
     float tuft = swNoise(at * 1.3 + 11.0) - 0.5, blade = swNoise(at * vec2(9.0, 6.0)) - 0.5, grit = swNoise(at * 14.0) - 0.5;
-    lit *= 1.0 + grows * (tuft * 0.22 * (1.0 - smoothstep(0.3, 1.0, m)) + blade * 0.38 * (1.0 - smoothstep(0.04, 0.14, m)))
-      + (1.0 - grows) * grit * 0.10 * (1.0 - smoothstep(0.03, 0.1, m));
+    lit *= 1.0 + grows * (tuft * 0.22 * swSeen(0.76, m) + blade * 0.38 * swSeen(0.11, m))
+      + (1.0 - grows) * grit * 0.10 * swSeen(0.07, m);
     return mix(soft, hue * lit, here);
   }
   vec3 fromAbove(vec2 at) { return swAbove(at, 1.0); }
@@ -146,7 +153,7 @@ const photoIn = (text) => {
   t = t.replace(/vec3 fromAbove\(vec2 at\) \{\n[\s\S]*?\n {2}\}\n/, (all) => all.replace("fromAbove(vec2 at)", "swPlain(vec2 at, float less)")
     .replace(/texture2D\((uPhoto(?:Near|Mid|Far)), (.*?) \+ 0\.5\)/g, "texture2D($1, $2 + 0.5, less)"));
   const at = t.search(/\n( *\/\*\* From 0 where the photo is sharp[^\n]*\n)? *float smeared\(vec2 at\) \{/), last = "return smoothstep(1.6, 3.2, grain);\n  }\n", end = t.indexOf(last, at);
-  if (at < 0 || end < 0) return text; // another make of city: leave it as it is
+  if (at < 0 || end < 0 || t.includes("vec3 fromAbove(vec2 at)") || !t.includes("vec3 swPlain(vec2 at, float less)")) return text; // another make of city: leave it as it is
   const body = t.slice(at, end);
   t = t.slice(0, at) + "\n" + WHERE + body.replace("float smeared(", "float swRough(") + last + "  float smeared(vec2 at) { return swRough(at) * (1.0 - swHere(at)); }\n" + ABOVE + t.slice(end + last.length);
   t = t.replace("float town = mix(uTown, 1.0,", "float town = mix(max(uTown, 0.8 * swHere(vPos.xz)), 1.0,");

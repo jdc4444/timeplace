@@ -1,7 +1,7 @@
-import { groundShapes } from "./drawn-ground.js?v=2028.34";
-import { groundPhoto, layGround, layShapes } from "./ground.js?v=2028.34";
-import { keepTrees, watchScenes } from "./trees.js?v=2028.57";
-import { fillAir, watchCanvases } from "./air.js?v=2028.62";
+import { groundShapes } from "./drawn-ground.js?v=2028.70";
+import { groundPhoto, layGround, layShapes } from "./ground.js?v=2028.70";
+import { keepTrees, watchScenes } from "./trees.js?v=2028.70";
+import { fillAir, watchCanvases } from "./air.js?v=2028.70";
 import { HOME, listen, liveAt, liveShapes } from "./live-city.js?v=2028.62";
 import { prepareLandmarkIndex, treeless } from "./landmark-models.js?v=2028.62";
 import { orbitFromGaze } from "./landmark-camera.js?v=2028.57";
@@ -291,7 +291,10 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
     size.observe(holder); seen.observe(holder);
     leaving.signal.addEventListener("abort", () => { clearInterval(fitting); size.disconnect(); seen.disconnect(); }, { once: true });
     const name = (text, href) => {
-      if (credit && ![...credit.querySelectorAll("a")].some((a) => a.textContent === text)) credit.append(" ", Object.assign(document.createElement("a"), { href, textContent: text }));
+      if (!credit || [...credit.querySelectorAll("a")].some((a) => a.textContent === text)) return;
+      const link = Object.assign(document.createElement("a"), { href, textContent: text });
+      link.style.color = "inherit";
+      credit.append(" ", link);
     };
     // The sharp ground fades in once the city stands. A small preview that already rests is woken for it.
     const sharpen = async (coming) => {
@@ -330,7 +333,7 @@ async function mountDetailed(box, place, { camera, label, onPick, onCredit, sign
     draw(focus).catch(() => {});
     // Its trees, where the map of the world's trees knows more of them than the city does
     let trees = null;
-    const plant = (at) => trees?.look(at);
+    const plant = (at) => trees?.look(at, city.gaze?.()?.cam?.angle);
     cityBackdrop(place.id).then(async (scene) => {
       const kept = scene && await treeless(scene.ground.center).catch(() => []); // a landmark of our own keeps its ground
       if (!scene || leaving.signal.aborted) return;

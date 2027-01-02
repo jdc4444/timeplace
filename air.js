@@ -1,6 +1,8 @@
 // The air over a city: how much rain, snow, cloud, mist and smoke there really is, for both 3D maps.
 import { weathered } from "./city-skin.js?v=2028.62";
-import { holdGround } from "./ground.js?v=2028.34";
+import { holdGround } from "./ground.js?v=2028.70";
+import { waterIn } from "./water.js";
+import { foliageIn } from "./foliage.js";
 const ask = async (host, path, at, when, names) => {
   const q = new URLSearchParams({ latitude: at.lat.toFixed(2), longitude: at.lng.toFixed(2) });
   if (when) { const hour = when.toISOString().slice(0, 13) + ":00"; q.set("start_hour", hour); q.set("end_hour", hour); }
@@ -108,6 +110,17 @@ function clouded(source) {
     + body + "\n    c = swFolds(c, d, storm);" + source.slice(b.index);
 }
 
+// In the viewer's clear range, both haze weights are exactly zero.
+// Keep the day/night grading and skip the dome lookup and extinction.
+function clearAir(source) {
+  if (!source.includes("swFoliage(") && !source.includes("swWaterGlint(")) return source;
+  const ray = "vec3 way = at - cameraPosition; float t = max(length(way), 0.001); way /= t;";
+  if (!["vec3 haze(vec3 c, float d, vec3 at)", "max(t / uFar - 0.2, 0.0)",
+    "smoothstep(uFar * 0.5, uFar * 1.25, d)", "vec3 through = exp(-much"].every(s => source.includes(s))) return source;
+  return source.replace(ray, `${ray}
+    if (t <= 0.2 * uFar && d <= 0.5 * uFar) return c;`);
+}
+
 function takeHold(gl) {
   const at = new Map(), state = { change: null, again, turn };
   const real = { find: gl.getUniformLocation, 1: gl.uniform1f, 3: gl.uniform3f, 4: gl.uniform4f, use: gl.useProgram, write: gl.shaderSource };
@@ -133,7 +146,7 @@ function takeHold(gl) {
       if (move) requestAnimationFrame(step);
     });
   }
-  gl.shaderSource = (shader, source) => real.write.call(gl, shader, weathered(clouded(source)));
+  gl.shaderSource = (shader, source) => real.write.call(gl, shader, clearAir(foliageIn(waterIn(weathered(clouded(source))))));
   gl.useProgram = function (program) {
     real.use.call(gl, program);
     if (program && program === sky?.program) real[1].call(gl, sky.spot, (performance.now() / 1000) % 3600);

@@ -23,7 +23,7 @@ export function watchScenes() {
 
 function send(job, hand = []) {
   if (!worker) {
-    worker = new Worker("./tree-finder.js?v=2028.57");
+    worker = new Worker("./tree-finder.js?v=2028.70");
     worker.onmessage = ({ data }) => { waiting.get(data.turn)?.(data); waiting.delete(data.turn); };
     worker.onerror = () => { for (const done of waiting.values()) done({ error: "No finder" }); waiting.clear(); worker = null; };
   }
@@ -50,30 +50,61 @@ export function keepTrees(canvas, { id, center, map, squares, guessed, kept }, {
   const phone = Math.min(screen.width, screen.height) < 600, REACH = phone ? 750 : 1800, [near, most, shade] = phone ? [320, 2400, 700] : [650, 4200, 1800];
   const plots = new Map(), kx = METERS * Math.cos(center[0] * RAD);
   let one = null, kit = null, started = null, at = null, busy = 0;
-  const nearest = (a, b) => Math.hypot(a.x - at[0], a.z - at[1]) - Math.hypot(b.x - at[0], b.z - at[1]);
+  const nearest = (a, b) => a.priority - b.priority;
   const ready = () => started ??= (async () => {
-    for (let i = 0; i < 60 && !signal.aborted; i++) {
-      one = [...scenes].find((s) => s.canvas === canvas && s.scene.deref()?.children.some(isTree));
-      if (one) break;
-      await new Promise((done) => setTimeout(done, 300));
+    // Poll promptly during startup, backing off while the scene is absent.
+    // Wait for both detail levels and a quiet interval before taking the census.
+    const deadline = performance.now() + 18000;
+    let delay = 32, count = -1;
+    while (!signal.aborted && performance.now() < deadline) {
+      one ??= [...scenes].find(s => s.canvas === canvas && s.scene.deref()?.children.some(isTree));
+      const scene = one?.scene.deref();
+      if (scene) {
+        if (scene.children.length === count && (kit = kitOf(scene))) break;
+        count = scene.children.length;
+        delay = 96;
+      }
+      await new Promise(done => setTimeout(done, delay));
+      delay = Math.min(320, delay * 2);
     }
-    const scene = one?.scene.deref();
-    // All of the city's own trees have to stand first, or ours would stand in them
-    for (let n = -1, now; scene && !signal.aborted && n !== (now = scene.children.length); n = now) await new Promise((done) => setTimeout(done, 250));
-    kit = scene && kitOf(scene);
     if (!kit || signal.aborted) return false;
     const stood = [];
     if (!guessed) for (const m of kit.all) { const a = m.geometry.attributes.aTree.array; for (let i = 0; i < a.length; i += 4) stood.push(a[i], a[i + 1], a[i + 2]); }
     const list = new Float32Array(stood);
     send({ city: id, stood: list }, [list.buffer]);
     one.each = (camera) => {
-      for (const p of plots.values()) for (const m of p.meshes ?? []) {
-        const { x, y, z } = camera.position, [a, b, c] = p.middle, far = Math.hypot(x - a, y - b, z - c), { part } = m.userData;
-        m.visible = part === "near" ? far < near : part === "far" ? far >= near && far < most : far < shade;
+      const { x, y, z } = camera.position;
+      for (const p of plots.values()) {
+        if (!p.meshes?.length) continue;
+        const [a, b, c] = p.middle, d2 = (x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2;
+        for (const m of p.meshes) {
+          const { part } = m.userData;
+          m.visible = part === "near" ? d2 < near * near : part === "far" ? d2 >= near * near && d2 < most * most : d2 < shade * shade;
+        }
       }
     };
     return true;
   })();
+
+  // All arriving plots share one animation clock and one camera redraw.
+  const growing = new Map();
+  function grow() {
+    if (signal.aborted) return;
+    const now = performance.now();
+    for (const [plot, { start, grown }] of growing) {
+      const t = Math.min(1, (now - start) / 900);
+      grown.value = 1 - (1 - t) ** 3;
+      if (t < 1) continue;
+      for (const m of plot.meshes) {
+        const own = m.material;
+        m.material = m.userData.settled;
+        own.dispose();
+      }
+      growing.delete(plot);
+    }
+    redraw(growing.size > 0);
+    if (growing.size) requestAnimationFrame(grow);
+  }
 
   function plant(plot, trees) {
     const scene = one?.scene.deref(), count = trees.length / 7;
@@ -112,20 +143,13 @@ export function keepTrees(canvas, { id, center, map, squares, guessed, kept }, {
       scene.add(m); meshes.push(m);
     };
     for (const [key, list] of groups) show(kit.near.get(key), shape(kit.near.get(key), list), "near");
-    const all = shape(kit.far, trees.length ? Array.from({ length: count }, (_, i) => i) : []);
+    const indices = Array.from({ length: count }, (_, i) => i), all = shape(kit.far, indices);
     show(kit.far, all, "far");
     // On a steep slope the light runs along the ground, and a flat shade would stretch up into the sky
-    const level = Array.from({ length: count }, (_, i) => i).filter((i) => Math.hypot(trees[i * 7 + 5], trees[i * 7 + 6]) < .4);
+    const level = kit.shade && indices.filter(i => trees[i * 7 + 5] ** 2 + trees[i * 7 + 6] ** 2 < .16);
     if (kit.shade && level.length) show(kit.shade, level.length === count ? all : shape(kit.far, level), "shade");
-    const start = performance.now();
-    (function grow() {
-      if (signal.aborted || !plot.meshes && performance.now() - start > 50) return;
-      const t = Math.min(1, (performance.now() - start) / 900);
-      grown.value = 1 - (1 - t) ** 3;
-      if (t === 1) for (const m of meshes) { const own = m.material; m.material = m.userData.settled; own.dispose(); }
-      redraw(t < 1);
-      if (t < 1) requestAnimationFrame(grow);
-    })();
+    if (!growing.size) requestAnimationFrame(grow);
+    growing.set(plot, { start: performance.now(), grown });
     return meshes;
   }
   /** A town made here only guessed where its trees stand. Where they are known, the guesses go. */
@@ -137,13 +161,23 @@ export function keepTrees(canvas, { id, center, map, squares, guessed, kept }, {
       if (gone) a.needsUpdate = true;
     }
   };
-  const drop = (key, plot) => { const scene = one?.scene.deref(); for (const m of plot.meshes ?? []) { scene?.remove(m); m.geometry.dispose(); } plots.delete(key); };
+  const drop = (key, plot) => {
+    const scene = one?.scene.deref();
+    growing.delete(plot);
+    for (const m of plot.meshes ?? []) {
+      scene?.remove(m);
+      if (m.material !== m.userData.settled) m.material.dispose();
+      m.geometry.dispose();
+    }
+    plots.delete(key);
+  };
   signal.addEventListener("abort", () => { for (const [key, plot] of [...plots]) drop(key, plot); }, { once: true });
 
   async function work() {
     if (!await ready()) return;
     while (busy < (phone ? 4 : 8) && !signal.aborted) {
-      const next = [...plots.values()].filter((p) => !p.asked).sort(nearest)[0];
+      let next;
+      for (const p of plots.values()) if (!p.asked && (!next || p.priority < next.priority)) next = p;
       if (!next) return;
       next.asked = true; busy++;
       ask({ city: id, x: next.i, y: next.j }).then(({ trees, error }) => {
@@ -158,7 +192,7 @@ export function keepTrees(canvas, { id, center, map, squares, guessed, kept }, {
     }
   }
   return {
-    look([lat, lng]) {
+    look([lat, lng], angle) {
       if (navigator.connection?.saveData || typeof DecompressionStream !== "function" || typeof OffscreenCanvas !== "function" || !map) return;
       const x = (lng + 180) / 360 * SIDE, y = (1 - Math.asinh(Math.tan(lat * RAD)) / Math.PI) / 2 * SIDE, wide = 360 / SIDE * kx, reach = REACH / wide;
       at = [(lng - center[1]) * kx, -(lat - center[0]) * METERS];
@@ -167,6 +201,14 @@ export function keepTrees(canvas, { id, center, map, squares, guessed, kept }, {
         const key = `${i},${j}`, px = ((i + .5) / SIDE * 360 - 180 - center[1]) * kx, pz = -(latOf(j + .5) - center[0]) * METERS;
         if (plots.has(key) || Math.hypot(px - at[0], pz - at[1]) > REACH) continue;
         plots.set(key, { key, i, j, x: px, z: pz, wide, middle: [px, 0, pz] });
+      }
+      // Gaze angle is the negative compass bearing, and world z runs south.
+      // Rank once per look. A nearer plot still wins over a distant one ahead.
+      const dx = Number.isFinite(angle) ? -Math.sin(angle) : 0;
+      const dz = Number.isFinite(angle) ? -Math.cos(angle) : 0;
+      for (const p of plots.values()) if (!p.asked) {
+        const east = p.x - at[0], south = p.z - at[1];
+        p.priority = Math.hypot(east, south) - 0.32 * (east * dx + south * dz);
       }
       const first = [...plots.values()].filter((p) => !p.asked).sort(nearest).slice(0, 12);
       if (first.length) send({ early: { id, center, url: map, homes: squares, kept, plots: first.map((p) => [p.i, p.j]), sparse: phone } });

@@ -81,20 +81,22 @@ const stand = (stood, x, z, shape, own = 0) => { const k = grid(x, z), t = [x, z
 const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 /** Where no trunk can stand, one point for each of the square's own: 1 in a street or in water, 2 in a building. */
-function closed(map, homes, { west, north, wide }) {
-  const canvas = new OffscreenCanvas(SIDE, SIDE), pen = canvas.getContext("2d", { willReadFrequently: true }), each = SIDE / wide / 2;
-  const w = west * 2, n = north * 2, e = w + wide * 2, s = n - wide * 2, seen = (o, more = 0) => o.e > w - more && o.w < e + more && o.n > s - more && o.s < n + more;
-  const trace = ({ row, from }) => { for (let i = from; i + 1 < row.length; i += 2) pen[i === from ? "moveTo" : "lineTo"]((row[i] - w) * each, (n - row[i + 1]) * each); };
+function closed(map, homes, { west, north, wide, tall }) {
+  const canvas = new OffscreenCanvas(SIDE, SIDE), pen = canvas.getContext("2d", { willReadFrequently: true }), each = SIDE / wide / 2, down = SIDE / tall / 2;
+  const w = west * 2, n = north * 2, e = w + wide * 2, s = n - tall * 2, seen = (o, more = 0) => o.e > w - more && o.w < e + more && o.n > s - more && o.s < n + more;
+  const trace = ({ row, from }) => { for (let i = from; i + 1 < row.length; i += 2) pen[i === from ? "moveTo" : "lineTo"]((row[i] - w) * each, (n - row[i + 1]) * down); };
   const fill = (list, color) => { pen.fillStyle = color; for (const o of list) if (seen(o)) { pen.beginPath(); trace(o); pen.fill(); } };
   pen.fillStyle = "#000"; pen.fillRect(0, 0, SIDE, SIDE);
   if (map.land.length) { pen.fillStyle = "#f00"; pen.beginPath(); pen.rect(0, 0, SIDE, SIDE); for (const o of map.land) { trace(o); pen.closePath(); } pen.fill("evenodd"); }
   fill(map.water, "#f00"); fill(map.islands, "#000"); fill(map.pitches, "#f00");
   pen.strokeStyle = "#f00"; pen.lineJoin = pen.lineCap = "round";
   for (const o of map.roads) if (o.row[0] >= 5 && seen(o, 60)) { pen.lineWidth = o.row[0] * 2 * each; pen.beginPath(); trace(o); pen.stroke(); }
-  fill(homes, "#0f0"); pen.strokeStyle = "#0f0"; pen.lineWidth = 3 * each;
+  // Keep half a meter on the building side of narrow courts. Include
+  // partially covered pixels so the final subpixel jitter stays on land.
+  fill(homes, "#0f0"); pen.strokeStyle = "#0f0"; pen.lineWidth = 2 * each;
   for (const o of homes) if (seen(o)) { pen.beginPath(); trace(o); pen.closePath(); pen.stroke(); }
   const { data } = pen.getImageData(0, 0, SIDE, SIDE), out = new Uint8Array(SIDE * SIDE);
-  for (let i = 0; i < out.length; i++) out[i] = data[i * 4 + 1] > 100 ? 2 : data[i * 4] > 127 ? 1 : 0;
+  for (let i = 0; i < out.length; i++) out[i] = data[i * 4 + 1] > 80 ? 2 : data[i * 4] > 8 ? 1 : 0;
   return out;
 }
 
@@ -115,7 +117,7 @@ async function search(c, x, y) {
   const near = c.squares.filter(({ box: b }) => b[2] > box[0] && b[0] < box[2] && b[3] > box[1] && b[1] < box[3]);
   const [up, map, ...rows] = await Promise.all([heights(x, y), c.map ??= json(c.url).then(open).catch((e) => { c.map = null; throw e; }), ...near.map((s) => s.homes ??= json(s.url).then(homesOf).catch((e) => { s.homes = null; throw e; }))]);
   if (!up) return new Float32Array(0);
-  const shut = closed(map, [...map.homes, ...rows.flat(), ...c.kept], { west, north, wide });
+  const shut = closed(map, [...map.homes, ...rows.flat(), ...c.kept], { west, north, wide, tall });
   // A little evener than measured, so a crown has one top
   const soft = new Float32Array(SIDE * SIDE);
   for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
