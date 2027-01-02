@@ -90,24 +90,31 @@ export function createCountries(geojson) {
   };
 }
 
-// Plain and painted borders are two materials: changing one from the one to the other builds its program anew each time.
+// One program for both modes. An all-white attribute preserves the plain
+// line color and opacity, including before the first visit to Weather.
 export function prepareBorders(layer) {
-  if (layer.painted) return;
+  if (layer.plain) return;
   const { line, geometry, vertexCount } = layer;
-  layer.plain = line.material;
-  layer.painted = line.material.clone();
-  layer.painted.setValues({ vertexColors: true, color: 0xffffff, opacity: 0.95 });
-  for (const material of [layer.plain, layer.painted]) { fadeFar(material); material.needsUpdate = true; }
-  geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(vertexCount * 4), 4));
+  layer.plain = { color: line.material.color.clone(), opacity: line.material.opacity };
+  line.material.vertexColors = true;
+  fadeFar(line.material);
+  line.material.needsUpdate = true;
+  geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(vertexCount * 4).fill(1), 4));
 }
 
-// Paints the border layer by country, or puts it back as it was with no colours.
-// A country without a colour is left out.
 export function paintBorders(layer, colors) {
   const { line, geometry, runs } = layer;
   prepareBorders(layer);
-  line.material = colors ? layer.painted : layer.plain;
-  if (!colors) return;
+  if (!colors) {
+    if (!layer.colored) return;
+    line.material.setValues(layer.plain);
+    geometry.attributes.color.array.fill(1);
+    geometry.attributes.color.needsUpdate = true;
+    layer.colored = false;
+    return;
+  }
+  layer.colored = true;
+  line.material.setValues({ color: 0xffffff, opacity: 0.95 });
   const { array } = geometry.attributes.color, linear = new THREE.Color();
   for (const { key, start, end } of runs) {
     const c = colors.get(key);

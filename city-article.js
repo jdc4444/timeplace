@@ -1,4 +1,4 @@
-import { kept } from "./keep.js?v=2028.72";
+import { kept } from "./keep.js?v=2028.73";
 // A local OSM tag can name an administrative area containing the venue.
 // Resolve the selected landmark first and translate that *same* article.
 export function articleFor(sel, hit) {

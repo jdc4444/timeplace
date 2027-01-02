@@ -1,13 +1,13 @@
-import { prepareMasks, terrainMasks, traceWrappedLine, unwrapCoordinates, normalizeLon, forEachPolygon, extractRedChannel } from "./terrain-masks.js?v=2028.69";
+import { regionalHeights, prepareMasks, terrainMasks, traceWrappedLine, unwrapCoordinates, normalizeLon, forEachPolygon, extractRedChannel } from "./terrain-masks.js?v=2028.72";
 import "./pictures.js?v=2028.68";
 import { atNight, nightSkin } from "./light.js?v=2028.51";
 import { language, locale, t as tr } from "./app-language.js?v=2028.44";
 import { forEachRoutePoint, hasRoute } from "./routes.js?v=2027.25";
 import { coversLand } from "./terrain-pack.js?v=2027.25";
 import { reliefGrid, reliefNormals } from "./relief-grid.js?v=2027.25";
-import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2028.72";
+import { browser, profile, terrain, resolveHeightMapSources, outlines, regions, fetchJsonWithFallback } from "./globe-assets.js?v=2028.73";
 import { eventSlot } from "./event-time.js?v=2027.25";
-import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2028.72";
+import { canPreload, cityPreloader, linkedPlace, startupHint } from "./city-preload.js?v=2028.73";
 import { approach, descent, cityDescent, ENTRY_HEIGHT, sceneAltitude } from "./city-flight.js?v=2027.25";
 import * as THREE from "./vendor/three.module.js";
 import { YEAR, LAST, dayIndex, inYear, calDay as dateToCalDay, dayDate, isToday, isoDay, span, today } from "./calendar.js?v=2027.25";
@@ -28,23 +28,23 @@ import {
 import { forecastIndex, forecastTemps, loadForecast, seasonalIndex, tempAt, weatherVintage } from "./weather.js?v=2027.84";
 import { fetchEvents, inferAccess, isOff, isRunning, startsAfter, weatherDay, eventScene } from "./events.js?v=2027.84";
 import { dayRankScore, rankEvent, localDay, eventsOnDay } from "./event-rank.js?v=2028.31";
-import { eventArticle } from "./event-wiki.js?v=2028.72";
-import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.72";
+import { eventArticle } from "./event-wiki.js?v=2028.73";
+import { dayName, duration, el, eventRow, eventView, listHeader, monthName, note, textRow } from "./panel.js?v=2028.73";
 import { degrees as niceDegrees, degreesC as degrees, units } from "./units.js?v=2027.84";
 import { tileRelief } from "./relief-tiles.js?v=2027.93";
 import { breaths, createClouds } from "./clouds.js?v=2028.08";
-import { setupSheet, setupSources } from "./sources.js?v=2028.72";
+import { setupSheet, setupSources } from "./sources.js?v=2028.73";
 import { answers as aboutYou, isSavedEvent, toggleEvent } from "./about-you.js?v=2028.03";
 import * as trips from "./trips.js?v=2027.84";
 import { NOT_PLACED } from "./city-field.js?v=2028.59";
 import { asksWhere, opensPlan, readQuestion, readWish } from "./go.js?v=2028.59";
-import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2028.59";
+import { createCountries, paintBorders, prepareBorders } from "./countries.js?v=2028.72";
 import * as nicetime from "./nicetime.js?v=2028.59";
-import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.72";
-import { heart } from "./nicetime-view.js?v=2028.72";
+import { createNicetimeMode, homeCity } from "./nicetime-mode.js?v=2028.73";
+import { heart } from "./nicetime-view.js?v=2028.73";
 import { wholeLines } from "./whole-lines.js?v=2028.53";
 import { cityOfConnection } from "./lookups.js?v=2027.70";
-import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.72";
+import { addressed, asksForPlaces, clockCity, createPlacesMode, examples } from "./places-mode.js?v=2028.73";
 import {
   besideParent,
   parentEvent,
@@ -684,7 +684,7 @@ if (!stage || !statusEl) {
 
 const preloader = cityPreloader(async (at, selected) => {
   if (!canPreload(navigator) || landing || streets?.isLocalCityOpen() || document.hidden) return;
-  const city = await import("./local-city.js?v=2028.72");
+  const city = await import("./local-city.js?v=2028.73");
   if (!landing && !city.isLocalCityOpen()) await city.prepareCity(at, selected);
 });
 
@@ -1029,6 +1029,7 @@ async function boot() {
     const globeMaterial = reliefMesh.material;
     globeGroup.add(globe);
     if (borderOverlay.group) {
+      if (borderOverlay.countryLayer) prepareBorders(borderOverlay.countryLayer);
       globeGroup.add(borderOverlay.group);
     }
 
@@ -1058,12 +1059,18 @@ async function boot() {
     const prepareSky = (mesh, texture) => { renderer.initTexture(texture); renderer.compileAsync(mesh, camera, scene); };
     clouds = createClouds(THREE, globeGroup, RADIUS * 1.012, () => isoDay(today()), prepareSky);
     setInterval(showClouds, 600000);
+    // Start the first tab's shaders and elevation grids during the opening
+    // sequence. Both early taps and the idle fallback reuse this work.
+    let warming;
+    const warmModes = () => warming ??= readyModes?.()
+      .then(() => renderer.compileAsync(scene, camera))
+      .catch((error) => console.warn("Weather waits for its press:", error.message));
     const ahead = () => {
       if (document.hidden || document.querySelector(".viewport").classList.contains("is-loading")) return setTimeout(ahead, 400);
       skyEarly = canPreload(navigator);
       if (!skyEarly) return;
       showClouds();
-      readyModes?.().then(() => renderer.compileAsync(scene, camera)).catch((error) => console.warn("Weather waits for its press:", error.message));
+      warmModes();
     };
     opened.then(ahead);
     globeMaterialRef = globeMaterial;
@@ -1115,10 +1122,9 @@ async function boot() {
       borderOverlay,
     });
 
-    // Start the city bytes under the introduction. Leave the extra GPU
-    // layers until the picture has lifted. A tap reuses this same request.
+    // A direct place link gives its 3D renderer priority.
     if (!destination && canPreload(navigator) && !document.hidden) {
-      listings.then(() => nicetime.loadNicetime()).catch(() => {});
+      listings.then(() => { if (!document.hidden) warmModes(); }).catch(() => {});
     }
     // Initialize day label
     updateDayLabel(thermalDay);
@@ -1591,7 +1597,7 @@ function setupFestivalFireworks({
       const warmTabs = () => {
         if (document.hidden || mode !== "events") return;
         Promise.allSettled([nicetime.loadNicetime(), heightSampler.completeDetail?.(),
-          import("./plan-mode.js?v=2028.72"), import("./trip-line.js?v=2027.48")]);
+          import("./plan-mode.js?v=2028.73"), import("./trip-line.js?v=2027.48")]);
       };
       opened.then(() => (window.requestIdleCallback ? window.requestIdleCallback(warmTabs, { timeout: 1500 }) : setTimeout(warmTabs, 600)));
     }
@@ -1788,7 +1794,7 @@ function setupFestivalFireworks({
   let plan = null, tripLine = null;
   let planning = null;
   const makePlan = () => planning ??= (async () => {
-    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.72"), import("./trip-line.js?v=2027.48")]);
+    const [{ createPlanMode }, { createTripLine }] = await Promise.all([import("./plan-mode.js?v=2028.73"), import("./trip-line.js?v=2027.48")]);
     tripLine ??= createTripLine(globeGroup);
     plan = await createPlanMode(forPlan);
   })().catch((error) => { planning = null; throw error; });
@@ -1935,7 +1941,7 @@ function setupFestivalFireworks({
       try {
         if (!me) {
           mePanel.textContent = "Loading…";
-          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.72"), nicetime.loadNicetime()]);
+          const [{ createMe }] = await Promise.all([import("./me-view.js?v=2028.73"), nicetime.loadNicetime()]);
           nice ??= createNicetimeMode(forNicetime);
           spots ??= createPlacesMode(forSpots);
           const from = (go) => (x) => { showMe(false, { focus: false }); go(x); };
@@ -2023,12 +2029,6 @@ function setupFestivalFireworks({
     if (!nice) {
       makeCities();
       if (mode === "events") nicetime.showCities(false);
-    }
-    await idle();
-    const layer = borderOverlay.countryLayer;
-    if (layer && mode !== "nicetime") {
-      prepareBorders(layer);
-      for (const material of [layer.painted, layer.plain]) { layer.line.material = material; renderer.compile(layer.line, camera, globeGroup.parent); }
     }
     await idle();
     await prepareNames(nicetime.bigCities(), camera, globeGroup.parent, breaths(4));
@@ -2269,7 +2269,7 @@ function setupFestivalFireworks({
 
   async function openStreets(sel, host, full = false) {
     if (host) {
-      streets ??= await import("./local-city.js?v=2028.72");
+      streets ??= await import("./local-city.js?v=2028.73");
       if (landing || !host.isConnected) return;
       const dive = mode === "places" && !full && !streets.isLocalCityOpen() && host.closest(".pl-front, .pl-list") ? sink() : null;
       return streets.browseCity(host, full, {
@@ -2307,7 +2307,7 @@ function setupFestivalFireworks({
     page.classList.add("is-landing");
     const flight = flyDown(sel, reduced, landed);
     try {
-      streets ??= await import("./local-city.js?v=2028.72");
+      streets ??= await import("./local-city.js?v=2028.73");
       await streets.openLocalCity({
         date: mapDay(),
         ...sel,
@@ -4310,15 +4310,18 @@ async function loadRegionalDetailOverlays(list, samples) {
 
     try {
       const sparse = samples?.[region.id];
-      const texture = sparse ? null : await withTimeout(
+      // Skip a main-thread PNG decode and full image readback on tab change.
+      const pixels = sparse || (path.endsWith(".png") && region.width && region.height
+        ? await regionalHeights(path, region.width, region.height) : null);
+      const texture = pixels ? null : await withTimeout(
         loadTexture(path),
         26000,
         `Regional overlay load timed out: ${path}`
       );
-      const imageSize = sparse ? {} : getImageIntrinsicSize(texture.image);
+      const imageSize = pixels ? {} : getImageIntrinsicSize(texture.image);
       const width = Math.max(2, Number(region.width) || imageSize.width || 0);
       const height = Math.max(2, Number(region.height) || imageSize.height || 0);
-      const sampler = sparse ? scalarSampler(sparse, width, height)
+      const sampler = pixels ? scalarSampler(pixels, width, height)
         : createHeightSampler(texture.image, width, height);
       const result = {
         sparse: !!sparse,
